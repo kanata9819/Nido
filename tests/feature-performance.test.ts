@@ -325,6 +325,62 @@ assert(ok, err)
 		]);
 	}));
 
+test('line ending detection follows scattered edits, joins and undo in a mixed file', () =>
+	withSession(async (session) => {
+		await session.client.request('nvim_exec_lua', [
+			`
+local api, module = vim.api, require('nido_eol')
+local seed = 7
+local function random(n) seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n end
+local function line() return random(2) == 0 and ('cr ' .. random(9) .. '\\r') or ('lf ' .. random(9)) end
+local function expected()
+  local lines = api.nvim_buf_get_lines(0, 0, -1, false)
+  local count, cr = #lines, 0
+  for _, text in ipairs(lines) do if text:sub(-1) == '\\r' then cr = cr + 1 end end
+  if not vim.bo.endofline then
+    count = count - 1
+    if lines[#lines]:sub(-1) == '\\r' then cr = cr - 1 end
+  end
+  return cr == 0 and 'LF' or cr < count and 'Mixed' or 'CRLF'
+end
+local lines = {}
+for i = 1, 60 do lines[i] = line() end
+api.nvim_buf_set_lines(0, 0, -1, false, lines)
+vim.bo.undolevels = 1000
+assert(module.detect() == expected())
+for step = 1, 1500 do
+  local count, kind = api.nvim_buf_line_count(0), random(7)
+  if kind <= 1 then
+    local first = random(count + 1)
+    local last = math.min(count, first + random(4))
+    local new = {}
+    for i = 1, random(5) do new[i] = line() end
+    if count - (last - first) + #new == 0 then new = {line()} end
+    api.nvim_buf_set_lines(0, first, last, false, new)
+  elseif kind == 2 then
+    local row = random(count)
+    local text = api.nvim_buf_get_lines(0, row, row + 1, false)[1]
+    local column = random(#text + 1)
+    local inserted = ({{'\\r'}, {'a'}, {'', ''}, {'b\\r', ''}})[random(4) + 1]
+    api.nvim_buf_set_text(0, row, column, row, column, inserted)
+  elseif kind == 3 and count > 1 then
+    api.nvim_win_set_cursor(0, {random(count - 1) + 1, 0})
+    vim.cmd('normal! J')
+  elseif kind == 4 then
+    pcall(vim.cmd, 'silent undo')
+  elseif kind == 5 then
+    pcall(vim.cmd, 'silent redo')
+  else
+    vim.bo.endofline = not vim.bo.endofline
+  end
+  vim.bo.undolevels = vim.bo.undolevels
+  assert(module.detect() == expected(), 'line endings diverged at step ' .. step)
+end
+`,
+			[]
+		]);
+	}));
+
 test('reference searches cancel old requests, publish partial results and finish after a timeout', () =>
 	withSession(async (session) => {
 		await session.client.request('nvim_exec_lua', [

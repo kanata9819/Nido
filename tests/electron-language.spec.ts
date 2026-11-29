@@ -1028,7 +1028,10 @@ test('references stay accessible after jumping and can be closed with the keyboa
 		await page.evaluate(() => {
 			Object.assign(window, { referenceState: { id: '', version: 0 } });
 			window.nido.onEvent((event) => {
-				if (event.type === 'state') {
+				if (
+					(event.type === 'state' || event.type === 'statePatch') &&
+					event.state.references
+				) {
 					Object.assign(window, {
 						referenceState: {
 							id: event.id,
@@ -1183,7 +1186,10 @@ test('Rust debugger keyboard controls stop, inspect and step in the packaged app
 		const page = await running.firstWindow();
 		await page.evaluate(() => {
 			window.nido.onEvent((event) => {
-				if (event.type === 'state' && event.state.debug?.status === 'paused') {
+				if (
+					(event.type === 'state' || event.type === 'statePatch') &&
+					event.state.debug?.status === 'paused'
+				) {
 					document.documentElement.dataset.debugPausedLocation =
 						event.state.debug.location || '';
 				}

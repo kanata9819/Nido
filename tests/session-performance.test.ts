@@ -564,7 +564,12 @@ test('cursor patches preserve diagnostics and buffers, and explicit clears reach
 		state: { lineEnding: undefined, scrollCursor: undefined }
 	});
 	events.receiveNotification('nido:state', [{ buffers: {}, problems: {}, diagnostics: {} }]);
-	assert.equal(sent[3].type, 'state');
+	// Changed collections are sent alone, without the unchanged cursor and line ending.
+	assert.deepEqual(sent[3], {
+		type: 'statePatch',
+		id: 'alpha',
+		state: { buffers: [], problems: [], diagnostics: {} }
+	});
 	assert.deepEqual(events.state.buffers, []);
 	assert.deepEqual(events.state.problems, []);
 	assert.deepEqual(events.state.diagnostics, {});
@@ -580,7 +585,11 @@ test('scroll batches publish the latest cursor with collection changes preserved
 	assert.equal(sent.length, 1);
 	events.endScrollBatch();
 	assert.equal(sent.length, 2);
-	assert.equal(sent[1].type, 'state');
+	assert.deepEqual(sent[1], {
+		type: 'statePatch',
+		id: 'alpha',
+		state: { diagnostics: { '/alpha/main.rs': 2 }, line: 30 }
+	});
 	assert.equal(events.state.line, 30);
 	assert.deepEqual(events.state.diagnostics, { '/alpha/main.rs': 2 });
 });

@@ -27,6 +27,40 @@ const rendererGridEvents = new Set([
 	'flush'
 ]);
 
+// State that can hold thousands of items. Each update replaces it, so it is compared by reference.
+const largeState = new Set<string>([
+	'buffers',
+	'problems',
+	'diagnostics',
+	'references',
+	'symbols',
+	'debug'
+]);
+
+/**
+ * Whether two state values are equal: the same value, or objects or arrays with the same keys
+ * and identical members. Neovim sends small values such as the indentation as new tables on
+ * every cursor move.
+ */
+function sameValue(a: unknown, b: unknown): boolean {
+	if (a === b) {
+		return true;
+	}
+	if (!a || !b || typeof a !== 'object' || typeof b !== 'object') {
+		return false;
+	}
+	if (Array.isArray(a) !== Array.isArray(b)) {
+		return false;
+	}
+	const first = a as Record<string, unknown>;
+	const second = b as Record<string, unknown>;
+	const keys = Object.keys(first);
+	return (
+		keys.length === Object.keys(second).length &&
+		keys.every((key) => Object.hasOwn(second, key) && sameValue(first[key], second[key]))
+	);
+}
+
 // Own Neovim notifications and publish only complete redraw frames. Redraws are held until
 // flush so the renderer never paints a partial frame. SessionState, such as the cursor
 // position and open buffers, is published from here too.
@@ -153,7 +187,7 @@ export class SessionEvents {
 		);
 	}
 
-	/** Send the state to the renderer: whole when a large collection changed, else as a patch. */
+	/** Send the state to the renderer: whole the first time, then only what changed. */
 	private publishState(): void {
 		if (this.holding) {
 			this.pendingState = true;
@@ -162,21 +196,17 @@ export class SessionEvents {
 		const previous = this.publishedState;
 		const current = this.state;
 		this.publishedState = current;
-		// Large collections change independently of the cursor and viewport. Send
-		// a snapshot when they change, and only lightweight changes between them.
-		if (
-			!previous ||
-			(
-				['buffers', 'problems', 'diagnostics', 'references', 'symbols', 'debug'] as const
-			).some((key) => previous[key] !== current[key])
-		) {
+		if (!previous) {
 			this.sendToRenderer({ type: 'state', id: this.workspaceId, state: current });
 			return;
 		}
+		// A debug log or reference result must not resend thousands of unchanged problems,
+		// and an unchanged indentation must not re-render the app on every cursor move.
 		const patch = Object.fromEntries(
-			Object.entries(current).filter(
-				([key, value]) => value !== previous[key as keyof SessionState]
-			)
+			Object.entries(current).filter(([key, value]) => {
+				const old = previous[key as keyof SessionState];
+				return largeState.has(key) ? value !== old : !sameValue(value, old);
+			})
 		);
 		if (Object.keys(patch).length) {
 			this.sendToRenderer({ type: 'statePatch', id: this.workspaceId, state: patch });

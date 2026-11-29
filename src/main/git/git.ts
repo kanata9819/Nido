@@ -321,11 +321,14 @@ async function pushBranch(cwd: string, { branch, remote, upstream }: GitRemoteIn
  * it publishes the branch under its own name instead.
  */
 export async function gitRemoteInfo(cwd: string): Promise<GitRemoteInfo | undefined> {
+	// Both are independent reads; run their Git processes together.
+	const destination = branchDestination(cwd);
+	destination.catch(() => {});
 	const remotes = (await git(cwd, ['remote'])).trim().split(/\r?\n/).filter(Boolean);
 	if (!remotes.length) {
 		return undefined;
 	}
-	const target = await branchDestination(cwd);
+	const target = await destination;
 	if (target.upstream && target.upstream !== `refs/heads/${target.branch}`) {
 		target.upstream = '';
 	}
@@ -493,6 +496,9 @@ export async function gitStatus(cwd: string): Promise<GitStatus> {
 }
 
 async function readStatus(root: string, paths?: string[]): Promise<GitStatus> {
+	// The merge check is a separate Git process; run it alongside the status, not after it.
+	const merging = paths ? undefined : mergeInProgress(root);
+	merging?.catch(() => {});
 	const output = await git(root, [
 		'status',
 		'--porcelain=v2',
@@ -566,7 +572,7 @@ async function readStatus(root: string, paths?: string[]): Promise<GitStatus> {
 			async () => `${(await git(root, ['rev-parse', '--short', 'HEAD'])).trim()} (detached)`
 		);
 	}
-	if (!paths && (await mergeInProgress(root))) {
+	if (await merging) {
 		return { root, branch, changes, merging: true };
 	}
 	return { root, branch, changes };

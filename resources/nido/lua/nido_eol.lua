@@ -56,37 +56,74 @@ api.nvim_create_autocmd({'BufReadPre', 'BufWipeout'}, {
   callback = function(event) conversions[event.buf] = nil end,
 })
 
---- Record the rows [first, last) that end in CR.
-local function scan(state, buffer, first, last)
+--- The rows [first, last) that end in CR, in order.
+local function scan(buffer, first, last)
+  local found = {}
   for offset, line in ipairs(api.nvim_buf_get_lines(buffer, first, last, false)) do
-    if line:sub(-1) == '\r' then
-      state.rows[first + offset - 1] = true
-      state.cr = state.cr + 1
-    end
+    if line:sub(-1) == '\r' then found[#found + 1] = first + offset - 1 end
   end
+  return found
+end
+
+-- A state keeps its CR rows as a sorted array. Rows from index `pivot` on are stored without
+-- `shift`, the line count change of recent edits, so an edit only adjusts the rows between it
+-- and the previous edit instead of every row below it.
+
+--- The row at index `i`.
+local function row_at(state, i)
+  local row = state.rows[i]
+  return i >= state.pivot and row + state.shift or row
+end
+
+--- The index of the first CR row at or after `row`.
+local function lower_bound(state, row)
+  local low, high = 1, #state.rows + 1
+  while low < high do
+    local middle = math.floor((low + high) / 2)
+    if row_at(state, middle) < row then low = middle + 1 else high = middle end
+  end
+  return low
+end
+
+--- Whether `row` ends in CR.
+local function has(state, row)
+  local i = lower_bound(state, row)
+  return i <= #state.rows and row_at(state, i) == row
+end
+
+--- Follow the replacement of rows [first, last) with [first, new_last).
+local function update(state, buffer, first, last, new_last)
+  local rows = state.rows
+  local low, high = lower_bound(state, first), lower_bound(state, last)
+  -- Move the unapplied shift to start at `high`, applying or removing it in between.
+  local pivot, shift = state.pivot, state.shift
+  for i = pivot, high - 1 do rows[i] = rows[i] + shift end
+  for i = high, pivot - 1 do rows[i] = rows[i] - shift end
+  state.shift = shift + new_last - last
+  -- Replace the CR rows of the changed lines.
+  local found = scan(buffer, first, new_last)
+  local extra = #found - (high - low)
+  if extra > 0 then
+    for i = #rows, high, -1 do rows[i + extra] = rows[i] end
+  elseif extra < 0 then
+    local count = #rows
+    for i = high, count do rows[i + extra] = rows[i] end
+    for i = count + extra + 1, count do rows[i] = nil end
+  end
+  for i, row in ipairs(found) do rows[low + i - 1] = row end
+  state.pivot = low + #found
 end
 
 --- The CR rows of a buffer, attaching to it on first use to follow its edits.
 local function track(buffer)
   local state = states[buffer]
   if not state then
-    state = {rows={}, cr=0}
+    state = {rows={}, pivot=1, shift=0}
     states[buffer] = state
     api.nvim_buf_attach(buffer, false, {
       on_lines = function(_, buf, tick, first, last, new_last)
         if not state.tick then return end
-        for row=first,last-1 do
-          if state.rows[row] then state.rows[row] = nil; state.cr = state.cr - 1 end
-        end
-        local delta = new_last - last
-        if delta ~= 0 then
-          local moved = {}
-          for row in pairs(state.rows) do
-            if row >= last then moved[row + delta] = true; state.rows[row] = nil end
-          end
-          for row in pairs(moved) do state.rows[row] = true end
-        end
-        scan(state, buf, first, new_last)
+        update(state, buf, first, last, new_last)
         state.tick = tick
       end,
       on_changedtick = function(_, _, tick) if state.tick then state.tick = tick end end,
@@ -96,8 +133,7 @@ local function track(buffer)
   end
   local tick = api.nvim_buf_get_changedtick(buffer)
   if state.tick ~= tick then
-    state.rows, state.cr = {}, 0
-    scan(state, buffer, 0, -1)
+    state.rows, state.pivot, state.shift = scan(buffer, 0, -1), 1, 0
     state.tick = tick
   end
   return state
@@ -142,10 +178,10 @@ function M.detect()
     local buffer = api.nvim_get_current_buf()
     local state = track(buffer)
     local count = api.nvim_buf_line_count(buffer)
-    local cr = state.cr
+    local cr = #state.rows
     if not vim.bo.endofline then
       count = count - 1
-      if state.rows[count] then cr = cr - 1 end
+      if has(state, count) then cr = cr - 1 end
     end
     if cr > 0 then
       label = cr < count and 'Mixed' or 'CRLF'
