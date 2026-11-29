@@ -72,22 +72,28 @@ function literalMatches(path: string, text: string, query: string): SearchResult
 		return [];
 	}
 	const found: SearchResults['matches'] = [];
-	const lines = text.split(searchLineEnding(text));
-	for (let index = 0; index < lines.length; index++) {
-		const column = lines[index].indexOf(query);
-		if (column < 0) {
-			continue;
+	const ending = searchLineEnding(text);
+	let match = text.indexOf(query);
+	// The query contains no line breaks. Walk boundaries up to the next match and skip
+	// any additional matches on that line. No line strings are needed for nonmatches.
+	for (let start = 0, line = 1; match >= 0; line++) {
+		const boundary = text.indexOf(ending, start);
+		const end = boundary < 0 ? text.length : boundary;
+		const next = end + ending.length;
+		if (match < end) {
+			found.push({
+				path,
+				line,
+				// Columns are UTF-8 byte offsets for Neovim, including wide characters.
+				column: Buffer.byteLength(text.slice(start, match)) + 1,
+				text: text.slice(Math.max(start, match - 80), Math.min(end, match + 220)).trim()
+			});
+			if (found.length === 201) {
+				break;
+			}
+			match = text.indexOf(query, next);
 		}
-		found.push({
-			path,
-			line: index + 1,
-			// Columns are UTF-8 byte offsets for Neovim, including wide characters.
-			column: Buffer.byteLength(lines[index].slice(0, column)) + 1,
-			text: lines[index].slice(Math.max(0, column - 80), column + 220).trim()
-		});
-		if (found.length === 201) {
-			break;
-		}
+		start = next;
 	}
 	return found;
 }
