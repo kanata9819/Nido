@@ -121,6 +121,7 @@ function M.apply_packs(config)
           for index, arg in ipairs(command) do
             if arg:find('${node}', 1, true) then node = true end
             command[index] = arg:gsub('%${node}', function() return vim.env.NIDO_NODE or 'node' end)
+              :gsub('%${languages}', function() return vim.env.NIDO_LANGUAGES or '' end)
           end
           if M.executable(command[1]) == 0 then
             state.message = command[1] .. ' is not installed or is not on PATH.'

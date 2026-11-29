@@ -121,6 +121,29 @@ test('a folder-scoped search preserves trailing spaces in the folder name', asyn
 	}
 });
 
+test('a root separator cannot expand a folder search to the entire workspace', async () => {
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'nido-search-scope-')));
+	try {
+		await writeFile(join(root, 'sample.txt'), 'needle');
+		const files = new SessionFiles(root, {} as NeovimClient);
+		for (const folder of ['/', '\\']) {
+			await assert.rejects(
+				files.searchText('needle', { ...defaultSearchOptions, folder }),
+				/inside this workspace/
+			);
+		}
+		for (const folder of ['', './']) {
+			const result = await files.searchText('needle', { ...defaultSearchOptions, folder });
+			assert.deepEqual(
+				result.matches.map((match) => match.path),
+				['sample.txt']
+			);
+		}
+	} finally {
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
 test('saved-text search keeps embedded CR characters inside LF and CRLF rows', async () => {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'nido-search-cr-')));
 	try {

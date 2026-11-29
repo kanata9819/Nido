@@ -165,10 +165,7 @@ export class SessionSearch {
 		) {
 			throw new Error('Invalid search options.');
 		}
-		settings.folder = settings.folder
-			.replaceAll('\\', '/')
-			.replace(/^\.\//, '')
-			.replace(/\/$/, '');
+		settings.folder = settings.folder.replaceAll('\\', '/').replace(/^\.\//, '');
 		if (
 			settings.folder &&
 			(isAbsolute(settings.folder) ||
@@ -178,6 +175,7 @@ export class SessionSearch {
 		) {
 			throw new Error('Choose a search folder inside this workspace, outside .git.');
 		}
+		settings.folder = settings.folder.replace(/\/$/, '');
 		if (settings.folder) {
 			const folder = await this.path(settings.folder);
 			const canonical = relative(this.root, folder).replaceAll('\\', '/');
@@ -451,7 +449,7 @@ export class SessionSearch {
 					}
 				}
 				if (!entry.directory) {
-					if (!needle || comparable(`${entry.name} ${entry.path}`).includes(needle)) {
+					if (!needle || comparable(entry.path).includes(needle)) {
 						result.push(entry);
 					}
 					if (result.length >= 100) {

@@ -1,0 +1,33 @@
+{
+	"schemaVersion": 1,
+	"id": "css",
+	"version": "1.0.0",
+	"title": "CSS / SCSS / Less",
+	"description": "Completion, diagnostics, hover, color information, rename, formatting and navigation.",
+	"filetypes": ["css", "scss", "less"],
+	"serverName": "cssls",
+	"command": [
+		"${node}",
+		"${languages}/node_modules/vscode-langservers-extracted/bin/vscode-css-language-server",
+		"--stdio"
+	],
+	"initOptions": { "provideFormatter": true },
+	"settings": {
+		"css": { "validate": true },
+		"scss": { "validate": true },
+		"less": { "validate": true }
+	},
+	"setup": "Language server included.",
+	"languages": [
+		{
+			"id": "css",
+			"title": "CSS",
+			"mark": "#",
+			"category": "tools",
+			"extensions": ".css · .scss · .less",
+			"keywords": "SCSS Sass Less stylesheet",
+			"description": "Completion, diagnostics, hover, color information, rename, formatting and navigation.",
+			"setup": "Language server included."
+		}
+	]
+}
