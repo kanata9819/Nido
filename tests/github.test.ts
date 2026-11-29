@@ -824,11 +824,66 @@ test('pull requests and their threads use the displayed repository and host', as
 			await replyToThread(folder, 'THREAD', 'Test reply', selected);
 		}
 	);
-	assert.equal(calls[0].args[2], selected);
-	assert.ok(calls[1].args.includes('owner=old'));
-	assert.ok(calls[1].args.includes('name=app'));
-	assert.ok(calls[1].args.includes('--hostname=git.example.com'));
-	assert.ok(calls[2].args.includes('--hostname=git.example.com'));
+	// The details and the threads are read in parallel, so their log order can vary.
+	const view = calls.filter(({ args }) => args[0] === 'pr');
+	const threads = calls.filter(({ args }) => args.some((arg) => arg.includes('ReviewThreads')));
+	assert.deepEqual(
+		view.map(({ args }) => args[2]),
+		[selected]
+	);
+	assert.equal(threads.length, 1);
+	assert.ok(threads[0].args.includes('owner=old'));
+	assert.ok(threads[0].args.includes('name=app'));
+	assert.ok(threads[0].args.includes('--hostname=git.example.com'));
+	assert.ok(calls.at(-1)?.args.includes('--hostname=git.example.com'));
+});
+
+test('a pull request reads its threads with its details, and again after a repository move', async () => {
+	const displayed = 'https://github.com/old/app/pull/12';
+	const moved = 'https://github.com/new/app/pull/12';
+	const thread = (id: string): object => ({
+		data: {
+			repository: {
+				pullRequest: { reviewThreads: { nodes: [{ id, path: 'a.ts' }], pageInfo: {} } }
+			}
+		}
+	});
+	let calls = await withReplies(
+		{
+			[`pr view ${displayed}`]: { number: 12, url: displayed },
+			'api graphql': thread('T-old')
+		},
+		async () => {
+			const pr = await pullRequest(folder, 12, displayed);
+			assert.deepEqual(
+				pr.threads.map(({ id }) => id),
+				['T-old']
+			);
+		}
+	);
+	assert.equal(calls.length, 2, 'one read each for the details and the threads');
+	calls = await withReplies(
+		{
+			[`pr view ${displayed}`]: { number: 12, url: moved },
+			'api graphql': thread('T')
+		},
+		() => pullRequest(folder, 12, displayed)
+	);
+	const owners = calls
+		.filter(({ args }) => args[0] === 'api')
+		.map(({ args }) => args.find((arg) => arg.startsWith('owner=')))
+		.sort();
+	assert.deepEqual(owners, ['owner=new', 'owner=old']);
+	// When both fail, the error is the pull request's own, not its threads'.
+	await withReplies(
+		{
+			[`pr view ${displayed}`]: { error: 'no pull requests found' },
+			'api graphql': { error: 'Could not resolve to a Repository' }
+		},
+		async () => {
+			await assert.rejects(pullRequest(folder, 12, displayed), /no pull requests found/);
+		}
+	);
 });
 
 test("diff paths undo git's quoting and keep folders named a or b", () => {
