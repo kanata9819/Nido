@@ -63,16 +63,15 @@ test('saving keeps the active file tab stable with multiple open buffers', async
 	const root = await mkdtemp(join(tmpdir(), 'nido-save-tabs-'));
 	let session: Session | undefined;
 	const currents: number[] = [];
+	let bufferUpdates = 0;
 	try {
 		await writeFile(join(root, 'other.rs'), 'fn other() {}\n');
 		await writeFile(join(root, 'draft.rs'), 'fn main() {}\n');
 		session = await Session.create(root, (event) => {
-			if (
-				(event.type === 'state' || event.type === 'statePatch') &&
-				event.state.current !== undefined
-			) {
-				currents.push(event.state.current);
-			}
+			if (event.type !== 'state' && event.type !== 'statePatch') return;
+			if (event.state.buffers) bufferUpdates++;
+			// Patches carry `current` only when it changes, so any value here is a tab switch.
+			if (event.state.current !== undefined) currents.push(event.state.current);
 		});
 		await session.attach(80, 24);
 		await session.openFile('other.rs');
@@ -81,6 +80,7 @@ test('saving keeps the active file tab stable with multiple open buffers', async
 		await session.inputMode();
 		const current = session.state.current;
 		currents.length = 0;
+		bufferUpdates = 0;
 		for (let i = 0; i < 3; i++) {
 			await session.input('A <Esc>');
 			await session.save(false);
@@ -101,7 +101,7 @@ end`,
 		]);
 		await session.save(true);
 		await new Promise((done) => setTimeout(done, 100));
-		assert.ok(currents.length > 0);
+		assert.ok(bufferUpdates > 0, 'saving published the modified flags');
 		assert.ok(
 			currents.every((buffer) => buffer === current),
 			JSON.stringify(currents)
