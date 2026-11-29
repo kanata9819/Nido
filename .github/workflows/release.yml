@@ -15,7 +15,7 @@ concurrency:
 jobs:
     windows:
         runs-on: windows-latest
-        timeout-minutes: 15
+        timeout-minutes: 40
         steps:
             - uses: actions/checkout@v7
             - name: Download assets from the successful Windows baseline for this commit
@@ -25,8 +25,22 @@ jobs:
                   if ($env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag must match package.json version.' }
                   $sha = git rev-parse HEAD
                   if ($LASTEXITCODE -ne 0) { throw 'Unable to resolve the release commit.' }
-                  $runId = gh run list --repo $env:GITHUB_REPOSITORY --workflow windows-check.yml --branch main --commit $sha --status success --limit 1 --json databaseId --jq '.[0].databaseId'
-                  if ($LASTEXITCODE -ne 0) { throw 'Unable to find the Windows baseline.' }
+                  # A tag pushed right after main can start before the main baseline finishes, so wait for it.
+                  $started = Get-Date
+                  $deadline = $started.AddMinutes(25)
+                  while ($true) {
+                      $runId = gh run list --repo $env:GITHUB_REPOSITORY --workflow windows-check.yml --branch main --commit $sha --status success --limit 1 --json databaseId --jq '.[0].databaseId'
+                      if ($LASTEXITCODE -ne 0) { throw 'Unable to find the Windows baseline.' }
+                      if ($runId -and $runId -ne 'null') { break }
+                      $counts = gh run list --repo $env:GITHUB_REPOSITORY --workflow windows-check.yml --branch main --commit $sha --json status --jq '"\(length) \([.[] | select(.status != "completed")] | length)"'
+                      if ($LASTEXITCODE -ne 0) { throw 'Unable to check the Windows baseline status.' }
+                      $total, $pending = $counts.Trim('"').Split(' ') | ForEach-Object { [int]$_ }
+                      # Give a just-pushed main commit a moment to register its baseline run.
+                      $registering = $total -eq 0 -and (Get-Date) -lt $started.AddMinutes(2)
+                      if (($pending -eq 0 -and !$registering) -or (Get-Date) -gt $deadline) { break }
+                      Write-Host "Waiting for the main Windows baseline on $sha ($pending run(s) pending)..."
+                      Start-Sleep -Seconds 30
+                  }
                   if (!$runId -or $runId -eq 'null') { throw "No successful main Windows baseline for $sha. Push this commit to main and wait for CI to pass before tagging." }
                   gh run download $runId --repo $env:GITHUB_REPOSITORY --name windows-release-assets --dir dist/release
                   if ($LASTEXITCODE -ne 0) { throw 'Verified assets are missing or expired. Re-run the Windows baseline on this main commit.' }
