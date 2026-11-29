@@ -119,12 +119,16 @@ end`,
 	 * In a WSL workspace both the sources and the workspace are host paths (\\wsl.localhost\...),
 	 * which Node copies like any other.
 	 */
-	importFiles(sources: string[], directory: string): Promise<string[]> {
+	importFiles(
+		sources: string[],
+		directory: string,
+		openElsewhere: (path: string) => boolean = () => false
+	): Promise<string[]> {
 		const next = this.mutations.then(async () => {
 			this.cancelFindFiles();
 			this.search.clearDirectories();
 			try {
-				return await this.copyIn(sources, directory);
+				return await this.copyIn(sources, directory, openElsewhere);
 			} finally {
 				this.cancelFindFiles();
 				this.search.clearDirectories();
@@ -137,7 +141,11 @@ end`,
 		return next;
 	}
 
-	private async copyIn(sources: string[], directory: string): Promise<string[]> {
+	private async copyIn(
+		sources: string[],
+		directory: string,
+		openElsewhere: (path: string) => boolean
+	): Promise<string[]> {
 		if (directory) {
 			this.validate(directory);
 		}
@@ -170,7 +178,7 @@ end`,
 					return true;
 				} catch (error) {
 					if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-						return false;
+						return openElsewhere(candidate);
 					}
 					throw error;
 				}
