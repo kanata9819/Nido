@@ -677,6 +677,48 @@ test('Explorer cancels stale file reveals and leaves manual selection alone for 
 	await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
+test('Explorer reveals the current file after an obsolete directory read fails', async ({
+	page
+}) => {
+	await open(page, 'app', 'files');
+	const root = [{ name: 'src', path: 'src', directory: true }];
+	const pendingDirectories = (): Promise<unknown[]> =>
+		page.evaluate(() =>
+			window.rendererTest.pending
+				.filter(({ method }) => method === 'files')
+				.map(({ args }) => args[1])
+		);
+	await expect.poll(pendingDirectories).toEqual(['']);
+	await page.evaluate((entries) => window.rendererTest.settle('files', 0, entries), root);
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'statePatch',
+			id: 'alpha',
+			state: {
+				buffers: [{ id: 1, name: '/alpha/src/current.txt', modified: false }],
+				current: 1
+			}
+		})
+	);
+	await page.clock.runFor(32);
+	await expect.poll(pendingDirectories).toEqual(['src']);
+	await page.evaluate(() => window.rendererTest.emit({ type: 'filesChanged', id: 'alpha' }));
+	await expect.poll(pendingDirectories).toEqual(['src', '']);
+	await page.evaluate((entries) => {
+		window.rendererTest.settle('files', 1, entries);
+		window.rendererTest.settle('files', 0, new Error('Obsolete directory read'), true);
+	}, root);
+	await expect.poll(pendingDirectories).toEqual(['src']);
+	await page.evaluate(() =>
+		window.rendererTest.settle('files', 0, [
+			{ name: 'current.txt', path: 'src/current.txt', directory: false }
+		])
+	);
+	const tree = page.getByRole('tree', { name: 'Project files' });
+	await expect(tree.locator('[aria-selected="true"]')).toHaveText('current.txt');
+	await expect(page.getByText('Error: Obsolete directory read', { exact: true })).toHaveCount(0);
+});
+
 test('Explorer refresh bounds directory requests and stops obsolete queued work', async ({
 	page
 }) => {
