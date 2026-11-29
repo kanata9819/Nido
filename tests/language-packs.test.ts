@@ -45,8 +45,12 @@ test('packs validate before installation, isolate broken files and persist concu
 		const initial = await manager.load();
 		assert.deepEqual(initial.errors, []);
 		assert.deepEqual(initial.packs.map((pack) => pack.id).sort(), [
+			'css',
 			'deno',
+			'html',
+			'json',
 			'rust',
+			'toml',
 			'typescript'
 		]);
 		assert.equal(initial.packs.find((pack) => pack.id === 'deno')?.category, 'other');
@@ -64,7 +68,7 @@ test('packs validate before installation, isolate broken files and persist concu
 			JSON.stringify({ ...manifest, id: 'typescript', serverName: 'other' })
 		);
 		const config = await manager.load();
-		assert.equal(config.packs.length, 4);
+		assert.equal(config.packs.length, initial.packs.length + 1);
 		assert.equal(config.errors.length, 2);
 		assert.equal(config.packs.find((pack) => pack.id === manifest.id)?.bundled, false);
 		await Promise.all([
@@ -264,6 +268,80 @@ test(
 			await session.reloadLanguagePacks(config);
 			assert.equal(await lua(ready), true);
 			assert.notEqual(await lua("return vim.lsp.get_clients({name='typescript'})[1].id"), id);
+		} finally {
+			await session?.stop();
+			await cleanup(root);
+		}
+	}
+);
+
+test(
+	'bundled HTML, CSS, JSON and TOML servers start and report diagnostics',
+	{ timeout: 60000 },
+	async () => {
+		const root = await realpath(await mkdtemp(join(tmpdir(), 'nido-pack-bundled-')));
+		let session: Session | undefined;
+		try {
+			const files: Record<string, string> = {
+				'broken.json': '{"name": }\n',
+				'broken.css': 'a { color: }\n',
+				'broken.toml': 'name = \n',
+				'index.html': '<!doctype html>\n<html><body><di</body></html>\n'
+			};
+			for (const [name, text] of Object.entries(files)) {
+				await writeFile(join(root, name), text);
+			}
+			session = await Session.create(
+				root,
+				() => {},
+				resources,
+				await discoverLanguagePacks(resources)
+			);
+			const lua = (code: string): Promise<unknown> =>
+				session!.client.request('nvim_exec_lua', [code, []]);
+			for (const [name, server] of [
+				['broken.json', 'jsonls'],
+				['broken.css', 'cssls'],
+				['broken.toml', 'taplo']
+			]) {
+				await session.openFile(name);
+				assert.equal(
+					await lua(
+						`return vim.wait(15000, function() return #vim.lsp.get_clients({bufnr=0, name='${server}'}) > 0 and #vim.diagnostic.get(0, {severity=vim.diagnostic.severity.ERROR}) > 0 end, 20)`
+					),
+					true,
+					`${server} reports a syntax error in ${name}`
+				);
+			}
+			await session.openFile('index.html');
+			// HTML reports no syntax diagnostics; its server answers completion for a partial tag.
+			const labels = (await lua(`
+				local ok = vim.wait(15000, function()
+					local client = vim.lsp.get_clients({bufnr=0, name='html'})[1]
+					return client and client.initialized
+				end, 20)
+				if not ok then return {} end
+				local params = vim.lsp.util.make_position_params(0, 'utf-16')
+				params.position = {line=1, character=15}
+				local result = vim.lsp.buf_request_sync(0, 'textDocument/completion', params, 10000) or {}
+				local labels = {}
+				for _, response in pairs(result) do
+					local items = response.result and (response.result.items or response.result) or {}
+					for _, item in ipairs(items) do labels[#labels + 1] = item.label end
+				end
+				return labels
+			`)) as string[];
+			assert.ok(
+				labels.includes('div'),
+				`html completes <div: ${labels.slice(0, 10).join(', ')}`
+			);
+			for (const id of ['html', 'css', 'json', 'toml']) {
+				assert.equal(
+					(await session.languagePacks()).find((pack) => pack.id === id)?.status,
+					'running',
+					`${id} pack is running`
+				);
+			}
 		} finally {
 			await session?.stop();
 			await cleanup(root);

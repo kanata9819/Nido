@@ -1,4 +1,5 @@
-// Installs the language tools bundled with Nido (the TypeScript language server) into
+// Installs the language tools bundled with Nido (the TypeScript, HTML/CSS/JSON and TOML
+// language servers) into
 // resources/languages/node_modules with npm ci. The install is skipped while a marker file
 // matches the package manifests, the installed packages and the Node.js version.
 import { spawnSync } from 'node:child_process';
@@ -6,12 +7,16 @@ import { createHash } from 'node:crypto';
 import { readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
-/** Files the bundled TypeScript support needs; a missing one forces a reinstall. */
+/** Files the bundled language servers need; a missing one forces a reinstall. */
 const requiredFiles = [
 	'typescript/package.json',
 	'typescript/lib/tsserver.js',
 	'typescript-language-server/package.json',
-	'typescript-language-server/lib/cli.mjs'
+	'typescript-language-server/lib/cli.mjs',
+	'vscode-langservers-extracted/lib/html-language-server/node/htmlServerMain.js',
+	'vscode-langservers-extracted/lib/css-language-server/node/cssServerMain.js',
+	'vscode-langservers-extracted/lib/json-language-server/node/jsonServerMain.js',
+	'@taplo/lsp/dist/index.js'
 ];
 
 /** Run npm ci in `directory`. */

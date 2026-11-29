@@ -1,6 +1,6 @@
 # Language packs
 
-Nido loads Rust, TypeScript/JavaScript and Deno through the same language-pack registry used for additional languages. The built-in packs are enabled by default. Existing syntax highlighting remains available even when a language pack is disabled.
+Nido loads Rust, TypeScript/JavaScript, Deno, HTML, CSS/SCSS/Less, JSON and TOML through the same language-pack registry used for additional languages. The built-in packs are enabled by default. HTML, CSS and JSON use the bundled `vscode-langservers-extracted` servers and TOML uses the bundled Taplo, so they need no separate installation. Existing syntax highlighting remains available even when a language pack is disabled.
 
 Open **Extensions** with `Ctrl+Shift+X`. **Languages** lists language packs such as Rust and TypeScript/JavaScript; **Other extensions** lists runtime integrations such as Deno. Both categories support search, installation, enable/disable, reload and opening the pack folder. Changes apply to open workspaces without reopening files or discarding unsaved edits, and enabled/disabled choices survive a restart. Language-server status is shown for the current workspace. A server starts when a matching file in a matching project is opened.
 
@@ -34,7 +34,7 @@ The pack describes a connection to an LSP server. Nido and Neovim provide the co
 - `category`: optional `language` (default) or `other`, controlling which Extensions tab lists the pack. This does not change server behavior.
 - `filetypes`: Neovim filetype names, rather than filename extensions. Existing Neovim file detection and syntax highlighting are reused.
 - `serverName`: unique name for the LSP client.
-- `command`: executable and separate arguments; no shell command string. `${node}` expands to Nido's Node runtime.
+- `command`: executable and separate arguments; no shell command string. `${node}` expands to Nido's Node runtime and `${languages}` to Nido's bundled language tools folder.
 - `commands`: optional platform-specific arrays under `win32` and `linux`, overriding `command`.
 - `rootMarkers`: optional project marker filenames. A server starts only when a marker exists in an ancestor directory. Without markers, the workspace root is used.
 - `settings`, `initOptions`: optional LSP settings and initialization options.

@@ -1,0 +1,23 @@
+{
+	"schemaVersion": 1,
+	"id": "toml",
+	"version": "1.0.0",
+	"title": "TOML",
+	"description": "Completion, diagnostics, hover, formatting and document symbols.",
+	"filetypes": ["toml"],
+	"serverName": "taplo",
+	"command": ["${node}", "${languages}/taplo-server.cjs"],
+	"setup": "Language server included.",
+	"languages": [
+		{
+			"id": "toml",
+			"title": "TOML",
+			"mark": "TM",
+			"category": "tools",
+			"extensions": ".toml",
+			"keywords": "Cargo.toml pyproject.toml taplo",
+			"description": "Completion, diagnostics, hover, formatting and document symbols.",
+			"setup": "Language server included."
+		}
+	]
+}

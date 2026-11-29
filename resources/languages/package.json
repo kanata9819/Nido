@@ -3,7 +3,15 @@
 	"private": true,
 	"version": "1.0.0",
 	"dependencies": {
+		"@taplo/lsp": "0.8.0",
 		"typescript": "6.0.3",
-		"typescript-language-server": "6.0.1"
+		"typescript-language-server": "6.0.1",
+		"vscode-jsonrpc": "9.0.3",
+		"vscode-langservers-extracted": "4.10.0"
+	},
+	"overrides": {
+		"vscode-langservers-extracted": {
+			"typescript": "$typescript"
+		}
 	}
 }
