@@ -200,27 +200,24 @@ async function readReviewThreads(
 		after = nextReviewPage(page, after);
 	} while (after);
 
-	// Threads page their replies independently, so long threads are read in parallel.
-	await Promise.all(
-		threads.map(async (thread) => {
-			let after = nextReviewPage(thread.comments);
-			if (!after) {
-				return;
-			}
-			const comments = [...(thread.comments?.nodes ?? [])];
-			do {
-				const data = await ghGraphql<{ node?: { comments?: ReviewPage<unknown> } }>(
-					cwd,
-					threadCommentsQuery,
-					{ thread: nodeId(thread.id), after },
-					host
-				);
-				comments.push(...(data.node?.comments?.nodes ?? []));
-				after = nextReviewPage(data.node?.comments, after);
-			} while (after);
-			thread.comments = { nodes: comments };
-		})
-	);
+	for (const thread of threads) {
+		let after = nextReviewPage(thread.comments);
+		if (!after) {
+			continue;
+		}
+		const comments = [...(thread.comments?.nodes ?? [])];
+		do {
+			const data = await ghGraphql<{ node?: { comments?: ReviewPage<unknown> } }>(
+				cwd,
+				threadCommentsQuery,
+				{ thread: nodeId(thread.id), after },
+				host
+			);
+			comments.push(...(data.node?.comments?.nodes ?? []));
+			after = nextReviewPage(data.node?.comments, after);
+		} while (after);
+		thread.comments = { nodes: comments };
+	}
 
 	return threads;
 }
