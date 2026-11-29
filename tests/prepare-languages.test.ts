@@ -32,7 +32,11 @@ async function fixture(): Promise<{
 				'typescript/package.json',
 				'typescript/lib/tsserver.js',
 				'typescript-language-server/package.json',
-				'typescript-language-server/lib/cli.mjs'
+				'typescript-language-server/lib/cli.mjs',
+				'vscode-langservers-extracted/lib/html-language-server/node/htmlServerMain.js',
+				'vscode-langservers-extracted/lib/css-language-server/node/cssServerMain.js',
+				'vscode-langservers-extracted/lib/json-language-server/node/jsonServerMain.js',
+				'@taplo/lsp/dist/index.js'
 			]) {
 				await mkdir(dirname(join(modules, file)), { recursive: true });
 				await writeFile(join(modules, file), '{}');
@@ -78,7 +82,9 @@ for (const change of [
 for (const missing of [
 	'.package-lock.json',
 	'typescript/lib/tsserver.js',
-	'typescript-language-server/lib/cli.mjs'
+	'typescript-language-server/lib/cli.mjs',
+	'vscode-langservers-extracted/lib/json-language-server/node/jsonServerMain.js',
+	'@taplo/lsp/dist/index.js'
 ]) {
 	test(`language preparation repairs a missing ${missing}`, async () => {
 		const setup = await fixture();
