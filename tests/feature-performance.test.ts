@@ -114,6 +114,42 @@ test('workspace grep skips line inspection in large nonmatching files', async ()
 	}
 });
 
+test('literal search stops scanning dense files at the result limit without splitting them', async () => {
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'nido-literal-search-')));
+	const text = '猫 needle needle\r\nother\r\n'.repeat(30_000);
+	const split = String.prototype.split;
+	const indexOf = String.prototype.indexOf;
+	let splits = 0;
+	let boundaries = 0;
+	try {
+		await writeFile(join(root, 'dense.txt'), text);
+		const files = new SessionFiles(root, {} as Session['client']);
+		String.prototype.split = function (this: string, ...args: unknown[]) {
+			if (String(this) === text) splits++;
+			return Reflect.apply(split, this, args);
+		} as typeof split;
+		String.prototype.indexOf = function (search, position) {
+			if (search === '\r\n' && String(this) === text) boundaries++;
+			return indexOf.call(this, search, position);
+		};
+		const result = await files.searchText('needle');
+		assert.equal(result.matches.length, 200);
+		assert.equal(result.truncated, true);
+		assert.deepEqual(result.matches.at(-1), {
+			path: 'dense.txt',
+			line: 399,
+			column: 5,
+			text: '猫 needle needle'
+		});
+		assert.equal(splits, 0, 'literal search must not split an entire matching file');
+		assert.equal(boundaries, 401, 'line scanning stops as soon as truncation is known');
+	} finally {
+		String.prototype.split = split;
+		String.prototype.indexOf = indexOf;
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});
+
 test('worker search caps dense results at the first 201 matching lines', async () => {
 	const matcher = new SearchMatcher('needle', { ...defaultSearchOptions, regex: true });
 	try {
