@@ -9,7 +9,7 @@ import {
 	patchNeovimUI,
 	splitCommandContent
 } from '../src/shared/neovimUI';
-import type { NidoEvent } from '../src/shared/types';
+import type { NidoEvent, SessionState } from '../src/shared/types';
 
 test('external messages preserve chunks, replace only the last entry and clear independently', () => {
 	let state = emptyNeovimUI();
@@ -221,6 +221,61 @@ test('external UI patches retain unchanged large collections and replay a full s
 	assert.equal(latest.completion, null);
 	assert.equal(latest.commands[1].position, 20);
 	console.log('external-ui-patch', JSON.stringify({ bytes, updates: updates.length }));
+});
+
+test('state patches skip unchanged small values and unchanged large collections', () => {
+	const sent: NidoEvent[] = [];
+	const events = new SessionEvents('alpha', (event) => sent.push(event));
+	const problems = Array.from({ length: 10000 }, (_, index) => ({
+		path: `/project/file${index}.ts`,
+		line: 1,
+		column: 1,
+		severity: 1,
+		message: 'error',
+		source: 'ts'
+	}));
+	const cursor = (line: number): Partial<SessionState> => ({
+		line,
+		column: 1,
+		mode: 'n',
+		indentation: { spaces: true, size: 2 },
+		search: { pattern: 'x', current: 1, total: 2, incomplete: 0 },
+		terminalShells: { names: ['pwsh'], current: 1 }
+	});
+	events.receiveNotification('nido:state', [{ ...cursor(1), problems, buffers: [] }]);
+	assert.equal(sent.at(-1)?.type, 'state');
+	// Neovim sends equal small tables as new objects on every move.
+	events.receiveNotification('nido:state', [cursor(2)]);
+	assert.deepEqual(sent.at(-1), { type: 'statePatch', id: 'alpha', state: { line: 2 } });
+	events.receiveNotification('nido:state', [
+		{ ...cursor(2), indentation: { spaces: false, size: 4 } }
+	]);
+	assert.deepEqual(sent.at(-1), {
+		type: 'statePatch',
+		id: 'alpha',
+		state: { indentation: { spaces: false, size: 4 } }
+	});
+	const count = sent.length;
+	events.receiveNotification('nido:state', [
+		{ ...cursor(2), indentation: { spaces: false, size: 4 } }
+	]);
+	assert.equal(sent.length, count, 'an unchanged state sends nothing');
+	// A debug update sends only the debug state, not the unchanged problems.
+	events.receiveNotification('nido:debug', [{ status: 'running', variables: [], targets: [] }]);
+	const debug = sent.at(-1);
+	assert.equal(debug?.type, 'statePatch');
+	if (debug?.type === 'statePatch') {
+		assert.deepEqual(Object.keys(debug.state), ['debug']);
+		assert.ok(Buffer.byteLength(JSON.stringify(debug)) < 200);
+	}
+	// A cleared optional value is still sent.
+	events.receiveNotification('nido:state', [{ search: false }]);
+	assert.deepEqual(sent.at(-1), { type: 'statePatch', id: 'alpha', state: { search: false } });
+	const changed = problems.slice(1);
+	events.receiveNotification('nido:state', [{ problems: changed }]);
+	const update = sent.at(-1);
+	assert.equal(update?.type, 'statePatch');
+	if (update?.type === 'statePatch') assert.equal(update.state.problems, changed);
 });
 
 test(
