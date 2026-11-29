@@ -1,0 +1,36 @@
+{
+	"schemaVersion": 1,
+	"id": "html",
+	"version": "1.0.0",
+	"title": "HTML",
+	"description": "Completion, diagnostics, hover, tag rename, formatting and navigation for HTML with embedded CSS and JavaScript.",
+	"filetypes": ["html"],
+	"serverName": "html",
+	"command": [
+		"${node}",
+		"${languages}/node_modules/vscode-langservers-extracted/bin/vscode-html-language-server",
+		"--stdio"
+	],
+	"initOptions": {
+		"provideFormatter": true,
+		"embeddedLanguages": { "css": true, "javascript": true },
+		"configurationSection": ["html", "css", "javascript"]
+	},
+	"settings": {
+		"html": { "validate": { "scripts": true, "styles": true } },
+		"css": { "validate": true },
+		"javascript": { "validate": { "enable": true } }
+	},
+	"setup": "Language server included.",
+	"languages": [
+		{
+			"id": "html",
+			"title": "HTML",
+			"mark": "<>",
+			"category": "tools",
+			"extensions": ".html · .htm",
+			"description": "Completion, diagnostics, hover, tag rename, formatting and navigation for HTML with embedded CSS and JavaScript.",
+			"setup": "Language server included."
+		}
+	]
+}

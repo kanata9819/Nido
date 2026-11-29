@@ -1,0 +1,31 @@
+{
+	"schemaVersion": 1,
+	"id": "json",
+	"version": "1.0.0",
+	"title": "JSON",
+	"description": "Completion, diagnostics, hover, formatting and document symbols. Files with $schema are validated against that schema.",
+	"filetypes": ["json", "jsonc"],
+	"serverName": "jsonls",
+	"command": [
+		"${node}",
+		"${languages}/node_modules/vscode-langservers-extracted/bin/vscode-json-language-server",
+		"--stdio"
+	],
+	"initOptions": {
+		"provideFormatter": true,
+		"handledSchemaProtocols": ["file", "http", "https"]
+	},
+	"setup": "Language server included.",
+	"languages": [
+		{
+			"id": "json",
+			"title": "JSON",
+			"mark": "{}",
+			"category": "tools",
+			"extensions": ".json · .jsonc",
+			"keywords": "JSON with comments schema",
+			"description": "Completion, diagnostics, hover, formatting and document symbols. Files with $schema are validated against that schema.",
+			"setup": "Language server included."
+		}
+	]
+}

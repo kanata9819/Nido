@@ -219,6 +219,15 @@ export const japanese: Record<string, string> = {
 	'Syntax highlighting and a live preview of unsaved edits. Open the preview with Ctrl+Shift+V.':
 		'色分けと保存前の編集内容のプレビューに対応します。Ctrl+Shift+Vでプレビューを開けます。',
 	'Built-in syntax highlighting only.': '標準のシンタックスハイライトに対応します。',
+	'Language server included.': '言語サーバーを同梱。',
+	'Completion, diagnostics, hover, tag rename, formatting and navigation for HTML with embedded CSS and JavaScript.':
+		'補完・診断・ホバー・タグの名前変更・整形・移動に対応します。埋め込みのCSS・JavaScriptにも対応します。',
+	'Completion, diagnostics, hover, color information, rename, formatting and navigation.':
+		'補完・診断・ホバー・色の表示・名前変更・整形・移動に対応します。',
+	'Completion, diagnostics, hover, formatting and document symbols. Files with $schema are validated against that schema.':
+		'補完・診断・ホバー・整形・シンボル一覧に対応します。$schemaを指定したファイルはそのスキーマで検証します。',
+	'Completion, diagnostics, hover, formatting and document symbols.':
+		'補完・診断・ホバー・整形・シンボル一覧に対応します。',
 	'Requires Rust': 'Rustの導入が必要',
 	'Requires Node.js': 'Node.jsの導入が必要',
 	'Requires Deno': 'Denoの導入が必要',
