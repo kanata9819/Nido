@@ -17,6 +17,9 @@ export class LayoutCheckpoints {
 	private ready = false;
 	// The next write replaces the backup too, so closed drafts do not come back from it.
 	private replaceBackup?: object;
+	// The close request captured when the current write's layout was collected.
+	private collectedBackup?: object;
+	private lastSnapshots = new Map<string, SavedWorkspace>();
 	private readonly checkpoints: WorkspaceCheckpoints;
 
 	constructor(
@@ -50,7 +53,10 @@ export class LayoutCheckpoints {
 	}
 
 	/** Allow background saves: there is a layout worth keeping now. */
-	start(): void {
+	start(restored: [string, SavedWorkspace][] = []): void {
+		for (const [id, saved] of restored) {
+			this.lastSnapshots.set(id, saved);
+		}
 		this.ready = true;
 	}
 
@@ -110,21 +116,27 @@ export class LayoutCheckpoints {
 		const { registry, state } = this;
 		const ids = registry.orderedIds();
 		const active = state.active;
-		const workspaces = await this.snapshots(ids);
+		const replace = this.replaceBackup;
+		const workspaces = await this.snapshots(ids, replace !== undefined);
 		// The layout may have changed while the snapshots were taken; the next save sees it.
 		if (
 			!workspaces ||
 			!this.canCheckpoint() ||
-			active !== state.active ||
+			(!replace && active !== state.active) ||
 			JSON.stringify(ids) !== JSON.stringify(registry.orderedIds())
 		) {
 			return;
 		}
-		return this.layout(ids, active, workspaces);
+		this.lastSnapshots = new Map(ids.map((id, index) => [id, workspaces[index]]));
+		this.collectedBackup = replace;
+		return this.layout(ids, state.active, workspaces);
 	}
 
-	/** Snapshots of `ids`, or undefined when a Neovim is busy or a workspace went away. */
-	private async snapshots(ids: string[]): Promise<SavedWorkspace[] | undefined> {
+	/** A close can reuse the last snapshot of a workspace waiting for Neovim input. */
+	private async snapshots(
+		ids: string[],
+		closingTab: boolean
+	): Promise<SavedWorkspace[] | undefined> {
 		const { registry, state } = this;
 		const running = ids.filter((id) => registry.sessions.has(id));
 		const current = running.map((id) => registry.sessions.get(id)!);
@@ -133,16 +145,32 @@ export class LayoutCheckpoints {
 			const modes = await Promise.all(
 				current.map((s) => s.client.request('nvim_get_mode', []))
 			);
-			if (modes.some((mode: { blocking: boolean }) => mode.blocking)) {
+			const blocked = new Set(running.filter((_, index) => (modes[index] as { blocking: boolean }).blocking));
+			if (blocked.size && !closingTab) {
 				return;
 			}
 			return await Promise.all(
-				ids.map((id) =>
-					registry.snapshotOf(id, {
+				ids.map((id) => {
+					if (blocked.has(id)) {
+						const saved = this.lastSnapshots.get(id);
+						if (saved) {
+							return saved;
+						}
+						const { root, kind, terminalId } = registry.describe(id);
+						// New workspaces may not have a checkpoint yet. Keep at least their tab.
+						return {
+							root,
+							kind,
+							...(terminalId ? { terminal: true } : {}),
+							files: [],
+							current: ''
+						};
+					}
+					return registry.snapshotOf(id, {
 						restoreScroll: false,
 						includeUntitled: state.historyEnabled !== false
-					})
-				)
+					});
+				})
 			);
 		} catch (error) {
 			// A workspace closed or put to sleep meanwhile cancels its requests. The next
@@ -155,7 +183,8 @@ export class LayoutCheckpoints {
 	}
 
 	private async write(layout: SavedLayout): Promise<void> {
-		const replace = this.replaceBackup;
+		// Use the close request captured with this snapshot. A newer close needs another write.
+		const replace = this.collectedBackup;
 		await writeLayout(this.layoutPath, layout, { replaceBackup: replace !== undefined });
 		// A close during this write requested another backup replacement.
 		if (this.replaceBackup === replace) {

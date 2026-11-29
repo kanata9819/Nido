@@ -103,6 +103,66 @@ test('a close refreshes the backup even when a background checkpoint already sav
 	assert.deepEqual(JSON.parse(await readFile(path + '.bak', 'utf8')), await readLayout(path));
 });
 
+test('closing a draft updates both recovery files while another workspace is blocked', async (context) => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-layout-blocked-'));
+	context.after(() => rm(root, { recursive: true, force: true }));
+	const path = join(root, 'workspaces.json');
+	const draft: SavedWorkspace = {
+		root,
+		current: '',
+		files: [],
+		untitled: [{ lines: ['discarded'], endOfLine: true, fileformat: 'unix', line: 1, column: 0 }]
+	};
+	const notes = join(root, 'notes.txt');
+	const retained: SavedWorkspace = {
+		root,
+		current: notes,
+		files: [{ path: notes, line: 2, column: 0 }]
+	};
+	await writeLayout(
+		path,
+		{ version: 1, active: 1, workspaces: [draft, retained] },
+		{ replaceBackup: true }
+	);
+	const window = Object.assign(new EventEmitter(), {
+		getNormalBounds: () => ({ width: 1000, height: 700 }),
+		isMaximized: () => false,
+		isDestroyed: () => false
+	});
+	const registry = {
+		orderedIds: () => ['blocked'],
+		sessions: new Map([
+			['blocked', { client: { request: async () => ({ blocking: true }) } }]
+		]),
+		describe: () => ({ root }),
+		snapshotOf: () => assert.fail('A blocked session cannot take a new snapshot.')
+	} as unknown as WorkspaceRegistry;
+	const state: AppState = {
+		order: ['blocked'],
+		active: 'blocked',
+		restoration: undefined,
+		prompting: false,
+		closing: false
+	};
+	const errors: unknown[] = [];
+	const checkpoints = new LayoutCheckpoints(window as never, state, registry, path, (error) =>
+		errors.push(error)
+	);
+	context.after(() => void window.emit('closed'));
+	// The draft is closed before the first periodic checkpoint has run.
+	checkpoints.start([
+		['closed', draft],
+		['blocked', retained]
+	]);
+
+	await checkpoints.saveReplacingBackup();
+
+	assert.deepEqual(errors, []);
+	const saved = await readLayout(path);
+	assert.deepEqual(saved.workspaces, [retained]);
+	assert.deepEqual(JSON.parse(await readFile(path + '.bak', 'utf8')), saved);
+});
+
 test('quitting before any workspace was restored keeps the saved layout and its backup', async (context) => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-layout-early-quit-'));
 	context.after(() => rm(root, { recursive: true, force: true }));

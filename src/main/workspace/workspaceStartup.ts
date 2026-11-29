@@ -144,7 +144,9 @@ export class WorkspaceStartup {
 				);
 			}
 			state.order = restored.filter((id): id is string => !!id);
-			layout.start();
+			layout.start(
+				restored.flatMap((id, index) => (id ? [[id, saved.workspaces[index]]] : []))
+			);
 		} catch (error) {
 			errors.push(`Workspace restore failed: ${String(error)}`);
 		}
