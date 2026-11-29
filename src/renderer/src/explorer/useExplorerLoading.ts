@@ -71,22 +71,22 @@ async function currentListing(
 	directory: string,
 	cancelled: () => boolean
 ): Promise<FileEntry[] | undefined> {
-	let request: DirectoryRequest;
-	let files: FileEntry[];
-	do {
-		request = listings.request(directory);
+	while (!cancelled()) {
+		const request = listings.request(directory);
 		try {
-			files = await request.files;
+			const files = await request.files;
+			if (!cancelled() && listings.isCurrent(directory, request)) {
+				return files;
+			}
 		} catch (error) {
-			listings.forget(directory, request);
-			throw error;
+			if (!cancelled() && listings.isCurrent(directory, request)) {
+				listings.forget(directory, request);
+				throw error;
+			}
 		}
-		if (cancelled()) {
-			return undefined;
-		}
-		// Watchers and manual refreshes can supersede an in-flight directory read.
-	} while (!listings.isCurrent(directory, request));
-	return files;
+		// A watcher or manual refresh may have replaced the request while it was in flight.
+	}
+	return undefined;
 }
 
 /** Reveal the current file while the tree is active: expand its parent folders and select it. */
