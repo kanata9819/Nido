@@ -222,22 +222,40 @@ async function readReviewThreads(
 	return threads;
 }
 
+/** The host, owner and name of a pull request's page. */
+function pullRequestRepository(url: string): { host: string; owner: string; name: string } {
+	const { host, pathname } = new URL(url);
+	const [, owner, name] = pathname.split('/');
+	return { host, owner, name };
+}
+
 /** A pull request with its files, checks, conversation and review threads. */
 export async function pullRequest(
 	cwd: string,
 	number: number,
 	url?: string
 ): Promise<PullRequestDetails> {
-	const details = await ghJson<{ url?: string }>(cwd, [
-		'pr',
-		'view',
-		conversationTarget('pr', number, url),
-		'--json',
-		detailFields
-	]);
-	const canonical = new URL(conversationTarget('pr', number, details.url ?? url ?? ''));
-	const [, owner, name] = canonical.pathname.split('/');
-	const threads = await readReviewThreads(cwd, canonical.host, owner, name, number);
+	const target = conversationTarget('pr', number, url);
+	const reading = ghJson<{ url?: string }>(cwd, ['pr', 'view', target, '--json', detailFields]);
+	// With the page known, read the threads alongside the details instead of after them.
+	const displayed = url === undefined ? undefined : pullRequestRepository(target);
+	const early = displayed
+		? readReviewThreads(cwd, displayed.host, displayed.owner, displayed.name, number)
+		: undefined;
+	// Report a failure to read the pull request itself rather than its threads.
+	early?.catch(() => {});
+	const details = await reading;
+	const canonical = pullRequestRepository(
+		conversationTarget('pr', number, details.url ?? url ?? '')
+	);
+	// A renamed or moved repository answers under its new name; read its threads there.
+	const threads =
+		early &&
+		displayed?.host === canonical.host &&
+		displayed.owner === canonical.owner &&
+		displayed.name === canonical.name
+			? await early
+			: await readReviewThreads(cwd, canonical.host, canonical.owner, canonical.name, number);
 	return parsePullRequestDetails(details, threads);
 }
 
