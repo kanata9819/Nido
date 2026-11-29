@@ -214,6 +214,7 @@ test('quick open matches folder separators typed either way', async () => {
 			);
 		}
 		assert.deepEqual(await search.findFiles('src/other'), []);
+		assert.deepEqual(await search.findFiles('index.ts src'), []);
 		// The palette filters the results again with the same query.
 		const items = (await search.findFiles('src/main')).map((file) => ({
 			key: '',
@@ -225,6 +226,7 @@ test('quick open matches folder separators typed either way', async () => {
 			filterItems(items, 'src/main/index').map((item) => item.detail),
 			['src\\main\\index.ts']
 		);
+		assert.deepEqual(filterItems(items, 'index.ts src'), []);
 	} finally {
 		await rm(folder, { recursive: true, force: true });
 	}
