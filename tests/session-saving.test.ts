@@ -573,6 +573,30 @@ test('undo and redo a mixed-to-CRLF conversion without adding extra CR bytes', a
 	}
 });
 
+test('undo and redo LF then CRLF conversion without duplicating carriage returns', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-eol-undo-'));
+	const path = join(root, 'mixed.txt');
+	const original = 'one\r\ntwo\nlast';
+	let session: Session | undefined;
+	try {
+		await writeFile(path, original);
+		session = await Session.create(root, () => {});
+		await session.openFile('mixed.txt');
+		await session.setLineEnding('LF');
+		await session.setLineEnding('CRLF');
+		await session.input('u');
+		await session.save();
+		assert.equal(await readFile(path, 'utf8'), original);
+
+		await session.input('<C-r>');
+		await session.save();
+		assert.equal(await readFile(path, 'utf8'), 'one\r\ntwo\r\nlast');
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
 test("the current file's encoding is published, with its byte order mark", async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-encoding-'));
 	let session: Session | undefined;

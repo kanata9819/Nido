@@ -5,7 +5,7 @@ local api = vim.api
 -- Per buffer, the rows that end in a literal CR and how many there are, kept current as the
 -- buffer changes so the status bar never rescans a large file.
 local states = {}
--- A CRLF conversion can remove literal CRs from a mixed file. Undo records the text,
+-- Line-ending conversions can remove literal CRs from a mixed file. Undo records the text,
 -- so track the corresponding fileformat at that undo block as well.
 local conversions = {}
 
@@ -35,13 +35,13 @@ local function sync_format(buffer)
     conversions[buffer] = nil
     return
   end
-  -- Moving back to an ancestor undoes a conversion from Unix. A different
-  -- destination branch instead redoes its most recent CRLF conversion.
+  -- Moving back to an ancestor restores literal CRs in Unix format. A different
+  -- destination branch redoes its most recent conversion using its saved format.
   local previous = state.active
   while previous and previous ~= active do
     previous = state.blocks[previous].parent
   end
-  local format = previous == active and 'unix' or 'dos'
+  local format = previous == active and 'unix' or state.blocks[active].format
   if vim.bo[buffer].fileformat == state.format then
     vim.bo[buffer].fileformat = format
   end
@@ -216,14 +216,18 @@ function M.convert(format)
   vim.bo.fileformat = format == 'LF' and 'unix' or 'dos'
   vim.bo.fixendofline = false
   local after = vim.fn.undotree().seq_cur
-  if format == 'CRLF' and before ~= nil and after ~= before then
-    local state = conversions[buffer] or {blocks={}}
-    state.blocks[after] = {parent=state.active}
+  local state = conversions[buffer]
+  if before ~= nil and after ~= before then
+    state = state or {blocks={}}
+    state.blocks[after] = {parent=state.active, format=vim.bo.fileformat}
     state.sequence = after
     state.active = after
-    state.format = 'dos'
     conversions[buffer] = state
+  elseif state and state.active == after then
+    -- A format-only conversion at the same undo entry also applies on redo.
+    state.blocks[after].format = vim.bo.fileformat
   end
+  if state then state.format = vim.bo.fileformat end
   vim.fn.winrestview(view)
   -- Publish even when only the fileformat option changed.
   vim.api.nvim_exec_autocmds('User', {pattern='NidoLineEndings'})
