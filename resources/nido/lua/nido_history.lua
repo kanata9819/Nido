@@ -181,7 +181,8 @@ function M.restore(path, token, value)
   local before = {eol=bo.endofline, fix=bo.fixendofline, format=bo.fileformat}
   local suppress_newline = not value.endOfLine and value.text ~= '' and before.fix
   local state = restored_endings[buffer]
-  local track_ending = suppress_newline or before.format ~= value.fileformat or state ~= nil
+  local track_ending = suppress_newline or before.eol ~= value.endOfLine
+    or before.format ~= value.fileformat or state ~= nil
   if track_ending then
     -- Give this restoration its own undo entry, distinct from the preceding edit.
     bo.undolevels = bo.undolevels

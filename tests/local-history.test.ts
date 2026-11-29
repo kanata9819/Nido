@@ -486,6 +486,38 @@ test('undo and redo of a Time Machine restoration preserve each version’s line
 	}
 });
 
+for (const [original, earlier] of [
+	['original\n', ''],
+	['original', 'earlier\n']
+]) {
+	test(`Time Machine undo and redo preserve the final newline with fixendofline off (${JSON.stringify(original)})`, async (context) => {
+		const root = await fixture(context);
+		const file = join(root, 'notes.txt');
+		await writeFile(file, original);
+		const session = await Session.create(root, () => {});
+		const service = new HistoryService(new LocalHistory(join(root, 'history')));
+		try {
+			const version = await service.store.record(file, content(earlier), 'saved');
+			await session.openFile('notes.txt');
+			await session.setLineEnding('LF');
+			const preview = await service.preview(session, file, version.id);
+			await service.restore(session, file, version.id, preview.token);
+			await session.save();
+			assert.equal(await readFile(file, 'utf8'), earlier);
+
+			await session.input('u');
+			await session.save();
+			assert.equal(await readFile(file, 'utf8'), original);
+
+			await session.input('<C-r>');
+			await session.save();
+			assert.equal(await readFile(file, 'utf8'), earlier);
+		} finally {
+			await session.stop();
+		}
+	});
+}
+
 test('an empty file preview token permits restoring a nonempty version', async (context) => {
 	const root = await fixture(context);
 	const file = join(root, 'empty.txt');
