@@ -135,6 +135,14 @@ test('file decorations propagate to parents and prioritize errors without losing
 	assert.equal(fileDecorations('C:/repo', {}, { 'C:/repository/a.rs': 1 })['c:/repo'], undefined);
 });
 
+test('POSIX files with different case keep their own Git and diagnostic badges', () => {
+	const git = { '/repo/Main.ts': { code: 'M', title: 'Git: Modified' } };
+	const result = fileDecorations('/repo', git, { '/repo/Main.ts': 2, '/repo/main.ts': 1 });
+	assert.deepEqual(result['/repo/Main.ts'], { ...git['/repo/Main.ts'], diagnostic: 'warning' });
+	assert.deepEqual(result['/repo/main.ts'], { code: '', title: '', diagnostic: 'error' });
+	assert.equal(result['/repo'].diagnostic, 'error');
+});
+
 test('explorer file actions preserve buffers, reject overwrites and protect workspace boundaries', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-file-actions-'));
 	const outside = await mkdtemp(join(tmpdir(), 'nido-file-outside-'));

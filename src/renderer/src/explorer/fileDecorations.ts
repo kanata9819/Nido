@@ -1,5 +1,7 @@
 import type { SessionState } from '../../../shared/types';
-import { parseWslPath } from '../../../shared/wsl';
+import { explorerPathKey as gitFileKey } from './explorerPaths';
+
+export { gitFileKey };
 
 // Marks shown on files and folders in the explorer and tabs: Git status letters and
 // diagnostic counts. Folders aggregate the marks of the files inside them.
@@ -14,15 +16,6 @@ export interface Decoration {
 	diagnostic?: 'error' | 'warning';
 	errors?: number;
 	warnings?: number;
-}
-
-/** A path normalized for lookups: forward slashes and lowercase (WSL paths keep their case). */
-export function gitFileKey(path: string): string {
-	const remote = parseWslPath(path);
-	if (remote) {
-		return `//wsl.localhost/${remote.distribution.toLowerCase()}${remote.path}`;
-	}
-	return path.replaceAll('\\', '/').toLowerCase();
 }
 
 /**

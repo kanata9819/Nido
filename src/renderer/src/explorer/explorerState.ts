@@ -1,4 +1,4 @@
-import { parseWslPath } from '../../../shared/wsl';
+import { explorerPathKey } from './explorerPaths';
 
 // The explorer's state per workspace folder, saved in localStorage.
 
@@ -11,13 +11,7 @@ export interface SavedExplorerState {
 
 /** A folder path normalized for use as a key: Windows paths compare case-insensitively. */
 function pathKey(root: string): string {
-	const remote = parseWslPath(root);
-	const path = remote
-		? `//wsl.localhost/${remote.distribution.toLowerCase()}${remote.path}`
-		: /^[a-z]:|^[\\/]{2}/i.test(root)
-			? root.replaceAll('\\', '/').toLowerCase()
-			: root;
-	return path.replace(/\/+$/, '');
+	return explorerPathKey(root).replace(/\/+$/, '');
 }
 
 function storageKey(root: string): string {
