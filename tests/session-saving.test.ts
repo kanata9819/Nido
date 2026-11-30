@@ -218,8 +218,8 @@ test('EditorConfig reads CRLF files cleanly when the project requests LF', async
 			'first',
 			'second'
 		]);
-		assert.equal(await lua('return vim.bo.fileformat'), 'unix');
-		assert.equal(await lua("return require('nido_eol').detect()"), 'LF');
+		assert.equal(await lua('return vim.bo.fileformat'), 'dos');
+		assert.equal(await lua("return require('nido_eol').detect()"), 'CRLF');
 		assert.equal(await readFile(join(root, 'dos.txt'), 'utf8'), original);
 		await lua('vim.cmd.edit({bang=true})');
 		assert.deepEqual(await lua('return vim.api.nvim_buf_get_lines(0, 0, -1, false)'), [
@@ -466,6 +466,38 @@ test('EditorConfig toggles existing buffers, indentation guides and save rules',
 			),
 			1
 		);
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
+test('EditorConfig preserves the detected line ending until save', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-eol-on-save-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(
+			join(root, '.editorconfig'),
+			'root=true\n[*]\nend_of_line=lf\n[*.dos]\nend_of_line=crlf\n'
+		);
+		session = await Session.create(root, () => {});
+		await session.setEditorConfig(true);
+		for (const [name, original, detected, saved, ending] of [
+			['bindings.rs', 'a\r\nb\r\n', 'CRLF', 'a\nb\n', 'LF'],
+			['unix.dos', 'a\nb\n', 'LF', 'a\r\nb\r\n', 'CRLF'],
+			['mixed.dos', 'a\r\nb\n', 'Mixed', 'a\r\nb\r\n', 'CRLF']
+		]) {
+			const path = join(root, name);
+			await writeFile(path, original);
+			await session.openFile(name);
+			await session.client.request('nvim_eval', ['1']);
+			assert.equal(session.state.lineEnding, detected);
+			assert.equal(await session.bufferModified(session.state.current), false);
+			await session.save();
+			await session.client.request('nvim_eval', ['1']);
+			assert.equal(await readFile(path, 'utf8'), saved);
+			assert.equal(session.state.lineEnding, ending);
+		}
 	} finally {
 		await session?.stop();
 		await rm(root, { recursive: true, force: true });
