@@ -52,11 +52,15 @@ export class SessionInteraction {
 	 * the input queue holds every key behind them: the editor would stop responding.
 	 */
 	private async awaitingKey(): Promise<boolean> {
-		const mode = (await this.client.request('nvim_get_mode', [])) as {
+		const mode = await this.neovimMode();
+		return mode.blocking || mode.mode.startsWith('r');
+	}
+
+	private async neovimMode(): Promise<{ mode: string; blocking: boolean }> {
+		return (await this.client.request('nvim_get_mode', [])) as {
 			mode: string;
 			blocking: boolean;
 		};
-		return mode.blocking || mode.mode.startsWith('r');
 	}
 
 	/** Run a command from the UI (save, switch tab, ...). Refuses while a Neovim command waits for a key. */
@@ -453,8 +457,7 @@ export class SessionInteraction {
 			// published alone, ahead of the grid it belongs with.
 			this.events.beginScrollBatch();
 			try {
-				// Ignore the wheel while a command waits for its key.
-				if (await this.awaitingKey()) {
+				if (!(await this.readyToScroll(pixel))) {
 					return false;
 				}
 				this.scrollDetached = true;
@@ -476,6 +479,23 @@ export class SessionInteraction {
 			}
 			return true;
 		});
+	}
+
+	private async readyToScroll(pixel: boolean): Promise<boolean> {
+		let mode = await this.neovimMode();
+		if (pixel && mode.mode === 'n' && mode.blocking && !this.events.hasInputPrompt) {
+			// Treat a wheel gesture as canceling an unfinished normal command such as z.
+			// Only fast RPCs can run until Neovim consumes the cancellation.
+			await this.client.request('nvim_input', ['<Esc>']);
+			for (let attempt = 0; attempt < 20 && mode.mode === 'n' && mode.blocking; attempt++) {
+				mode = await this.neovimMode();
+				if (mode.mode === 'n' && mode.blocking) {
+					await new Promise((resolve) => setTimeout(resolve, 1));
+				}
+			}
+			return mode.mode === 'n' && !mode.blocking;
+		}
+		return !mode.blocking && !mode.mode.startsWith('r');
 	}
 
 	/**

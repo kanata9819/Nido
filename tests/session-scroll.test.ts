@@ -9,6 +9,39 @@ import { vimKey } from '../src/renderer/src/keyboard/keyboard';
 import { accumulateScroll, scrollOffset } from '../src/renderer/src/editor/scroll';
 import type { Redraw } from '../src/shared/types';
 
+test('touchpad scrolling cancels a pending z while zz still works without a gesture', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-scroll-prefix-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(
+			join(root, 'lines.txt'),
+			Array.from({ length: 200 }, (_, i) => `line ${i}`).join('\n')
+		);
+		session = await Session.create(root, () => {});
+		await session.attach(80, 24);
+		await session.openFile('lines.txt');
+		const top = () => session!.client.request('nvim_eval', ["line('w0')"]);
+		await session.input('50Gzz');
+		const centered = Number(await top());
+		assert.ok(centered < 50);
+		await session.input('z');
+		assert.equal(await session.inputMode(), 'pending');
+		assert.equal(await session.scroll(2, false, true), true);
+		assert.equal(await session.inputMode(), 'n');
+		assert.equal(await top(), centered + 2);
+		await session.input('zz');
+		assert.equal(await top(), centered);
+		await session.input('r');
+		assert.equal(await session.inputMode(), 'R');
+		assert.equal(await session.scroll(2, false, true), false);
+		await session.input('<Esc>');
+		assert.equal(await session.inputMode(), 'n');
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
 test('gutter numbers and current-line colors stay based on the edit anchor during pixel scrolling', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-relative-scroll-'));
 	const grid = new Grid();
