@@ -530,7 +530,7 @@ test('direct horizontal frames retain fractional positions and fixed gutters thr
 });
 
 for (const setting of ['on', 'off', 'reduced'] as const) {
-	test(`wheel detents and touchpad input interpolate only with animations enabled (${setting})`, async ({
+	test(`touchpad scrolling starts directly and subsequent input respects animations (${setting})`, async ({
 		page
 	}) => {
 		await page.clock.install({ time: new Date(0) });
@@ -580,18 +580,22 @@ for (const setting of ['on', 'off', 'reduced'] as const) {
 		} else {
 			expect(await distance()).toBe(1);
 		}
-		await page.clock.runFor(160);
+		await page.clock.runFor(400);
 		expect(await distance()).toBeCloseTo(1, 10);
 		const beforeFineInput = await distance();
 		await canvas.dispatchEvent('wheel', { deltaY: 2, deltaMode: 0 });
+		expect(await distance()).toBeCloseTo(beforeFineInput + 1 / 18, 10);
+		await page.clock.runFor(16);
+		const beforeSecondInput = await distance();
+		await canvas.dispatchEvent('wheel', { deltaY: 2, deltaMode: 0 });
 		if (setting === 'on') {
-			expect(await distance()).toBe(beforeFineInput);
+			expect(await distance()).toBe(beforeSecondInput);
 			await page.clock.runFor(16);
-			expect(await distance()).toBeGreaterThan(beforeFineInput);
-			expect(await distance()).toBeLessThan(beforeFineInput + 1 / 18);
+			expect(await distance()).toBeGreaterThan(beforeSecondInput);
+			expect(await distance()).toBeLessThan(beforeSecondInput + 1 / 18);
 			await page.clock.runFor(40);
 		}
-		expect(await distance()).toBeCloseTo(beforeFineInput + 1 / 18, 10);
+		expect(await distance()).toBeCloseTo(beforeSecondInput + 1 / 18, 10);
 		if (setting === 'on') {
 			await canvas.dispatchEvent('wheel', { deltaY: 3, deltaMode: 1 });
 			await page.clock.runFor(16);
