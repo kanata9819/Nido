@@ -1793,6 +1793,113 @@ for (const scale of [1, 1.25, 1.5, 2]) {
 	}
 }
 
+test('late ASCII edits repaint only neighboring glyphs and match a full row', async ({
+	browser
+}) => {
+	for (const scale of [1, 1.25, 1.5, 2]) {
+		const context = await browser.newContext({ deviceScaleFactor: scale });
+		try {
+			const page = await context.newPage();
+			await page.route('**/late-edit-probe', (route) =>
+				route.fulfill({ contentType: 'text/html', body: '<body></body>' })
+			);
+			await page.goto(`${origin}late-edit-probe`);
+			const result = await page.evaluate(async (url) => {
+				const { Grid } = (await import(url)) as { Grid: typeof EditorGrid };
+				const columns = 160;
+				const target = 129;
+				const failures: string[] = [];
+				let maxGlyphs = 0;
+				for (const family of ['monospace', 'serif']) {
+					for (const opacity of [1, 0.5]) {
+						const cells = Array.from(
+							{ length: columns },
+							(_, column): [string, number] => [['a', 'W', 'j', 'i'][column % 4], 1]
+						);
+						cells[target - 2] = ['日', 0];
+						cells[target - 1] = ['', 0];
+						cells[target + 1] = ['j\u0301\u0338', 1];
+						const setup = (): EditorGrid => {
+							const grid = new Grid();
+							grid.busy = true;
+							grid.pixelScrollEnabled = true;
+							grid.backgroundOpacity = opacity;
+							grid.apply([
+								['grid_resize', [1, columns, 4]],
+								[
+									'hl_attr_define',
+									[1, { italic: true, foreground: 0xc0e0ff }, {}, []]
+								],
+								['grid_line', [1, 1, 0, cells]],
+								['flush']
+							]);
+							return grid;
+						};
+						const grid = setup();
+						const canvas = document.createElement('canvas');
+						const height = Math.floor(62 * devicePixelRatio) / devicePixelRatio;
+						const paint = (grid: EditorGrid, canvas: HTMLCanvasElement): void => {
+							grid.draw(canvas, 1600, height, 15, family, false, undefined, 19);
+						};
+						const pixels = (canvas: HTMLCanvasElement): Uint8ClampedArray => {
+							const sample = document.createElement('canvas');
+							sample.width = canvas.width;
+							sample.height = canvas.height;
+							const ctx = sample.getContext('2d')!;
+							ctx.drawImage(canvas, 0, 0);
+							return ctx.getImageData(0, 0, sample.width, sample.height).data;
+						};
+						paint(grid, canvas);
+						for (const [text, phase] of [
+							['f', 0],
+							['W', 0],
+							[' ', 0.25],
+							['i', 0.5]
+						] as const) {
+							cells[target] = [text, 1];
+							grid.scrollFraction = phase;
+							grid.apply([['grid_line', [1, 1, target, [cells[target]]]], ['flush']]);
+							const fillText = CanvasRenderingContext2D.prototype.fillText;
+							let glyphs = 0;
+							CanvasRenderingContext2D.prototype.fillText = function (...args) {
+								glyphs++;
+								return fillText.apply(this, args);
+							};
+							try {
+								paint(grid, canvas);
+							} finally {
+								CanvasRenderingContext2D.prototype.fillText = fillText;
+							}
+							maxGlyphs = Math.max(glyphs, maxGlyphs);
+							const reference = setup();
+							reference.scrollFraction = phase;
+							const full = document.createElement('canvas');
+							paint(reference, full);
+							const expected = pixels(full);
+							const actual = pixels(canvas);
+							const mismatch = actual.findIndex(
+								(value, index) => value !== expected[index]
+							);
+							if (mismatch >= 0) {
+								const x = Math.floor(mismatch / 4) % canvas.width;
+								const y = Math.floor(mismatch / 4 / canvas.width);
+								failures.push(
+									`${family}, opacity ${opacity}, phase ${phase}, ${text}, pixel ${x},${y}: ${actual[mismatch]} / ${expected[mismatch]}`
+								);
+							}
+						}
+					}
+				}
+				return { failures, maxGlyphs };
+			}, viteFsUrl('src/renderer/src/grid/grid.ts'));
+			expect(result.failures, `pixel differences at ${scale * 100}% scale`).toEqual([]);
+			expect(result.maxGlyphs).toBeLessThanOrEqual(12);
+		} finally {
+			await context.close();
+		}
+	}
+});
+
 test('ASCII row damage preserves overhanging text and decorations across repeated edits', async ({
 	browser
 }) => {

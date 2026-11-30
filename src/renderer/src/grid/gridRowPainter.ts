@@ -5,7 +5,8 @@ import type { createGridGuides } from './gridGuides';
 type CellStyles = ReturnType<typeof gridCellStyles>;
 type CellStyle = ReturnType<CellStyles>;
 
-export interface RowPrefix {
+export interface RowDamage {
+	start: number;
 	end: number;
 	glyphs: Map<number, string>;
 }
@@ -40,8 +41,7 @@ export interface RowPaint {
 
 /**
  * Rasterizes one row of cells into its row image. Font and fill changes are tracked so each is
- * set only when it differs, and the left ink overhang of painted text is recorded so a later
- * partial repaint can keep glyphs that cross its edge.
+ * set only when it differs. Ink bounds let partial repaints reconstruct glyphs crossing a clip.
  */
 export class RowPainter {
 	/** The font the context currently uses. */
@@ -49,6 +49,8 @@ export class RowPainter {
 	private currentColor = '';
 	/** How far any painted glyph reaches left of its cell, in CSS pixels. */
 	overhang: number;
+	/** Rightmost ink from a cell origin. Undefined when a row can contain multi-cell paint runs. */
+	rightExtent?: number;
 	/** Columns with indent guides, for moving guide cuts later. */
 	readonly indentColumns: number[];
 	private readonly trackOverhang: boolean;
@@ -61,6 +63,7 @@ export class RowPainter {
 		private readonly row: RowPaint,
 		options: {
 			overhang: number;
+			rightExtent?: number;
 			/** Record the overhang of painted text; false when a previous overhang still applies. */
 			trackOverhang: boolean;
 			indentColumns: number[];
@@ -69,6 +72,7 @@ export class RowPainter {
 		}
 	) {
 		this.overhang = options.overhang;
+		this.rightExtent = options.rightExtent;
 		this.trackOverhang = options.trackOverhang;
 		this.indentColumns = options.indentColumns;
 		this.collectIndents = options.collectIndents;
@@ -83,20 +87,19 @@ export class RowPainter {
 	}
 
 	/**
-	 * Clip to the damaged prefix of a row whose ASCII cells changed,
-	 * keeping the unchanged suffix and glyphs crossing the damage edge. Saves the context; the
-	 * caller restores it. Returns the repaint columns and the clip width in physical pixels.
+	 * Clip to changed cells and the surrounding ink. Saves the context for the caller to restore.
+	 * Rows containing multi-cell paint runs keep the left edge at the start of the row.
 	 */
-	clipToPrefix(
-		prefix: RowPrefix,
+	clipToDamage(
+		damage: RowDamage,
 		inkBounds: Map<string, InkBounds>,
 		previousOverhang: number | undefined
-	): { columns: number; width: number } {
+	): { from: number; to: number; right: number } {
 		const { ctx, cellWidth, dpr } = this.row;
-		let columns = this.row.columns;
+		let to = this.row.columns;
 		ctx.save();
-		let right = prefix.end * cellWidth + 0.5;
-		for (const [id, text] of prefix.glyphs) {
+		let right = damage.end * cellWidth + 0.5;
+		for (const [id, text] of damage.glyphs) {
 			const font = this.row.cellStyle(id).font;
 			const key = `${font}\n${text}`;
 			let ink = inkBounds.get(key);
@@ -114,37 +117,41 @@ export class RowPainter {
 				}
 				inkBounds.set(key, ink);
 			}
-			this.overhang = Number.isFinite(ink.left)
-				? Math.max(this.overhang, ink.left + 1.5 / dpr)
-				: Infinity;
+			this.includeInk(ink.left, ink.right);
 			right = Math.max(
 				right,
-				Math.round((prefix.end - 1) * cellWidth * dpr) / dpr + ink.right
+				Math.round((damage.end - 1) * cellWidth * dpr) / dpr + ink.right
 			);
 		}
-		// Preserve the unchanged suffix, including glyphs crossing the damage edge.
+		let left = 0;
+		let from = 0;
+		if (this.rightExtent !== undefined && Number.isFinite(this.overhang)) {
+			left = Math.max(0, Math.floor((damage.start * cellWidth - this.overhang) * dpr) - 1);
+			from = Math.max(0, Math.floor((left / dpr - this.rightExtent) / cellWidth));
+		}
+		// Physical-pixel clip edges preserve antialiasing from the full row raster.
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
 		ctx.beginPath();
-		const edge = Math.ceil(right * dpr) + 1;
-		ctx.rect(0, 0, edge, this.row.imageHeight);
+		right = Math.ceil(right * dpr) + 1;
+		ctx.rect(left, 0, right - left, this.row.imageHeight);
 		ctx.clip();
 		if (previousOverhang !== undefined) {
 			// A row-wide ink bound also retains distant combining glyphs.
-			columns = Math.min(
-				columns,
-				Math.max(prefix.end, Math.ceil((edge / dpr + this.overhang) / cellWidth))
+			to = Math.min(
+				to,
+				Math.max(damage.end, Math.ceil((right / dpr + this.overhang) / cellWidth))
 			);
 		}
-		return { columns, width: edge };
+		return { from, to, right };
 	}
 
-	/** Repaint the first `columns` cells over the default background. */
-	paintAll(columns: number, width: number, translucent: boolean): void {
+	/** Repaint the requested columns over the default background, inside any active clip. */
+	paintAll(to: number, width: number, translucent: boolean, from = 0): void {
 		if (!translucent) {
 			this.setFill(this.row.background);
 			this.row.ctx.fillRect(0, 0, width, this.row.imageHeight / this.row.dpr);
 		}
-		this.paint(0, columns);
+		this.paint(from, to);
 	}
 
 	/**
@@ -203,15 +210,19 @@ export class RowPainter {
 		if (!this.trackOverhang) {
 			return;
 		}
-		const left = this.row.glyphs.measure(
-			this.row.ctx,
-			this.currentFont,
-			text
-		).actualBoundingBoxLeft;
-		// Snapped text origins differ by at most half a physical pixel.
-		this.overhang = Number.isFinite(left)
-			? Math.max(this.overhang, left + 1.5 / this.row.dpr)
-			: Infinity;
+		const metrics = this.row.glyphs.measure(this.row.ctx, this.currentFont, text);
+		this.includeInk(metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxRight);
+	}
+
+	private includeInk(left: number, right: number): void {
+		// Cover rounding to the physical pixel and the antialias fringe.
+		const margin = 1.5 / this.row.dpr;
+		this.overhang = Number.isFinite(left) ? Math.max(this.overhang, left + margin) : Infinity;
+		if (this.rightExtent !== undefined) {
+			this.rightExtent = Number.isFinite(right)
+				? Math.max(this.rightExtent, right + margin)
+				: undefined;
+		}
 	}
 
 	/** Paint cells [from, to): backgrounds first so a wide glyph is not erased by its continuation cell. */
@@ -253,6 +264,7 @@ export class RowPainter {
 
 	/** Diagnostic text is drawn on a rounded badge with an accent bar. Returns the badge's last column. */
 	private paintDiagnosticBadge(start: number, style: CellStyle): number {
+		this.rightExtent = undefined;
 		const { ctx, cells, columns, cellWidth, dpr, rowHeight } = this.row;
 		let col = start;
 		while (col + 1 < columns && cells[col + 1]?.highlight === cells[start]?.highlight) {
@@ -306,6 +318,7 @@ export class RowPainter {
 
 	/** CodeLens text is drawn as one run so proportional glyphs keep their spacing. Returns its last column. */
 	private paintCodeLens(start: number, style: CellStyle): number {
+		this.rightExtent = undefined;
 		const { ctx, cells, columns, cellWidth, dpr, rowHeight, fontSize } = this.row;
 		const highlight = cells[start].highlight;
 		let text = cells[start].text;
