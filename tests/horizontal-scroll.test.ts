@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HorizontalScroll } from '../src/renderer/src/editor/horizontalScroll';
+import { Grid } from '../src/renderer/src/grid/grid';
 
 test('fine horizontal input requests an edge immediately and preserves fractional positions through pauses', () => {
 	const scroll = new HorizontalScroll();
@@ -206,7 +207,7 @@ test('discarding recreated lookahead frames requests fresh pixels for the next f
 async function withEditorScroll(
 	run: (harness: {
 		scroll: import('../src/renderer/src/editor/editorScroll').EditorScroll;
-		grid: import('../src/renderer/src/grid/grid').Grid;
+		grid: Grid;
 		calls: { lines: number; columns: number; follow: boolean; resolve: () => void }[];
 		completions: Promise<void>[];
 	}) => Promise<void>,
@@ -232,12 +233,9 @@ async function withEditorScroll(
 			}
 		}
 	});
-	const grid = {
-		scrollPreview: 0,
-		scrolling: false,
-		columns: 80,
-		horizontalGutter: 6
-	} as import('../src/renderer/src/grid/grid').Grid;
+	const grid = new Grid();
+	grid.columns = 80;
+	grid.horizontalGutter = 6;
 	const scroll = new EditorScroll({
 		id: 'editor',
 		grid,
@@ -467,6 +465,7 @@ test('horizontal input awaiting a vertical redraw uses a one-column native edge'
 	for (const reverse of [false, true]) {
 		await withEditorScroll(async ({ scroll, calls, completions }) => {
 			scroll.request(1, false);
+			scroll.flush();
 			assert.equal(calls.length, 1);
 			assert.equal(calls[0].lines, 1);
 			if (reverse) scroll.request(-1, false);
