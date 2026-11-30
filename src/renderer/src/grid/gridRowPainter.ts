@@ -5,6 +5,13 @@ import type { createGridGuides } from './gridGuides';
 type CellStyles = ReturnType<typeof gridCellStyles>;
 type CellStyle = ReturnType<CellStyles>;
 
+export interface RowPrefix {
+	end: number;
+	glyphs: Map<number, string>;
+}
+
+export type InkBounds = { left: number; right: number };
+
 /** Measures glyphs, reusing cached metrics across paints. */
 export interface GlyphMeasure {
 	measure(context: CanvasRenderingContext2D, font: string, text: string): TextMetrics;
@@ -76,32 +83,36 @@ export class RowPainter {
 	}
 
 	/**
-	 * Clip to the damaged prefix of a row whose leading digits changed, such as line numbers,
+	 * Clip to the damaged prefix of a row whose ASCII cells changed,
 	 * keeping the unchanged suffix and glyphs crossing the damage edge. Saves the context; the
 	 * caller restores it. Returns the repaint columns and the clip width in physical pixels.
 	 */
 	clipToPrefix(
-		prefix: { end: number; highlights: Set<number> },
-		digitBounds: Map<string, { left: number; right: number }>,
+		prefix: RowPrefix,
+		inkBounds: Map<string, InkBounds>,
 		previousOverhang: number | undefined
 	): { columns: number; width: number } {
 		const { ctx, cellWidth, dpr } = this.row;
 		let columns = this.row.columns;
 		ctx.save();
 		let right = prefix.end * cellWidth + 0.5;
-		for (const id of prefix.highlights) {
+		for (const [id, text] of prefix.glyphs) {
 			const font = this.row.cellStyle(id).font;
-			let ink = digitBounds.get(font);
+			const key = `${font}\n${text}`;
+			let ink = inkBounds.get(key);
 			if (ink === undefined) {
 				ctx.font = font;
 				this.currentFont = font;
 				ink = { left: -Infinity, right: -Infinity };
-				for (const text of '0123456789') {
-					const metrics = this.row.glyphs.measure(ctx, font, text);
+				for (const glyph of text) {
+					const metrics = this.row.glyphs.measure(ctx, font, glyph);
 					ink.left = Math.max(ink.left, metrics.actualBoundingBoxLeft);
 					ink.right = Math.max(ink.right, metrics.actualBoundingBoxRight);
 				}
-				digitBounds.set(font, ink);
+				if (inkBounds.size >= 256) {
+					inkBounds.clear();
+				}
+				inkBounds.set(key, ink);
 			}
 			this.overhang = Number.isFinite(ink.left)
 				? Math.max(this.overhang, ink.left + 1.5 / dpr)

@@ -4,7 +4,7 @@ import { LinearRowImages } from './linearRowImage';
 import { createGridGuides } from './gridGuides';
 import { gridDamageBands } from './gridDamage';
 import { gridCellStyles } from './gridCellStyles';
-import { RowPainter, type GlyphMeasure } from './gridRowPainter';
+import { RowPainter, type GlyphMeasure, type InkBounds, type RowPrefix } from './gridRowPainter';
 import { HorizontalSpans, horizontalSpans, loadHorizontalSpans } from './horizontalSpans';
 import { GridAtlasRows } from './gridAtlasRows';
 
@@ -26,8 +26,6 @@ interface Frame {
 	translucent: boolean;
 	cellStyle: ReturnType<typeof gridCellStyles>;
 	guides: GridGuides;
-	/** Ink bounds of digits per font, measured once per paint. */
-	digitBounds: Map<string, { left: number; right: number }>;
 	/** Font, size and theme of the glyph atlas page, without the canvas size. */
 	atlasStyle: string;
 }
@@ -54,12 +52,10 @@ export class GridCanvas implements GlyphMeasure {
 		guides: GridGuides;
 	};
 	private glyphMetrics = new Map<string, Map<string, TextMetrics>>();
+	private readonly prefixInk = new Map<string, InkBounds>();
 	private glyphMetricCount = 0;
 	private dirtyImages = new WeakSet<HTMLCanvasElement>();
-	private dirtyPrefixes = new WeakMap<
-		HTMLCanvasElement,
-		{ end: number; highlights: Set<number> }
-	>();
+	private dirtyPrefixes = new WeakMap<HTMLCanvasElement, RowPrefix>();
 	private linearRows?: LinearRowImages;
 	private imageStyle = '';
 	private cellStyle?: Frame['cellStyle'];
@@ -74,8 +70,8 @@ export class GridCanvas implements GlyphMeasure {
 	constructor(private readonly grid: Grid) {}
 
 	/**
-	 * Mark a row (or with no row, everything) for repainting. A change of digits in an otherwise
-	 * unchanged row, such as a line number, marks only that prefix of the row image.
+	 * Mark a row (or with no row, everything) for repainting. Simple ASCII edits,
+	 * including line numbers, can repaint only the affected prefix of the row image.
 	 */
 	invalidate(row?: number, column?: number, before?: Cell, after?: Cell): boolean {
 		let prefixCanGrow = false;
@@ -86,21 +82,38 @@ export class GridCanvas implements GlyphMeasure {
 			if (image) {
 				let prefix = this.dirtyPrefixes.get(image);
 				const highlight = this.grid.highlights.get(after?.highlight ?? 0);
+				const digits = before && after && /^[\d ]{2}$/.test(before.text + after.text);
 				if (
 					(!this.dirtyImages.has(image) || prefix) &&
 					column !== undefined &&
 					before &&
 					after &&
-					/^[\d ]$/.test(before.text) &&
-					/^[\d ]$/.test(after.text) &&
+					before.text.length === 1 &&
+					after.text.length === 1 &&
+					(digits ||
+						(column < this.grid.columns / 2 &&
+							/^[ -~]{2}$/.test(before.text + after.text))) &&
 					before.highlight === after.highlight &&
 					!highlight?.codeLens &&
 					!highlight?.indentGuide &&
 					!highlight?.diagnostic
 				) {
-					prefix ??= { end: 0, highlights: new Set() };
+					prefix ??= { end: 0, glyphs: new Map() };
 					prefix.end = Math.max(prefix.end, column + 1);
-					prefix.highlights.add(after.highlight);
+					const previous = prefix.glyphs.get(after.highlight);
+					// Line-number edits share one ink bound across the viewport.
+					const glyphs = digits ? '0123456789' : before.text + after.text;
+					if (!previous) {
+						prefix.glyphs.set(after.highlight, glyphs);
+					} else if (previous !== glyphs) {
+						let combined = previous;
+						for (const glyph of glyphs) {
+							if (!combined.includes(glyph)) {
+								combined += glyph;
+							}
+						}
+						prefix.glyphs.set(after.highlight, combined);
+					}
 					this.dirtyPrefixes.set(image, prefix);
 					prefixCanGrow = true;
 				} else {
@@ -118,6 +131,7 @@ export class GridCanvas implements GlyphMeasure {
 			this.cellStyle = undefined;
 			this.atlasRows.forget();
 			this.glyphMetrics.clear();
+			this.prefixInk.clear();
 			this.glyphMetricCount = 0;
 		}
 		return prefixCanGrow;
@@ -354,7 +368,6 @@ export class GridCanvas implements GlyphMeasure {
 					fontWeight
 				)),
 				guides: this.gridGuides(cellWidth, dpr),
-				digitBounds: new Map(),
 				atlasStyle: JSON.stringify([
 					dpr,
 					fontSize,
@@ -432,6 +445,7 @@ export class GridCanvas implements GlyphMeasure {
 			this.rowImages = new WeakMap();
 			this.cellStyle = undefined;
 			this.glyphMetrics.clear();
+			this.prefixInk.clear();
 			this.glyphMetricCount = 0;
 			this.invalidatePaint();
 		}
@@ -731,7 +745,7 @@ export class GridCanvas implements GlyphMeasure {
 				collectIndents: !prefix && !shifted
 			}
 		);
-		const clip = prefix && painter.clipToPrefix(prefix, frame.digitBounds, previousOverhang);
+		const clip = prefix && painter.clipToPrefix(prefix, this.prefixInk, previousOverhang);
 		if (translucent && !shifted) {
 			ctx.setTransform(1, 0, 0, 1, 0, 0);
 			ctx.clearRect(0, 0, image.width, image.height);
@@ -749,7 +763,7 @@ export class GridCanvas implements GlyphMeasure {
 		} else {
 			this.rowSources.delete(image);
 		}
-		// New digits may overhang farther; retain them for shorter prefixes.
+		// New glyphs may overhang farther; retain their bound for later prefix edits.
 		this.rowOverhangs.set(image, painter.overhang);
 		this.rowIndents.set(image, {
 			columns: indentColumns,

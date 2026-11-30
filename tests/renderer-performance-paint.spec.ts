@@ -1106,10 +1106,7 @@ test('row text reuses styles without leaking CodeLens, bold, italic or underline
 	}
 	expect(result.styles.r.color).toBe('#303030');
 	expect(result.cold.glyphs, 'a cold cache must rasterize the initial text').toBeGreaterThan(0);
-	// The first letter-to-digit edit repaints the row; subsequent digits damage only its prefix.
-	expect(result.glyphs, 'consecutive numeric edits must bound repaint work').toBeLessThanOrEqual(
-		70 + 19 * 14
-	);
+	expect(result.glyphs, 'ASCII edits must bound repaint work').toBeLessThanOrEqual(20 * 14);
 	expect(result.fonts).toBeLessThanOrEqual(40);
 	expect(result.colors).toBeLessThanOrEqual(80);
 	expect(result.conversions).toBeLessThanOrEqual(40);
@@ -1796,7 +1793,7 @@ for (const scale of [1, 1.25, 1.5, 2]) {
 	}
 }
 
-test('numeric row damage preserves overhanging text and decorations across repeated edits', async ({
+test('ASCII row damage preserves overhanging text and decorations across repeated edits', async ({
 	browser
 }) => {
 	for (const scale of [1, 1.25, 1.5, 2]) {
@@ -1874,11 +1871,12 @@ test('numeric row damage preserves overhanging text and decorations across repea
 						};
 						paint(grid, canvas);
 						for (const [column, text, fractional = true] of [
-							[3, '9'],
+							[3, 'W'],
+							[3, 'j'],
 							// Both edits must reach the cached texture when fractional motion resumes.
-							[17, '8', false],
+							[17, 'f', false],
 							[3, '2'],
-							// Follow a full repaint with another numeric edit before fractional motion.
+							// Follow a full repaint with an ASCII edit before fractional motion.
 							[4, 'f\u0301\u0338', false],
 							[3, '7'],
 							[17, ' ']
@@ -1905,7 +1903,7 @@ test('numeric row damage preserves overhanging text and decorations across repea
 				}
 				return failures;
 			}, viteFsUrl('src/renderer/src/grid/grid.ts'));
-			expect(failures, `numeric damage at ${scale * 100}% scale`).toEqual([]);
+			expect(failures, `ASCII damage at ${scale * 100}% scale`).toEqual([]);
 		} finally {
 			await context.close();
 		}
