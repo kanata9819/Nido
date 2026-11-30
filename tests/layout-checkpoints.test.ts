@@ -103,6 +103,187 @@ test('a close refreshes the backup even when a background checkpoint already sav
 	assert.deepEqual(JSON.parse(await readFile(path + '.bak', 'utf8')), await readLayout(path));
 });
 
+test('closing a draft updates both recovery files while another workspace is blocked', async (context) => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-layout-blocked-'));
+	context.after(() => rm(root, { recursive: true, force: true }));
+	const path = join(root, 'workspaces.json');
+	const draft: SavedWorkspace = {
+		root,
+		current: '',
+		files: [],
+		untitled: [
+			{ lines: ['discarded'], endOfLine: true, fileformat: 'unix', line: 1, column: 0 }
+		]
+	};
+	const notes = join(root, 'notes.txt');
+	const retained: SavedWorkspace = {
+		root,
+		current: notes,
+		files: [{ path: notes, line: 2, column: 0 }]
+	};
+	await writeLayout(
+		path,
+		{ version: 1, active: 1, workspaces: [draft, retained] },
+		{ replaceBackup: true }
+	);
+	const window = Object.assign(new EventEmitter(), {
+		getNormalBounds: () => ({ width: 1000, height: 700 }),
+		isMaximized: () => false,
+		isDestroyed: () => false
+	});
+	const registry = {
+		orderedIds: () => ['blocked'],
+		sessions: new Map([['blocked', { client: { request: async () => ({ blocking: true }) } }]]),
+		describe: () => ({ root }),
+		snapshotOf: () => assert.fail('A blocked session cannot take a new snapshot.')
+	} as unknown as WorkspaceRegistry;
+	const state: AppState = {
+		order: ['blocked'],
+		active: 'blocked',
+		restoration: undefined,
+		prompting: false,
+		closing: false
+	};
+	const errors: unknown[] = [];
+	const checkpoints = new LayoutCheckpoints(window as never, state, registry, path, (error) =>
+		errors.push(error)
+	);
+	context.after(() => void window.emit('closed'));
+	// The draft is closed before the first periodic checkpoint has run.
+	checkpoints.start([
+		['closed', draft],
+		['blocked', retained]
+	]);
+
+	await checkpoints.saveReplacingBackup();
+
+	assert.deepEqual(errors, []);
+	const saved = await readLayout(path);
+	assert.deepEqual(saved.workspaces, [retained]);
+	assert.deepEqual(JSON.parse(await readFile(path + '.bak', 'utf8')), saved);
+});
+
+/** A window that stays open, and checkpoints for `registry` saving to a new temporary folder. */
+async function blockedCheckpoints(
+	context: { after: (fn: () => unknown) => void },
+	registry: WorkspaceRegistry,
+	state: Partial<AppState> = {}
+): Promise<{ root: string; path: string; checkpoints: LayoutCheckpoints; errors: unknown[] }> {
+	const root = await mkdtemp(join(tmpdir(), 'nido-layout-blocked-'));
+	context.after(() => rm(root, { recursive: true, force: true }));
+	const path = join(root, 'workspaces.json');
+	await writeLayout(path, { version: 1, active: 0, workspaces: [] }, { replaceBackup: true });
+	const window = Object.assign(new EventEmitter(), {
+		getNormalBounds: () => ({ width: 1000, height: 700 }),
+		isMaximized: () => false,
+		isDestroyed: () => false
+	});
+	const errors: unknown[] = [];
+	const checkpoints = new LayoutCheckpoints(
+		window as never,
+		{
+			order: registry.orderedIds(),
+			active: registry.orderedIds()[0] ?? '',
+			restoration: undefined,
+			prompting: false,
+			closing: false,
+			...state
+		},
+		registry,
+		path,
+		(error) => errors.push(error)
+	);
+	context.after(() => void window.emit('closed'));
+	return { root, path, checkpoints, errors };
+}
+
+test('a close keeps the tab of a blocked workspace that was never checkpointed', async (context) => {
+	const registry = {
+		orderedIds: () => ['blocked'],
+		sessions: new Map([['blocked', { client: { request: async () => ({ blocking: true }) } }]]),
+		describe: () => ({ root: '/work', kind: 'terminal', terminalId: 'shell' }),
+		snapshotOf: () => assert.fail('A blocked session cannot take a new snapshot.')
+	} as unknown as WorkspaceRegistry;
+	const { path, checkpoints, errors } = await blockedCheckpoints(context, registry);
+	checkpoints.start();
+
+	await checkpoints.saveReplacingBackup();
+
+	assert.deepEqual(errors, []);
+	const saved = await readLayout(path);
+	assert.deepEqual(saved.workspaces, [
+		{ root: '/work', kind: 'terminal', terminal: true, files: [], current: '' }
+	]);
+	assert.deepEqual(JSON.parse(await readFile(path + '.bak', 'utf8')), saved);
+});
+
+test('a close leaves out the drafts of a blocked workspace once history is off', async (context) => {
+	const registry = {
+		orderedIds: () => ['blocked'],
+		sessions: new Map([['blocked', { client: { request: async () => ({ blocking: true }) } }]]),
+		snapshotOf: () => assert.fail('A blocked session cannot take a new snapshot.')
+	} as unknown as WorkspaceRegistry;
+	const { root, path, checkpoints } = await blockedCheckpoints(context, registry, {
+		historyEnabled: false
+	});
+	checkpoints.start([
+		[
+			'blocked',
+			{
+				root,
+				current: '',
+				files: [],
+				untitled: [
+					{ lines: ['draft'], endOfLine: true, fileformat: 'unix', line: 1, column: 0 }
+				],
+				currentUntitled: 0
+			}
+		]
+	]);
+
+	await checkpoints.saveReplacingBackup();
+
+	const saved = await readLayout(path);
+	assert.deepEqual(saved.workspaces, [{ root, current: '', files: [] }]);
+	assert.deepEqual(JSON.parse(await readFile(path + '.bak', 'utf8')), saved);
+});
+
+test('a write replaces the backup only for a close requested before its snapshot', async (context) => {
+	const pending: ((saved: SavedWorkspace) => void)[] = [];
+	const registry = {
+		orderedIds: () => ['a'],
+		sessions: new Map(),
+		snapshotOf: () => new Promise<SavedWorkspace>((resolve) => pending.push(resolve))
+	} as unknown as WorkspaceRegistry;
+	context.mock.timers.enable({ apis: ['setInterval'] });
+	const { root, path, checkpoints, errors } = await blockedCheckpoints(context, registry);
+	const backup = await readFile(path + '.bak', 'utf8');
+	checkpoints.start();
+	const next = async (): Promise<(saved: SavedWorkspace) => void> => {
+		const deadline = Date.now() + 2000;
+		while (!pending.length && Date.now() < deadline) {
+			await delay(10);
+		}
+		return pending.shift()!;
+	};
+
+	// A background checkpoint takes its snapshot; a close arrives before it is written.
+	context.mock.timers.tick(5000);
+	const before = await next();
+	const closing = checkpoints.saveReplacingBackup();
+	before({ root, current: '', files: [{ path: join(root, 'before.txt'), line: 1, column: 0 }] });
+	const after = await next();
+	// The snapshot taken before the close reached only the main file.
+	assert.equal(await readFile(path + '.bak', 'utf8'), backup);
+	after({ root, current: '', files: [] });
+	await closing;
+
+	assert.deepEqual(errors, []);
+	const saved = await readLayout(path);
+	assert.deepEqual(saved.workspaces, [{ root, current: '', files: [] }]);
+	assert.deepEqual(JSON.parse(await readFile(path + '.bak', 'utf8')), saved);
+});
+
 test('quitting before any workspace was restored keeps the saved layout and its backup', async (context) => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-layout-early-quit-'));
 	context.after(() => rm(root, { recursive: true, force: true }));
