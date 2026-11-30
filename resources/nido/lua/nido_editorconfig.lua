@@ -13,7 +13,7 @@ local options = {'expandtab', 'shiftwidth', 'softtabstop', 'tabstop',
 
 -- Keep the detected line endings visible until the configured conversion is saved.
 editorconfig.properties.end_of_line = function(buffer, value)
-  local format = assert(({lf='unix', crlf='dos', cr='mac'})[value], 'Invalid end_of_line')
+  local format = assert(({lf='unix', crlf='dos', cr='mac'})[value], 'Invalid line ending')
   api.nvim_create_autocmd('BufWritePre', {group='nvim.editorconfig', buffer=buffer,
     callback=function()
       local eol = require('nido_eol')
