@@ -288,7 +288,10 @@ export class EditorScroll {
 			this.options.schedule();
 		} else {
 			this.advance(now, false);
-			this.move(this.screenLines(lines), follow);
+			const distance = this.options.grid.limitScroll(this.screenLines(lines));
+			if (distance) {
+				this.move(distance, follow);
+			}
 		}
 	}
 

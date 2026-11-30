@@ -65,6 +65,10 @@ test('fast gestures keep their speed until the actual file boundary in both dire
 					false,
 					'Motion stops as soon as it hits the edge'
 				);
+				scrolling.request(direction * 0.25, true, 0);
+				assert.equal(grid.scrollPreview, direction * 8);
+				scrolling.request(-direction * 0.25, true, 0);
+				assert.equal(grid.scrollPreview, direction * 7.75);
 			} finally {
 				scrolling.dispose();
 			}
