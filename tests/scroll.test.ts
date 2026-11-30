@@ -819,6 +819,14 @@ test('editor wheel motion separates touchpad pixels, wheel notches and sideways 
 	assert.deepEqual(diagonal.horizontalWheel, { remainder: 6, time: 1000 });
 	assert.equal(diagonal.motion?.lines, 1);
 	assert.equal(diagonal.motion?.columns, 0);
+	// Repeated cross-axis noise during a vertical gesture must never accumulate a column.
+	let previous = diagonal.horizontalWheel;
+	for (let step = 0; step < 20; step++) {
+		const result = editorWheelMotion(wheel(2, 16), view, previous, 1010 + step * 8);
+		assert.deepEqual(result.motion, { lines: 0.4, columns: 0, discrete: false });
+		assert.equal(result.horizontalWheel.remainder, 0);
+		previous = result.horizontalWheel;
+	}
 	assert.equal(
 		editorWheelMotion(wheel(12, 40), view, diagonal.horizontalWheel, 1100).motion?.columns,
 		1
@@ -851,7 +859,7 @@ test('editor wheel motion reads the surface size only for page deltas', () => {
 		{ remainder: 0, time: 0 },
 		0
 	);
-	assert.equal(reads, 1, 'only the horizontal accumulator reads the width for pixel deltas');
+	assert.equal(reads, 0);
 	reads = 0;
 	editorWheelMotion(
 		{ deltaX: 0, deltaY: 1, deltaMode: 2, shiftKey: false },
