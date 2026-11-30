@@ -114,8 +114,9 @@ end`,
 	/**
 	 * Copy files and folders dropped from the operating system into a workspace folder (`''` is
 	 * the workspace itself). Folders are copied with everything in them. A name that is taken,
-	 * on disk or by an open tab, gets the explorer's copy name (notes copy.txt, then notes copy
-	 * 2.txt), so nothing is overwritten. Returns the workspace-relative paths of the copies.
+	 * on disk, by an open tab or by a file another workspace holds (`openElsewhere`), gets the
+	 * explorer's copy name (notes copy.txt, then notes copy 2.txt), so nothing is overwritten.
+	 * Returns the workspace-relative paths of the copies.
 	 * In a WSL workspace both the sources and the workspace are host paths (\\wsl.localhost\...),
 	 * which Node copies like any other.
 	 */
