@@ -14,6 +14,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { NeovimClient } from 'neovim';
+import { registerFileHandlers } from '../src/main/ipc/fileHandlers';
+import type { Session } from '../src/main/session/session';
 import { SessionFiles } from '../src/main/session/sessionFiles';
 
 /** A Neovim client whose only buffers are `buffers`. */
@@ -40,6 +42,45 @@ async function folders(): Promise<{ root: string; outside: string; done: () => P
 	await writeFile(join(outside, 'assets', 'icons', 'a.svg'), '<svg a/>\n');
 	return { root, outside, done: () => rm(base, { recursive: true, force: true }) };
 }
+
+test('drop picks a copy name when other workspaces still hold the destination', async (context) => {
+	const { root, outside, done } = await folders();
+	context.after(done);
+	const files = new SessionFiles(root, client());
+	const current = {
+		workspace: { id: 'current', root },
+		state: { buffers: [] },
+		importFiles: files.importFiles.bind(files)
+	} as unknown as Session;
+	const other = {
+		workspace: { id: 'other', root },
+		state: { buffers: [{ name: join(root, 'notes.txt'), modified: true }] }
+	} as unknown as Session;
+	const sessions = new Map([
+		['current', current],
+		['other', other]
+	]);
+	const handlers = new Map<string, (...args: unknown[]) => unknown>();
+	registerFileHandlers({
+		handle: (name, action) => handlers.set(name, action),
+		session: () => current,
+		text: String,
+		integer: Number,
+		sessions,
+		sleepingFiles: () => [join(root, 'assets', 'icons', 'a.svg')],
+		send: () => {},
+		trash: async () => {}
+	});
+	assert.deepEqual(
+		await handlers.get('importFiles')!(
+			'current',
+			[join(outside, 'notes.txt'), join(outside, 'assets')],
+			''
+		),
+		['notes copy.txt', 'assets copy']
+	);
+	assert.deepEqual((await readdir(root)).sort(), ['assets copy', 'notes copy.txt', 'src']);
+});
 
 test('dropped files and folders are copied, with everything in the folders, into the target folder', async () => {
 	const { root, outside, done } = await folders();

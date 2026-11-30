@@ -33,6 +33,20 @@ export function registerFileHandlers({
 			}
 		}
 	};
+	/** Whether another running or sleeping workspace holds this path or a child of it. */
+	const openInOtherWorkspace = (current: Session, path: string): boolean => {
+		const inside = (file: string): boolean => {
+			const child = relative(path, file);
+			return child !== '..' && !child.startsWith(`..${sep}`) && !isAbsolute(child);
+		};
+		return (
+			[...sessions.values()].some(
+				(open) =>
+					open !== current &&
+					open.state.buffers.some((buffer) => !!buffer.name && inside(buffer.name))
+			) || sleepingFiles().some(inside)
+		);
+	};
 	// List one folder of the explorer.
 	handle('files', (id, path) => session(id).files(text(path)));
 	// Watch the folders expanded in the explorer, so it refreshes when their contents change.
@@ -81,20 +95,8 @@ export function registerFileHandlers({
 			throw new Error('Invalid file action.');
 		}
 		const current = session(id);
-		// Refuse to change a file (or a folder holding files) that another workspace has open,
-		// since that workspace's tab would then refer to a file that moved or disappeared.
-		const protectOtherWorkspaces = (source: string): void => {
-			const inside = (file: string): boolean => {
-				const child = relative(source, file);
-				return child !== '..' && !child.startsWith(`..${sep}`) && !isAbsolute(child);
-			};
-			const openElsewhere = [...sessions.values()].some(
-				(open) =>
-					open !== current &&
-					open.state.buffers.some((buffer) => !!buffer.name && inside(buffer.name))
-			);
-			// A sleeping workspace reopens its files when it wakes, so they count as open too.
-			if (openElsewhere || sleepingFiles().some(inside)) {
+		const protectOtherWorkspaces = (path: string): void => {
+			if (openInOtherWorkspace(current, path)) {
 				throw new Error('Close this file or folder in the other workspace session first.');
 			}
 		};
@@ -130,7 +132,9 @@ export function registerFileHandlers({
 		const current = session(id);
 		const folder = text(directory);
 		try {
-			return await current.importFiles(sources as string[], folder);
+			return await current.importFiles(sources as string[], folder, (path) =>
+				openInOtherWorkspace(current, path)
+			);
 		} finally {
 			// Some items may have been copied before an error, so refresh either way.
 			filesChanged(current);
