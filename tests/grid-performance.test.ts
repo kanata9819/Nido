@@ -224,10 +224,17 @@ test('scrolling with relative numbers preserves cached rows without searching th
 			]),
 			['flush']
 		]);
-		const cached = (): Grid['cells'] =>
-			Array.from({ length: 256 }, () =>
+		let iteratedRows = 0;
+		const cached = (): Grid['cells'] => {
+			const rows = Array.from({ length: 256 }, () =>
 				Array.from({ length: 160 }, () => ({ text: 'cached', highlight: 0 }))
 			);
+			rows[Symbol.iterator] = function () {
+				iteratedRows += this.length;
+				return Array.prototype.values.call(this);
+			};
+			return rows;
+		};
 		Reflect.set(grid, 'upperRows', cached());
 		Reflect.set(grid, 'lowerRows', cached());
 		const before = grid.cells.slice();
@@ -268,7 +275,8 @@ test('scrolling with relative numbers preserves cached rows without searching th
 			searchedRows <= 4 * 2 * 512,
 			`cache lookup work must scale with incoming rows, not every gutter: ${searchedRows}`
 		);
-		context.diagnostic(JSON.stringify({ direction, searchedRows }));
+		assert.equal(iteratedRows, 0, 'scroll redraw does not rebuild membership for the caches');
+		context.diagnostic(JSON.stringify({ direction, searchedRows, iteratedRows }));
 		for (const rows of [upper, lower]) {
 			for (const row of rows) assert.equal(row[0].text, 'cached');
 		}
@@ -283,6 +291,21 @@ test('scrolling with relative numbers preserves cached rows without searching th
 			);
 		}
 	}
+});
+
+test('an outgoing row created during a scroll batch stays intact when Neovim rewrites it', () => {
+	const grid = new Grid();
+	grid.apply([['grid_resize', [1, 8, 4]], ['flush']]);
+	grid.apply([
+		['nido_scroll', [1, 0, 3, 0, 8, 1, 0]],
+		['grid_scroll', [1, 0, 3, 0, 8, 1, 0]],
+		['grid_line', [1, 2, 0, [['outgoing', 0]]]],
+		['nido_scroll', [1, 0, 3, 0, 8, -1, 0]],
+		['grid_line', [1, 2, 0, [['visible', 0]]]],
+		['flush']
+	]);
+	assert.equal(grid.cells[2][0].text, 'visible');
+	assert.equal(grid.futureRows[0][0].text, 'outgoing');
 });
 
 test('relative number redraws reuse cache membership and preserve shared scroll rows', (context) => {
