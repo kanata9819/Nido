@@ -416,7 +416,7 @@ test('horizontal touchpad noise retains lookahead without vertical scrolling or 
 	await expect.poll(async () => (await totals()).lines).toBeGreaterThan(diagonal.lines);
 	await expect.poll(async () => (await totals()).columns).toBeGreaterThan(diagonal.columns);
 	const vertical = await totals();
-	await canvas.dispatchEvent('wheel', { deltaY: 36 });
+	await canvas.dispatchEvent('wheel', { deltaX: 4, deltaY: 36 });
 	await page.clock.runFor(64);
 	await expect.poll(async () => (await totals()).lines).toBeCloseTo(vertical.lines + 1, 10);
 	expect((await totals()).columns).toBe(vertical.columns);
