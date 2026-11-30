@@ -20,7 +20,7 @@ test('touchpad scrolling cancels a pending z while zz still works without a gest
 		session = await Session.create(root, () => {});
 		await session.attach(80, 24);
 		await session.openFile('lines.txt');
-		const top = () => session!.client.request('nvim_eval', ["line('w0')"]);
+		const top = (): Promise<unknown> => session!.client.request('nvim_eval', ["line('w0')"]);
 		await session.input('50Gzz');
 		const centered = Number(await top());
 		assert.ok(centered < 50);
