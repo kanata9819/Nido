@@ -16,7 +16,7 @@ test('gutter numbers and current-line colors stay based on the edit anchor durin
 	try {
 		await writeFile(
 			join(root, 'lines.txt'),
-			Array.from({ length: 200 }, (_, i) => `line ${i + 1}`).join('\n')
+			Array.from({ length: 1452 }, (_, i) => `line ${i + 1}`).join('\n')
 		);
 		session = await Session.create(root, (event) => {
 			if (event.type === 'redraw') grid.apply(event.events);
@@ -93,6 +93,15 @@ test('gutter numbers and current-line colors stay based on the edit anchor durin
 		await session.scroll(30, false, true);
 		await session.scroll(1, true, true);
 		assert.equal(await session.client.request('nvim_eval', ['&statuscolumn']), numberColumn);
+		// Three-digit cursor in a four-digit file: detaching and clicking must
+		// leave the text in the same screen column on every redraw.
+		await session.input('482Gzz');
+		for (let i = 0; i < 3; i++) {
+			await session.scroll(1.25, false, true);
+			assert.equal(await textOffset(), offset);
+			await session.click(10, 16);
+			assert.equal(await textOffset(), offset);
+		}
 	} finally {
 		await session?.stop();
 		await rm(root, { recursive: true, force: true });

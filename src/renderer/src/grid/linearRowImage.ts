@@ -16,7 +16,8 @@ interface Program {
 	rows: WebGLUniformLocation | null;
 }
 
-const batchSize = 8;
+// WebGL2 guarantees at least 16 fragment texture units, one per row image.
+const batchSize = 16;
 
 // Places each row's quad. The packed attributes are top, width, height, and fractional phase.
 const vertex = `#version 300 es

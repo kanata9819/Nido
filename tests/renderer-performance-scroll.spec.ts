@@ -765,8 +765,8 @@ for (const scale of [1, 1.25, 1.5, 2]) {
 				expect(work.drawCalls).toBeGreaterThan(0);
 				expect(
 					work.drawCalls,
-					'49 rows need at most seven batches per frame'
-				).toBeLessThanOrEqual(33 * 7);
+					'49 rows need at most four batches per frame'
+				).toBeLessThanOrEqual(33 * 4);
 			}
 			if (softwareGpu) {
 				// SwiftShader verifies GPU behavior on the CPU; its elapsed time

@@ -121,7 +121,11 @@ function M.statuscolumn()
   if vim.wo.relativenumber then
     number = current and (vim.wo.number and pos[1] or 0) or math.abs(vim.v.lnum - pos[1])
   end
-  return '%s%C%=' .. (current and '%#CursorLineNr#' or '%#LineNr#') .. number .. '%* '
+  -- Keep room for the absolute line number even when only short relative
+  -- numbers are visible. This matches the gutter before the cursor detached.
+  local width = vim.wo.number and #tostring(api.nvim_buf_line_count(0)) or 0
+  return '%s%C%=' .. (current and '%#CursorLineNr#' or '%#LineNr#')
+    .. string.format('%' .. math.max(1, width) .. 'd', number) .. '%* '
 end
 
 --- Return to the anchored editing position. With `keep_view` (a mouse click) the view stays
