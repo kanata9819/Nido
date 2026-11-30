@@ -285,9 +285,13 @@ export class Grid {
 
 	/** Drop the rows cached above and below the viewport. */
 	private clearScrollCaches(): void {
-		this.upperRows = [];
+		if (this.upperRows.length) {
+			this.upperRows = [];
+		}
 		this.upperRowsAtStart = false;
-		this.lowerRows = [];
+		if (this.lowerRows.length) {
+			this.lowerRows = [];
+		}
 		this.lowerRowsAtEnd = false;
 	}
 
@@ -747,7 +751,9 @@ export class Grid {
 		if (batch.atStart) {
 			// Decoration redraws can emit grid_scroll without moving the viewport.
 			// At BOF none of those outgoing rows belong above the current view.
-			this.upperRows = [];
+			if (this.upperRows.length) {
+				this.upperRows = [];
+			}
 			this.upperRowsAtStart = true;
 		}
 		if (batch.retainedView) {

@@ -12,7 +12,9 @@ interface GuideRect {
 	alpha: number;
 }
 
-/** Build bracket guide geometry and share indent cuts across the bands of one paint. */
+const noCuts: readonly number[] = [];
+
+/** Build bracket guide geometry and share indent cuts while the geometry stays current. */
 export function createGridGuides(
 	grid: Grid,
 	cellWidth: number,
@@ -20,7 +22,7 @@ export function createGridGuides(
 ): {
 	guideRects: GuideRect[];
 	indentCuts: (column: number) => [number, number][];
-	rowCuts: (columns: number[], top: number, height: number) => number[];
+	rowCuts: (columns: number[], top: number, height: number) => readonly number[];
 } {
 	const commandRow = grid.rows - 1;
 	const origin = grid.scrollOrigin;
@@ -90,7 +92,15 @@ export function createGridGuides(
 		}
 		return cuts;
 	};
-	const rowCuts = (columns: number[], top: number, height: number): number[] => {
+	const rows = new WeakMap<number[], { top: number; height: number; cuts: readonly number[] }>();
+	const rowCuts = (columns: number[], top: number, height: number): readonly number[] => {
+		if (!guideRects.length || !columns.length) {
+			return noCuts;
+		}
+		const cached = rows.get(columns);
+		if (cached?.top === top && cached.height === height) {
+			return cached.cuts;
+		}
 		const cuts: number[] = [];
 		for (const column of columns) {
 			for (const [start, end] of indentCuts(column)) {
@@ -101,7 +111,9 @@ export function createGridGuides(
 				}
 			}
 		}
-		return cuts;
+		const result = cuts.length ? cuts : noCuts;
+		rows.set(columns, { top, height, cuts: result });
+		return result;
 	};
 	return { guideRects, indentCuts, rowCuts };
 }

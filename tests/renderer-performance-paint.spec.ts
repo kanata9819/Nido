@@ -1257,7 +1257,9 @@ test('row rasterization preserves native dark and light text pixels', async ({ b
 	}
 });
 
-test('distant cursor damage shares bracket guide geometry across paint bands', async ({ page }) => {
+test('typing and cursor frames reuse bracket guide geometry until its inputs change', async ({
+	page
+}) => {
 	await page.route('**/guide-geometry-probe', (route) =>
 		route.fulfill({ contentType: 'text/html', body: '<body></body>' })
 	);
@@ -1265,7 +1267,12 @@ test('distant cursor damage shares bracket guide geometry across paint bands', a
 	const passes = await page.evaluate(async (url) => {
 		const { Grid } = (await import(url)) as { Grid: typeof EditorGrid };
 		const grid = new Grid();
-		grid.apply([['grid_resize', [1, 40, 40]], ['flush']]);
+		grid.pixelScrollEnabled = true;
+		grid.apply([
+			['grid_resize', [1, 40, 40]],
+			['hl_attr_define', [1, {}, {}, [{ hi_name: 'NidoCodeLens' }]]],
+			['flush']
+		]);
 		const guides = Array.from({ length: 12 }, (_, column) => ({
 			column,
 			top: 0,
@@ -1276,23 +1283,51 @@ test('distant cursor damage shares bracket guide geometry across paint bands', a
 			active: false
 		}));
 		const canvas = document.createElement('canvas');
+		let font = 15;
 		const paint = (row: number): void => {
 			grid.apply([['grid_cursor_goto', [1, row, 2]], ['flush']]);
-			grid.draw(canvas, 360, 760, 15, 'monospace', true, undefined, 19);
+			grid.draw(canvas, 360, 760, font, 'monospace', true, undefined, 19);
 		};
-		grid.bracketGuides = guides;
-		paint(2);
 		let geometryPasses = 0;
-		guides[Symbol.iterator] = function () {
-			geometryPasses++;
-			return Array.prototype[Symbol.iterator].call(this);
+		const updateGuides = (next: typeof guides): void => {
+			next[Symbol.iterator] = function () {
+				geometryPasses++;
+				return Array.prototype.values.call(this);
+			};
+			grid.apply([['nido_bracket_guides', [next]], ['flush']]);
 		};
+		updateGuides(guides);
+		paint(2);
+		const initial = geometryPasses;
 		for (let i = 0; i < 20; i++) {
+			if (i % 2) {
+				grid.apply([['nido_edit'], ['grid_line', [1, 2, 2, [[String(i), 0]]]], ['flush']]);
+			}
 			paint(i % 2 ? 2 : 33);
 		}
-		return geometryPasses;
+		const steady = geometryPasses - initial;
+		const invalidations = [
+			() => {
+				grid.scrollFraction = 0.25;
+			},
+			() => {
+				grid.scrollOrigin = 19;
+			},
+			() => grid.apply([['grid_line', [1, 12, 2, [['Run', 1]]]], ['flush']]),
+			() => {
+				font = 19;
+			},
+			() => updateGuides(guides.map((guide) => ({ ...guide, active: true })))
+		].map((invalidate) => {
+			const before = geometryPasses;
+			invalidate();
+			paint(2);
+			paint(33);
+			return geometryPasses - before;
+		});
+		return { initial, steady, invalidations };
 	}, viteFsUrl('src/renderer/src/grid/grid.ts'));
-	expect(passes).toBe(20);
+	expect(passes).toEqual({ initial: 1, steady: 0, invalidations: [1, 1, 1, 1, 1] });
 });
 
 test('cursor-only bands skip unrelated editor overlays and match a full paint at 125% scale', async ({

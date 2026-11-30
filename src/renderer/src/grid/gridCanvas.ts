@@ -36,12 +36,23 @@ interface Frame {
 export class GridCanvas implements GlyphMeasure {
 	private rowImages = new WeakMap<Cell[], HTMLCanvasElement>();
 	private rowOverhangs = new WeakMap<HTMLCanvasElement, number>();
-	private rowIndents = new WeakMap<HTMLCanvasElement, { columns: number[]; cuts: number[] }>();
+	private rowIndents = new WeakMap<
+		HTMLCanvasElement,
+		{ columns: number[]; cuts: readonly number[] }
+	>();
 	// Cell snapshots are only used to reuse rasters across horizontal moves.
 	private rowSources = new WeakMap<HTMLCanvasElement, { cells: Uint32Array; leftcol: number }>();
 	private readonly horizontalPlanner = new HorizontalSpans();
 	private packedScratch?: Uint32Array;
 	private shiftScratch?: HTMLCanvasElement;
+	private guideGeometry?: {
+		source: Grid['bracketGuides'];
+		version: number;
+		origin: number;
+		cellWidth: number;
+		dpr: number;
+		guides: GridGuides;
+	};
 	private glyphMetrics = new Map<string, Map<string, TextMetrics>>();
 	private glyphMetricCount = 0;
 	private dirtyImages = new WeakSet<HTMLCanvasElement>();
@@ -343,7 +354,7 @@ export class GridCanvas implements GlyphMeasure {
 				cellHeight,
 				translucent,
 				cellStyle,
-				guides: createGridGuides(this.grid, cellWidth, dpr),
+				guides: this.gridGuides(cellWidth, dpr),
 				digitBounds: new Map(),
 				atlasStyle: JSON.stringify([
 					dpr,
@@ -364,6 +375,31 @@ export class GridCanvas implements GlyphMeasure {
 		this.paintDirty = false;
 		this.dirtyRows.clear();
 		return { cellWidth, cellHeight };
+	}
+
+	/** Reuse overlay geometry while only the text or cursor changes. */
+	private gridGuides(cellWidth: number, dpr: number): GridGuides {
+		const { bracketGuides, rowGeometryVersion, scrollOrigin } = this.grid;
+		const cached = this.guideGeometry;
+		if (
+			cached?.source === bracketGuides &&
+			cached.version === rowGeometryVersion &&
+			cached.origin === scrollOrigin &&
+			cached.cellWidth === cellWidth &&
+			cached.dpr === dpr
+		) {
+			return cached.guides;
+		}
+		const guides = createGridGuides(this.grid, cellWidth, dpr);
+		this.guideGeometry = {
+			source: bracketGuides,
+			version: rowGeometryVersion,
+			origin: scrollOrigin,
+			cellWidth,
+			dpr,
+			guides
+		};
+		return guides;
 	}
 
 	/** Glyph metrics, cached across paints but bounded so visited CodeLens text is not kept forever. */
@@ -520,10 +556,10 @@ export class GridCanvas implements GlyphMeasure {
 					: grid.cells[row];
 		const commandLine = row === grid.rows - 1;
 		const layoutRow = row >= grid.rows ? row - 1 : row;
-		const rowY = row >= grid.rows ? grid.rowTop(layoutRow) - grid.scrollOffset : grid.rowY(row);
-		const rowHeight = commandLine
-			? cellHeight
-			: grid.rowTop(layoutRow + 1) - grid.rowTop(layoutRow);
+		const rowTop = grid.rowTop(layoutRow);
+		const scrollOffset = grid.scrollOffset;
+		const rowY = commandLine ? grid.contentHeight : rowTop - scrollOffset;
+		const rowHeight = commandLine ? cellHeight : grid.rowTop(layoutRow + 1) - rowTop;
 		if (rowY + rowHeight + 1 / dpr < paintTop || rowY >= Math.min(paintBottom, height)) {
 			return;
 		}
@@ -531,13 +567,12 @@ export class GridCanvas implements GlyphMeasure {
 			return;
 		}
 		const origin = grid.scrollOrigin;
+		const documentTop = Math.round((rowTop + origin) * dpr);
 		// Snap document origins, not scroll movement. All rows share the same
 		// fractional translation, including across native viewport rebases.
 		const top = commandLine
 			? Math.round(rowY * dpr)
-			: Math.round((grid.rowTop(layoutRow) + origin) * dpr) -
-				(grid.scrollOffset + origin) * dpr;
-		const documentTop = Math.round((grid.rowTop(layoutRow) + origin) * dpr);
+			: documentTop - (scrollOffset + origin) * dpr;
 		if (atlas) {
 			if (
 				!commandLine &&
@@ -552,13 +587,16 @@ export class GridCanvas implements GlyphMeasure {
 		if (indentState?.columns.length) {
 			const cuts = guides.rowCuts(indentState.columns, documentTop, image.height);
 			if (
-				cuts.length !== indentState.cuts.length ||
-				cuts.some((value, index) => value !== indentState.cuts[index])
+				cuts !== indentState.cuts &&
+				(cuts.length !== indentState.cuts.length ||
+					cuts.some((value, index) => value !== indentState.cuts[index]))
 			) {
 				// Guide motion changes only the rows whose covered indent pixels changed.
 				this.dirtyPrefixes.delete(image);
 				this.dirtyImages.add(image);
 				this.linearRows?.invalidate(image);
+			} else {
+				indentState.cuts = cuts;
 			}
 		}
 		if (this.dirtyImages.has(image)) {
@@ -624,7 +662,7 @@ export class GridCanvas implements GlyphMeasure {
 		row: number,
 		rowHeight: number,
 		documentTop: number,
-		indentState: { columns: number[]; cuts: number[] } | undefined,
+		indentState: { columns: number[]; cuts: readonly number[] } | undefined,
 		guides: GridGuides
 	): void {
 		const { width, dpr, cellWidth, translucent } = frame;
