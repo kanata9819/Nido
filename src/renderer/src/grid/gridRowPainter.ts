@@ -212,8 +212,14 @@ export class RowPainter {
 	/** Fill the backgrounds of cells [from, to), and the diagnostic badges. */
 	private paintBackgrounds(from: number, to: number): void {
 		const { ctx, cells, cellWidth, dpr, imageHeight } = this.row;
+		let previousHighlight: number | undefined;
+		let style: CellStyle | undefined;
 		for (let col = from; col < to; col++) {
-			const style = this.row.cellStyle(cells[col]?.highlight || 0);
+			const highlight = cells[col]?.highlight || 0;
+			if (!style || highlight !== previousHighlight) {
+				previousHighlight = highlight;
+				style = this.row.cellStyle(highlight);
+			}
 			const h = style.highlight;
 			if (h.diagnostic && !h.reverse) {
 				col = this.paintDiagnosticBadge(col, style);
@@ -263,12 +269,17 @@ export class RowPainter {
 	/** Draw cell text and decorations, including undercurls on cells without a glyph. */
 	private paintText(from: number, to: number): void {
 		const { cells, cellWidth } = this.row;
+		let previousHighlight: number | undefined;
+		let style: CellStyle | undefined;
 		for (let col = from; col < to; col++) {
 			const cell = cells[col];
 			if (!cell) {
 				continue;
 			}
-			const style = this.row.cellStyle(cell.highlight);
+			if (!style || cell.highlight !== previousHighlight) {
+				previousHighlight = cell.highlight;
+				style = this.row.cellStyle(cell.highlight);
+			}
 			if (cell.text && cell.text !== ' ') {
 				if (style.highlight.codeLens) {
 					col = this.paintCodeLens(col, style);

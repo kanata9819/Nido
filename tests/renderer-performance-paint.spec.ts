@@ -1428,6 +1428,64 @@ test('cursor-only bands skip unrelated editor overlays and match a full paint at
 	}
 });
 
+test('repeated edits reuse resolved highlight styles across paints', async ({ page }) => {
+	await page.route('**/highlight-style-probe', (route) =>
+		route.fulfill({ contentType: 'text/html', body: '<body></body>' })
+	);
+	await page.goto(`${origin}highlight-style-probe`);
+	const result = await page.evaluate(async (url) => {
+		const { Grid } = (await import(url)) as { Grid: typeof EditorGrid };
+		const grid = new Grid();
+		grid.busy = true;
+		grid.apply([
+			['grid_resize', [1, 80, 5]],
+			['hl_attr_define', [1, { foreground: 0x60a0ff }, {}, []]],
+			['hl_attr_define', [2, { foreground: 0xffd700 }, {}, []]],
+			[
+				'grid_line',
+				[
+					1,
+					1,
+					0,
+					[
+						['a', 1, 40],
+						['b', 2, 40]
+					]
+				]
+			],
+			['flush']
+		]);
+		const canvas = document.createElement('canvas');
+		let measurements = 0;
+		let drawing = false;
+		const get = grid.highlights.get.bind(grid.highlights);
+		grid.highlights.get = (id) => {
+			if (drawing && id > 0) measurements++;
+			return get(id);
+		};
+		const paint = (): void => {
+			drawing = true;
+			grid.draw(canvas, 800, 95, 15, 'monospace', false, undefined, 19);
+			drawing = false;
+		};
+		paint();
+		measurements = 0;
+		for (let frame = 0; frame < 24; frame++) {
+			grid.apply([['grid_line', [1, 1, 0, [[frame % 2 ? 'x' : 'y', 1]]]], ['flush']]);
+			paint();
+		}
+		const warm = measurements;
+		grid.apply([
+			['hl_attr_define', [3, { foreground: 0xff6040 }, {}, []]],
+			['grid_line', [1, 1, 0, [['z', 3]]]],
+			['flush']
+		]);
+		paint();
+		return { warm, newId: measurements - warm };
+	}, viteFsUrl('src/renderer/src/grid/grid.ts'));
+	expect(result).toEqual({ warm: 0, newId: 1 });
+});
+
 test('new highlight IDs preserve cached rows while existing highlight changes repaint them', async ({
 	page
 }) => {

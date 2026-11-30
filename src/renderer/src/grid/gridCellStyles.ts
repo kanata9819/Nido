@@ -48,7 +48,7 @@ function cellForeground(h: Highlight, background: string, foreground: string): s
 	return color(h.foreground);
 }
 
-/** Cache shared highlight styles for one paint, using current font and theme settings. */
+/** Resolve styles lazily for the current font, theme and highlight definitions. */
 export function gridCellStyles(
 	highlights: Map<number, Highlight>,
 	background: string,
@@ -58,12 +58,15 @@ export function gridCellStyles(
 	fontWeight: number
 ): (id: number) => CellStyle {
 	const cellStyles = new Map<number, CellStyle>();
+	const defaultHighlight: Highlight = {};
+	let defaultStyle: CellStyle | undefined;
 	const cellStyle = (id: number): CellStyle => {
 		let style = cellStyles.get(id);
 		if (!style) {
-			const h = highlights.get(id) || {};
+			const highlight = highlights.get(id);
+			const h = highlight ?? defaultHighlight;
 			const textSize = h.codeLens ? fontSize * 0.8 : fontSize;
-			style = {
+			style = (!highlight && defaultStyle) || {
 				highlight: h,
 				background: cellBackground(h, background, foreground),
 				foreground: cellForeground(h, background, foreground),
@@ -74,7 +77,13 @@ export function gridCellStyles(
 				special: h.special === undefined ? undefined : color(h.special),
 				accent: h.diagnostic ? color(h.special ?? h.foreground ?? 0xcccccc) : undefined
 			};
-			cellStyles.set(id, style);
+			// Missing IDs can appear later. Only the default ID can keep its fallback.
+			if (highlight || id === 0) {
+				cellStyles.set(id, style);
+			}
+			if (!highlight) {
+				defaultStyle = style;
+			}
 		}
 		return style;
 	};

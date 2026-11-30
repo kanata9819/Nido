@@ -62,6 +62,7 @@ export class GridCanvas implements GlyphMeasure {
 	>();
 	private linearRows?: LinearRowImages;
 	private imageStyle = '';
+	private cellStyle?: Frame['cellStyle'];
 	private paintDirty = true;
 	private surface?: HTMLCanvasElement;
 	private scrolling = false;
@@ -114,6 +115,7 @@ export class GridCanvas implements GlyphMeasure {
 		} else {
 			this.invalidatePaint();
 			this.rowImages = new WeakMap();
+			this.cellStyle = undefined;
 			this.atlasRows.forget();
 			this.glyphMetrics.clear();
 			this.glyphMetricCount = 0;
@@ -298,16 +300,6 @@ export class GridCanvas implements GlyphMeasure {
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		// Keep the native glyph raster; interpolate its final translation only once.
 		ctx.imageSmoothingEnabled = true;
-		// Resolve shared highlights once per paint; the next paint sees fresh
-		// definitions, theme colors and font settings without invalidation state.
-		const cellStyle = gridCellStyles(
-			this.grid.highlights,
-			this.grid.background,
-			this.grid.foreground,
-			fontSize,
-			fontFamily,
-			fontWeight
-		);
 		ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
 		// A fixed physical-pixel pitch keeps glyph spacing unchanged across horizontal rebases.
 		const cellWidth = Math.round(ctx.measureText('M').width * dpr) / dpr;
@@ -353,7 +345,14 @@ export class GridCanvas implements GlyphMeasure {
 				cellWidth,
 				cellHeight,
 				translucent,
-				cellStyle,
+				cellStyle: (this.cellStyle ??= gridCellStyles(
+					this.grid.highlights,
+					this.grid.background,
+					this.grid.foreground,
+					fontSize,
+					fontFamily,
+					fontWeight
+				)),
 				guides: this.gridGuides(cellWidth, dpr),
 				digitBounds: new Map(),
 				atlasStyle: JSON.stringify([
@@ -431,6 +430,7 @@ export class GridCanvas implements GlyphMeasure {
 		if (imageStyle !== this.imageStyle) {
 			this.imageStyle = imageStyle;
 			this.rowImages = new WeakMap();
+			this.cellStyle = undefined;
 			this.glyphMetrics.clear();
 			this.glyphMetricCount = 0;
 			this.invalidatePaint();

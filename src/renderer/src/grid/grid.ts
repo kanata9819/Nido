@@ -732,15 +732,16 @@ export class Grid {
 
 	/** hl_attr_define: store a highlight group's colors and attributes. */
 	private defineHighlight(args: unknown[]): void {
-		// New IDs cannot affect previously laid out or rasterized rows.
-		if (this.highlights.has(Number(args[0]))) {
+		const id = Number(args[0]);
+		// Cells can already use the default ID before its first definition.
+		if (id === 0 || this.highlights.has(id)) {
 			this.layoutDirty = true;
 			this.upperLayout = undefined;
 			this.lowerLayout = undefined;
 			this.rowLayout.invalidate();
 			this.canvas.invalidate();
 		}
-		this.highlights.set(Number(args[0]), gridHighlight(args));
+		this.highlights.set(id, gridHighlight(args));
 	}
 
 	/** Settle the caches and scroll position once every call of a batch has been applied. */
