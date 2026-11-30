@@ -145,7 +145,9 @@ export class LayoutCheckpoints {
 			const modes = await Promise.all(
 				current.map((s) => s.client.request('nvim_get_mode', []))
 			);
-			const blocked = new Set(running.filter((_, index) => (modes[index] as { blocking: boolean }).blocking));
+			const blocked = new Set(
+				running.filter((_, index) => (modes[index] as { blocking: boolean }).blocking)
+			);
 			if (blocked.size && !closingTab) {
 				return;
 			}
@@ -154,7 +156,10 @@ export class LayoutCheckpoints {
 					if (blocked.has(id)) {
 						const saved = this.lastSnapshots.get(id);
 						if (saved) {
-							return saved;
+							// History may have been turned off since: keep its drafts out then.
+							return state.historyEnabled === false
+								? { ...saved, untitled: undefined, currentUntitled: undefined }
+								: saved;
 						}
 						const { root, kind, terminalId } = registry.describe(id);
 						// New workspaces may not have a checkpoint yet. Keep at least their tab.
