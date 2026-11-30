@@ -191,8 +191,8 @@ function M.detect()
 end
 
 --- Convert the current buffer to LF or CRLF line endings (applied to disk on save).
-function M.convert(format)
-  assert(format == 'LF' or format == 'CRLF', 'Invalid line ending')
+function M.convert(format, preserve_final_newline_policy)
+  local fileformat = assert(({LF='unix', CRLF='dos', CR='mac'})[format], 'Invalid line ending')
   assert(vim.bo.buftype == '' and vim.bo.modifiable, 'Buffer cannot be modified')
   local view = vim.fn.winsaveview()
   local buffer = api.nvim_get_current_buf()
@@ -213,8 +213,8 @@ function M.convert(format)
       end
     end
   end
-  vim.bo.fileformat = format == 'LF' and 'unix' or 'dos'
-  vim.bo.fixendofline = false
+  vim.bo.fileformat = fileformat
+  if not preserve_final_newline_policy then vim.bo.fixendofline = false end
   local after = vim.fn.undotree().seq_cur
   local state = conversions[buffer]
   if before ~= nil and after ~= before then

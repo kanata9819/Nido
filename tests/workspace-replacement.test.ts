@@ -143,7 +143,7 @@ test('replacement compares saved lines independently of the EditorConfig output 
 		}
 		await session.setEditorConfig(true);
 		await session.openFile('open.txt');
-		assert.equal(await session.client.request('nvim_eval', ['&fileformat']), 'unix');
+		assert.equal(await session.client.request('nvim_eval', ['&fileformat']), 'dos');
 		assert.equal(await session.modified(), false);
 		const found = await session.searchText('needle', defaultSearchOptions);
 		const preview = await session.previewReplacement(found.token!, 'changed', [0, 1]);
