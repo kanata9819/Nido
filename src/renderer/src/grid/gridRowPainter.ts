@@ -94,7 +94,7 @@ export class RowPainter {
 		damage: RowDamage,
 		inkBounds: Map<string, InkBounds>,
 		previousOverhang: number | undefined
-	): { from: number; to: number; right: number } {
+	): { from: number; to: number; left: number; right: number } {
 		const { ctx, cellWidth, dpr } = this.row;
 		let to = this.row.columns;
 		ctx.save();
@@ -142,7 +142,7 @@ export class RowPainter {
 				Math.max(damage.end, Math.ceil((right / dpr + this.overhang) / cellWidth))
 			);
 		}
-		return { from, to, right };
+		return { from, to, left, right };
 	}
 
 	/** Repaint the requested columns over the default background, inside any active clip. */

@@ -1810,6 +1810,7 @@ test('late ASCII edits repaint only neighboring glyphs and match a full row', as
 				const target = 129;
 				const failures: string[] = [];
 				let maxGlyphs = 0;
+				const uploads: { left: number; width: number }[] = [];
 				for (const family of ['monospace', 'serif']) {
 					for (const opacity of [1, 0.5]) {
 						const cells = Array.from(
@@ -1857,22 +1858,29 @@ test('late ASCII edits repaint only neighboring glyphs and match a full row', as
 							['i', 0.5]
 						] as const) {
 							cells[target] = [text, 1];
-							grid.scrollFraction = phase;
+							const fraction = phase / (19 * devicePixelRatio);
+							grid.scrollFraction = fraction;
 							grid.apply([['grid_line', [1, 1, target, [cells[target]]]], ['flush']]);
 							const fillText = CanvasRenderingContext2D.prototype.fillText;
+							const upload = WebGL2RenderingContext.prototype.texSubImage2D;
 							let glyphs = 0;
 							CanvasRenderingContext2D.prototype.fillText = function (...args) {
 								glyphs++;
 								return fillText.apply(this, args);
 							};
+							WebGL2RenderingContext.prototype.texSubImage2D = function (...args) {
+								uploads.push({ left: args[2], width: args[4] });
+								return Reflect.apply(upload, this, args);
+							};
 							try {
 								paint(grid, canvas);
 							} finally {
 								CanvasRenderingContext2D.prototype.fillText = fillText;
+								WebGL2RenderingContext.prototype.texSubImage2D = upload;
 							}
 							maxGlyphs = Math.max(glyphs, maxGlyphs);
 							const reference = setup();
-							reference.scrollFraction = phase;
+							reference.scrollFraction = fraction;
 							const full = document.createElement('canvas');
 							paint(reference, full);
 							const expected = pixels(full);
@@ -1890,10 +1898,17 @@ test('late ASCII edits repaint only neighboring glyphs and match a full row', as
 						}
 					}
 				}
-				return { failures, maxGlyphs };
+				return { failures, maxGlyphs, uploads };
 			}, viteFsUrl('src/renderer/src/grid/grid.ts'));
 			expect(result.failures, `pixel differences at ${scale * 100}% scale`).toEqual([]);
 			expect(result.maxGlyphs).toBeLessThanOrEqual(12);
+			if (process.env.NIDO_TEST_SOFTWARE_GPU === '1') {
+				expect(result.uploads.length).toBeGreaterThan(0);
+			}
+			for (const { left, width } of result.uploads) {
+				expect(left).toBeGreaterThan(500 * scale);
+				expect(width).toBeLessThan(80 * scale);
+			}
 		} finally {
 			await context.close();
 		}
