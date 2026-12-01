@@ -87,7 +87,7 @@ export function changeStarts(rows: DiffRow[]): number[] {
 	let previous = false;
 	for (let index = 0; index < rows.length; index++) {
 		const current = changed(rows[index]);
-		if (current && !previous) {
+		if (current && (!previous || rows[index].hunk)) {
 			starts.push(index);
 		}
 		previous = current;
