@@ -127,6 +127,10 @@ test(
 			await terminal.input('q');
 			assert.equal(await terminal.inputMode(), 't');
 			assert.equal(terminal.state.copyMode, false);
+			// End the shell before cleanup: on Windows a lingering shell keeps the folder busy.
+			const closed = once(terminal.process, 'close');
+			await terminal.input('exit<CR>');
+			await closed;
 		} finally {
 			await owner?.stop();
 			await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
