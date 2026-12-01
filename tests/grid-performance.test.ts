@@ -656,3 +656,18 @@ test('lower preview cache is bounded, cleared on edits and stops at EOF', () => 
 	grid.apply([['grid_resize', [1, 8, 40]], ['flush']]);
 	assert.equal(grid.needsLowerRows, true, 'resize invalidates the cached boundary');
 });
+
+test('height-only resizes keep surviving rows and initialize newly exposed rows', () => {
+	const grid = new Grid();
+	grid.apply([['grid_resize', [1, 8, 3]], ['grid_line', [1, 0, 0, [['字', 2], ['']]]]]);
+	const first = grid.cells[0];
+	const description = grid.description;
+	grid.apply([['grid_resize', [1, 8, 5]]]);
+	assert.equal(grid.cells[0], first);
+	assert.equal(grid.description, description + '\n' + ' '.repeat(8) + '\n' + ' '.repeat(8));
+	grid.apply([['grid_resize', [1, 8, 2]]]);
+	assert.equal(grid.cells[0], first);
+	grid.apply([['grid_resize', [1, 4, 2]]]);
+	assert.notEqual(grid.cells[0], first);
+	assert.deepEqual(grid.cells[0], first.slice(0, 4));
+});
