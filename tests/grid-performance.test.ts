@@ -35,12 +35,18 @@ test('scalar runs share cells and stay isolated across edits, resizes and clears
 	const repeated = grid.cells[0][4];
 	assert.equal(grid.cells[0][7], repeated);
 	assert.equal(grid.cells[0].length, 8);
-	grid.apply([['grid_resize', [1, 10, 3]], ['grid_line', [1, 0, 5, [['a', 2]]]]]);
+	grid.apply([
+		['grid_resize', [1, 10, 3]],
+		['grid_line', [1, 0, 5, [['a', 2]]]]
+	]);
 	assert.equal(grid.cells[0][7], repeated);
 	assert.deepEqual(grid.cells[0][4], { text: '字', highlight: 3 });
 	assert.deepEqual(grid.cells[0][5], { text: 'a', highlight: 2 });
 	assert.equal(grid.cells[0][8], grid.cells[2][0]);
-	grid.apply([['grid_clear', [1]], ['grid_line', [1, 1, 0, [['b']]]]]);
+	grid.apply([
+		['grid_clear', [1]],
+		['grid_line', [1, 1, 0, [['b']]]]
+	]);
 	assert.equal(grid.cells[0][0].text, ' ');
 	assert.equal(grid.cells[1][0].text, 'b');
 });
