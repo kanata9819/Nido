@@ -550,8 +550,8 @@ export class Session {
 		await this.interaction.write('write', format);
 	}
 
-	prefetchScroll(down = false, scrolling = false): Promise<void> {
-		return this.interaction.prefetchScroll(down, scrolling);
+	prefetchScroll(down = false, scrolling = false, both = false): Promise<void> {
+		return this.interaction.prefetchScroll(down, scrolling, both);
 	}
 
 	scroll(lines: number, follow = true, pixel = false, columns = 0): Promise<boolean> {

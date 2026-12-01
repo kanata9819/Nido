@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launchEnv } from './helpers/launch-env';
-import { installRowImageProbe } from './helpers/row-image-probe';
+import { installRowImageProbe, useRowImages } from './helpers/row-image-probe';
 
 test('after a jump the scroll caches fill while idle, so the next flick does not stall', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-scroll-warm-'));
@@ -35,6 +35,7 @@ test('after a jump the scroll caches fill while idle, so the next flick does not
 	});
 	try {
 		const page = await running.firstWindow();
+		await useRowImages(page);
 		await page.addInitScript(installRowImageProbe);
 		await page.reload();
 		const canvas = page.locator('canvas:visible');
@@ -69,12 +70,12 @@ test('after a jump the scroll caches fill while idle, so the next flick does not
 					_invokeHandlers: Map<string, (...args: unknown[]) => Promise<unknown>>;
 				}
 			)._invokeHandlers;
-			const prefetches: boolean[] = [];
+			const prefetches: { down: boolean; both: boolean }[] = [];
 			const activity = { running: 0, last: Date.now() };
 			Object.assign(globalThis, { prefetches, prefetchActivity: activity });
 			const prefetch = handlers.get('nido:prefetchScroll')!;
 			handlers.set('nido:prefetchScroll', async (...args) => {
-				prefetches.push(args[2] as boolean);
+				prefetches.push({ down: args[2] === true, both: args[4] === true });
 				activity.running++;
 				try {
 					return await prefetch(...args);
@@ -92,11 +93,11 @@ test('after a jump the scroll caches fill while idle, so the next flick does not
 				).prefetchActivity;
 				return running === 0 && Date.now() - last > 500;
 			});
-		const prefetches = (): Promise<boolean[]> =>
-			running.evaluate(() => (globalThis as unknown as { prefetches: boolean[] }).prefetches);
+		const prefetches = (): Promise<{ down: boolean; both: boolean }[]> =>
+			running.evaluate(() => Reflect.get(globalThis, 'prefetches'));
 		const resetPrefetches = (): Promise<void> =>
 			running.evaluate(() => {
-				(globalThis as unknown as { prefetches: boolean[] }).prefetches.length = 0;
+				Reflect.get(globalThis, 'prefetches').length = 0;
 			});
 		const box = (await canvas.boundingBox())!;
 		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -120,9 +121,8 @@ test('after a jump the scroll caches fill while idle, so the next flick does not
 		// A far jump empties both caches; they fill without any wheel input.
 		await page.keyboard.type('2000Gzt');
 		await expect(canvas).toHaveAttribute('aria-description', /ROW_2000 /);
-		await expect.poll(prefetches, { timeout: 8000 }).toEqual([true, false]);
-		// Eight slow strips refill both sides.
-		await page.waitForTimeout(3000);
+		await expect.poll(prefetches, { timeout: 8000 }).toEqual([{ down: true, both: true }]);
+		await expect.poll(refillsSettled, { timeout: 12000 }).toBe(true);
 
 		const stall = await canvas.evaluate(async (node) => {
 			const paints = (window as unknown as { paints: { at: number; position: string }[] })
@@ -145,10 +145,13 @@ test('after a jump the scroll caches fill while idle, so the next flick does not
 					since = paint.at;
 				}
 			}
-			return Math.max(longest, end - since);
+			return { longest: Math.max(longest, end - since), samples: paints.length };
 		});
 		// Without warm caches the preview stops after one row until a refill strip returns.
-		expect(stall).toBeLessThan(150);
+		expect(
+			stall.longest,
+			JSON.stringify({ stall, prefetches: await prefetches() })
+		).toBeLessThan(150);
 	} finally {
 		await running.evaluate(({ BrowserWindow }) => {
 			for (const window of BrowserWindow.getAllWindows()) window.destroy();
