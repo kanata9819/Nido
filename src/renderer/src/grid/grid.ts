@@ -217,12 +217,19 @@ export class Grid {
 		if (y < 0 || y >= this.contentHeight) {
 			return -1;
 		}
-		if (y + this.scrollPixels < 0) {
+		const position = y + this.scrollPixels;
+		if (position < 0) {
 			return -1;
 		}
 		let row = 0;
-		while (row < this.rows - 1 && this.rowTop(row + 1) <= y + this.scrollPixels) {
-			row++;
+		let end = this.rows - 1;
+		while (row < end) {
+			const middle = Math.ceil((row + end) / 2);
+			if (this.rowTop(middle) <= position) {
+				row = middle;
+			} else {
+				end = middle - 1;
+			}
 		}
 		return row < this.rows - 1 ? row : -1;
 	}

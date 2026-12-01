@@ -69,6 +69,15 @@ test('pixel-scrolled code uses the full viewport and keeps bottom clicks in docu
 	}
 });
 
+test('clicks near the bottom of tall grids take logarithmic row lookups', (context) => {
+	const grid = new Grid();
+	grid.apply([['grid_resize', [1, 8, 256]], ['flush']]);
+	grid.prepareLayout(256 * 18, 8, 18);
+	const lookup = context.mock.method(grid, 'rowTop');
+	assert.equal(grid.rowAt(254 * 18), 254);
+	assert.ok(lookup.mock.callCount() <= 8, `used ${lookup.mock.callCount()} row lookups`);
+});
+
 test('compact CodeLens rows retain a full row of bottom scroll overscan', () => {
 	const grid = new Grid();
 	grid.pixelScrollEnabled = true;
