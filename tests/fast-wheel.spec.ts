@@ -88,8 +88,8 @@ for (const { delta, history, prefetchFirst, title } of scenarios) {
 					const probe = { calls: 0, completed: 0, release };
 					Object.assign(globalThis, { wheelPrefetch: probe });
 					handlers.set('nido:prefetchScroll', async (...args) => {
-						// The arguments are the IPC event, the workspace id and the direction.
-						if (upwardOnly && args[2] === true) {
+						const [, , down, , both] = args;
+						if (upwardOnly && down === true && both !== true) {
 							return prefetch(...args);
 						}
 						probe.calls++;
@@ -101,7 +101,7 @@ for (const { delta, history, prefetchFirst, title } of scenarios) {
 						}
 					});
 				}, upwardOnly);
-			// The editor fills both caches while idle after loading, first below and then above.
+			// The editor can request both cache directions in one idle refill.
 			// Hold before it starts, so a refill stays pending however quickly the machine loads;
 			// installed later, the refill can finish and fill the cache the test needs cold.
 			await holdPrefetches(prefetchFirst === true);
