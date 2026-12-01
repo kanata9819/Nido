@@ -723,6 +723,41 @@ test('upward pixel scrolling at the beginning never exposes cached rows or a fra
 	}
 });
 
+test('idle scroll warmup publishes rows on both sides before either cache fills', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-scroll-warmup-'));
+	let session: Session | undefined;
+	const grid = new Grid();
+	const depths: [number, number][] = [];
+	try {
+		await writeFile(
+			join(root, 'rows.txt'),
+			Array.from({ length: 800 }, (_, i) => `ROW_${i}`).join('\n')
+		);
+		session = await Session.create(root, (event) => {
+			if (event.type === 'redraw') {
+				grid.apply(event.events);
+				if (event.events.some(([name]) => name === 'nido_scroll_cache')) {
+					depths.push([grid.historyRows.length, grid.futureRows.length]);
+				}
+			}
+		});
+		await session.attach(80, 25);
+		await session.openFile('rows.txt');
+		await session.input('400Gzt');
+		const initialFuture = grid.futureRows.length;
+		await session.prefetchScroll(true, false, true);
+		assert.ok(depths.length > 2);
+		assert.ok(depths[0][1] > initialFuture);
+		assert.ok(depths[1][0] > depths[0][0]);
+		assert.equal(depths[1][1], depths[0][1]);
+		assert.ok(grid.historyRows.length > depths[1][0]);
+		assert.ok(grid.futureRows.length > depths[1][1]);
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
 test('scroll prefetch caches upper rows without changing the view, cursor or buffer', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-scroll-prefetch-'));
 	let session: Session | undefined;

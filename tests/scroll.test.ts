@@ -458,8 +458,13 @@ test('warming fills both empty caches, below first, and waits while scrolling is
 					calls.push(['scroll']);
 					return new Promise((resolve) => (replyScroll = resolve));
 				},
-				prefetchScroll: async (_id: string, down?: boolean): Promise<void> => {
-					calls.push(['prefetch', down]);
+				prefetchScroll: async (
+					_id: string,
+					down?: boolean,
+					_scrolling?: boolean,
+					both?: boolean
+				): Promise<void> => {
+					calls.push(['prefetch', down, both]);
 				}
 			}
 		}
@@ -482,11 +487,7 @@ test('warming fills both empty caches, below first, and waits while scrolling is
 		assert.equal(grid.needsLowerRows && grid.needsUpperRows, true);
 		assert.equal(scrolling.warm(), true);
 		await Promise.all(completions);
-		await Promise.all(completions);
-		assert.deepEqual(calls, [
-			['prefetch', true],
-			['prefetch', false]
-		]);
+		assert.deepEqual(calls, [['prefetch', true, true]]);
 		// A scroll in flight would race the refill; warming reports that it must wait.
 		calls.length = 0;
 		completions.length = 0;

@@ -565,7 +565,7 @@ export class EditorScroll {
 		}
 		const { grid } = this.options;
 		if (grid.needsLowerRows) {
-			this.prefetch(true, true);
+			this.prefetch(true, grid.needsUpperRows);
 		} else if (grid.needsUpperRows) {
 			this.prefetch(false);
 		}
@@ -574,7 +574,7 @@ export class EditorScroll {
 
 	/**
 	 * Ask Neovim to draw rows beyond the viewport, by default in the last scroll direction.
-	 * With `both` the other direction is filled afterwards as well.
+	 * With `both` Neovim alternates strips in both directions.
 	 */
 	prefetch(down = this.down, both = false): void {
 		const generation = this.generation;
@@ -582,7 +582,7 @@ export class EditorScroll {
 		this.fetching = true;
 		this.options.onCompletion(
 			window.nido
-				.prefetchScroll(this.options.id, down, this.options.grid.scrolling)
+				.prefetchScroll(this.options.id, down, this.options.grid.scrolling, both)
 				.catch((error) => {
 					if (!this.disposed && generation === this.generation) {
 						this.options.onError(error);
@@ -595,7 +595,8 @@ export class EditorScroll {
 					this.fetching = false;
 					// Warm the final direction even if input stopped during the previous refill.
 					if (
-						(down !== this.down || both) &&
+						down !== this.down &&
+						(!both || this.options.grid.scrolling) &&
 						this.options.enabled() &&
 						(down ? this.options.grid.needsUpperRows : this.options.grid.needsLowerRows)
 					) {

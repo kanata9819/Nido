@@ -370,19 +370,20 @@ export class SessionInteraction {
 		}
 	}
 
-	/** Draw rows below (`down`) or above the viewport in strips, until Neovim has no more. */
-	async prefetchScroll(down = false, scrolling = false): Promise<void> {
+	/** Draw strips past the viewport. Idle warmup alternates directions so both get a head start. */
+	async prefetchScroll(down = false, scrolling = false, both = false): Promise<void> {
 		const generation = ++this.prefetchGeneration;
-		this.prefetchDown = down;
-		const side = down ? 1 : 0;
-		let continuation: unknown;
-		let first = true;
+		const directions = both ? [down, !down] : [down];
+		const started = new Set<boolean>();
 		try {
-			do {
+			while (directions.length && generation === this.prefetchGeneration) {
+				const direction = directions.shift()!;
+				const side = direction ? 1 : 0;
+				this.prefetchDown = direction;
 				// Each strip restores Neovim's viewport. Let queued input and IPC run
 				// before reserving the queue for more speculative rows.
 				await new Promise((resolve) => setTimeout(resolve, 0));
-				continuation = await this.enqueue(async () => {
+				const continuation = await this.enqueue(async () => {
 					if (this.stopped || generation !== this.prefetchGeneration) {
 						return;
 					}
@@ -398,14 +399,13 @@ export class SessionInteraction {
 					) {
 						return;
 					}
-					if (first) {
+					if (!started.has(direction)) {
 						// Flush preceding keyboard movement before trusting a cached extent.
 						// nvim_get_mode is fast and can precede its viewport notification.
 						if (this.prefetchCaches[side]) {
 							await this.client.request('nvim_exec_lua', ['vim.cmd.redraw()', []]);
 						}
-						continuation = this.prefetchCaches[side];
-						first = false;
+						started.add(direction);
 						if (generation !== this.prefetchGeneration) {
 							return;
 						}
@@ -415,7 +415,7 @@ export class SessionInteraction {
 					try {
 						const next = await this.client.request('nvim_exec_lua', [
 							"return require('nido_scroll').prefetch(...)",
-							[down, continuation ?? false, scrolling]
+							[direction, this.prefetchCaches[side] ?? false, scrolling]
 						]);
 						await this.client.request('nvim_eval', ['1']);
 						if (next && generation === this.prefetchGeneration) {
@@ -427,7 +427,10 @@ export class SessionInteraction {
 						this.prefetchingStrip = false;
 					}
 				});
-			} while (continuation && generation === this.prefetchGeneration);
+				if (continuation) {
+					directions.push(direction);
+				}
+			}
 		} finally {
 			if (generation === this.prefetchGeneration) {
 				this.prefetchDown = undefined;
