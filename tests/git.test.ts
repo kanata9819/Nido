@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rename, rm, writeFile, mkdir, symlink, utimes } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { splitDiff } from '../src/renderer/src/git/diff/splitDiff';
+import { changeStarts } from '../src/renderer/src/git/diff/diffModel';
 import { changedRange, diffViewRows } from '../src/renderer/src/git/diff/diffView';
 import { registerGitHandlers } from '../src/main/ipc/gitHandlers';
 import type { Session } from '../src/main/session/session';
@@ -1160,4 +1161,8 @@ test('a merge resolved to HEAD’s content commits with both parents', async () 
 	} finally {
 		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
+});
+test('diff navigation reaches separate hunks with zero context lines', () => {
+	const rows = splitDiff('@@ -1 +1 @@\n-a\n+b\n@@ -20 +20 @@\n-c\n+d\n');
+	assert.deepEqual(changeStarts(rows), [0, 1]);
 });
