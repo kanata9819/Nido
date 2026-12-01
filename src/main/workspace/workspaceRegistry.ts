@@ -2,13 +2,15 @@ import { basename } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Session } from '../session/session';
 import type { AppState } from '../ipc/handlers';
-import type { NidoEvent, SavedWorkspace, Workspace } from '../../shared/types';
+import type { NidoEvent, SavedWorkspace, TerminalShell, Workspace } from '../../shared/types';
 import { parseWslPath } from '../../shared/wsl';
 
 /** A workspace that keeps its tab and a snapshot, but no Neovim process. */
 export interface SleepingWorkspace {
 	workspace: Workspace;
 	saved: SavedWorkspace;
+	/** Shell chosen for a startup restore that will be retried on wake. */
+	shell?: TerminalShell;
 }
 
 /** The tab a saved workspace gets when it is restored asleep, under a fresh ID. */

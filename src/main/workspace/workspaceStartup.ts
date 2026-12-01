@@ -200,7 +200,7 @@ export class WorkspaceStartup {
 			// distribution that is unavailable now may start later, and selecting the tab tries
 			// again. Dropping it would remove it from the next saved layout and lose the drafts.
 			const asleep = sleepingWorkspace(workspace);
-			registry.sleeping.set(asleep.id, { workspace: asleep, saved: workspace });
+			registry.sleeping.set(asleep.id, { workspace: asleep, saved: workspace, shell });
 			return asleep.id;
 		}
 	}
