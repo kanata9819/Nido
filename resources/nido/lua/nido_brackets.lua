@@ -217,13 +217,32 @@ local function update(buffer, ticket)
         end
         local moved = new_last ~= last
         if moved then
-          local shifted = {}
-          for row, items in pairs(marks) do
-            local target = row >= last and row + new_last - last or row
-            shifted[target] = items
-            for _, mark in pairs(items) do mark.position.row = target end
+          local delta = new_last - last
+          local tail = api.nvim_buf_line_count(buf) - new_last
+          if tail <= 256 then
+            -- Move the short suffix in place, reading each row before its slot is overwritten.
+            local first_row, last_row, step = last, last + tail - 1, 1
+            if delta > 0 then first_row, last_row, step = last_row, first_row, -1 end
+            for row = first_row, last_row, step do
+              local items = marks[row]
+              if items then
+                marks[row] = nil
+                marks[row + delta] = items
+                for _, mark in pairs(items) do mark.position.row = row + delta end
+              end
+            end
+          else
+            -- For a long sparse suffix, visit only rows that contain brackets.
+            local shifted = {}
+            for row, items in pairs(marks) do
+              if row >= last then
+                row = row + delta
+                for _, mark in pairs(items) do mark.position.row = row end
+              end
+              shifted[row] = items
+            end
+            marks = shifted
           end
-          marks = shifted
         end
         local lines = next(changed) and api.nvim_buf_get_lines(buf, first, new_last, false) or {}
         local invalid = {}

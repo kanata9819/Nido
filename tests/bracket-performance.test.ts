@@ -641,6 +641,84 @@ return {ordinaryEditWrites=2, unaffectedRows=2997}
 	}
 });
 
+test('edits near the end shift bracket rows in place without recreating marks', async () => {
+	const session = await Session.create(process.cwd(), () => {});
+	try {
+		await session.client.request('nvim_exec_lua', [
+			`
+local api, module = vim.api, require('nido_brackets')
+local buffer = api.nvim_get_current_buf()
+local namespace = api.nvim_create_namespace('nido_brackets')
+local function ready()
+  api.nvim_exec_autocmds('TextChanged', {buffer=buffer})
+  vim.cmd('redraw!')
+  assert(vim.wait(5000, function() return module.ready(buffer) end, 1), 'Bracket analysis timed out')
+end
+-- Brackets on every row, so each shifted row lands on a row that still holds marks.
+local lines = {}
+for i=1,1000 do
+  table.insert(lines, '{')
+  table.insert(lines, '  return [1, 2];')
+  table.insert(lines, '}')
+end
+api.nvim_buf_set_lines(buffer, 0, -1, false, lines)
+ready()
+local original = api.nvim_buf_set_extmark
+local writes = 0
+api.nvim_buf_set_extmark = function(buf, ns, ...)
+  if ns == namespace then writes = writes + 1 end
+  return original(buf, ns, ...)
+end
+-- Every retained pair endpoint must sit on its native extmark's row and column.
+local function consistent()
+  local native = {}
+  for _, mark in ipairs(api.nvim_buf_get_extmarks(buffer, namespace, 0, -1, {})) do
+    native[mark[2] .. ':' .. mark[3]] = true
+  end
+  for _, pair in ipairs(module.pairs(buffer)) do
+    for _, position in ipairs({pair.first, pair.last}) do
+      assert(native[position.row .. ':' .. position.column],
+        'Pair endpoint lost its extmark at ' .. position.row .. ':' .. position.column)
+    end
+  end
+end
+local ok, err = pcall(function()
+  local before = api.nvim_buf_get_extmarks(buffer, namespace, {2900, 0}, -1, {})
+  local count = #api.nvim_buf_get_extmarks(buffer, namespace, 0, -1, {})
+  -- Insert plain lines with only 100 rows after them: the short suffix moves down in place.
+  api.nvim_buf_set_lines(buffer, 2900, 2900, false, {'a', 'b', 'c'})
+  ready()
+  assert(writes == 0, 'Inserting near the end recreated marks: ' .. writes)
+  assert(#api.nvim_buf_get_extmarks(buffer, namespace, 0, -1, {}) == count, 'Marks were duplicated')
+  local shifted = api.nvim_buf_get_extmarks(buffer, namespace, {2903, 0}, -1, {})
+  for i, mark in ipairs(before) do
+    assert(shifted[i][1] == mark[1] and shifted[i][2] == mark[2] + 3 and shifted[i][3] == mark[3])
+  end
+  consistent()
+  -- Remove them again: the suffix moves up in place, back to where it started.
+  api.nvim_buf_set_lines(buffer, 2900, 2903, false, {})
+  ready()
+  assert(writes == 0, 'Deleting near the end recreated marks: ' .. writes)
+  assert(vim.deep_equal(before, api.nvim_buf_get_extmarks(buffer, namespace, {2900, 0}, -1, {})))
+  consistent()
+  -- Replace one bracket row with several: changed rows reparse, the suffix only moves.
+  api.nvim_buf_set_lines(buffer, 2997, 2998, false, {'{', '', '  return [3];'})
+  ready()
+  assert(#module.pairs(buffer) == 1000)
+  consistent()
+  assert(api.nvim_buf_get_extmarks(buffer, namespace, {3001, 0}, {3001, -1}, {})[1],
+    'The final closing bracket was not shifted')
+end)
+api.nvim_buf_set_extmark = original
+assert(ok, err)
+`,
+			[]
+		]);
+	} finally {
+		await session.stop();
+	}
+});
+
 test('bracket guides are published only with the final text offset and never for prefetched views', async () => {
 	const session = await Session.create(process.cwd(), () => {});
 	try {
