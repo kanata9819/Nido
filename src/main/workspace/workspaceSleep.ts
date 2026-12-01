@@ -83,7 +83,7 @@ export async function wakeWorkspace(
 	const s = await context.startSession(asleep.workspace.root, events.emit, id);
 	let errors: string[];
 	try {
-		errors = await s.restore(asleep.saved);
+		errors = await s.restore(asleep.saved, asleep.shell);
 		assertWindowOpen(context);
 		// Preferences can change while restore runs. Register before loading them
 		// again so subsequent pack updates also reach this session.

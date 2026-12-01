@@ -459,7 +459,7 @@ async function failedRestoreFixture(context: TestContext): Promise<{
 			active: 1,
 			workspaces: [
 				{ root: working, files: [], current: '' },
-				{ root: unavailable, files: [], current: '', untitled: [draft] }
+				{ root: unavailable, files: [], current: '', terminal: true, untitled: [draft] }
 			]
 		})
 	);
@@ -497,7 +497,8 @@ async function failedRestoreFixture(context: TestContext): Promise<{
 		return {
 			workspace,
 			running: true,
-			restore: async (saved: unknown) => {
+			restore: async (saved: unknown, shell: string) => {
+				assert.equal(shell, 'cmd.exe');
 				restored.push(saved);
 				return [];
 			},
@@ -526,7 +527,7 @@ async function failedRestoreFixture(context: TestContext): Promise<{
 			return current;
 		},
 		text: String,
-		shellChoice: () => 'auto',
+		shellChoice: () => 'cmd.exe',
 		captureHistory: async () => {}
 	} as never);
 	context.after(async () => {
