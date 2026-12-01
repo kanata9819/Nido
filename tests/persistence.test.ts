@@ -509,3 +509,17 @@ test('backup layouts keep draft positions when earlier discarded drafts are remo
 	await writeFile(path, '{corrupt');
 	assert.deepEqual(await readLayout(path), current);
 });
+
+test('draft validation counts UTF-8 bytes and enforces both recovery limits', async (context) => {
+	const root = await temporaryRoot(context);
+	const path = join(root, 'limits.json');
+	const layout = layoutFor(root);
+	const lines = ['猫'.repeat(2796202) + 'ab']; // Exactly 8 MiB before the line ending.
+	const draft = { lines, endOfLine: true, fileformat: 'unix' as const, line: 1, column: 0 };
+	layout.workspaces[0].untitled = [draft, draft];
+	await writeLayout(path, layout);
+	layout.workspaces[0].untitled.push({ ...draft, lines: ['a'] });
+	await assert.rejects(writeLayout(path, layout), /Invalid saved workspace data/);
+	layout.workspaces[0].untitled = [{ ...draft, lines: [lines[0] + 'a'] }];
+	await assert.rejects(writeLayout(path, layout), /Invalid saved workspace data/);
+});
