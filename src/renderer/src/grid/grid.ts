@@ -833,8 +833,12 @@ export class Grid {
 
 	/** The pixel height of the first `rows` rows. */
 	private scrollHeight(rows: number): number {
+		const visible = Math.max(0, Math.min(rows, this.rows - 1));
+		if (!this.layoutDirty) {
+			return this.rowTops[visible] + (rows - visible) * this.cellHeight;
+		}
 		let height = rows * this.cellHeight;
-		for (let row = 0; row < Math.min(rows, this.rows - 1); row++) {
+		for (let row = 0; row < visible; row++) {
 			height -= this.cellHeight - this.rowHeight(this.cells[row], this.cellHeight);
 		}
 		return height;
