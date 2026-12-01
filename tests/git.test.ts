@@ -1166,3 +1166,21 @@ test('diff navigation reaches separate hunks with zero context lines', () => {
 	const rows = splitDiff('@@ -1 +1 @@\n-a\n+b\n@@ -20 +20 @@\n-c\n+d\n');
 	assert.deepEqual(changeStarts(rows), [0, 1]);
 });
+
+test('remote actions preserve full-width spaces in branch and upstream names', async (context) => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-git-ref-'));
+	context.after(() => rm(root, { recursive: true, force: true }));
+	const git = (...args: string[]): void => {
+		execFileSync('git', args, { cwd: root, windowsHide: true, stdio: 'ignore' });
+	};
+	const branch = 'topic\u3000';
+	git('init', '-q', '-b', branch);
+	git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '--allow-empty', '-qm', 'initial');
+	git('branch', 'topic');
+	git('remote', 'add', 'origin', '.');
+	git('update-ref', `refs/remotes/origin/${branch}`, 'HEAD');
+	git('branch', '--set-upstream-to', `origin/${branch}`);
+	const info = await gitRemoteInfo(root);
+	assert.deepEqual(info, { branch, remote: 'origin', upstream: `refs/heads/${branch}` });
+	assert.equal((await gitSyncState(root, info))?.upstream, `origin/${branch}`);
+});
