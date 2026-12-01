@@ -16,6 +16,8 @@ vim.opt.shortmess:append('IWFSsc')
 vim.o.report = 9999
 vim.o.hlsearch = true
 vim.o.incsearch = true
+-- Keep gr responsive while allowing a third key for grr, gri and gra.
+vim.o.timeoutlen = 250
 for _, key in ipairs({'*', '#', 'n', 'N', 'g*', 'g#'}) do
   vim.keymap.set('n', key, function()
     vim.cmd.normal({args={(vim.v.count > 0 and tostring(vim.v.count) or '') .. key}, bang=true, mods={silent=true}})
