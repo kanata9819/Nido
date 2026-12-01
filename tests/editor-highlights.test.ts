@@ -116,6 +116,45 @@ return {requests=#requests, cancelled=cancelled, latest=latest}
 	}
 });
 
+test('unused parameters use a dark shade of the parameter yellow', async () => {
+	const grid = new Grid();
+	const session = await Session.create(process.cwd(), (event) => {
+		if (event.type === 'redraw') grid.apply(event.events);
+	});
+	try {
+		await session.attach(100, 20);
+		await session.client.request('nvim_exec_lua', [
+			`local api = vim.api
+local ns = api.nvim_create_namespace('unused-parameter-test')
+api.nvim_buf_set_lines(0, 0, -1, false, {'used arg tmp'})
+for _, col in ipairs({0, 5}) do
+  api.nvim_buf_set_extmark(0, ns, 0, col, {end_col=col+3, hl_group='@lsp.type.parameter.rust', priority=125})
+end
+local diagnostics = {}
+for _, col in ipairs({5, 9}) do
+  table.insert(diagnostics, {lnum=0, col=col, end_col=col+3, severity=4, message='unused', _tags={unnecessary=true}})
+end
+vim.diagnostic.set(ns, 0, diagnostics)
+vim.cmd('redraw!')`,
+			[]
+		]);
+		await session.client.request('nvim_eval', ['1']);
+		const row = grid.cells.find((cells) =>
+			cells
+				.map((c) => c.text)
+				.join('')
+				.includes('used arg tmp')
+		)!;
+		const colors = ['u', 'a', 't'].map((letter) => {
+			const cell = row.find((c) => c.text === letter)!;
+			return grid.highlights.get(cell.highlight)?.foreground;
+		});
+		assert.deepEqual(colors, [0xffb300, 0x805a00, 0x729db3]);
+	} finally {
+		await session.stop();
+	}
+});
+
 test('inline diagnostics abbreviate annotations while retaining full keyboard details and clearing old badges', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-inline-diagnostics-'));
 	const grid = new Grid();

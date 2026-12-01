@@ -9,8 +9,16 @@ export function gridHighlight(args: unknown[]): Highlight {
 	// Whether any highlight group this one is made of matches `pattern`.
 	const uses = (pattern: RegExp): boolean | undefined =>
 		info?.some((item) => pattern.test(item.hi_name || ''));
+	const attrs = args[1] as Highlight;
+	// Azami's unused-code tint wins over syntax colors. Keep parameters in the yellow
+	// family while respecting overlays (such as search) that supply their own foreground.
+	const unusedParameter =
+		attrs.foreground === 0x729db3 &&
+		uses(/^DiagnosticUnnecessary$/) &&
+		uses(/^@(lsp\.type\.parameter|variable\.parameter)(\.|$)/);
 	return {
-		...(args[1] as Highlight),
+		...attrs,
+		...(unusedParameter && { foreground: 0x805a00 }), // Parameter gold (#FFB300) at half value.
 		codeLens: uses(/^NidoCodeLens(Hint)?$/),
 		indentGuide: uses(/^NidoIndent\d+$/),
 		gitSign: uses(/^NidoGit(Added|Changed)$/),
