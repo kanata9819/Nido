@@ -47,7 +47,7 @@ export function registerHandlers(deps: HandlerDeps & { updates: Updates }): () =
 	const session = sessionFinder(sessions);
 	const base = { window, sessions, state, neovimResources, send, handle };
 
-	registerAppHandlers({ window, state, handle, updates });
+	registerAppHandlers({ window, sessions, state, handle, updates });
 	const languagePacks = new LanguagePacks(neovimResources, app.getPath('userData'));
 	registerLanguagePackHandlers({ ...base, languagePacks });
 	const captureHistory = registerHistoryHandlers({ ...base, session, text });

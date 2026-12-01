@@ -141,3 +141,12 @@
 :global(:root[data-theme='sumi']) .primary:hover {
 	background: var(--ui-accent-hover);
 }
+/* Midnight: dim chrome, no bright fills; amber marks only where attention belongs. */
+:global(:root[data-theme='midnight']) .primary {
+	background: var(--midnight-tint);
+	border-color: var(--midnight-tint-border);
+	color: var(--ui-accent-hover);
+}
+:global(:root[data-theme='midnight']) .primary:hover {
+	background: #d9a35a33;
+}

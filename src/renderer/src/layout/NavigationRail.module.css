@@ -94,3 +94,14 @@
 	background: var(--ui-accent);
 	border-radius: 0;
 }
+/* Midnight: dim chrome, no bright fills; amber marks only where attention belongs. */
+:global(:root[data-theme='midnight']) .rail button {
+	color: #6c7078;
+}
+:global(:root[data-theme='midnight']) .rail .railActive {
+	color: #e4e6ea;
+	background: transparent;
+}
+:global(:root[data-theme='midnight']) .railActive::before {
+	background: var(--ui-accent);
+}

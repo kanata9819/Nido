@@ -22,12 +22,14 @@ import type {
 	SavedWorkspace,
 	SessionState,
 	SleepBlocker,
+	UITheme,
 	Workspace
 } from '../../shared/types';
 import { SessionFiles } from './sessionFiles';
 import { DirectoryWatcher } from '../workspace/directoryWatcher';
 import { SessionEvents } from './sessionEvents';
 import { SessionClient } from './sessionClient';
+import { editorPalette } from './editorPalette';
 import { SessionInteraction } from './sessionInteraction';
 import type { HistoryContent, HistorySnapshot, HistoryToken } from '../../shared/history';
 import { hostPath, parseWslPath } from '../../shared/wsl';
@@ -314,6 +316,7 @@ export class Session {
 						[]
 					]);
 					await session.reloadLanguagePacks(packs);
+					await session.applyPalette(editorPalette());
 				})(),
 				new Promise<never>((_, reject) => {
 					session.process.once('error', reject);
@@ -345,6 +348,11 @@ export class Session {
 			"require('nido_language_packs').apply(vim.json.decode(...))",
 			[JSON.stringify(config)]
 		]);
+	}
+
+	/** Recolor the editor for a UI theme with apply() in resources/nido/lua/nido_palette.lua. */
+	async applyPalette(theme: UITheme): Promise<void> {
+		await this.client.request('nvim_exec_lua', ["require('nido_palette').apply(...)", [theme]]);
 	}
 
 	/** Whether each language pack's server runs in this workspace. */

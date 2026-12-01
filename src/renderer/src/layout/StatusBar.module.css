@@ -255,3 +255,32 @@
 :global(:root[data-theme='sumi']) .sessionCount {
 	color: var(--ui-text-secondary);
 }
+/* Midnight: dim chrome, no bright fills; amber marks only where attention belongs. */
+:global(:root[data-theme='midnight']) .statusbar {
+	background: var(--surface-title);
+	border-top: 1px solid var(--ui-border);
+	color: var(--ui-text-secondary);
+}
+/* Mode badges are tinted, not filled: the colour still reads at a glance without a bright
+   block in the corner of the eye. */
+:global(:root[data-theme='midnight']) .mode {
+	--mode: #d9a35a;
+	color: var(--mode);
+	background: color-mix(in srgb, var(--mode) 14%, transparent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mode) 32%, transparent);
+}
+:global(:root[data-theme='midnight']) .mode[data-mode='INSERT'] {
+	--mode: #7fb6d6;
+}
+:global(:root[data-theme='midnight']) .mode[data-mode='VISUAL'] {
+	--mode: #b9a0db;
+}
+:global(:root[data-theme='midnight']) .mode[data-mode='COMMAND'] {
+	--mode: #9cc48a;
+}
+:global(:root[data-theme='midnight']) .mode[data-mode='COPY'] {
+	--mode: #db9fae;
+}
+:global(:root[data-theme='midnight']) .sessionCount {
+	color: var(--ui-text-secondary);
+}

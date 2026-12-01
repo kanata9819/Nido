@@ -74,3 +74,9 @@
 	border-radius: 2px;
 	box-shadow: var(--sumi-rim);
 }
+/* Midnight: dim chrome, no bright fills; amber marks only where attention belongs. */
+:global(:root[data-theme='midnight']) .notice {
+	border-color: var(--ui-border-strong);
+	border-left-color: var(--accent);
+	box-shadow: var(--midnight-rim);
+}

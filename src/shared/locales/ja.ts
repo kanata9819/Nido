@@ -289,8 +289,9 @@ export const japanese: Record<string, string> = {
 	'Dark Comfort': 'ダークコンフォート',
 	'Neon Noir': 'ネオンノワール',
 	'Sumi Ink': '墨と朱',
-	'Dark Modern colors with frosted surfaces or Comfort’s clearer panels, Neon Noir’s glowing cyan-to-violet look, or Sumi Ink’s matte ink-and-vermilion look. The selection is saved.':
-		'ダークモダンの配色に、すりガラス効果、またはパネルの階層と補助テキストを見やすくしたコンフォートを選べます。ネオンノワールは、シアンからバイオレットへ光るデザインです。墨と朱は、墨色のマットな地に朱色が映える、光らないデザインです。選択は保存されます。',
+	Midnight: 'ミッドナイト',
+	'Dark Modern colors with frosted surfaces or Comfort’s clearer panels, Neon Noir’s glowing cyan-to-violet look, Sumi Ink’s matte ink-and-vermilion look, or Midnight’s low-glare near-black for dark rooms, editor included. The selection is saved.':
+		'ダークモダンの配色に、すりガラス効果、またはパネルの階層と補助テキストを見やすくしたコンフォートを選べます。ネオンノワールは、シアンからバイオレットへ光るデザインです。墨と朱は、墨色のマットな地に朱色が映える、光らないデザインです。ミッドナイトは、暗い部屋向けにエディターまで黒に近づけた、まぶしさを抑えたデザインです。選択は保存されます。',
 	'Editor font size': 'エディターの文字サイズ',
 	'Editor line height': 'エディターの行の高さ',
 	'Editor font weight': 'エディターの文字の太さ',

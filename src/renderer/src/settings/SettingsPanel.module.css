@@ -142,3 +142,7 @@
 :global(:root[data-theme='sumi']) .settings small {
 	color: var(--ui-text-secondary);
 }
+/* Midnight: dim chrome, no bright fills; amber marks only where attention belongs. */
+:global(:root[data-theme='midnight']) .settings small {
+	color: var(--ui-text-secondary);
+}

@@ -186,3 +186,18 @@
 	letter-spacing: 3px;
 	color: var(--sumi-ochre);
 }
+/* Midnight: dim chrome, no bright fills; amber marks only where attention belongs. */
+:global(:root[data-theme='midnight']) .breadcrumb,
+:global(:root[data-theme='midnight']) .fileTab {
+	color: var(--ui-text-secondary);
+}
+:global(:root[data-theme='midnight']) .fileTab:hover,
+:global(:root[data-theme='midnight']) .activeFile {
+	color: #e4e6ea;
+}
+:global(:root[data-theme='midnight']) .activeFile {
+	border-top-color: var(--ui-accent);
+}
+:global(:root[data-theme='midnight']) .breadcrumbHint {
+	color: var(--ui-text-secondary);
+}

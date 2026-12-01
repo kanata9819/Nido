@@ -258,3 +258,17 @@
 :global(:root[data-theme='sumi']) .messageBody article {
 	border-left-color: var(--sumi-ochre);
 }
+/* Midnight: dim chrome, no bright fills; amber marks only where attention belongs. */
+:global(:root[data-theme='midnight']) .messages,
+:global(:root[data-theme='midnight']) .command {
+	border-color: var(--ui-border-strong);
+	box-shadow: var(--midnight-rim);
+}
+:global(:root[data-theme='midnight']) .caret {
+	background: var(--ui-accent);
+	color: #160f05;
+}
+:global(:root[data-theme='midnight']) .completionItems > div[aria-selected='true'] {
+	background: #ffffff0d;
+	box-shadow: inset 2px 0 var(--ui-accent);
+}

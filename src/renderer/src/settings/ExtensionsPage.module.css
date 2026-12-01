@@ -288,3 +288,7 @@
 	border-color: var(--ui-accent);
 	box-shadow: none;
 }
+/* Midnight: dim chrome, no bright fills; amber marks only where attention belongs. */
+:global(:root[data-theme='midnight']) .card:hover {
+	border-color: var(--ui-border-strong);
+}

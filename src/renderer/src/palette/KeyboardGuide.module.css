@@ -118,3 +118,17 @@
 :global(:root[data-theme='sumi']) .leader footer {
 	font-size: 11px;
 }
+/* Midnight: dim chrome, no bright fills; amber marks only where attention belongs. */
+:global(:root[data-theme='midnight']) .leader {
+	border-color: var(--ui-border-strong);
+	box-shadow: var(--midnight-rim);
+}
+:global(:root[data-theme='midnight']) .leaderTitle > kbd {
+	color: var(--ui-accent);
+	background: var(--ui-accent-soft);
+	border-color: var(--midnight-tint-border);
+}
+:global(:root[data-theme='midnight']) .leader footer,
+:global(:root[data-theme='midnight']) .leaderTitle > button {
+	color: var(--ui-text-secondary);
+}

@@ -413,3 +413,22 @@
 :global(:root[data-theme='sumi']) .noResults {
 	color: var(--ui-text-secondary);
 }
+/* Midnight: dim chrome, no bright fills; amber marks only where attention belongs. */
+:global(:root[data-theme='midnight']) .palette {
+	border-color: var(--ui-border-strong);
+	box-shadow: var(--midnight-rim);
+}
+:global(:root[data-theme='midnight']) .paletteInput:focus {
+	border-color: var(--midnight-tint-border);
+	box-shadow: none;
+}
+:global(:root[data-theme='midnight']) .selectedItem {
+	background: #ffffff0d;
+	box-shadow: inset 2px 0 var(--ui-accent);
+}
+:global(:root[data-theme='midnight']) .paletteFooter,
+:global(:root[data-theme='midnight']) .paletteItems small,
+:global(:root[data-theme='midnight']) .folderSection,
+:global(:root[data-theme='midnight']) .noResults {
+	color: var(--ui-text-secondary);
+}

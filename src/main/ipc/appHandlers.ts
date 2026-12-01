@@ -2,6 +2,8 @@ import { nativeTheme, shell, type BrowserWindow } from 'electron';
 import { release } from 'node:os';
 import { uiThemes, type UITheme } from '../../shared/types';
 import type { Updates } from '../platform/updater';
+import type { Session } from '../session/session';
+import { setEditorPalette } from '../session/editorPalette';
 import { availableTerminalShells } from '../platform/terminalShells';
 import type { AppState } from './handlers';
 import type { Handle } from './handle';
@@ -10,11 +12,13 @@ import { text } from './validation';
 /** IPC handlers for the app itself: language, theme, window, updates and external links. */
 export function registerAppHandlers({
 	window,
+	sessions,
 	state,
 	handle,
 	updates
 }: {
 	window: BrowserWindow;
+	sessions: Map<string, Session>;
 	state: AppState;
 	handle: Handle;
 	updates: Updates;
@@ -34,7 +38,7 @@ export function registerAppHandlers({
 		return shell.openExternal(url.href);
 	});
 	registerUpdateHandlers(handle, updates);
-	registerWindowHandlers(handle, window);
+	registerWindowHandlers(handle, window, sessions);
 }
 
 function registerUpdateHandlers(handle: Handle, updates: Updates): void {
@@ -53,7 +57,11 @@ function registerUpdateHandlers(handle: Handle, updates: Updates): void {
 	});
 }
 
-function registerWindowHandlers(handle: Handle, window: BrowserWindow): void {
+function registerWindowHandlers(
+	handle: Handle,
+	window: BrowserWindow,
+	sessions: Map<string, Session>
+): void {
 	// Apply the window background for a UI theme. The page itself is styled by the renderer.
 	handle('theme', (value) => {
 		if (!uiThemes.includes(value as UITheme)) {
@@ -67,8 +75,14 @@ function registerWindowHandlers(handle: Handle, window: BrowserWindow): void {
 			nativeTheme.themeSource = 'dark';
 			window.setBackgroundMaterial(acrylic ? 'acrylic' : 'none');
 		}
-		const backing = { neon: '#07080b', sumi: '#0f0e0d' }[value as string] ?? '#141414';
+		const backing =
+			{ neon: '#07080b', sumi: '#0f0e0d', midnight: '#060607' }[value as string] ?? '#141414';
 		window.setBackgroundColor(acrylic ? '#00000000' : backing);
+		// Editors follow the theme too; workspaces that start later pick it up on startup.
+		setEditorPalette(value as UITheme);
+		void Promise.allSettled(
+			[...sessions.values()].map((s) => s.applyPalette(value as UITheme))
+		);
 	});
 	handle('windowState', () => ({ maximized: window.isMaximized() }));
 	handle('window', (action) => {

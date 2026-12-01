@@ -125,3 +125,51 @@
 :root[data-theme='sumi'] ::-webkit-scrollbar-thumb:hover {
 	background: #f0603f99;
 }
+
+/* Midnight is for coding in a dark room. Surfaces sit just above black (pure black next
+   to bright text causes halation), large areas never light up, and colour is spent only
+   on small marks in a low-blue amber. Text keeps WCAG AA or better on every surface:
+   primary #c9ccd1 is about 12:1 and secondary #8e939b about 6:1. */
+:root[data-theme='midnight'] {
+	color-scheme: dark;
+	--window-background: #060607;
+	--app-background: #060607;
+	--surface-title: #060607;
+	--surface-rail: #060607;
+	--surface-panel: #09090a;
+	--surface-tabs: #09090a;
+	--surface-active: #ffffff0a;
+	--surface-popover: #111113;
+	--surface-input: #050506;
+	--surface-editor: #0b0b0c;
+	--ui-accent: #d9a35a;
+	--ui-accent-hover: #e8b877;
+	--ui-accent-soft: #d9a35a1a;
+	--ui-focus: #d9a35a59;
+	--ui-border: #ffffff0d;
+	--ui-border-strong: #ffffff1a;
+	--ui-selection: #d9a35a2e;
+	--ui-text-secondary: #8e939b;
+	--glass-blur: none;
+	--glass-highlight: none;
+	--midnight-text: #c9ccd1;
+	--midnight-rim: 0 0 0 1px #ffffff0f, 0 16px 40px #000000e6;
+	--midnight-tint: #d9a35a1f;
+	--midnight-tint-border: #d9a35a4d;
+}
+:root[data-theme='midnight'] body {
+	color: var(--midnight-text);
+}
+:root[data-theme='midnight'] kbd {
+	color: var(--ui-text-secondary);
+	border-color: var(--ui-border);
+}
+:root[data-theme='midnight'] button:hover {
+	background: #ffffff0a;
+}
+:root[data-theme='midnight'] ::-webkit-scrollbar-thumb {
+	background: #ffffff17;
+}
+:root[data-theme='midnight'] ::-webkit-scrollbar-thumb:hover {
+	background: #ffffff2e;
+}

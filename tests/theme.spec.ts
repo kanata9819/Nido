@@ -289,6 +289,31 @@ test('acrylic switches live without losing edits and persists across restarts', 
 		await expect
 			.poll(() => restored.evaluate(() => localStorage.getItem('nido.theme')))
 			.toBe('sumi');
+		// Midnight darkens the editor itself, not only the chrome, and gives it back on switch.
+		const editorCorner = (): Promise<string> =>
+			restored.locator('canvas:visible').evaluate((node: HTMLCanvasElement) => {
+				const data = node
+					.getContext('2d')!
+					.getImageData(node.width - 4, node.height - 4, 1, 1).data;
+				return Array.from(data.slice(0, 3)).join(',');
+			});
+		const before = await editorCorner();
+		await restoredTheme.selectOption('midnight');
+		await expect(restored.locator('html')).toHaveAttribute('data-theme', 'midnight');
+		await expect.poll(editorCorner).toBe('11,11,12');
+		await expect
+			.poll(() =>
+				running.evaluate(({ BrowserWindow }) =>
+					BrowserWindow.getAllWindows()[0].getBackgroundColor()
+				)
+			)
+			.toBe('#060607');
+		await restoredTheme.selectOption('sumi');
+		await expect.poll(editorCorner).toBe(before);
+		await restoredTheme.selectOption('midnight');
+		await expect
+			.poll(() => restored.evaluate(() => localStorage.getItem('nido.theme')))
+			.toBe('midnight');
 		await restored.evaluate(() => localStorage.setItem('nido.theme', 'retired-theme'));
 		await running.close();
 		running = await launch();

@@ -185,3 +185,11 @@
 :global(:root[data-theme='sumi']) .referencesPanel:focus-within {
 	box-shadow: inset 0 1px var(--ui-accent);
 }
+/* Midnight: dim chrome, no bright fills; amber marks only where attention belongs. */
+:global(:root[data-theme='midnight']) .referencePreview {
+	border-color: var(--ui-border-strong);
+	box-shadow: var(--midnight-rim);
+}
+:global(:root[data-theme='midnight']) .referenceRow[aria-selected='true'] {
+	background: #ffffff0d;
+}

@@ -285,3 +285,18 @@
 	color: var(--sumi-pine);
 	background: #93b27f0f;
 }
+/* Midnight: dim chrome, no bright fills; amber marks only where attention belongs. */
+:global(:root[data-theme='midnight']) .toolbar .restore {
+	color: var(--ui-accent-hover);
+	background: var(--midnight-tint);
+	border-color: var(--midnight-tint-border);
+}
+:global(:root[data-theme='midnight']) .toolbar span,
+:global(:root[data-theme='midnight']) .empty,
+:global(:root[data-theme='midnight']) .panel footer,
+:global(:root[data-theme='midnight']) .version small {
+	color: var(--ui-text-secondary);
+}
+:global(:root[data-theme='midnight']) .version[aria-selected='true'] .dot {
+	background: var(--ui-accent);
+}

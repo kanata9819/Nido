@@ -34,3 +34,7 @@
 :global(:root[data-theme='sumi']) .main {
 	background: var(--surface-editor);
 }
+/* Midnight: dim chrome, no bright fills; amber marks only where attention belongs. */
+:global(:root[data-theme='midnight']) .main {
+	background: var(--surface-editor);
+}

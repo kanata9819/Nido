@@ -256,3 +256,23 @@
 :global(:root[data-theme='sumi']) .titlebarActions button {
 	color: var(--ui-text-secondary);
 }
+/* Midnight: dim chrome, no bright fills; amber marks only where attention belongs. */
+:global(:root[data-theme='midnight']) .titlebar {
+	border-bottom: 1px solid var(--ui-border);
+}
+:global(:root[data-theme='midnight']) .brand svg {
+	color: var(--ui-accent);
+}
+:global(:root[data-theme='midnight']) .brand span {
+	color: var(--ui-text-secondary);
+}
+:global(:root[data-theme='midnight']) .activeWorkspace {
+	background: var(--surface-active);
+	box-shadow: inset 0 2px var(--ui-accent);
+}
+:global(:root[data-theme='midnight']) .titlebarActions button {
+	color: #6c7078;
+}
+:global(:root[data-theme='midnight']) .titlebarActions button:hover {
+	color: var(--midnight-text);
+}

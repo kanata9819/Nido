@@ -180,3 +180,8 @@
 	border-radius: 2px;
 	box-shadow: var(--sumi-rim);
 }
+/* Midnight: dim chrome, no bright fills; amber marks only where attention belongs. */
+:global(:root[data-theme='midnight']) .card {
+	border-color: var(--ui-border-strong);
+	box-shadow: var(--midnight-rim);
+}

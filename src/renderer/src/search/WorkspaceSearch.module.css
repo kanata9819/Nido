@@ -278,3 +278,10 @@
 :global(:root[data-theme='sumi']) .diff pre:last-child {
 	background: #1a1410;
 }
+/* Midnight: dim chrome, no bright fills; amber marks only where attention belongs. */
+:global(:root[data-theme='midnight']) .selected {
+	background: #ffffff0d;
+}
+:global(:root[data-theme='midnight']) .diff pre {
+	background: var(--surface-input);
+}

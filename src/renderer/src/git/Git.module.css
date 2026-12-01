@@ -1160,3 +1160,34 @@
 	background: #93b27f14;
 	border-color: var(--ui-border);
 }
+/* Midnight: dim chrome, no bright fills; amber marks only where attention belongs. */
+:global(:root[data-theme='midnight']) .panel .commitButton,
+:global(:root[data-theme='midnight']) .panel button.syncReady:not(:disabled) {
+	background: var(--midnight-tint);
+	border-color: var(--midnight-tint-border);
+	color: var(--ui-accent-hover);
+}
+:global(:root[data-theme='midnight']) .panel .commitButton:not(:disabled):hover,
+:global(:root[data-theme='midnight']) .panel button.syncReady:not(:disabled):hover {
+	background: #d9a35a33;
+}
+:global(:root[data-theme='midnight']) .panel .commitButton:disabled {
+	color: var(--ui-text-secondary);
+	background: transparent;
+	border-color: var(--ui-border);
+}
+:global(:root[data-theme='midnight']) .commit input,
+:global(:root[data-theme='midnight']) .composer textarea,
+:global(:root[data-theme='midnight']) .preview,
+:global(:root[data-theme='midnight']) .diffMessage {
+	background: var(--surface-input);
+}
+:global(:root[data-theme='midnight']) .splitDiff {
+	--diff-gutter: #09090a;
+	background: var(--surface-input);
+}
+:global(:root[data-theme='midnight']) .shortcuts > div {
+	border-color: var(--ui-border-strong);
+	box-shadow: var(--midnight-rim);
+	background: var(--surface-popover);
+}
