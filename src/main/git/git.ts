@@ -495,6 +495,16 @@ export async function gitStatus(cwd: string): Promise<GitStatus> {
 	return readStatus(await gitWorkTreeRoot(cwd));
 }
 
+/**
+ * The number of space-separated fields before the path in each porcelain v2 record type:
+ * ordinary changes, renames or copies, and unmerged entries.
+ */
+const statusFieldCounts = new Map([
+	['1 ', 8],
+	['2 ', 9],
+	['u ', 10]
+]);
+
 async function readStatus(root: string, paths?: string[]): Promise<GitStatus> {
 	// The merge check is a separate Git process; run it alongside the status, not after it.
 	const merging = paths ? undefined : mergeInProgress(root);
@@ -521,13 +531,7 @@ async function readStatus(root: string, paths?: string[]): Promise<GitStatus> {
 			continue;
 		}
 		// Fixed fields precede the path, which can itself contain spaces, tabs or newlines.
-		const fields = /^1 /.test(record)
-			? 8
-			: /^2 /.test(record)
-				? 9
-				: /^u /.test(record)
-					? 10
-					: 0;
+		const fields = statusFieldCounts.get(record.slice(0, 2));
 		if (!fields) {
 			continue;
 		}

@@ -40,6 +40,10 @@ export function issueNumber(value: unknown): number {
 }
 
 /** A review thread's node id from GitHub's GraphQL API; throws otherwise. */
+function errorText(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
+
 function nodeId(value: string): string {
 	if (!/^[A-Za-z0-9_=-]{1,200}$/.test(value)) {
 		throw new Error('Invalid review thread.');
@@ -109,7 +113,7 @@ export async function githubStatus(cwd: string): Promise<GitHubStatus> {
 			installed: true,
 			authenticated: true,
 			user,
-			message: error instanceof Error ? error.message : String(error)
+			message: errorText(error)
 		};
 	}
 }
@@ -552,6 +556,24 @@ async function publishPullRequestBranch(cwd: string, draft: PullRequestDraft): P
 }
 
 /**
+ * The HTTPS clone URL of the repository a pull request belongs to, read from the pull
+ * request's own URL so the branch is deleted where the pull request lives.
+ */
+function pullRequestRemote(pullRequestUrl: string | undefined): string {
+	const url = URL.parse(pullRequestUrl ?? '');
+	if (
+		!url ||
+		url.protocol !== 'https:' ||
+		url.username ||
+		url.password ||
+		!/^\/[^/]+\/[^/]+\/pull\/\d+\/?$/.test(url.pathname)
+	) {
+		throw new Error('Could not identify the GitHub repository for branch deletion.');
+	}
+	return url.origin + url.pathname.split('/').slice(0, 3).join('/') + '.git';
+}
+
+/**
  * Merge a pull request. With `deleteBranch`, the head branch is deleted on GitHub only; the
  * local checkout is left alone, so unsaved editor changes and the working tree are safe.
  * A branch that cannot be deleted does not undo the merge: its error is returned instead.
@@ -607,27 +629,17 @@ export async function mergePullRequest(
 	} catch (error) {
 		return {
 			merged: false,
-			confirmationError: error instanceof Error ? error.message : String(error)
+			confirmationError: errorText(error)
 		};
 	}
 	if (deleteBranch && headRefName && !isCrossRepository) {
 		try {
-			const url = URL.parse(pullRequestUrl ?? '');
-			if (
-				!url ||
-				url.protocol !== 'https:' ||
-				url.username ||
-				url.password ||
-				!/^\/[^/]+\/[^/]+\/pull\/\d+\/?$/.test(url.pathname)
-			) {
-				throw new Error('Could not identify the GitHub repository for branch deletion.');
-			}
-			const remote = url.origin + url.pathname.split('/').slice(0, 3).join('/') + '.git';
+			const remote = pullRequestRemote(pullRequestUrl);
 			await gitDeleteBranchAtHead(cwd, remote, headRefName, expectedHead);
 		} catch (error) {
 			return {
 				merged: true,
-				branchError: error instanceof Error ? error.message : String(error)
+				branchError: errorText(error)
 			};
 		}
 	}
