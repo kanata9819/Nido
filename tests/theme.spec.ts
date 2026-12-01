@@ -314,6 +314,33 @@ test('acrylic switches live without losing edits and persists across restarts', 
 		await expect
 			.poll(() => restored.evaluate(() => localStorage.getItem('nido.theme')))
 			.toBe('midnight');
+		// Neon Glass keeps Neon Noir's look but turns the window and editor see-through.
+		await restoredTheme.selectOption('neon-glass');
+		await expect(restored.locator('html')).toHaveAttribute('data-theme', 'neon-glass');
+		await expect(restored.getByRole('dialog', { name: 'Settings' })).toHaveCSS(
+			'backdrop-filter',
+			'blur(28px) saturate(1.7)'
+		);
+		await expect
+			.poll(() =>
+				running.evaluate(({ BrowserWindow }) =>
+					BrowserWindow.getAllWindows()[0].getBackgroundColor()
+				)
+			)
+			.toBe(supported ? '#000000' : '#07080B');
+		await expect
+			.poll(() =>
+				restored
+					.locator('canvas:visible')
+					.evaluate(
+						(node: HTMLCanvasElement) =>
+							node.getContext('2d')!.getContextAttributes().alpha
+					)
+			)
+			.toBe(true);
+		await expect
+			.poll(() => restored.evaluate(() => localStorage.getItem('nido.theme')))
+			.toBe('neon-glass');
 		await restored.evaluate(() => localStorage.setItem('nido.theme', 'retired-theme'));
 		await running.close();
 		running = await launch();

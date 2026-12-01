@@ -262,7 +262,9 @@
 	}
 }
 
-:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .tabs button[aria-selected='true'] {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass']))
+	.tabs
+	button[aria-selected='true'] {
 	border-bottom-color: transparent;
 	border-image: var(--neon-gradient) 1;
 	color: #ffffff;

@@ -915,7 +915,9 @@
 }
 :global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .sidebar,
 :global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .list,
-:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .splitDiff[data-layout='split'] .diffPane:first-child {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass']))
+	.splitDiff[data-layout='split']
+	.diffPane:first-child {
 	border-right-color: var(--ui-border);
 }
 :global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .panel button,
@@ -935,8 +937,12 @@
 :global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .viewTabs {
 	border-color: var(--ui-border);
 }
-:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .viewTabs button[aria-current='page'],
-:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .panel button[aria-current='page'] {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass']))
+	.viewTabs
+	button[aria-current='page'],
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass']))
+	.panel
+	button[aria-current='page'] {
 	color: var(--ui-accent);
 	background: var(--ui-accent-soft);
 }
@@ -952,7 +958,9 @@
 	border-color: var(--ui-border);
 	box-shadow: none;
 }
-:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .panel .commitButton:not(:disabled):hover {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass']))
+	.panel
+	.commitButton:not(:disabled):hover {
 	background: var(--neon-gradient);
 	filter: brightness(1.12);
 }
@@ -1003,7 +1011,9 @@
 :global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .layoutSwitch {
 	border-color: var(--ui-border);
 }
-:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .layoutSwitch button[aria-pressed='true'] {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass']))
+	.layoutSwitch
+	button[aria-pressed='true'] {
 	color: var(--ui-accent);
 	background: var(--ui-accent-soft);
 }
@@ -1017,12 +1027,16 @@
 	backdrop-filter: var(--glass-blur);
 }
 
-:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .panel button.syncReady:not(:disabled) {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass']))
+	.panel
+	button.syncReady:not(:disabled) {
 	background: var(--neon-gradient);
 	border-color: transparent;
 	color: #04121a;
 }
-:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .panel button.syncReady:not(:disabled):hover {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass']))
+	.panel
+	button.syncReady:not(:disabled):hover {
 	background: var(--neon-gradient);
 	filter: brightness(1.12);
 }

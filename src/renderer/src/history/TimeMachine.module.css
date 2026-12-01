@@ -210,7 +210,9 @@
 	background: #3a4a5c;
 	border-color: #5a6f86;
 }
-:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .version[aria-selected='true'] .dot {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass']))
+	.version[aria-selected='true']
+	.dot {
 	background: var(--ui-accent);
 	box-shadow:
 		0 0 0 4px #4ee6ff1f,

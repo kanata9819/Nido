@@ -231,7 +231,9 @@
 	color: #04121a;
 	box-shadow: 0 0 10px #4ee6ff80;
 }
-:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .completionItems > div[aria-selected='true'] {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass']))
+	.completionItems
+	> div[aria-selected='true'] {
 	background: var(--neon-row);
 	color: #e6f8ff;
 	box-shadow: inset 2px 0 var(--ui-accent);

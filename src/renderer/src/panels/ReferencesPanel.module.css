@@ -167,7 +167,8 @@
 	border-color: var(--neon-rim-border);
 	box-shadow: var(--neon-rim);
 }
-:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .referenceRow[aria-selected='true'] {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass']))
+	.referenceRow[aria-selected='true'] {
 	background: var(--neon-row);
 }
 :global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .referencesPanel:focus-within {
