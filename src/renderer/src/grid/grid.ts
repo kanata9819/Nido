@@ -4,7 +4,7 @@
 import type { Redraw, StickyScrollState } from '../../../shared/types';
 import { color } from './gridColors';
 
-import type { Cell, Highlight, BracketGuide } from './gridTypes';
+import { blankCell, type Cell, type Highlight, type BracketGuide } from './gridTypes';
 import { GridCanvas } from './gridCanvas';
 import { GridRowLayout } from './gridRowLayout';
 import { gridHighlight } from './gridHighlight';
@@ -578,12 +578,15 @@ export class Grid {
 		this.canvas.invalidatePaint();
 		this.columns = columns;
 		this.rows = rows;
-		this.cells = Array.from({ length: this.rows }, (_, row) =>
-			Array.from(
-				{ length: this.columns },
-				(_, col) => this.cells[row]?.[col] || { text: ' ', highlight: 0 }
-			)
-		);
+		this.cells = Array.from({ length: rows }, (_, index) => {
+			const row = this.cells[index]?.slice(0, columns) ?? [];
+			const kept = row.length;
+			if (kept < columns) {
+				row.length = columns;
+				row.fill(blankCell, kept);
+			}
+			return row;
+		});
 	}
 
 	/** grid_clear: blank every cell. */
@@ -592,10 +595,7 @@ export class Grid {
 		this.layoutDirty = true;
 		this.canvas.invalidatePaint();
 		this.cells = Array.from({ length: this.rows }, () =>
-			Array.from({ length: this.columns }, () => ({
-				text: ' ',
-				highlight: 0
-			}))
+			new Array<Cell>(this.columns).fill(blankCell)
 		);
 	}
 
@@ -675,35 +675,40 @@ export class Grid {
 		let column = startColumn;
 		let highlight = 0;
 		for (const cell of Array.isArray(line) ? line : unpackGridLine(line)) {
+			if (column >= this.columns) {
+				break;
+			}
 			if (cell[1] !== undefined) {
 				highlight = cell[1];
 			}
-			for (let i = 0; i < (cell[2] ?? 1); i++) {
-				if (column < this.columns) {
-					if (row[column]?.text !== cell[0] || row[column]?.highlight !== highlight) {
-						if (!changed) {
-							if (this.isShared(row, batch)) {
-								row = this.detachRow(rowIndex, row, batch);
-							}
-							this.denseLines.forget(row);
-							changed = true;
+			let next: Cell | undefined;
+			const repeat = Math.min(cell[2] ?? 1, this.columns - column);
+			for (let i = 0; i < repeat; i++, column++) {
+				if (row[column]?.text !== cell[0] || row[column]?.highlight !== highlight) {
+					if (!changed) {
+						if (this.isShared(row, batch)) {
+							row = this.detachRow(rowIndex, row, batch);
 						}
-						const next = { text: cell[0], highlight };
-						if (trackDamage) {
-							trackDamage = this.canvas.invalidate(
-								rowIndex,
-								column,
-								row[column],
-								next,
-								stableViewport
-							);
-						}
-						textChanged ||= row[column]?.text !== next.text;
-						this.rowLayout.replace(row, row[column], next);
-						row[column] = next;
+						this.denseLines.forget(row);
+						changed = true;
 					}
+					next ??=
+						cell[0] === ' ' && highlight === 0
+							? blankCell
+							: { text: cell[0], highlight };
+					if (trackDamage) {
+						trackDamage = this.canvas.invalidate(
+							rowIndex,
+							column,
+							row[column],
+							next,
+							stableViewport
+						);
+					}
+					textChanged ||= row[column]?.text !== next.text;
+					this.rowLayout.replace(row, row[column], next);
+					row[column] = next;
 				}
-				column++;
 			}
 		}
 		if (changed) {

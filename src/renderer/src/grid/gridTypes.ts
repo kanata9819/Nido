@@ -2,9 +2,12 @@
 
 /** One grid cell: its text (empty after a wide character) and highlight id. */
 export interface Cell {
-	text: string;
-	highlight: number;
+	readonly text: string;
+	readonly highlight: number;
 }
+
+/** Grid writes replace cells, so blank columns can share one value. */
+export const blankCell: Cell = Object.freeze({ text: ' ', highlight: 0 });
 
 /**
  * A highlight group from hl_attr_define. Colors are 24-bit RGB numbers. The first flags mark

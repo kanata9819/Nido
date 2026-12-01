@@ -1,9 +1,6 @@
-import type { Cell } from './gridTypes';
+import { blankCell, type Cell } from './gridTypes';
 import type { GridCanvas } from './gridCanvas';
 import type { GridRowLayout } from './gridRowLayout';
-
-// Grid writes replace cells. Exposed rows can share the same immutable blank.
-const blank: Cell = Object.freeze({ text: ' ', highlight: 0 });
 
 /** Apply a native grid scroll while preserving copy-on-write rows and cached images. */
 export function scrollGridCells(
@@ -25,7 +22,7 @@ export function scrollGridCells(
 		}
 		const firstBlank = rows > 0 ? bottom - count : top;
 		for (let row = firstBlank; row < firstBlank + count; row++) {
-			cells[row] = new Array<Cell>(columns).fill(blank);
+			cells[row] = new Array<Cell>(columns).fill(blankCell);
 		}
 		return;
 	}
@@ -45,7 +42,7 @@ export function scrollGridCells(
 		const destination = cells[row];
 		const sourceRow = row + rows;
 		if (sourceRow < top || sourceRow >= bottom || first === last) {
-			destination.fill(blank, left, right);
+			destination.fill(blankCell, left, right);
 			continue;
 		}
 		if (rows === 0) {
@@ -56,7 +53,7 @@ export function scrollGridCells(
 				destination[col] = source[col + horizontal];
 			}
 		}
-		destination.fill(blank, left, first);
-		destination.fill(blank, last, right);
+		destination.fill(blankCell, left, first);
+		destination.fill(blankCell, last, right);
 	}
 }

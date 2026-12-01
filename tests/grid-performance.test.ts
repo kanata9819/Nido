@@ -12,6 +12,39 @@ import type { Redraw } from '../src/shared/types';
 
 type RedrawEvent = Redraw[number];
 
+function trackTextReads(rows: Grid['cells'], onRead: () => void): void {
+	for (const row of rows) {
+		row.forEach(({ text, highlight }, column) => {
+			row[column] = {
+				highlight,
+				get text() {
+					onRead();
+					return text;
+				}
+			};
+		});
+	}
+}
+
+test('scalar runs share cells and stay isolated across edits, resizes and clears', () => {
+	const grid = new Grid();
+	grid.apply([
+		['grid_resize', [1, 8, 2]],
+		['grid_line', [1, 0, 4, [['字', 3, 1_000_000], ['x']]]]
+	]);
+	const repeated = grid.cells[0][4];
+	assert.equal(grid.cells[0][7], repeated);
+	assert.equal(grid.cells[0].length, 8);
+	grid.apply([['grid_resize', [1, 10, 3]], ['grid_line', [1, 0, 5, [['a', 2]]]]]);
+	assert.equal(grid.cells[0][7], repeated);
+	assert.deepEqual(grid.cells[0][4], { text: '字', highlight: 3 });
+	assert.deepEqual(grid.cells[0][5], { text: 'a', highlight: 2 });
+	assert.equal(grid.cells[0][8], grid.cells[2][0]);
+	grid.apply([['grid_clear', [1]], ['grid_line', [1, 1, 0, [['b']]]]]);
+	assert.equal(grid.cells[0][0].text, ' ');
+	assert.equal(grid.cells[1][0].text, 'b');
+});
+
 test('packed redraws remap graphemes and preserve runs clipped at the right edge', async () => {
 	assert.ok(await loadGridWasm());
 	const grid = new Grid();
@@ -109,17 +142,7 @@ test('editor text snapshots read only changed rows during repeated typing', (con
 	const snapshot = (): string => grid.description;
 	snapshot();
 	let reads = 0;
-	for (const row of grid.cells) {
-		for (const cell of row) {
-			const text = cell.text;
-			Object.defineProperty(cell, 'text', {
-				get: () => {
-					reads++;
-					return text;
-				}
-			});
-		}
-	}
+	trackTextReads(grid.cells, () => reads++);
 	for (let i = 0; i < 20; i++) {
 		grid.apply([['grid_line', [1, 17, 10, [[String(i % 10), 0]]]], ['flush']]);
 		const lines = snapshot().split('\n');
@@ -189,17 +212,7 @@ test('gutter updates reuse row geometry without scanning unchanged cells', () =>
 		['flush']
 	]);
 	let reads = 0;
-	for (const row of grid.cells) {
-		for (const cell of row) {
-			const text = cell.text;
-			Object.defineProperty(cell, 'text', {
-				get: () => {
-					reads++;
-					return text;
-				}
-			});
-		}
-	}
+	trackTextReads(grid.cells, () => reads++);
 	grid.prepareLayout(1260, 8, 28);
 	reads = 0;
 	grid.apply([
@@ -397,17 +410,7 @@ test('native scrolling reuses unchanged row identities without rereading their b
 		grid.prepareLayout(1000, 8, 20);
 		const before = grid.cells.slice();
 		let reads = 0;
-		for (const row of before) {
-			for (const cell of row) {
-				const text = cell.text;
-				Object.defineProperty(cell, 'text', {
-					get: () => {
-						reads++;
-						return text;
-					}
-				});
-			}
-		}
+		trackTextReads(before, () => reads++);
 		grid.apply([
 			['nido_scroll', [1, 0, 49, 0, 160, direction * 4, 0]],
 			['grid_scroll', [1, 0, 49, 0, 160, direction * 4, 0]],
@@ -528,17 +531,7 @@ test('new highlight IDs retain compact geometry for visible and cached rows', (c
 	grid.prepareLayout(1260, 8, 28);
 	const before = [-256, -1, 1, 2, 44, 45, 299].map((row) => grid.rowTop(row));
 	let reads = 0;
-	for (const row of [...grid.historyRows, ...grid.cells, ...grid.futureRows]) {
-		for (const cell of row) {
-			const text = cell.text;
-			Object.defineProperty(cell, 'text', {
-				get: () => {
-					reads++;
-					return text;
-				}
-			});
-		}
-	}
+	trackTextReads([...grid.historyRows, ...grid.cells, ...grid.futureRows], () => reads++);
 	for (let update = 0; update < 20; update++) {
 		grid.apply([
 			['hl_attr_define', [100 + update, {}, {}, [{ hi_name: 'NidoCodeLens' }]]],
