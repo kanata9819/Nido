@@ -98,7 +98,7 @@ export class Grid {
 	extraRows = 0;
 	bracketGuides: BracketGuide[] = [];
 	stickyScroll?: StickyScrollState;
-	private rowTops: number[] = [];
+	private readonly rowTops: number[] = [];
 	private layoutDirty = true;
 	private scrollPixels = 0;
 	private readonly canvas = new GridCanvas(this);
@@ -894,19 +894,20 @@ export class Grid {
 		const previousHeight = this.contentHeight;
 		const previousScroll = this.scrollPixels;
 		if (layoutChanged) {
-			const previousTops = this.rowTops;
-			this.rowTops = [0];
+			this.rowTops[0] = 0;
+			let positionsChanged = false;
 			for (let row = 0; row < this.rows; row++) {
 				const cells = this.cells[row];
 				// The last row is the command line, which never compacts.
-				this.rowTops.push(
+				const bottom =
 					this.rowTops[row] +
-						(row < this.rows - 1 ? this.rowHeight(cells, cellHeight) : cellHeight)
-				);
-				// Compact rows shift every row below them.
-				if (this.rowTops[row + 1] !== previousTops[row + 1]) {
-					this.canvas.invalidatePaint();
-				}
+					(row < this.rows - 1 ? this.rowHeight(cells, cellHeight) : cellHeight);
+				positionsChanged ||= this.rowTops[row + 1] !== bottom;
+				this.rowTops[row + 1] = bottom;
+			}
+			this.rowTops.length = this.rows + 1;
+			if (positionsChanged) {
+				this.canvas.invalidatePaint();
 			}
 			this.layoutDirty = false;
 		}
