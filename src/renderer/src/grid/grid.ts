@@ -579,7 +579,12 @@ export class Grid {
 		this.columns = columns;
 		this.rows = rows;
 		this.cells = Array.from({ length: rows }, (_, index) => {
-			const row = this.cells[index]?.slice(0, columns) ?? [];
+			const previous = this.cells[index];
+			// A height-only resize keeps the cells and cached text of surviving rows.
+			if (previous?.length === columns) {
+				return previous;
+			}
+			const row = previous?.slice(0, columns) ?? [];
 			const kept = row.length;
 			if (kept < columns) {
 				row.length = columns;
