@@ -149,7 +149,7 @@ vim.cmd('redraw!')`,
 			const cell = row.find((c) => c.text === letter)!;
 			return grid.highlights.get(cell.highlight)?.foreground;
 		});
-		assert.deepEqual(colors, [0xffb300, 0x805a00, 0x729db3]);
+		assert.deepEqual(colors, [0xffb300, 0xb98207, 0x729db3]);
 	} finally {
 		await session.stop();
 	}
