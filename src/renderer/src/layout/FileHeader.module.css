@@ -130,20 +130,20 @@
 :global(:root[data-theme='comfort']) .activeFile {
 	color: #f0f1f4;
 }
-:global(:root[data-theme='neon']) .unsaved {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .unsaved {
 	box-shadow: 0 0 8px var(--ui-accent);
 }
-:global(:root[data-theme='neon']) .breadcrumb {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .breadcrumb {
 	color: var(--ui-text-secondary);
 }
-:global(:root[data-theme='neon']) .fileTab {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .fileTab {
 	border-right-color: transparent;
 	color: var(--ui-text-secondary);
 }
-:global(:root[data-theme='neon']) .fileTab:hover {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .fileTab:hover {
 	color: #e8eef7;
 }
-:global(:root[data-theme='neon']) .activeFile {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .activeFile {
 	border-top-color: transparent;
 	color: #ffffff;
 	background:
@@ -151,7 +151,7 @@
 		linear-gradient(180deg, #4ee6ff12, transparent 70%) border-box,
 		var(--surface-editor);
 }
-:global(:root[data-theme='neon']) .breadcrumbHint {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .breadcrumbHint {
 	letter-spacing: 2px;
 	color: #86def0;
 	text-shadow: 0 0 10px #4ee6ff73;

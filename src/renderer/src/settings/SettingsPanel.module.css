@@ -121,14 +121,14 @@
 	color: var(--ui-text-secondary);
 }
 
-:global(:root[data-theme='neon']) .settings h3 {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .settings h3 {
 	width: fit-content;
 	background: var(--neon-gradient);
 	background-clip: text;
 	color: transparent;
 	letter-spacing: 0.4px;
 }
-:global(:root[data-theme='neon']) .settings small {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .settings small {
 	color: var(--ui-text-secondary);
 }
 /* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */

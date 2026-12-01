@@ -233,13 +233,13 @@
 	}
 }
 
-:global(:root[data-theme='neon']) .selected {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .selected {
 	background: var(--neon-row);
 }
-:global(:root[data-theme='neon']) .diff pre {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .diff pre {
 	background: #07080b;
 }
-:global(:root[data-theme='neon']) .diff pre:last-child {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .diff pre:last-child {
 	background: #0b1f24;
 }
 

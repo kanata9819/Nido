@@ -51,7 +51,7 @@
 	height: 100%;
 }
 
-:global(:root[data-theme='neon']) .sticky {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .sticky {
 	box-shadow:
 		0 1px 0 #4ee6ff26,
 		0 6px 14px #000000b3;

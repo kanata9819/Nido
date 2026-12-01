@@ -170,7 +170,7 @@
 	font-size: 10px;
 }
 
-:global(:root[data-theme='neon']) .card {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .card {
 	border-color: var(--neon-rim-border);
 	box-shadow: var(--neon-rim);
 }

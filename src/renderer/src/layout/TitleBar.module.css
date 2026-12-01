@@ -197,32 +197,32 @@
 	color: var(--ui-text-secondary);
 }
 /* Neon Noir: gradient signature lines, glow on active items and a gradient wordmark. */
-:global(:root[data-theme='neon']) .titlebar {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .titlebar {
 	border-bottom: 1px solid transparent;
 	border-image: var(--neon-line) 1;
 }
-:global(:root[data-theme='neon']) .brand svg {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .brand svg {
 	color: var(--ui-accent);
 	fill: #4ee6ff22;
 	filter: drop-shadow(0 0 6px #4ee6ffa6);
 }
-:global(:root[data-theme='neon']) .brand span {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .brand span {
 	background: var(--neon-gradient);
 	background-clip: text;
 	color: transparent;
 	font-weight: 700;
 	letter-spacing: 0.6px;
 }
-:global(:root[data-theme='neon']) .activeWorkspace {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .activeWorkspace {
 	background: linear-gradient(180deg, #4ee6ff17, transparent 75%), var(--surface-active);
 	box-shadow:
 		inset 0 2px var(--ui-accent),
 		0 -10px 24px -14px var(--ui-accent);
 }
-:global(:root[data-theme='neon']) .workspaceDot {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .workspaceDot {
 	box-shadow: 0 0 8px var(--ui-accent);
 }
-:global(:root[data-theme='neon']) .titlebarActions button {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .titlebarActions button {
 	color: var(--ui-text-secondary);
 }
 /* A sleeping workspace looks inactive until it wakes: dimmed text and a hollow dot. */

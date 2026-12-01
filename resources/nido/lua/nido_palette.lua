@@ -24,6 +24,20 @@ local palettes = {
     [0x858585] = 0x707076, -- line numbers
     [0xD4D4D4] = 0xC8C8CB, -- plain text: a touch softer so it does not halo on black
   },
+  -- Neon Glass: the editor is drawn at half opacity over the acrylic backdrop, so its
+  -- surfaces take Neon Noir's blue-black and the cursor line a faint cyan.
+  ['neon-glass'] = {
+    [0x121212] = 0x05060C, -- editor background (Nido's Normal)
+    [0x1E1E1E] = 0x05060C,
+    [0x181818] = 0x05060C,
+    [0x252526] = 0x0B0E17, -- floats and menus
+    [0x2A2D2E] = 0x0E2A33, -- cursor line
+    [0x2D2D2D] = 0x121624,
+    [0x2D2D30] = 0x121624,
+    [0x202D39] = 0x101A2E, -- folds
+    [0x2B2B2B] = 0x1A2033, -- window separators
+    [0x454545] = 0x2A3550, -- float borders
+  },
 }
 
 local current

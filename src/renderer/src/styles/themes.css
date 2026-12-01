@@ -41,7 +41,7 @@
 
 /* Neon Noir puts looks first: near-black chrome, a cyan-to-violet signature
    gradient, soft glows on what is active and frosted glass overlays. */
-:root[data-theme='neon'] {
+:root:is([data-theme='neon'], [data-theme='neon-glass']) {
 	color-scheme: dark;
 	--window-background: #07080b;
 	--app-background: #07080b;
@@ -67,13 +67,13 @@
 	--glass-blur: blur(22px) saturate(150%);
 	--glass-highlight: inset 0 1px 0 #ffffff12;
 }
-:root[data-theme='neon'] ::-webkit-scrollbar-thumb {
+:root:is([data-theme='neon'], [data-theme='neon-glass']) ::-webkit-scrollbar-thumb {
 	background: linear-gradient(#4ee6ff4d, #b48cff4d);
 }
-:root[data-theme='neon'] ::-webkit-scrollbar-thumb:hover {
+:root:is([data-theme='neon'], [data-theme='neon-glass']) ::-webkit-scrollbar-thumb:hover {
 	background: linear-gradient(#4ee6ff8c, #b48cff8c);
 }
-:root[data-theme='neon'] {
+:root:is([data-theme='neon'], [data-theme='neon-glass']) {
 	--neon-rim-border: #4ee6ff38;
 	--neon-rim:
 		0 0 0 1px #b48cff14, 0 24px 70px #000000cc, 0 0 60px -24px #4ee6ff66,
@@ -172,4 +172,29 @@
 }
 :root[data-theme='midnight'] ::-webkit-scrollbar-thumb:hover {
 	background: #ffffff2e;
+}
+
+/* Neon Glass is Neon Noir over the native acrylic backdrop: the same cyan-to-violet
+   signature and glows (the Neon Noir rules apply to both), with see-through panels and
+   a faint aurora behind them so the glass catches colour. */
+:root[data-theme='neon-glass'] {
+	--window-background: transparent;
+	--app-background: #05060a40;
+	--surface-title: #04050859;
+	--surface-rail: #04050859;
+	--surface-panel: #080a1066;
+	--surface-tabs: #0a0d1473;
+	--surface-active: #4ee6ff12;
+	--surface-popover: #0b0e17b8;
+	--surface-input: #05060aa6;
+	--surface-editor: transparent;
+	--ui-border: #8fa8ff1f;
+	--ui-border-strong: #8fa8ff38;
+	--glass-blur: blur(28px) saturate(170%);
+	--glass-highlight: inset 0 1px 0 #ffffff17;
+}
+:root[data-theme='neon-glass'] body {
+	background:
+		radial-gradient(900px 520px at 0% 0%, #4ee6ff14, transparent 65%),
+		radial-gradient(1000px 640px at 100% 100%, #b48cff1a, transparent 65%), transparent;
 }

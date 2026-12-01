@@ -134,26 +134,26 @@
 	flex: 1;
 }
 
-:global(:root[data-theme='neon']) .debugPanel:focus-within {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .debugPanel:focus-within {
 	box-shadow: 0 -1px 14px -6px var(--ui-accent);
 }
-:global(:root[data-theme='neon']) .debugToolbar button {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .debugToolbar button {
 	color: #9fefff;
 }
-:global(:root[data-theme='neon']) .debugPanel button:focus-visible {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .debugPanel button:focus-visible {
 	background: #4ee6ff1f;
 }
-:global(:root[data-theme='neon']) .debugHeading,
-:global(:root[data-theme='neon']) .debugScope {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .debugHeading,
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .debugScope {
 	background: #ffffff08;
 }
-:global(:root[data-theme='neon']) .debugConsole {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .debugConsole {
 	border-color: var(--ui-border);
 }
-:global(:root[data-theme='neon']) .debugVariable {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .debugVariable {
 	border-bottom-color: var(--ui-border);
 }
-:global(:root[data-theme='neon']) .debugVariable[aria-selected='true']:focus {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .debugVariable[aria-selected='true']:focus {
 	background: var(--neon-row);
 	box-shadow: inset 2px 0 var(--ui-accent);
 }

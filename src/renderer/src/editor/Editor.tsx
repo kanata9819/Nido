@@ -14,7 +14,7 @@ import DiagnosticInformation from './popups/DiagnosticInformation';
 import CompletionMenu from './popups/CompletionMenu';
 import StickyScroll from './StickyScroll';
 import NeovimUI from '../neovim/NeovimUI';
-import type { UITheme } from '../../../shared/types';
+import { glassThemes, type UITheme } from '../../../shared/types';
 import type { StickyScrollCoverage } from '../../../shared/nidoApi';
 import { defaultFontWeight } from '../settings/useEditorSettings';
 
@@ -106,7 +106,7 @@ function Editor({
 	}, [onError]);
 
 	useEditorRendering({
-		backgroundOpacity: theme === 'acrylic' ? 0.5 : 1,
+		backgroundOpacity: glassThemes.includes(theme) ? 0.5 : 1,
 		animations,
 		smoothCursor: !terminal && smoothCursor,
 		smoothBlink,
@@ -197,7 +197,7 @@ function Editor({
 			}}
 		>
 			<canvas
-				key={theme === 'acrylic' ? 'acrylic' : 'opaque'}
+				key={glassThemes.includes(theme) ? 'glass' : 'opaque'}
 				ref={canvas}
 				className={styles.canvas}
 				aria-label={terminal ? t('Terminal display') : t('Neovim editor display')}

@@ -54,7 +54,7 @@
 	font-size: 13px;
 }
 
-:global(:root[data-theme='neon']) .markdownPreview {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .markdownPreview {
 	background: var(--surface-editor);
 }
 

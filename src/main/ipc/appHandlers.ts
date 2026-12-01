@@ -1,6 +1,6 @@
 import { nativeTheme, shell, type BrowserWindow } from 'electron';
 import { release } from 'node:os';
-import { uiThemes, type UITheme } from '../../shared/types';
+import { glassThemes, uiThemes, type UITheme } from '../../shared/types';
 import type { Updates } from '../platform/updater';
 import type { Session } from '../session/session';
 import { setEditorPalette } from '../session/editorPalette';
@@ -70,13 +70,15 @@ function registerWindowHandlers(
 		// Native acrylic needs Windows 11 22H2; older systems keep an opaque backing.
 		const nativeBackdrop =
 			process.platform === 'win32' && Number(release().split('.')[2]) >= 22621;
-		const acrylic = value === 'acrylic' && nativeBackdrop;
+		const acrylic = glassThemes.includes(value as UITheme) && nativeBackdrop;
 		if (nativeBackdrop) {
 			nativeTheme.themeSource = 'dark';
 			window.setBackgroundMaterial(acrylic ? 'acrylic' : 'none');
 		}
 		const backing =
-			{ neon: '#07080b', sumi: '#0f0e0d', midnight: '#060607' }[value as string] ?? '#141414';
+			{ neon: '#07080b', 'neon-glass': '#07080b', sumi: '#0f0e0d', midnight: '#060607' }[
+				value as string
+			] ?? '#141414';
 		window.setBackgroundColor(acrylic ? '#00000000' : backing);
 		// Editors follow the theme too; workspaces that start later pick it up on startup.
 		setEditorPalette(value as UITheme);

@@ -90,12 +90,13 @@ function GeneralSettings(s: SettingsPanelProps): React.JSX.Element {
 					['acrylic', 'Dark Modern (Acrylic)'],
 					['comfort', 'Dark Comfort'],
 					['neon', 'Neon Noir'],
+					['neon-glass', 'Neon Glass'],
 					['sumi', 'Sumi Ink'],
 					['midnight', 'Midnight']
 				]}
 				onChange={s.setTheme}
 			/>
-			<Hint text="Dark Modern colors with frosted surfaces or Comfort’s clearer panels, Neon Noir’s glowing cyan-to-violet look, Sumi Ink’s matte ink-and-vermilion look, or Midnight’s low-glare near-black for dark rooms, editor included. The selection is saved." />
+			<Hint text="Dark Modern colors with frosted surfaces or Comfort’s clearer panels, Neon Noir’s glowing cyan-to-violet look (also as Neon Glass over a frosted, see-through window), Sumi Ink’s matte ink-and-vermilion look, or Midnight’s low-glare near-black for dark rooms, editor included. The selection is saved." />
 			<Toggle label="Show file explorer" checked={s.sidebar} onChange={s.setSidebar} />
 			<Choice
 				label="Activity bar position"

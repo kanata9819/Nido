@@ -8,8 +8,18 @@ export const terminalShells = ['auto', 'pwsh', 'powershell.exe', 'cmd.exe', 'wsl
 export type TerminalShell = (typeof terminalShells)[number];
 
 /** Color themes for Nido's own UI. */
-export const uiThemes = ['dark', 'acrylic', 'comfort', 'neon', 'sumi', 'midnight'] as const;
+export const uiThemes = [
+	'dark',
+	'acrylic',
+	'comfort',
+	'neon',
+	'sumi',
+	'midnight',
+	'neon-glass'
+] as const;
 export type UITheme = (typeof uiThemes)[number];
+/** Themes drawn over the native acrylic backdrop, with a translucent editor. */
+export const glassThemes: readonly UITheme[] = ['acrylic', 'neon-glass'];
 
 export interface WindowState {
 	maximized: boolean;

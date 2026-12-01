@@ -68,17 +68,17 @@
 :global(:root[data-theme='comfort']) .rail .railActive {
 	color: var(--ui-accent, #a3cc94);
 }
-:global(:root[data-theme='neon']) .rail button {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .rail button {
 	color: var(--ui-text-secondary);
 }
-:global(:root[data-theme='neon']) .rail .railActive {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .rail .railActive {
 	color: var(--ui-accent);
 	background: var(--ui-accent-soft);
 }
-:global(:root[data-theme='neon']) .rail .railActive svg {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .rail .railActive svg {
 	filter: drop-shadow(0 0 5px #4ee6ffb3);
 }
-:global(:root[data-theme='neon']) .railActive::before {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .railActive::before {
 	background: linear-gradient(180deg, var(--ui-accent), var(--neon-violet));
 	box-shadow: 0 0 10px var(--ui-accent);
 }

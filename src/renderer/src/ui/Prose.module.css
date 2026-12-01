@@ -82,10 +82,10 @@
 	background: none;
 	padding: 0;
 }
-:global(:root[data-theme='neon']) .prose blockquote {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .prose blockquote {
 	border-left-color: var(--neon-violet);
 }
-:global(:root[data-theme='neon']) .prose a {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .prose a {
 	color: var(--ui-accent);
 }
 /* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */

@@ -905,129 +905,129 @@
 	margin: 6px 0;
 }
 
-:global(:root[data-theme='neon']) .toolbar,
-:global(:root[data-theme='neon']) .composer,
-:global(:root[data-theme='neon']) .diffHeading {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .toolbar,
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .composer,
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .diffHeading {
 	border-bottom-color: var(--ui-border);
 }
-:global(:root[data-theme='neon']) .commit {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .commit {
 	border-top-color: var(--ui-border);
 }
-:global(:root[data-theme='neon']) .sidebar,
-:global(:root[data-theme='neon']) .list,
-:global(:root[data-theme='neon']) .splitDiff[data-layout='split'] .diffPane:first-child {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .sidebar,
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .list,
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .splitDiff[data-layout='split'] .diffPane:first-child {
 	border-right-color: var(--ui-border);
 }
-:global(:root[data-theme='neon']) .panel button,
-:global(:root[data-theme='neon']) .commit input,
-:global(:root[data-theme='neon']) .composer textarea {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .panel button,
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .commit input,
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .composer textarea {
 	border-color: var(--ui-border-strong);
 }
-:global(:root[data-theme='neon']) .commit input,
-:global(:root[data-theme='neon']) .composer textarea,
-:global(:root[data-theme='neon']) .preview {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .commit input,
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .composer textarea,
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .preview {
 	background: #07080bcc;
 }
-:global(:root[data-theme='neon']) .composer textarea:focus-visible {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .composer textarea:focus-visible {
 	border-color: var(--ui-accent);
 	box-shadow: 0 0 0 3px #4ee6ff1f;
 }
-:global(:root[data-theme='neon']) .viewTabs {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .viewTabs {
 	border-color: var(--ui-border);
 }
-:global(:root[data-theme='neon']) .viewTabs button[aria-current='page'],
-:global(:root[data-theme='neon']) .panel button[aria-current='page'] {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .viewTabs button[aria-current='page'],
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .panel button[aria-current='page'] {
 	color: var(--ui-accent);
 	background: var(--ui-accent-soft);
 }
-:global(:root[data-theme='neon']) .panel .commitButton {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .panel .commitButton {
 	background: var(--neon-gradient);
 	border-color: transparent;
 	color: #04121a;
 	box-shadow: 0 0 18px -4px #4ee6ff80;
 }
-:global(:root[data-theme='neon']) .panel .commitButton:disabled {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .panel .commitButton:disabled {
 	color: var(--ui-text-secondary, #8e9aa5);
 	background: #ffffff06;
 	border-color: var(--ui-border);
 	box-shadow: none;
 }
-:global(:root[data-theme='neon']) .panel .commitButton:not(:disabled):hover {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .panel .commitButton:not(:disabled):hover {
 	background: var(--neon-gradient);
 	filter: brightness(1.12);
 }
-:global(:root[data-theme='neon']) .change[aria-selected='true'] {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .change[aria-selected='true'] {
 	background: var(--neon-row);
 	box-shadow: inset 2px 0 var(--ui-accent);
 }
-:global(:root[data-theme='neon']) .list h3,
-:global(:root[data-theme='neon']) .change b,
-:global(:root[data-theme='neon']) .summaryLabel {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .list h3,
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .change b,
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .summaryLabel {
 	color: var(--ui-accent);
 }
-:global(:root[data-theme='neon']) .hashBadge,
-:global(:root[data-theme='neon']) .commitDetails code {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .hashBadge,
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .commitDetails code {
 	color: #9fefff;
 }
-:global(:root[data-theme='neon']) .currentBadge {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .currentBadge {
 	background: var(--ui-accent-soft);
 	color: var(--ui-accent);
 }
-:global(:root[data-theme='neon']) .commitDetails {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .commitDetails {
 	background: #ffffff05;
 	border-color: var(--ui-border);
 }
-:global(:root[data-theme='neon']) .commitSummary:focus-visible,
-:global(:root[data-theme='neon']) .list:focus-visible {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .commitSummary:focus-visible,
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .list:focus-visible {
 	outline-color: var(--ui-accent);
 }
-:global(:root[data-theme='neon']) .diffMessage {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .diffMessage {
 	background: #07080bcc;
 }
-:global(:root[data-theme='neon']) .splitDiff {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .splitDiff {
 	--diff-gutter: #0a0b0f;
 	--diff-number: #5d6b85;
 	--diff-separator: #b4a6ff;
 	--diff-active: var(--neon-violet);
 	background: #07080bcc;
 }
-:global(:root[data-theme='neon']) .separator {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .separator {
 	background: #8b7bff0f;
 	box-shadow:
 		inset 0 1px #8b7bff29,
 		inset 0 -1px #8b7bff29;
 }
-:global(:root[data-theme='neon']) .separator .gutter {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .separator .gutter {
 	background: #8b7bff1a;
 }
-:global(:root[data-theme='neon']) .layoutSwitch {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .layoutSwitch {
 	border-color: var(--ui-border);
 }
-:global(:root[data-theme='neon']) .layoutSwitch button[aria-pressed='true'] {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .layoutSwitch button[aria-pressed='true'] {
 	color: var(--ui-accent);
 	background: var(--ui-accent-soft);
 }
-:global(:root[data-theme='neon']) .hunk {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .hunk {
 	color: var(--neon-violet);
 }
-:global(:root[data-theme='neon']) .shortcuts > div {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .shortcuts > div {
 	border-color: var(--neon-rim-border);
 	box-shadow: var(--neon-rim);
 	background: var(--surface-popover);
 	backdrop-filter: var(--glass-blur);
 }
 
-:global(:root[data-theme='neon']) .panel button.syncReady:not(:disabled) {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .panel button.syncReady:not(:disabled) {
 	background: var(--neon-gradient);
 	border-color: transparent;
 	color: #04121a;
 }
-:global(:root[data-theme='neon']) .panel button.syncReady:not(:disabled):hover {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .panel button.syncReady:not(:disabled):hover {
 	background: var(--neon-gradient);
 	filter: brightness(1.12);
 }
-:global(:root[data-theme='neon']) .remoteNotice,
-:global(:root[data-theme='neon']) .syncChip[data-state='synced'] {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .remoteNotice,
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .syncChip[data-state='synced'] {
 	color: var(--ui-accent);
 	background: var(--ui-accent-soft);
 	border-color: var(--ui-border);

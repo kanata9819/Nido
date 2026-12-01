@@ -262,16 +262,16 @@
 	}
 }
 
-:global(:root[data-theme='neon']) .tabs button[aria-selected='true'] {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .tabs button[aria-selected='true'] {
 	border-bottom-color: transparent;
 	border-image: var(--neon-gradient) 1;
 	color: #ffffff;
 }
-:global(:root[data-theme='neon']) .card:hover {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .card:hover {
 	border-color: var(--neon-rim-border);
 	box-shadow: 0 0 40px -18px #4ee6ff73;
 }
-:global(:root[data-theme='neon']) .search:focus-within {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .search:focus-within {
 	border-color: var(--ui-accent);
 	box-shadow: 0 0 0 3px #4ee6ff1f;
 }

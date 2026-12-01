@@ -292,7 +292,7 @@ export class RowPainter {
 
 	/** Draw cell text and decorations, including undercurls on cells without a glyph. */
 	private paintText(from: number, to: number): void {
-		const { cells, cellWidth } = this.row;
+		const { cells, cellWidth, rowHeight, dpr } = this.row;
 		let previousHighlight: number | undefined;
 		let style: CellStyle | undefined;
 		for (let col = from; col < to; col++) {
@@ -304,12 +304,17 @@ export class RowPainter {
 				previousHighlight = cell.highlight;
 				style = this.row.cellStyle(cell.highlight);
 			}
-			if (cell.text && cell.text !== ' ') {
-				if (style.highlight.codeLens) {
+			const hasText = !!cell.text && cell.text !== ' ';
+			if (hasText || style.highlight.underline || style.highlight.strikethrough) {
+				if (hasText && style.highlight.codeLens) {
 					col = this.paintCodeLens(col, style);
 					continue;
 				}
-				this.paintCell(col, cell, style);
+				const baseline = Math.round(((rowHeight + style.textSize) / 2 - 3) * dpr) / dpr;
+				if (hasText) {
+					this.paintCell(col, cell, style, baseline);
+				}
+				this.paintDecorations(col * cellWidth, baseline, style, hasText);
 			}
 			if (style.highlight.undercurl) {
 				this.paintUndercurl(col * cellWidth, style.special ?? style.foreground);
@@ -338,17 +343,13 @@ export class RowPainter {
 		return col;
 	}
 
-	/**
-	 * Draw one cell. Indent guides, Git signs and bracket matches are drawn as shapes; other
-	 * text is drawn with its underline or strikethrough.
-	 */
-	private paintCell(col: number, cell: Cell, style: CellStyle): void {
+	/** Draw a glyph or the shape used for an indent guide, Git sign or vertical rule. */
+	private paintCell(col: number, cell: Cell, style: CellStyle, baseline: number): void {
 		const { ctx, cellWidth, dpr, rowHeight, imageHeight } = this.row;
 		const h = style.highlight;
 		this.setFont(style.font);
 		this.setFill(style.foreground);
 		const x = col * cellWidth;
-		const baseline = Math.round(((rowHeight + style.textSize) / 2 - 3) * dpr) / dpr;
 		if (h.indentGuide) {
 			this.paintIndentGuide(col, x);
 		} else if (h.gitSign && cell.text === '▎') {
@@ -365,7 +366,6 @@ export class RowPainter {
 			const left = Math.round(x * dpr);
 			ctx.fillText(cell.text, left / dpr, baseline);
 		}
-		this.paintDecorations(x, baseline, style);
 	}
 
 	/** A one-pixel indent guide, cut where bracket guides cross it. */
@@ -407,10 +407,15 @@ export class RowPainter {
 	}
 
 	/** The bracket match box, underlines and strikethrough. */
-	private paintDecorations(x: number, baseline: number, style: CellStyle): void {
+	private paintDecorations(
+		x: number,
+		baseline: number,
+		style: CellStyle,
+		hasText: boolean
+	): void {
 		const { ctx, cellWidth, dpr, rowHeight } = this.row;
 		const h = style.highlight;
-		if (h.bracketMatch) {
+		if (hasText && h.bracketMatch) {
 			const left = Math.round(x * dpr);
 			const right = Math.round((x + cellWidth) * dpr);
 			ctx.strokeStyle = '#ffffff80';
@@ -422,16 +427,13 @@ export class RowPainter {
 				(this.highlightHeight - 1) / dpr
 			);
 		}
-		if ((!h.bracketMatch && h.underline && !h.undercurl) || h.strikethrough) {
-			if (style.special !== undefined) {
-				this.setFill(style.special);
-			}
-			ctx.fillRect(
-				x,
-				h.strikethrough ? rowHeight / 2 : Math.min(rowHeight - 1, baseline + 2),
-				cellWidth,
-				1
-			);
+		if (!h.bracketMatch && h.underline && !h.undercurl) {
+			this.setFill(style.special ?? style.foreground);
+			ctx.fillRect(x, Math.min(rowHeight - 1, baseline + 2), cellWidth, 1);
+		}
+		if (h.strikethrough) {
+			this.setFill(style.special ?? style.foreground);
+			ctx.fillRect(x, rowHeight / 2, cellWidth, 1);
 		}
 	}
 }

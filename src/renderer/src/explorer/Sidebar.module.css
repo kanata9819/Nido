@@ -187,34 +187,34 @@
 	box-shadow: inset 2px 0 var(--ui-accent, #a3cc94);
 	color: #f3f5f7;
 }
-:global(:root[data-theme='neon']) .liveDot {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .liveDot {
 	box-shadow: 0 0 8px var(--ui-accent);
 }
-:global(:root[data-theme='neon']) .sidebarHeading button,
-:global(:root[data-theme='neon']) .emptyTree {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .sidebarHeading button,
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .emptyTree {
 	color: var(--ui-text-secondary);
 }
-:global(:root[data-theme='neon']) .sidebarHeading {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .sidebarHeading {
 	letter-spacing: 2.4px;
 	color: #e4ebf7;
 }
-:global(:root[data-theme='neon']) .treeItem {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .treeItem {
 	border-radius: 6px;
 }
-:global(:root[data-theme='neon']) .treeSelected {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .treeSelected {
 	background: linear-gradient(90deg, #4ee6ff29, #b48cff0f 70%, transparent) !important;
 	box-shadow: inset 2px 0 var(--ui-accent);
 	color: #ffffff;
 }
-:global(:root[data-theme='neon']) .currentFile {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .currentFile {
 	color: #e6f8ff;
 }
-:global(:root[data-theme='neon']) .sidebarFooter {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .sidebarFooter {
 	font-size: 11px;
 	color: var(--ui-text-secondary);
 	border-top-color: var(--ui-border);
 }
-:global(:root[data-theme='neon']) .sidebarFooter kbd {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .sidebarFooter kbd {
 	font-size: 10px;
 }
 /* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */

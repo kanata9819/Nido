@@ -62,7 +62,7 @@
 	outline-offset: 2px;
 }
 
-:global(:root[data-theme='neon']) .notice {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .notice {
 	border-color: var(--neon-rim-border);
 	border-left-color: var(--accent);
 	box-shadow: var(--neon-rim);

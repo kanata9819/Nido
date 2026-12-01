@@ -194,29 +194,29 @@
 	color: var(--ui-text-secondary);
 }
 
-:global(:root[data-theme='neon']) .statusbar {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .statusbar {
 	background: var(--surface-title);
 	border-top: 1px solid transparent;
 	border-image: var(--neon-line) 1;
 }
-:global(:root[data-theme='neon']) .mode {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .mode {
 	background: var(--neon-gradient);
 	color: #04121a;
 	letter-spacing: 1.2px;
 	box-shadow: 0 0 14px #4ee6ff59;
 }
-:global(:root[data-theme='neon']) .mode[data-mode='INSERT'] {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .mode[data-mode='INSERT'] {
 	background: linear-gradient(90deg, #b48cff, #ff7ad9);
 	box-shadow: 0 0 14px #b48cff66;
 }
-:global(:root[data-theme='neon']) .mode[data-mode='VISUAL'] {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .mode[data-mode='VISUAL'] {
 	background: linear-gradient(90deg, #ffb86b, #ff7ad9);
 	box-shadow: 0 0 14px #ff9ab066;
 }
-:global(:root[data-theme='neon']) .sessionCount {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .sessionCount {
 	color: var(--ui-text-secondary);
 }
-:global(:root[data-theme='neon']) .mode[data-mode='COMMAND'] {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .mode[data-mode='COMMAND'] {
 	background: linear-gradient(90deg, #ffd36b, #ffb86b);
 	box-shadow: 0 0 14px #ffc46b59;
 }

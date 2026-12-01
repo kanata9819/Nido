@@ -21,7 +21,7 @@
 .terminalPanel:focus-within {
 	border-top-color: var(--ui-accent, #a5bd9b);
 }
-:global(:root[data-theme='neon']) .terminalPanel:focus-within {
+:global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .terminalPanel:focus-within {
 	box-shadow: 0 -1px 14px -6px var(--ui-accent);
 }
 .resize {

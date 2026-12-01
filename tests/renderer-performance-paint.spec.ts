@@ -981,6 +981,45 @@ test('edits and decoration row shifts paint their final positions without a scro
 	}
 });
 
+test('underline and strikethrough span spaces and both cells of wide glyphs', async ({ page }) => {
+	await page.route('**/decoration-probe', (route) =>
+		route.fulfill({ contentType: 'text/html', body: '<body></body>' })
+	);
+	await page.goto(`${origin}decoration-probe`);
+	const counts = await page.evaluate(async (url) => {
+		const { Grid } = await import(url);
+		const grid = new Grid();
+		grid.busy = true;
+		grid.apply([
+			['grid_resize', [1, 8, 4]],
+			[
+				'hl_attr_define',
+				[1, { underline: true, strikethrough: true, special: 0xff0000 }, {}, []],
+				[2, { underline: true, foreground: 0x00ff00 }, {}, []]
+			],
+			['grid_line', [1, 0, 0, [['A', 1], [' '], ['日'], [''], [' ', 2]]]],
+			['flush']
+		]);
+		const canvas = document.createElement('canvas');
+		const { cellWidth } = grid.draw(canvas, 160, 96, 14, 'monospace', false, undefined, 24);
+		const ctx = canvas.getContext('2d')!;
+		return Array.from({ length: 5 }, (_, col) => {
+			const pixels = ctx.getImageData(Math.floor((col + 0.5) * cellWidth), 0, 1, 24).data;
+			let lines = 0;
+			for (let i = 0; i < pixels.length; i += 4) {
+				if (
+					pixels[i] === (col === 4 ? 0 : 255) &&
+					pixels[i + 1] === (col === 4 ? 255 : 0) &&
+					pixels[i + 2] === 0
+				)
+					lines++;
+			}
+			return lines;
+		});
+	}, viteFsUrl('src/renderer/src/grid/grid.ts'));
+	expect(counts).toEqual([2, 2, 2, 2, 1]);
+});
+
 test('row text reuses styles without leaking CodeLens, bold, italic or underline colors', async ({
 	page
 }) => {
