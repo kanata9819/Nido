@@ -134,10 +134,14 @@ export async function writeLayout(
 	data: SavedLayout,
 	options: { replaceBackup?: boolean } = {}
 ): Promise<void> {
-	parseLayout(JSON.stringify(data));
+	const serialized = JSON.stringify(data);
+	const current = parseLayout(serialized);
 	let previous: SavedLayout | undefined;
 	try {
-		previous = parseLayout(await readFile(path, 'utf8'));
+		const existing = await readFile(path, 'utf8');
+		if (!options.replaceBackup && existing !== serialized) {
+			previous = parseLayout(existing);
+		}
 	} catch (error) {
 		if (
 			(error as NodeJS.ErrnoException).code !== 'ENOENT' &&
@@ -148,12 +152,12 @@ export async function writeLayout(
 		}
 	}
 	// A damaged primary file must never replace a valid backup.
-	if (!options.replaceBackup && previous && JSON.stringify(previous) !== JSON.stringify(data)) {
-		await writeJson(`${path}.bak`, retainExistingDrafts(previous, data));
+	if (previous && JSON.stringify(previous) !== serialized) {
+		await writeJson(`${path}.bak`, JSON.stringify(retainExistingDrafts(previous, current)));
 	}
-	await writeJson(path, data);
+	await writeJson(path, serialized);
 	if (options.replaceBackup) {
-		await writeJson(`${path}.bak`, data);
+		await writeJson(`${path}.bak`, serialized);
 	}
 }
 
@@ -256,11 +260,11 @@ function parseFavorites(content: string): FavoriteWorkspace[] {
 }
 
 export async function writeFavorites(path: string, data: FavoriteWorkspace[]): Promise<void> {
-	await writeJson(path, data);
+	await writeJson(path, JSON.stringify(data));
 }
 
 /** Write JSON atomically: to a temporary file first, then renamed over the target. */
-async function writeJson(path: string, data: unknown): Promise<void> {
-	await writeFile(`${path}.tmp`, JSON.stringify(data), { encoding: 'utf8', mode: 0o600 });
+async function writeJson(path: string, serialized: string): Promise<void> {
+	await writeFile(`${path}.tmp`, serialized, { encoding: 'utf8', mode: 0o600 });
 	await rename(`${path}.tmp`, path);
 }
