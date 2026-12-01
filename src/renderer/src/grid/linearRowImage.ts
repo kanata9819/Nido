@@ -137,7 +137,9 @@ export class LinearRowImages {
 					Math.max(range.right, texture.dirty?.right ?? 0)
 				);
 				if (left > 0 || right < source.width) {
-					if (left < right) texture.dirty = { left, right };
+					if (left < right) {
+						texture.dirty = { left, right };
+					}
 					return;
 				}
 			}
@@ -167,7 +169,9 @@ export class LinearRowImages {
 		} else if (texture.dirty) {
 			const { left, right } = texture.dirty;
 			gl.bindTexture(gl.TEXTURE_2D, texture.image);
-			if (left) gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, left);
+			if (left) {
+				gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, left);
+			}
 			try {
 				gl.texSubImage2D(
 					gl.TEXTURE_2D,
@@ -181,7 +185,9 @@ export class LinearRowImages {
 					source
 				);
 			} finally {
-				if (left) gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+				if (left) {
+					gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+				}
 			}
 			texture.dirty = undefined;
 		}
