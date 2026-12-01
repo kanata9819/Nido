@@ -618,6 +618,7 @@ export class Grid {
 		if (!row) {
 			return;
 		}
+		const stableViewport = !batch.nativeScroll && !batch.repaintedScroll;
 		const plan = this.denseLines.changes(
 			row,
 			startColumn,
@@ -642,7 +643,13 @@ export class Grid {
 					const next = this.denseLines.cell(plan.words[offset]);
 					const before = row[column];
 					if (trackDamage) {
-						trackDamage = this.canvas.invalidate(rowIndex, column, before, next);
+						trackDamage = this.canvas.invalidate(
+							rowIndex,
+							column,
+							before,
+							next,
+							stableViewport
+						);
 					}
 					if (!recountLayout) {
 						this.rowLayout.replace(row, before, next);
@@ -680,7 +687,8 @@ export class Grid {
 								rowIndex,
 								column,
 								row[column],
-								next
+								next,
+								stableViewport
 							);
 						}
 						textChanged ||= row[column]?.text !== next.text;

@@ -4,13 +4,28 @@ import { LinearRowImages } from './linearRowImage';
 import { createGridGuides } from './gridGuides';
 import { gridDamageBands } from './gridDamage';
 import { gridCellStyles } from './gridCellStyles';
-import { RowPainter, type GlyphMeasure, type InkBounds, type RowDamage } from './gridRowPainter';
+import {
+	RowPainter,
+	digitGlyphs,
+	type GlyphMeasure,
+	type InkBounds,
+	type RowDamage
+} from './gridRowPainter';
 import { HorizontalSpans, horizontalSpans, loadHorizontalSpans } from './horizontalSpans';
 import { GridAtlasRows } from './gridAtlasRows';
 
 // Paints the grid onto the canvas: changed rows are rasterized into row images, which are
 // then copied to the canvas at their scrolled positions (see the comments in draw()).
 type GridGuides = ReturnType<typeof createGridGuides>;
+const graphemes = new Intl.Segmenter();
+
+/** A grid cell can also contain a multi-grapheme string supplied by a decoration. */
+function isGrapheme(text: string): boolean {
+	if (text.length <= 1) {
+		return text === '' || text >= ' ';
+	}
+	return graphemes.segment(text).containing(text.length - 1)?.index === 0;
+}
 
 /** Everything one draw() call shares between its bands and rows. */
 interface Frame {
@@ -70,10 +85,16 @@ export class GridCanvas implements GlyphMeasure {
 	constructor(private readonly grid: Grid) {}
 
 	/**
-	 * Mark a row (or with no row, everything) for repainting. Simple ASCII edits,
+	 * Mark a row (or with no row, everything) for repainting. Local cell edits,
 	 * including line numbers, can repaint only the affected range of the row image.
 	 */
-	invalidate(row?: number, column?: number, before?: Cell, after?: Cell): boolean {
+	invalidate(
+		row?: number,
+		column?: number,
+		before?: Cell,
+		after?: Cell,
+		stableViewport = false
+	): boolean {
 		let rangeCanGrow = false;
 		if (row !== undefined) {
 			const cells = this.grid.cells[row];
@@ -82,18 +103,22 @@ export class GridCanvas implements GlyphMeasure {
 			if (image) {
 				let damage = this.dirtyRanges.get(image);
 				const highlight = this.grid.highlights.get(after?.highlight ?? 0);
-				const digits = before && after && /^[\d ]{2}$/.test(before.text + after.text);
+				const digits =
+					before && after && /^[\d ]$/.test(before.text) && /^[\d ]$/.test(after.text);
 				if (
 					(!this.dirtyImages.has(image) || damage) &&
 					column !== undefined &&
 					before &&
 					after &&
-					before.text.length === 1 &&
-					after.text.length === 1 &&
 					(digits ||
 						((column < this.grid.columns / 2 ||
 							this.rowInk.get(image)?.right !== undefined) &&
-							/^[ -~]{2}$/.test(before.text + after.text))) &&
+							((before.text.length === 1 &&
+								after.text.length === 1 &&
+								/^[ -~]{2}$/.test(before.text + after.text)) ||
+								(stableViewport &&
+									isGrapheme(before.text) &&
+									isGrapheme(after.text))))) &&
 					before.highlight === after.highlight &&
 					!highlight?.codeLens &&
 					!highlight?.indentGuide &&
@@ -106,17 +131,15 @@ export class GridCanvas implements GlyphMeasure {
 					damage.end = Math.max(damage.end, column + 1);
 					const previous = damage.glyphs.get(after.highlight);
 					// Line-number edits share one ink bound across the viewport.
-					const glyphs = digits ? '0123456789' : before.text + after.text;
+					// The grid already supplies complete graphemes, including empty wide continuations.
+					const glyphs = digits ? digitGlyphs : [before.text, after.text];
 					if (!previous) {
 						damage.glyphs.set(after.highlight, glyphs);
 					} else if (previous !== glyphs) {
-						let combined = previous;
-						for (const glyph of glyphs) {
-							if (!combined.includes(glyph)) {
-								combined += glyph;
-							}
+						const added = glyphs.filter((glyph) => !previous.includes(glyph));
+						if (added.length) {
+							damage.glyphs.set(after.highlight, [...previous, ...added]);
 						}
-						damage.glyphs.set(after.highlight, combined);
 					}
 					this.dirtyRanges.set(image, damage);
 					rangeCanGrow = true;
