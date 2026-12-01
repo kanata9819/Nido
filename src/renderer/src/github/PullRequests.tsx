@@ -2,8 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useErrorMessage, useI18n } from '../i18n';
 import type {
 	PullRequestDetails,
-	PullRequestDiffTarget,
-	PullRequestFile as PullRequestFileInfo,
 	PullRequestFilter,
 	PullRequestSummary
 } from '../../../shared/github';
@@ -13,7 +11,12 @@ import PullRequestOverview, { type PullRequestForm } from './PullRequestOverview
 import PullRequestFile from './PullRequestFile';
 import { PullRequestCard } from './PullRequestCard';
 import { canMergePullRequest, canReviewPullRequest, type GitHubViewProps } from './githubModel';
-import { splitDiff } from '../git/diff/splitDiff';
+import {
+	currentDiff,
+	displayedFiles,
+	type DisplayedPullRequest,
+	type PullRequestDiffSnapshot
+} from './pullRequestFiles';
 import gitStyles from '../git/Git.module.css';
 import styles from './GitHub.module.css';
 
@@ -24,16 +27,6 @@ const filterTitles = {
 	review: 'Review requested',
 	closed: 'Closed'
 } as const;
-
-interface PullRequestDiffSnapshot {
-	head: string;
-	target: PullRequestDiffTarget;
-	files: Map<string, string>;
-}
-
-interface DisplayedPullRequest extends PullRequestDetails {
-	files: (PullRequestFileInfo & { historical?: true })[];
-}
 
 /**
  * The pull requests of the repository. Enter opens one: the list then holds its overview and
@@ -108,55 +101,11 @@ export default function PullRequests({
 		keepEntry: boolean,
 		snapshot: PullRequestDiffSnapshot | undefined
 	): void {
-		const files: DisplayedPullRequest['files'] = [...details.files];
-		const listed = new Set(files.map((file) => file.path));
-		const matchingDiff =
-			snapshot &&
-			snapshot.head === details.headRefOid &&
-			snapshot.target.url === details.url &&
-			snapshot.target.baseRefName === details.baseRefName &&
-			snapshot.target.baseRefOid === details.baseRefOid
-				? snapshot
-				: undefined;
+		const matchingDiff = currentDiff(details, snapshot);
 		setDiff(matchingDiff);
 		const previousFile =
 			keepEntry && opened?.url === details.url ? opened.files[entry - 1] : undefined;
-		if (matchingDiff) {
-			for (const [path, patch] of matchingDiff.files) {
-				if (listed.has(path)) {
-					continue;
-				}
-				let additions = 0;
-				let deletions = 0;
-				for (const row of splitDiff(patch)) {
-					if (row.after?.changed) {
-						additions += 1;
-					}
-					if (row.before?.changed) {
-						deletions += 1;
-					}
-				}
-				files.push({ path, additions, deletions });
-				listed.add(path);
-			}
-		}
-		// The selected file can be known only from the previous patch. Keep its view mounted
-		// while the patch is unavailable so an open draft stays accessible.
-		if (
-			!matchingDiff &&
-			previousFile &&
-			!previousFile.historical &&
-			!listed.has(previousFile.path)
-		) {
-			files.push(previousFile);
-			listed.add(previousFile.path);
-		}
-		for (const thread of details.threads) {
-			if (thread.path && !listed.has(thread.path)) {
-				files.push({ path: thread.path, additions: 0, deletions: 0, historical: true });
-				listed.add(thread.path);
-			}
-		}
+		const files = displayedFiles(details, matchingDiff, previousFile);
 		setOpened({ ...details, files });
 		setEntry((value) => {
 			const path = keepEntry ? opened?.files[value - 1]?.path : undefined;
