@@ -2032,6 +2032,75 @@ test('ASCII row damage preserves overhanging text and decorations across repeate
 	}
 });
 
+test('Unicode edits repaint a local range without splitting graphemes or wide cells', async ({
+	browser
+}) => {
+	const context = await browser.newContext({ deviceScaleFactor: 1.25 });
+	try {
+		const page = await context.newPage();
+		await page.route('**/unicode-edit-probe', (route) =>
+			route.fulfill({ contentType: 'text/html', body: '<body></body>' })
+		);
+		await page.goto(`${origin}unicode-edit-probe`);
+		const result = await page.evaluate(async (url) => {
+			const { Grid } = (await import(url)) as { Grid: typeof EditorGrid };
+			const makeGrid = (): EditorGrid => {
+				const grid = new Grid();
+				grid.busy = true;
+				grid.apply([
+					['grid_resize', [1, 140, 5]],
+					['grid_line', [1, 1, 0, [['m', 0, 140]]]],
+					['flush']
+				]);
+				return grid;
+			};
+			const grid = makeGrid();
+			const canvas = document.createElement('canvas');
+			const paint = (grid: EditorGrid, canvas: HTMLCanvasElement): void => {
+				grid.draw(canvas, 1400, 100, 15, 'monospace', false, undefined, 20);
+			};
+			const pixels = (canvas: HTMLCanvasElement): Uint8ClampedArray =>
+				canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+			paint(grid, canvas);
+			let glyphs = 0;
+			let equal = true;
+			for (const text of [
+				['日', ''],
+				['👩‍💻', ''],
+				['e\u0301', 'm'],
+				['m', 'm']
+			]) {
+				const update: Redraw = [
+					['grid_line', [1, 1, 120, text.map((value) => [value, 0])]],
+					['flush']
+				];
+				grid.apply(update);
+				const full = document.createElement('canvas');
+				const reference = makeGrid();
+				reference.apply(update);
+				paint(reference, full);
+				const fillText = CanvasRenderingContext2D.prototype.fillText;
+				CanvasRenderingContext2D.prototype.fillText = function (...args) {
+					glyphs++;
+					return fillText.apply(this, args);
+				};
+				try {
+					paint(grid, canvas);
+				} finally {
+					CanvasRenderingContext2D.prototype.fillText = fillText;
+				}
+				const expected = pixels(full);
+				equal &&= pixels(canvas).every((value, index) => value === expected[index]);
+			}
+			return { equal, glyphs };
+		}, viteFsUrl('src/renderer/src/grid/grid.ts'));
+		expect(result.equal).toBe(true);
+		expect(result.glyphs).toBeLessThanOrEqual(48);
+	} finally {
+		await context.close();
+	}
+});
+
 for (const scale of [1, 1.25, 1.5, 2]) {
 	test(`relative line numbers reuse canvases and defer GPU uploads at ${scale * 100}% scale`, async ({
 		browser

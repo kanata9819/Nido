@@ -8,10 +8,11 @@ type CellStyle = ReturnType<CellStyles>;
 export interface RowDamage {
 	start: number;
 	end: number;
-	glyphs: Map<number, string>;
+	glyphs: Map<number, readonly string[]>;
 }
 
 export type InkBounds = { left: number; right: number };
+export const digitGlyphs: readonly string[] = [...'0123456789'];
 
 /** Measures glyphs, reusing cached metrics across paints. */
 export interface GlyphMeasure {
@@ -101,7 +102,7 @@ export class RowPainter {
 		let right = damage.end * cellWidth + 0.5;
 		for (const [id, text] of damage.glyphs) {
 			const font = this.row.cellStyle(id).font;
-			const key = `${font}\n${text}`;
+			const key = `${font}\n${text === digitGlyphs ? '0123456789' : JSON.stringify(text)}`;
 			let ink = inkBounds.get(key);
 			if (ink === undefined) {
 				ctx.font = font;
