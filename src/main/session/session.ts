@@ -550,8 +550,8 @@ export class Session {
 		await this.interaction.write('write', format);
 	}
 
-	prefetchScroll(down = false, scrolling = false): Promise<void> {
-		return this.interaction.prefetchScroll(down, scrolling);
+	prefetchScroll(down = false, scrolling = false, both = false): Promise<void> {
+		return this.interaction.prefetchScroll(down, scrolling, both);
 	}
 
 	scroll(lines: number, follow = true, pixel = false, columns = 0): Promise<boolean> {
@@ -736,8 +736,12 @@ end`,
 	}
 
 	/** Copy files dropped from the operating system into a workspace folder. */
-	importFiles(sources: string[], directory: string): Promise<string[]> {
-		return this.fileService.importFiles(sources, directory);
+	importFiles(
+		sources: string[],
+		directory: string,
+		openElsewhere?: (path: string) => boolean
+	): Promise<string[]> {
+		return this.fileService.importFiles(sources, directory, openElsewhere);
 	}
 
 	// Code navigation: references, symbols and problems (see SessionNavigation).

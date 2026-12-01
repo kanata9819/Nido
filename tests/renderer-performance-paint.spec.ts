@@ -1106,10 +1106,7 @@ test('row text reuses styles without leaking CodeLens, bold, italic or underline
 	}
 	expect(result.styles.r.color).toBe('#303030');
 	expect(result.cold.glyphs, 'a cold cache must rasterize the initial text').toBeGreaterThan(0);
-	// The first letter-to-digit edit repaints the row; subsequent digits damage only its prefix.
-	expect(result.glyphs, 'consecutive numeric edits must bound repaint work').toBeLessThanOrEqual(
-		70 + 19 * 14
-	);
+	expect(result.glyphs, 'ASCII edits must bound repaint work').toBeLessThanOrEqual(20 * 14);
 	expect(result.fonts).toBeLessThanOrEqual(40);
 	expect(result.colors).toBeLessThanOrEqual(80);
 	expect(result.conversions).toBeLessThanOrEqual(40);
@@ -1257,7 +1254,9 @@ test('row rasterization preserves native dark and light text pixels', async ({ b
 	}
 });
 
-test('distant cursor damage shares bracket guide geometry across paint bands', async ({ page }) => {
+test('typing and cursor frames reuse bracket guide geometry until its inputs change', async ({
+	page
+}) => {
 	await page.route('**/guide-geometry-probe', (route) =>
 		route.fulfill({ contentType: 'text/html', body: '<body></body>' })
 	);
@@ -1265,7 +1264,12 @@ test('distant cursor damage shares bracket guide geometry across paint bands', a
 	const passes = await page.evaluate(async (url) => {
 		const { Grid } = (await import(url)) as { Grid: typeof EditorGrid };
 		const grid = new Grid();
-		grid.apply([['grid_resize', [1, 40, 40]], ['flush']]);
+		grid.pixelScrollEnabled = true;
+		grid.apply([
+			['grid_resize', [1, 40, 40]],
+			['hl_attr_define', [1, {}, {}, [{ hi_name: 'NidoCodeLens' }]]],
+			['flush']
+		]);
 		const guides = Array.from({ length: 12 }, (_, column) => ({
 			column,
 			top: 0,
@@ -1276,23 +1280,51 @@ test('distant cursor damage shares bracket guide geometry across paint bands', a
 			active: false
 		}));
 		const canvas = document.createElement('canvas');
+		let font = 15;
 		const paint = (row: number): void => {
 			grid.apply([['grid_cursor_goto', [1, row, 2]], ['flush']]);
-			grid.draw(canvas, 360, 760, 15, 'monospace', true, undefined, 19);
+			grid.draw(canvas, 360, 760, font, 'monospace', true, undefined, 19);
 		};
-		grid.bracketGuides = guides;
-		paint(2);
 		let geometryPasses = 0;
-		guides[Symbol.iterator] = function () {
-			geometryPasses++;
-			return Array.prototype[Symbol.iterator].call(this);
+		const updateGuides = (next: typeof guides): void => {
+			next[Symbol.iterator] = function () {
+				geometryPasses++;
+				return Array.prototype.values.call(this);
+			};
+			grid.apply([['nido_bracket_guides', [next]], ['flush']]);
 		};
+		updateGuides(guides);
+		paint(2);
+		const initial = geometryPasses;
 		for (let i = 0; i < 20; i++) {
+			if (i % 2) {
+				grid.apply([['nido_edit'], ['grid_line', [1, 2, 2, [[String(i), 0]]]], ['flush']]);
+			}
 			paint(i % 2 ? 2 : 33);
 		}
-		return geometryPasses;
+		const steady = geometryPasses - initial;
+		const invalidations = [
+			() => {
+				grid.scrollFraction = 0.25;
+			},
+			() => {
+				grid.scrollOrigin = 19;
+			},
+			() => grid.apply([['grid_line', [1, 12, 2, [['Run', 1]]]], ['flush']]),
+			() => {
+				font = 19;
+			},
+			() => updateGuides(guides.map((guide) => ({ ...guide, active: true })))
+		].map((invalidate) => {
+			const before = geometryPasses;
+			invalidate();
+			paint(2);
+			paint(33);
+			return geometryPasses - before;
+		});
+		return { initial, steady, invalidations };
 	}, viteFsUrl('src/renderer/src/grid/grid.ts'));
-	expect(passes).toBe(20);
+	expect(passes).toEqual({ initial: 1, steady: 0, invalidations: [1, 1, 1, 1, 1] });
 });
 
 test('cursor-only bands skip unrelated editor overlays and match a full paint at 125% scale', async ({
@@ -1391,6 +1423,64 @@ test('cursor-only bands skip unrelated editor overlays and match a full paint at
 	} finally {
 		await context.close();
 	}
+});
+
+test('repeated edits reuse resolved highlight styles across paints', async ({ page }) => {
+	await page.route('**/highlight-style-probe', (route) =>
+		route.fulfill({ contentType: 'text/html', body: '<body></body>' })
+	);
+	await page.goto(`${origin}highlight-style-probe`);
+	const result = await page.evaluate(async (url) => {
+		const { Grid } = (await import(url)) as { Grid: typeof EditorGrid };
+		const grid = new Grid();
+		grid.busy = true;
+		grid.apply([
+			['grid_resize', [1, 80, 5]],
+			['hl_attr_define', [1, { foreground: 0x60a0ff }, {}, []]],
+			['hl_attr_define', [2, { foreground: 0xffd700 }, {}, []]],
+			[
+				'grid_line',
+				[
+					1,
+					1,
+					0,
+					[
+						['a', 1, 40],
+						['b', 2, 40]
+					]
+				]
+			],
+			['flush']
+		]);
+		const canvas = document.createElement('canvas');
+		let measurements = 0;
+		let drawing = false;
+		const get = grid.highlights.get.bind(grid.highlights);
+		grid.highlights.get = (id) => {
+			if (drawing && id > 0) measurements++;
+			return get(id);
+		};
+		const paint = (): void => {
+			drawing = true;
+			grid.draw(canvas, 800, 95, 15, 'monospace', false, undefined, 19);
+			drawing = false;
+		};
+		paint();
+		measurements = 0;
+		for (let frame = 0; frame < 24; frame++) {
+			grid.apply([['grid_line', [1, 1, 0, [[frame % 2 ? 'x' : 'y', 1]]]], ['flush']]);
+			paint();
+		}
+		const warm = measurements;
+		grid.apply([
+			['hl_attr_define', [3, { foreground: 0xff6040 }, {}, []]],
+			['grid_line', [1, 1, 0, [['z', 3]]]],
+			['flush']
+		]);
+		paint();
+		return { warm, newId: measurements - warm };
+	}, viteFsUrl('src/renderer/src/grid/grid.ts'));
+	expect(result).toEqual({ warm: 0, newId: 1 });
 });
 
 test('new highlight IDs preserve cached rows while existing highlight changes repaint them', async ({
@@ -1703,7 +1793,129 @@ for (const scale of [1, 1.25, 1.5, 2]) {
 	}
 }
 
-test('numeric row damage preserves overhanging text and decorations across repeated edits', async ({
+test('late ASCII edits repaint only neighboring glyphs and match a full row', async ({
+	browser
+}) => {
+	for (const scale of [1, 1.25, 1.5, 2]) {
+		const context = await browser.newContext({ deviceScaleFactor: scale });
+		try {
+			const page = await context.newPage();
+			await page.route('**/late-edit-probe', (route) =>
+				route.fulfill({ contentType: 'text/html', body: '<body></body>' })
+			);
+			await page.goto(`${origin}late-edit-probe`);
+			const result = await page.evaluate(async (url) => {
+				const { Grid } = (await import(url)) as { Grid: typeof EditorGrid };
+				const columns = 160;
+				const target = 129;
+				const failures: string[] = [];
+				let maxGlyphs = 0;
+				const uploads: { left: number; width: number }[] = [];
+				for (const family of ['monospace', 'serif']) {
+					for (const opacity of [1, 0.5]) {
+						const cells = Array.from(
+							{ length: columns },
+							(_, column): [string, number] => [['a', 'W', 'j', 'i'][column % 4], 1]
+						);
+						cells[target - 2] = ['日', 0];
+						cells[target - 1] = ['', 0];
+						cells[target + 1] = ['j\u0301\u0338', 1];
+						const setup = (): EditorGrid => {
+							const grid = new Grid();
+							grid.busy = true;
+							grid.pixelScrollEnabled = true;
+							grid.backgroundOpacity = opacity;
+							grid.apply([
+								['grid_resize', [1, columns, 4]],
+								[
+									'hl_attr_define',
+									[1, { italic: true, foreground: 0xc0e0ff }, {}, []]
+								],
+								['grid_line', [1, 1, 0, cells]],
+								['flush']
+							]);
+							return grid;
+						};
+						const grid = setup();
+						const canvas = document.createElement('canvas');
+						const height = Math.floor(62 * devicePixelRatio) / devicePixelRatio;
+						const paint = (grid: EditorGrid, canvas: HTMLCanvasElement): void => {
+							grid.draw(canvas, 1600, height, 15, family, false, undefined, 19);
+						};
+						const pixels = (canvas: HTMLCanvasElement): Uint8ClampedArray => {
+							const sample = document.createElement('canvas');
+							sample.width = canvas.width;
+							sample.height = canvas.height;
+							const ctx = sample.getContext('2d')!;
+							ctx.drawImage(canvas, 0, 0);
+							return ctx.getImageData(0, 0, sample.width, sample.height).data;
+						};
+						paint(grid, canvas);
+						for (const [text, phase] of [
+							['f', 0],
+							['W', 0],
+							[' ', 0.25],
+							['i', 0.5]
+						] as const) {
+							cells[target] = [text, 1];
+							const fraction = phase / (19 * devicePixelRatio);
+							grid.scrollFraction = fraction;
+							grid.apply([['grid_line', [1, 1, target, [cells[target]]]], ['flush']]);
+							const fillText = CanvasRenderingContext2D.prototype.fillText;
+							const upload = WebGL2RenderingContext.prototype.texSubImage2D;
+							let glyphs = 0;
+							CanvasRenderingContext2D.prototype.fillText = function (...args) {
+								glyphs++;
+								return fillText.apply(this, args);
+							};
+							WebGL2RenderingContext.prototype.texSubImage2D = function (...args) {
+								uploads.push({ left: args[2], width: args[4] });
+								return Reflect.apply(upload, this, args);
+							};
+							try {
+								paint(grid, canvas);
+							} finally {
+								CanvasRenderingContext2D.prototype.fillText = fillText;
+								WebGL2RenderingContext.prototype.texSubImage2D = upload;
+							}
+							maxGlyphs = Math.max(glyphs, maxGlyphs);
+							const reference = setup();
+							reference.scrollFraction = fraction;
+							const full = document.createElement('canvas');
+							paint(reference, full);
+							const expected = pixels(full);
+							const actual = pixels(canvas);
+							const mismatch = actual.findIndex(
+								(value, index) => value !== expected[index]
+							);
+							if (mismatch >= 0) {
+								const x = Math.floor(mismatch / 4) % canvas.width;
+								const y = Math.floor(mismatch / 4 / canvas.width);
+								failures.push(
+									`${family}, opacity ${opacity}, phase ${phase}, ${text}, pixel ${x},${y}: ${actual[mismatch]} / ${expected[mismatch]}`
+								);
+							}
+						}
+					}
+				}
+				return { failures, maxGlyphs, uploads };
+			}, viteFsUrl('src/renderer/src/grid/grid.ts'));
+			expect(result.failures, `pixel differences at ${scale * 100}% scale`).toEqual([]);
+			expect(result.maxGlyphs).toBeLessThanOrEqual(12);
+			if (process.env.NIDO_TEST_SOFTWARE_GPU === '1') {
+				expect(result.uploads.length).toBeGreaterThan(0);
+			}
+			for (const { left, width } of result.uploads) {
+				expect(left).toBeGreaterThan(500 * scale);
+				expect(width).toBeLessThan(80 * scale);
+			}
+		} finally {
+			await context.close();
+		}
+	}
+});
+
+test('ASCII row damage preserves overhanging text and decorations across repeated edits', async ({
 	browser
 }) => {
 	for (const scale of [1, 1.25, 1.5, 2]) {
@@ -1781,11 +1993,12 @@ test('numeric row damage preserves overhanging text and decorations across repea
 						};
 						paint(grid, canvas);
 						for (const [column, text, fractional = true] of [
-							[3, '9'],
+							[3, 'W'],
+							[3, 'j'],
 							// Both edits must reach the cached texture when fractional motion resumes.
-							[17, '8', false],
+							[17, 'f', false],
 							[3, '2'],
-							// Follow a full repaint with another numeric edit before fractional motion.
+							// Follow a full repaint with an ASCII edit before fractional motion.
 							[4, 'f\u0301\u0338', false],
 							[3, '7'],
 							[17, ' ']
@@ -1812,10 +2025,79 @@ test('numeric row damage preserves overhanging text and decorations across repea
 				}
 				return failures;
 			}, viteFsUrl('src/renderer/src/grid/grid.ts'));
-			expect(failures, `numeric damage at ${scale * 100}% scale`).toEqual([]);
+			expect(failures, `ASCII damage at ${scale * 100}% scale`).toEqual([]);
 		} finally {
 			await context.close();
 		}
+	}
+});
+
+test('Unicode edits repaint a local range without splitting graphemes or wide cells', async ({
+	browser
+}) => {
+	const context = await browser.newContext({ deviceScaleFactor: 1.25 });
+	try {
+		const page = await context.newPage();
+		await page.route('**/unicode-edit-probe', (route) =>
+			route.fulfill({ contentType: 'text/html', body: '<body></body>' })
+		);
+		await page.goto(`${origin}unicode-edit-probe`);
+		const result = await page.evaluate(async (url) => {
+			const { Grid } = (await import(url)) as { Grid: typeof EditorGrid };
+			const makeGrid = (): EditorGrid => {
+				const grid = new Grid();
+				grid.busy = true;
+				grid.apply([
+					['grid_resize', [1, 140, 5]],
+					['grid_line', [1, 1, 0, [['m', 0, 140]]]],
+					['flush']
+				]);
+				return grid;
+			};
+			const grid = makeGrid();
+			const canvas = document.createElement('canvas');
+			const paint = (grid: EditorGrid, canvas: HTMLCanvasElement): void => {
+				grid.draw(canvas, 1400, 100, 15, 'monospace', false, undefined, 20);
+			};
+			const pixels = (canvas: HTMLCanvasElement): Uint8ClampedArray =>
+				canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+			paint(grid, canvas);
+			let glyphs = 0;
+			let equal = true;
+			for (const text of [
+				['日', ''],
+				['👩‍💻', ''],
+				['e\u0301', 'm'],
+				['m', 'm']
+			]) {
+				const update: Redraw = [
+					['grid_line', [1, 1, 120, text.map((value) => [value, 0])]],
+					['flush']
+				];
+				grid.apply(update);
+				const full = document.createElement('canvas');
+				const reference = makeGrid();
+				reference.apply(update);
+				paint(reference, full);
+				const fillText = CanvasRenderingContext2D.prototype.fillText;
+				CanvasRenderingContext2D.prototype.fillText = function (...args) {
+					glyphs++;
+					return fillText.apply(this, args);
+				};
+				try {
+					paint(grid, canvas);
+				} finally {
+					CanvasRenderingContext2D.prototype.fillText = fillText;
+				}
+				const expected = pixels(full);
+				equal &&= pixels(canvas).every((value, index) => value === expected[index]);
+			}
+			return { equal, glyphs };
+		}, viteFsUrl('src/renderer/src/grid/grid.ts'));
+		expect(result.equal).toBe(true);
+		expect(result.glyphs).toBeLessThanOrEqual(48);
+	} finally {
+		await context.close();
 	}
 });
 

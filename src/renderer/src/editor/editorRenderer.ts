@@ -223,7 +223,11 @@ export class EditorRenderer {
 		if (lines) {
 			this.motion = undefined;
 			this.scrolling.stopHorizontal();
-			this.scrolling.request(lines, follow, duration);
+			// Preview the first fine touchpad delta in full. Once moving, interpolate
+			// between samples to keep slower input cadences smooth.
+			const startingTouchpad =
+				!discrete && !this.options.grid.scrolling && !this.scrolling.animating;
+			this.scrolling.request(lines, follow, startingTouchpad ? 0 : duration);
 		}
 		if (columns) {
 			this.scrolling.requestHorizontal(columns, follow, !lines, duration);

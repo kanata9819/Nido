@@ -114,17 +114,22 @@ end`,
 	/**
 	 * Copy files and folders dropped from the operating system into a workspace folder (`''` is
 	 * the workspace itself). Folders are copied with everything in them. A name that is taken,
-	 * on disk or by an open tab, gets the explorer's copy name (notes copy.txt, then notes copy
-	 * 2.txt), so nothing is overwritten. Returns the workspace-relative paths of the copies.
+	 * on disk, by an open tab or by a file another workspace holds (`openElsewhere`), gets the
+	 * explorer's copy name (notes copy.txt, then notes copy 2.txt), so nothing is overwritten.
+	 * Returns the workspace-relative paths of the copies.
 	 * In a WSL workspace both the sources and the workspace are host paths (\\wsl.localhost\...),
 	 * which Node copies like any other.
 	 */
-	importFiles(sources: string[], directory: string): Promise<string[]> {
+	importFiles(
+		sources: string[],
+		directory: string,
+		openElsewhere: (path: string) => boolean = () => false
+	): Promise<string[]> {
 		const next = this.mutations.then(async () => {
 			this.cancelFindFiles();
 			this.search.clearDirectories();
 			try {
-				return await this.copyIn(sources, directory);
+				return await this.copyIn(sources, directory, openElsewhere);
 			} finally {
 				this.cancelFindFiles();
 				this.search.clearDirectories();
@@ -137,7 +142,11 @@ end`,
 		return next;
 	}
 
-	private async copyIn(sources: string[], directory: string): Promise<string[]> {
+	private async copyIn(
+		sources: string[],
+		directory: string,
+		openElsewhere: (path: string) => boolean
+	): Promise<string[]> {
 		if (directory) {
 			this.validate(directory);
 		}
@@ -170,7 +179,7 @@ end`,
 					return true;
 				} catch (error) {
 					if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-						return false;
+						return openElsewhere(candidate);
 					}
 					throw error;
 				}

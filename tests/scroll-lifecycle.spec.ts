@@ -81,21 +81,21 @@ test('wheel scrolling resumes after a pending Neovim command and across file tab
 		});
 		const replies = (): Promise<number> =>
 			running.evaluate(() => Number(Reflect.get(globalThis, 'wheelProbe').replies));
-		for (const [key, next] of [
-			['f', 'Escape'],
-			['g', 'g']
-		]) {
-			await test.step(`the next gesture scrolls after ${key} then ${next}`, async () => {
+		await test.step('gg still jumps to the beginning without a wheel gesture', async () => {
+			await page.keyboard.press('g');
+			await expect.poll(mode).toBe('pending');
+			await page.keyboard.press('g');
+			await expect.poll(mode).toBe('n');
+			await expect.poll(top).toBe(1);
+		});
+		for (const key of ['f', 'g']) {
+			await test.step(`the wheel cancels pending ${key} and the next gesture scrolls`, async () => {
 				const beforeRequest = await replies();
 				await page.keyboard.press(key);
 				await expect.poll(mode).toBe('pending');
 				await wheel();
 				await expect.poll(replies).toBeGreaterThan(beforeRequest);
-				await page.keyboard.press(next);
 				await expect.poll(mode).toBe('n');
-				if (key === 'g') {
-					await expect.poll(top).toBe(1);
-				}
 				const before = await top();
 				await display.hover();
 				await page.mouse.wheel(0, 240);

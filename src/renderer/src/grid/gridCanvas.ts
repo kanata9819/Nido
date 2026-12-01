@@ -4,13 +4,28 @@ import { LinearRowImages } from './linearRowImage';
 import { createGridGuides } from './gridGuides';
 import { gridDamageBands } from './gridDamage';
 import { gridCellStyles } from './gridCellStyles';
-import { RowPainter, type GlyphMeasure } from './gridRowPainter';
+import {
+	RowPainter,
+	digitGlyphs,
+	type GlyphMeasure,
+	type InkBounds,
+	type RowDamage
+} from './gridRowPainter';
 import { HorizontalSpans, horizontalSpans, loadHorizontalSpans } from './horizontalSpans';
 import { GridAtlasRows } from './gridAtlasRows';
 
 // Paints the grid onto the canvas: changed rows are rasterized into row images, which are
 // then copied to the canvas at their scrolled positions (see the comments in draw()).
 type GridGuides = ReturnType<typeof createGridGuides>;
+const graphemes = new Intl.Segmenter();
+
+/** A grid cell can also contain a multi-grapheme string supplied by a decoration. */
+function isGrapheme(text: string): boolean {
+	if (text.length <= 1) {
+		return text === '' || text >= ' ';
+	}
+	return graphemes.segment(text).containing(text.length - 1)?.index === 0;
+}
 
 /** Everything one draw() call shares between its bands and rows. */
 interface Frame {
@@ -26,8 +41,6 @@ interface Frame {
 	translucent: boolean;
 	cellStyle: ReturnType<typeof gridCellStyles>;
 	guides: GridGuides;
-	/** Ink bounds of digits per font, measured once per paint. */
-	digitBounds: Map<string, { left: number; right: number }>;
 	/** Font, size and theme of the glyph atlas page, without the canvas size. */
 	atlasStyle: string;
 }
@@ -35,22 +48,32 @@ interface Frame {
 /** Paint grid snapshots, reusing rasterized row images until their content changes. */
 export class GridCanvas implements GlyphMeasure {
 	private rowImages = new WeakMap<Cell[], HTMLCanvasElement>();
-	private rowOverhangs = new WeakMap<HTMLCanvasElement, number>();
-	private rowIndents = new WeakMap<HTMLCanvasElement, { columns: number[]; cuts: number[] }>();
+	private rowInk = new WeakMap<HTMLCanvasElement, { left: number; right?: number }>();
+	private rowIndents = new WeakMap<
+		HTMLCanvasElement,
+		{ columns: number[]; cuts: readonly number[] }
+	>();
 	// Cell snapshots are only used to reuse rasters across horizontal moves.
 	private rowSources = new WeakMap<HTMLCanvasElement, { cells: Uint32Array; leftcol: number }>();
 	private readonly horizontalPlanner = new HorizontalSpans();
 	private packedScratch?: Uint32Array;
 	private shiftScratch?: HTMLCanvasElement;
+	private guideGeometry?: {
+		source: Grid['bracketGuides'];
+		version: number;
+		origin: number;
+		cellWidth: number;
+		dpr: number;
+		guides: GridGuides;
+	};
 	private glyphMetrics = new Map<string, Map<string, TextMetrics>>();
+	private readonly editInkBounds = new Map<string, InkBounds>();
 	private glyphMetricCount = 0;
 	private dirtyImages = new WeakSet<HTMLCanvasElement>();
-	private dirtyPrefixes = new WeakMap<
-		HTMLCanvasElement,
-		{ end: number; highlights: Set<number> }
-	>();
+	private dirtyRanges = new WeakMap<HTMLCanvasElement, RowDamage>();
 	private linearRows?: LinearRowImages;
 	private imageStyle = '';
+	private cellStyle?: Frame['cellStyle'];
 	private paintDirty = true;
 	private surface?: HTMLCanvasElement;
 	private scrolling = false;
@@ -62,37 +85,66 @@ export class GridCanvas implements GlyphMeasure {
 	constructor(private readonly grid: Grid) {}
 
 	/**
-	 * Mark a row (or with no row, everything) for repainting. A change of digits in an otherwise
-	 * unchanged row, such as a line number, marks only that prefix of the row image.
+	 * Mark a row (or with no row, everything) for repainting. Local cell edits,
+	 * including line numbers, can repaint only the affected range of the row image.
 	 */
-	invalidate(row?: number, column?: number, before?: Cell, after?: Cell): boolean {
-		let prefixCanGrow = false;
+	invalidate(
+		row?: number,
+		column?: number,
+		before?: Cell,
+		after?: Cell,
+		stableViewport = false
+	): boolean {
+		let rangeCanGrow = false;
 		if (row !== undefined) {
 			const cells = this.grid.cells[row];
 			this.atlasRows.forget(cells);
 			const image = this.rowImages.get(cells);
 			if (image) {
-				let prefix = this.dirtyPrefixes.get(image);
+				let damage = this.dirtyRanges.get(image);
 				const highlight = this.grid.highlights.get(after?.highlight ?? 0);
+				const digits =
+					before && after && /^[\d ]$/.test(before.text) && /^[\d ]$/.test(after.text);
 				if (
-					(!this.dirtyImages.has(image) || prefix) &&
+					(!this.dirtyImages.has(image) || damage) &&
 					column !== undefined &&
 					before &&
 					after &&
-					/^[\d ]$/.test(before.text) &&
-					/^[\d ]$/.test(after.text) &&
+					(digits ||
+						((column < this.grid.columns / 2 ||
+							this.rowInk.get(image)?.right !== undefined) &&
+							((before.text.length === 1 &&
+								after.text.length === 1 &&
+								/^[ -~]{2}$/.test(before.text + after.text)) ||
+								(stableViewport &&
+									isGrapheme(before.text) &&
+									isGrapheme(after.text))))) &&
 					before.highlight === after.highlight &&
 					!highlight?.codeLens &&
 					!highlight?.indentGuide &&
 					!highlight?.diagnostic
 				) {
-					prefix ??= { end: 0, highlights: new Set() };
-					prefix.end = Math.max(prefix.end, column + 1);
-					prefix.highlights.add(after.highlight);
-					this.dirtyPrefixes.set(image, prefix);
-					prefixCanGrow = true;
+					// Relative line numbers paint together with the rest of the gutter.
+					const start = digits ? 0 : column;
+					damage ??= { start, end: column + 1, glyphs: new Map() };
+					damage.start = Math.min(damage.start, start);
+					damage.end = Math.max(damage.end, column + 1);
+					const previous = damage.glyphs.get(after.highlight);
+					// Line-number edits share one ink bound across the viewport.
+					// The grid already supplies complete graphemes, including empty wide continuations.
+					const glyphs = digits ? digitGlyphs : [before.text, after.text];
+					if (!previous) {
+						damage.glyphs.set(after.highlight, glyphs);
+					} else if (previous !== glyphs) {
+						const added = glyphs.filter((glyph) => !previous.includes(glyph));
+						if (added.length) {
+							damage.glyphs.set(after.highlight, [...previous, ...added]);
+						}
+					}
+					this.dirtyRanges.set(image, damage);
+					rangeCanGrow = true;
 				} else {
-					this.dirtyPrefixes.delete(image);
+					this.dirtyRanges.delete(image);
 					this.linearRows?.invalidate(image);
 				}
 				this.dirtyImages.add(image);
@@ -103,11 +155,13 @@ export class GridCanvas implements GlyphMeasure {
 		} else {
 			this.invalidatePaint();
 			this.rowImages = new WeakMap();
+			this.cellStyle = undefined;
 			this.atlasRows.forget();
 			this.glyphMetrics.clear();
+			this.editInkBounds.clear();
 			this.glyphMetricCount = 0;
 		}
-		return prefixCanGrow;
+		return rangeCanGrow;
 	}
 
 	/** Reuse the visible bitmap when retained scroll cells need copy-on-write. */
@@ -141,7 +195,7 @@ export class GridCanvas implements GlyphMeasure {
 	): { spans: [number, number][]; margin: number } | undefined {
 		const source = this.rowSources.get(image);
 		const view = this.grid.horizontalView;
-		const overhang = this.rowOverhangs.get(image);
+		const overhang = this.rowInk.get(image)?.left;
 		if (
 			!source ||
 			!view ||
@@ -287,16 +341,6 @@ export class GridCanvas implements GlyphMeasure {
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		// Keep the native glyph raster; interpolate its final translation only once.
 		ctx.imageSmoothingEnabled = true;
-		// Resolve shared highlights once per paint; the next paint sees fresh
-		// definitions, theme colors and font settings without invalidation state.
-		const cellStyle = gridCellStyles(
-			this.grid.highlights,
-			this.grid.background,
-			this.grid.foreground,
-			fontSize,
-			fontFamily,
-			fontWeight
-		);
 		ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
 		// A fixed physical-pixel pitch keeps glyph spacing unchanged across horizontal rebases.
 		const cellWidth = Math.round(ctx.measureText('M').width * dpr) / dpr;
@@ -342,9 +386,15 @@ export class GridCanvas implements GlyphMeasure {
 				cellWidth,
 				cellHeight,
 				translucent,
-				cellStyle,
-				guides: createGridGuides(this.grid, cellWidth, dpr),
-				digitBounds: new Map(),
+				cellStyle: (this.cellStyle ??= gridCellStyles(
+					this.grid.highlights,
+					this.grid.background,
+					this.grid.foreground,
+					fontSize,
+					fontFamily,
+					fontWeight
+				)),
+				guides: this.gridGuides(cellWidth, dpr),
 				atlasStyle: JSON.stringify([
 					dpr,
 					fontSize,
@@ -364,6 +414,31 @@ export class GridCanvas implements GlyphMeasure {
 		this.paintDirty = false;
 		this.dirtyRows.clear();
 		return { cellWidth, cellHeight };
+	}
+
+	/** Reuse overlay geometry while only the text or cursor changes. */
+	private gridGuides(cellWidth: number, dpr: number): GridGuides {
+		const { bracketGuides, rowGeometryVersion, scrollOrigin } = this.grid;
+		const cached = this.guideGeometry;
+		if (
+			cached?.source === bracketGuides &&
+			cached.version === rowGeometryVersion &&
+			cached.origin === scrollOrigin &&
+			cached.cellWidth === cellWidth &&
+			cached.dpr === dpr
+		) {
+			return cached.guides;
+		}
+		const guides = createGridGuides(this.grid, cellWidth, dpr);
+		this.guideGeometry = {
+			source: bracketGuides,
+			version: rowGeometryVersion,
+			origin: scrollOrigin,
+			cellWidth,
+			dpr,
+			guides
+		};
+		return guides;
 	}
 
 	/** Glyph metrics, cached across paints but bounded so visited CodeLens text is not kept forever. */
@@ -395,7 +470,9 @@ export class GridCanvas implements GlyphMeasure {
 		if (imageStyle !== this.imageStyle) {
 			this.imageStyle = imageStyle;
 			this.rowImages = new WeakMap();
+			this.cellStyle = undefined;
 			this.glyphMetrics.clear();
+			this.editInkBounds.clear();
 			this.glyphMetricCount = 0;
 			this.invalidatePaint();
 		}
@@ -442,13 +519,16 @@ export class GridCanvas implements GlyphMeasure {
 		ctx.clip();
 		this.paintBackground(ctx, 0, 0, width, height);
 		ctx.textBaseline = 'alphabetic';
-		if (!translucent && this.grid.pixelScrollEnabled) {
+		// Every document row uses this translation from its snapped physical-pixel origin.
+		// Canvas2D already draws the exact pixels when the translation is integral.
+		const translatedPixels = (this.grid.scrollOffset + this.grid.scrollOrigin) * dpr;
+		const needsCorrection =
+			!translucent && this.grid.pixelScrollEnabled && !Number.isInteger(translatedPixels);
+		if (needsCorrection) {
 			this.linearRows ??= LinearRowImages.forDocument(canvas.ownerDocument);
 		}
 		const correctLight =
-			!translucent &&
-			this.grid.pixelScrollEnabled &&
-			!!this.linearRows?.begin(canvas.width, canvas.height);
+			needsCorrection && !!this.linearRows?.begin(canvas.width, canvas.height);
 		// Opaque rows can come from the glyph atlas; the rest keep their row images.
 		const atlas =
 			!translucent &&
@@ -520,10 +600,10 @@ export class GridCanvas implements GlyphMeasure {
 					: grid.cells[row];
 		const commandLine = row === grid.rows - 1;
 		const layoutRow = row >= grid.rows ? row - 1 : row;
-		const rowY = row >= grid.rows ? grid.rowTop(layoutRow) - grid.scrollOffset : grid.rowY(row);
-		const rowHeight = commandLine
-			? cellHeight
-			: grid.rowTop(layoutRow + 1) - grid.rowTop(layoutRow);
+		const rowTop = grid.rowTop(layoutRow);
+		const scrollOffset = grid.scrollOffset;
+		const rowY = commandLine ? grid.contentHeight : rowTop - scrollOffset;
+		const rowHeight = commandLine ? cellHeight : grid.rowTop(layoutRow + 1) - rowTop;
 		if (rowY + rowHeight + 1 / dpr < paintTop || rowY >= Math.min(paintBottom, height)) {
 			return;
 		}
@@ -531,13 +611,12 @@ export class GridCanvas implements GlyphMeasure {
 			return;
 		}
 		const origin = grid.scrollOrigin;
+		const documentTop = Math.round((rowTop + origin) * dpr);
 		// Snap document origins, not scroll movement. All rows share the same
 		// fractional translation, including across native viewport rebases.
 		const top = commandLine
 			? Math.round(rowY * dpr)
-			: Math.round((grid.rowTop(layoutRow) + origin) * dpr) -
-				(grid.scrollOffset + origin) * dpr;
-		const documentTop = Math.round((grid.rowTop(layoutRow) + origin) * dpr);
+			: documentTop - (scrollOffset + origin) * dpr;
 		if (atlas) {
 			if (
 				!commandLine &&
@@ -552,13 +631,16 @@ export class GridCanvas implements GlyphMeasure {
 		if (indentState?.columns.length) {
 			const cuts = guides.rowCuts(indentState.columns, documentTop, image.height);
 			if (
-				cuts.length !== indentState.cuts.length ||
-				cuts.some((value, index) => value !== indentState.cuts[index])
+				cuts !== indentState.cuts &&
+				(cuts.length !== indentState.cuts.length ||
+					cuts.some((value, index) => value !== indentState.cuts[index]))
 			) {
 				// Guide motion changes only the rows whose covered indent pixels changed.
-				this.dirtyPrefixes.delete(image);
+				this.dirtyRanges.delete(image);
 				this.dirtyImages.add(image);
 				this.linearRows?.invalidate(image);
+			} else {
+				indentState.cuts = cuts;
 			}
 		}
 		if (this.dirtyImages.has(image)) {
@@ -615,7 +697,7 @@ export class GridCanvas implements GlyphMeasure {
 
 	/**
 	 * Paint a dirty row image. Depending on what changed, this repaints the whole row, only the
-	 * spans a sideways shift exposed, or only a prefix of changed digits.
+	 * spans a sideways shift exposed, or only the range affected by ASCII edits.
 	 */
 	private rasterizeRow(
 		frame: Frame,
@@ -624,7 +706,7 @@ export class GridCanvas implements GlyphMeasure {
 		row: number,
 		rowHeight: number,
 		documentTop: number,
-		indentState: { columns: number[]; cuts: number[] } | undefined,
+		indentState: { columns: number[]; cuts: readonly number[] } | undefined,
 		guides: GridGuides
 	): void {
 		const { width, dpr, cellWidth, translucent } = frame;
@@ -632,8 +714,8 @@ export class GridCanvas implements GlyphMeasure {
 		// Opaque rows allow native LCD text, matching normal DOM rendering.
 		// Translucent themes need alpha surfaces and grayscale antialiasing.
 		const ctx = image.getContext('2d', { alpha: translucent })!;
-		const prefix = this.dirtyPrefixes.get(image);
-		this.dirtyPrefixes.delete(image);
+		const damage = this.dirtyRanges.get(image);
+		this.dirtyRanges.delete(image);
 		const view = this.grid.horizontalView;
 		const columns = this.grid.columns;
 		let packed: Uint32Array | undefined;
@@ -657,13 +739,14 @@ export class GridCanvas implements GlyphMeasure {
 			packedIndentColumns = this.horizontalPlanner.pack(cells, this.grid.highlights, packed);
 		}
 		const shifted =
-			!prefix && packed
+			!damage && packed
 				? this.horizontalSpans(image, packed, row, cellWidth, dpr, translucent)
 				: undefined;
-		const indentColumns = prefix
+		const indentColumns = damage
 			? (indentState?.columns ?? [])
 			: (shifted && packedIndentColumns) || [];
-		const previousOverhang = prefix ? this.rowOverhangs.get(image) : undefined;
+		const previousInk = damage || shifted ? this.rowInk.get(image) : undefined;
+		const previousOverhang = damage ? previousInk?.left : undefined;
 		const painter = new RowPainter(
 			{
 				ctx,
@@ -683,17 +766,19 @@ export class GridCanvas implements GlyphMeasure {
 			{
 				// Cover snapped indent strokes and CSS-rounded box-drawing lines,
 				// including their native antialias fringe at any device scale.
-				overhang: Math.max(
-					previousOverhang ?? (shifted ? (this.rowOverhangs.get(image) ?? 0) : 0),
-					2.5 / dpr,
-					0.5 + 1 / dpr
-				),
+				overhang: Math.max(previousInk?.left ?? 0, 2.5 / dpr, 0.5 + 1 / dpr),
+				// A full paint can bound all ink. Older sideways images may contain paint runs.
+				rightExtent: damage
+					? previousInk?.right
+					: shifted
+						? undefined
+						: cellWidth + 2 + 2 / dpr,
 				trackOverhang: previousOverhang === undefined,
 				indentColumns,
-				collectIndents: !prefix && !shifted
+				collectIndents: !damage && !shifted
 			}
 		);
-		const clip = prefix && painter.clipToPrefix(prefix, frame.digitBounds, previousOverhang);
+		const clip = damage && painter.clipToDamage(damage, this.editInkBounds, previousOverhang);
 		if (translucent && !shifted) {
 			ctx.setTransform(1, 0, 0, 1, 0, 0);
 			ctx.clearRect(0, 0, image.width, image.height);
@@ -703,7 +788,7 @@ export class GridCanvas implements GlyphMeasure {
 		if (shifted) {
 			painter.paintSpans(shifted.spans, shifted.margin, translucent, image.width);
 		} else {
-			painter.paintAll(clip?.columns ?? this.grid.columns, width, translucent);
+			painter.paintAll(clip?.to ?? this.grid.columns, width, translucent, clip?.from);
 		}
 		if (view && packed) {
 			this.packedScratch = this.rowSources.get(image)?.cells;
@@ -711,15 +796,14 @@ export class GridCanvas implements GlyphMeasure {
 		} else {
 			this.rowSources.delete(image);
 		}
-		// New digits may overhang farther; retain them for shorter prefixes.
-		this.rowOverhangs.set(image, painter.overhang);
+		this.rowInk.set(image, { left: painter.overhang, right: painter.rightExtent });
 		this.rowIndents.set(image, {
 			columns: indentColumns,
 			cuts: guides.rowCuts(indentColumns, documentTop, image.height)
 		});
 		if (clip) {
 			ctx.restore();
-			this.linearRows?.invalidate(image, clip.width);
+			this.linearRows?.invalidate(image, clip);
 		}
 	}
 

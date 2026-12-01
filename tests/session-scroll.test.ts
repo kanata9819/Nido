@@ -9,6 +9,39 @@ import { vimKey } from '../src/renderer/src/keyboard/keyboard';
 import { accumulateScroll, scrollOffset } from '../src/renderer/src/editor/scroll';
 import type { Redraw } from '../src/shared/types';
 
+test('touchpad scrolling cancels a pending z while zz still works without a gesture', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-scroll-prefix-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(
+			join(root, 'lines.txt'),
+			Array.from({ length: 200 }, (_, i) => `line ${i}`).join('\n')
+		);
+		session = await Session.create(root, () => {});
+		await session.attach(80, 24);
+		await session.openFile('lines.txt');
+		const top = (): Promise<unknown> => session!.client.request('nvim_eval', ["line('w0')"]);
+		await session.input('50Gzz');
+		const centered = Number(await top());
+		assert.ok(centered < 50);
+		await session.input('z');
+		assert.equal(await session.inputMode(), 'pending');
+		assert.equal(await session.scroll(2, false, true), true);
+		assert.equal(await session.inputMode(), 'n');
+		assert.equal(await top(), centered + 2);
+		await session.input('zz');
+		assert.equal(await top(), centered);
+		await session.input('r');
+		assert.equal(await session.inputMode(), 'R');
+		assert.equal(await session.scroll(2, false, true), false);
+		await session.input('<Esc>');
+		assert.equal(await session.inputMode(), 'n');
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
 test('gutter numbers and current-line colors stay based on the edit anchor during pixel scrolling', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-relative-scroll-'));
 	const grid = new Grid();
@@ -16,7 +49,7 @@ test('gutter numbers and current-line colors stay based on the edit anchor durin
 	try {
 		await writeFile(
 			join(root, 'lines.txt'),
-			Array.from({ length: 200 }, (_, i) => `line ${i + 1}`).join('\n')
+			Array.from({ length: 1452 }, (_, i) => `line ${i + 1}`).join('\n')
 		);
 		session = await Session.create(root, (event) => {
 			if (event.type === 'redraw') grid.apply(event.events);
@@ -93,6 +126,15 @@ test('gutter numbers and current-line colors stay based on the edit anchor durin
 		await session.scroll(30, false, true);
 		await session.scroll(1, true, true);
 		assert.equal(await session.client.request('nvim_eval', ['&statuscolumn']), numberColumn);
+		// Three-digit cursor in a four-digit file: detaching and clicking must
+		// leave the text in the same screen column on every redraw.
+		await session.input('482Gzz');
+		for (let i = 0; i < 3; i++) {
+			await session.scroll(1.25, false, true);
+			assert.equal(await textOffset(), offset);
+			await session.click(10, 16);
+			assert.equal(await textOffset(), offset);
+		}
 	} finally {
 		await session?.stop();
 		await rm(root, { recursive: true, force: true });
@@ -675,6 +717,41 @@ test('upward pixel scrolling at the beginning never exposes cached rows or a fra
 		assert.ok(wrappedView.skipcol > 0);
 		await session.prefetchScroll();
 		assert.equal(grid.hasUpperRows, true, 'wrapped line one retains its earlier screen rows');
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
+test('idle scroll warmup publishes rows on both sides before either cache fills', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-scroll-warmup-'));
+	let session: Session | undefined;
+	const grid = new Grid();
+	const depths: [number, number][] = [];
+	try {
+		await writeFile(
+			join(root, 'rows.txt'),
+			Array.from({ length: 800 }, (_, i) => `ROW_${i}`).join('\n')
+		);
+		session = await Session.create(root, (event) => {
+			if (event.type === 'redraw') {
+				grid.apply(event.events);
+				if (event.events.some(([name]) => name === 'nido_scroll_cache')) {
+					depths.push([grid.historyRows.length, grid.futureRows.length]);
+				}
+			}
+		});
+		await session.attach(80, 25);
+		await session.openFile('rows.txt');
+		await session.input('400Gzt');
+		const initialFuture = grid.futureRows.length;
+		await session.prefetchScroll(true, false, true);
+		assert.ok(depths.length > 2);
+		assert.ok(depths[0][1] > initialFuture);
+		assert.ok(depths[1][0] > depths[0][0]);
+		assert.equal(depths[1][1], depths[0][1]);
+		assert.ok(grid.historyRows.length > depths[1][0]);
+		assert.ok(grid.futureRows.length > depths[1][1]);
 	} finally {
 		await session?.stop();
 		await rm(root, { recursive: true, force: true });

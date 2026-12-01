@@ -32,8 +32,8 @@ interface RedrawBatch {
 	/** Row arrays referenced before the batch, which must be copied before editing. */
 	retainedRows?: Set<Cell[]>;
 	retainedView?: Cell[][];
-	retainedUpper: Cell[][];
-	retainedLower: Cell[][];
+	retainedUpper: readonly Cell[][];
+	retainedLower: readonly Cell[][];
 	/** Rows gathered by a prefetch, keyed by their offset from the real viewport. */
 	cacheRows?: Map<number, Cell[]>;
 	cacheOffset: number;
@@ -217,12 +217,19 @@ export class Grid {
 		if (y < 0 || y >= this.contentHeight) {
 			return -1;
 		}
-		if (y + this.scrollPixels < 0) {
+		const position = y + this.scrollPixels;
+		if (position < 0) {
 			return -1;
 		}
 		let row = 0;
-		while (row < this.rows - 1 && this.rowTop(row + 1) <= y + this.scrollPixels) {
-			row++;
+		let end = this.rows - 1;
+		while (row < end) {
+			const middle = Math.ceil((row + end) / 2);
+			if (this.rowTop(middle) <= position) {
+				row = middle;
+			} else {
+				end = middle - 1;
+			}
 		}
 		return row < this.rows - 1 ? row : -1;
 	}
@@ -285,9 +292,13 @@ export class Grid {
 
 	/** Drop the rows cached above and below the viewport. */
 	private clearScrollCaches(): void {
-		this.upperRows = [];
+		if (this.upperRows.length) {
+			this.upperRows = [];
+		}
 		this.upperRowsAtStart = false;
-		this.lowerRows = [];
+		if (this.lowerRows.length) {
+			this.lowerRows = [];
+		}
 		this.lowerRowsAtEnd = false;
 	}
 
@@ -312,10 +323,9 @@ export class Grid {
 		// Neovim can repaint wrapped rows instead of emitting grid_scroll. Keep
 		// rasterized rows at their new positions when the returned cells still match.
 		const verticalOnly = viewportMoves.every((args) => this.isFullWidthVerticalScroll(args));
-		const retainedRows =
-			prefetched || viewportMoves.length
-				? new Set([...this.upperRows, ...this.cells, ...this.lowerRows])
-				: undefined;
+		// Cache rows only return to the viewport after all redraw calls have run.
+		// During the batch, keep the initial viewport and any newly retained rows.
+		const retainedRows = prefetched || viewportMoves.length ? new Set(this.cells) : undefined;
 		// A refill visits only its uncached strip. Retain the intervening rows
 		// while Neovim jumps to that strip and back to the real viewport.
 		const cacheRows = prefetched && verticalOnly ? new Map<number, Cell[]>() : undefined;
@@ -340,8 +350,8 @@ export class Grid {
 			sideways: viewportMoves.length > 0 && viewportMoves.every((args) => args[5] === 0),
 			retainedRows,
 			retainedView: retainedRows ? this.cells.slice() : undefined,
-			retainedUpper: retainedRows ? this.upperRows.slice() : [],
-			retainedLower: retainedRows ? this.lowerRows.slice() : [],
+			retainedUpper: retainedRows ? this.upperRows : [],
+			retainedLower: retainedRows ? this.lowerRows : [],
 			cacheRows,
 			cacheOffset: 0,
 			cacheBottom,
@@ -503,11 +513,25 @@ export class Grid {
 		batch.cacheBottom = bottom;
 		this.rememberCacheRows(batch);
 		batch.cacheOffset += rows;
-		this.shiftScrollCaches(rows, bottom - top, bottom);
+		this.shiftScrollCaches(rows, bottom - top, bottom, batch.retainedRows);
 	}
 
 	/** Move rows that left the viewport into the matching cache, and trim the other one. */
-	private shiftScrollCaches(rows: number, height: number, bottom: number): void {
+	private shiftScrollCaches(
+		rows: number,
+		height: number,
+		bottom: number,
+		retainedRows?: Set<Cell[]>
+	): void {
+		const outgoing =
+			rows > 0 && rows < height
+				? this.cells.slice(0, rows)
+				: rows < 0 && -rows < height
+					? this.cells.slice(bottom + rows, bottom)
+					: [];
+		for (const row of outgoing) {
+			retainedRows?.add(row);
+		}
 		if (rows > 0 && (rows >= height || this.upperRows.length + rows > Grid.cacheRowLimit)) {
 			this.upperRowsAtStart = false;
 		}
@@ -517,7 +541,7 @@ export class Grid {
 			rows > 0
 				? rows >= height
 					? []
-					: [...this.upperRows, ...this.cells.slice(0, rows)].slice(-Grid.cacheRowLimit)
+					: this.upperRows.concat(outgoing).slice(-Grid.cacheRowLimit)
 				: this.upperRows.slice(0, Math.max(0, this.upperRows.length + rows));
 		if (rows < 0 && (-rows >= height || this.lowerRows.length - rows > Grid.cacheRowLimit)) {
 			this.lowerRowsAtEnd = false;
@@ -526,10 +550,7 @@ export class Grid {
 			rows < 0
 				? -rows >= height
 					? []
-					: [...this.cells.slice(bottom + rows, bottom), ...this.lowerRows].slice(
-							0,
-							Grid.cacheRowLimit
-						)
+					: outgoing.concat(this.lowerRows).slice(0, Grid.cacheRowLimit)
 				: this.lowerRows.slice(rows);
 	}
 
@@ -604,6 +625,7 @@ export class Grid {
 		if (!row) {
 			return;
 		}
+		const stableViewport = !batch.nativeScroll && !batch.repaintedScroll;
 		const plan = this.denseLines.changes(
 			row,
 			startColumn,
@@ -628,7 +650,13 @@ export class Grid {
 					const next = this.denseLines.cell(plan.words[offset]);
 					const before = row[column];
 					if (trackDamage) {
-						trackDamage = this.canvas.invalidate(rowIndex, column, before, next);
+						trackDamage = this.canvas.invalidate(
+							rowIndex,
+							column,
+							before,
+							next,
+							stableViewport
+						);
 					}
 					if (!recountLayout) {
 						this.rowLayout.replace(row, before, next);
@@ -666,7 +694,8 @@ export class Grid {
 								rowIndex,
 								column,
 								row[column],
-								next
+								next,
+								stableViewport
 							);
 						}
 						textChanged ||= row[column]?.text !== next.text;
@@ -696,11 +725,9 @@ export class Grid {
 
 	/** Whether a scroll cache or a retained frame still references this row array. */
 	private isShared(row: Cell[], batch: RedrawBatch): boolean {
-		return (
-			!!batch.retainedRows?.has(row) ||
-			this.cacheContains(this.upperRows, row) ||
-			this.cacheContains(this.lowerRows, row)
-		);
+		return batch.retainedRows
+			? batch.retainedRows.has(row)
+			: this.cacheContains(this.upperRows, row) || this.cacheContains(this.lowerRows, row);
 	}
 
 	/** Copy a shared row before editing it, carrying its cached image, layout and text. */
@@ -720,15 +747,16 @@ export class Grid {
 
 	/** hl_attr_define: store a highlight group's colors and attributes. */
 	private defineHighlight(args: unknown[]): void {
-		// New IDs cannot affect previously laid out or rasterized rows.
-		if (this.highlights.has(Number(args[0]))) {
+		const id = Number(args[0]);
+		// Cells can already use the default ID before its first definition.
+		if (id === 0 || this.highlights.has(id)) {
 			this.layoutDirty = true;
 			this.upperLayout = undefined;
 			this.lowerLayout = undefined;
 			this.rowLayout.invalidate();
 			this.canvas.invalidate();
 		}
-		this.highlights.set(Number(args[0]), gridHighlight(args));
+		this.highlights.set(id, gridHighlight(args));
 	}
 
 	/** Settle the caches and scroll position once every call of a batch has been applied. */
@@ -739,7 +767,9 @@ export class Grid {
 		if (batch.atStart) {
 			// Decoration redraws can emit grid_scroll without moving the viewport.
 			// At BOF none of those outgoing rows belong above the current view.
-			this.upperRows = [];
+			if (this.upperRows.length) {
+				this.upperRows = [];
+			}
 			this.upperRowsAtStart = true;
 		}
 		if (batch.retainedView) {

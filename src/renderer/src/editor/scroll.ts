@@ -191,14 +191,18 @@ export function editorWheelMotion(
 ): { horizontalWheel: { remainder: number; time: number }; motion?: WheelMotion } {
 	const { surface, lineHeight, cellWidth } = view;
 	const delta = event.deltaY * 0.5;
-	const horizontal = event.deltaX || (event.shiftKey ? event.deltaY : 0);
-	// Precision touchpads add small vertical deltas during horizontal gestures.
+	// Precision touchpads report small cross-axis deltas even during straight gestures.
+	const verticalGesture =
+		event.deltaMode === 0 &&
+		!event.shiftKey &&
+		Math.abs(event.deltaY) > 4 * Math.abs(event.deltaX);
+	const horizontal = verticalGesture ? 0 : event.deltaX || (event.shiftKey ? event.deltaY : 0);
 	const diagonal =
 		!event.shiftKey &&
 		delta !== 0 &&
 		(event.deltaMode !== 0 || Math.abs(event.deltaY) * 4 >= Math.abs(horizontal));
 	const result =
-		cellWidth && diagonal
+		cellWidth && diagonal && !verticalGesture
 			? accumulateScroll(
 					now - horizontalWheel.time > 200 ? 0 : horizontalWheel.remainder,
 					horizontal * 0.5,
@@ -207,9 +211,10 @@ export function editorWheelMotion(
 					surface.clientWidth
 				)
 			: { lines: 0, remainder: 0 };
-	const nextWheel = horizontal
-		? { remainder: diagonal ? result.remainder : 0, time: now }
-		: horizontalWheel;
+	const nextWheel =
+		horizontal || (verticalGesture && horizontalWheel.remainder)
+			? { remainder: diagonal ? result.remainder : 0, time: now }
+			: horizontalWheel;
 	const pixels = wheelPixels(
 		diagonal ? delta : 0,
 		event.deltaMode,

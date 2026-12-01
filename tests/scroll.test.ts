@@ -65,6 +65,10 @@ test('fast gestures keep their speed until the actual file boundary in both dire
 					false,
 					'Motion stops as soon as it hits the edge'
 				);
+				scrolling.request(direction * 0.25, true, 0);
+				assert.equal(grid.scrollPreview, direction * 8);
+				scrolling.request(-direction * 0.25, true, 0);
+				assert.equal(grid.scrollPreview, direction * 7.75);
 			} finally {
 				scrolling.dispose();
 			}
@@ -454,8 +458,13 @@ test('warming fills both empty caches, below first, and waits while scrolling is
 					calls.push(['scroll']);
 					return new Promise((resolve) => (replyScroll = resolve));
 				},
-				prefetchScroll: async (_id: string, down?: boolean): Promise<void> => {
-					calls.push(['prefetch', down]);
+				prefetchScroll: async (
+					_id: string,
+					down?: boolean,
+					_scrolling?: boolean,
+					both?: boolean
+				): Promise<void> => {
+					calls.push(['prefetch', down, both]);
 				}
 			}
 		}
@@ -478,11 +487,7 @@ test('warming fills both empty caches, below first, and waits while scrolling is
 		assert.equal(grid.needsLowerRows && grid.needsUpperRows, true);
 		assert.equal(scrolling.warm(), true);
 		await Promise.all(completions);
-		await Promise.all(completions);
-		assert.deepEqual(calls, [
-			['prefetch', true],
-			['prefetch', false]
-		]);
+		assert.deepEqual(calls, [['prefetch', true, true]]);
 		// A scroll in flight would race the refill; warming reports that it must wait.
 		calls.length = 0;
 		completions.length = 0;
@@ -819,6 +824,14 @@ test('editor wheel motion separates touchpad pixels, wheel notches and sideways 
 	assert.deepEqual(diagonal.horizontalWheel, { remainder: 6, time: 1000 });
 	assert.equal(diagonal.motion?.lines, 1);
 	assert.equal(diagonal.motion?.columns, 0);
+	// Repeated cross-axis noise during a vertical gesture must never accumulate a column.
+	let previous = diagonal.horizontalWheel;
+	for (let step = 0; step < 20; step++) {
+		const result = editorWheelMotion(wheel(2, 16), view, previous, 1010 + step * 8);
+		assert.deepEqual(result.motion, { lines: 0.4, columns: 0, discrete: false });
+		assert.equal(result.horizontalWheel.remainder, 0);
+		previous = result.horizontalWheel;
+	}
 	assert.equal(
 		editorWheelMotion(wheel(12, 40), view, diagonal.horizontalWheel, 1100).motion?.columns,
 		1
@@ -851,7 +864,7 @@ test('editor wheel motion reads the surface size only for page deltas', () => {
 		{ remainder: 0, time: 0 },
 		0
 	);
-	assert.equal(reads, 1, 'only the horizontal accumulator reads the width for pixel deltas');
+	assert.equal(reads, 0);
 	reads = 0;
 	editorWheelMotion(
 		{ deltaX: 0, deltaY: 1, deltaMode: 2, shiftKey: false },

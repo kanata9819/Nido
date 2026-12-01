@@ -52,11 +52,15 @@ export class SessionInteraction {
 	 * the input queue holds every key behind them: the editor would stop responding.
 	 */
 	private async awaitingKey(): Promise<boolean> {
-		const mode = (await this.client.request('nvim_get_mode', [])) as {
+		const mode = await this.neovimMode();
+		return mode.blocking || mode.mode.startsWith('r');
+	}
+
+	private async neovimMode(): Promise<{ mode: string; blocking: boolean }> {
+		return (await this.client.request('nvim_get_mode', [])) as {
 			mode: string;
 			blocking: boolean;
 		};
-		return mode.blocking || mode.mode.startsWith('r');
 	}
 
 	/** Run a command from the UI (save, switch tab, ...). Refuses while a Neovim command waits for a key. */
@@ -366,19 +370,20 @@ export class SessionInteraction {
 		}
 	}
 
-	/** Draw rows below (`down`) or above the viewport in strips, until Neovim has no more. */
-	async prefetchScroll(down = false, scrolling = false): Promise<void> {
+	/** Draw strips past the viewport. Idle warmup alternates directions so both get a head start. */
+	async prefetchScroll(down = false, scrolling = false, both = false): Promise<void> {
 		const generation = ++this.prefetchGeneration;
-		this.prefetchDown = down;
-		const side = down ? 1 : 0;
-		let continuation: unknown;
-		let first = true;
+		const directions = both ? [down, !down] : [down];
+		const started = new Set<boolean>();
 		try {
-			do {
+			while (directions.length && generation === this.prefetchGeneration) {
+				const direction = directions.shift()!;
+				const side = direction ? 1 : 0;
+				this.prefetchDown = direction;
 				// Each strip restores Neovim's viewport. Let queued input and IPC run
 				// before reserving the queue for more speculative rows.
 				await new Promise((resolve) => setTimeout(resolve, 0));
-				continuation = await this.enqueue(async () => {
+				const continuation = await this.enqueue(async () => {
 					if (this.stopped || generation !== this.prefetchGeneration) {
 						return;
 					}
@@ -394,14 +399,13 @@ export class SessionInteraction {
 					) {
 						return;
 					}
-					if (first) {
+					if (!started.has(direction)) {
 						// Flush preceding keyboard movement before trusting a cached extent.
 						// nvim_get_mode is fast and can precede its viewport notification.
 						if (this.prefetchCaches[side]) {
 							await this.client.request('nvim_exec_lua', ['vim.cmd.redraw()', []]);
 						}
-						continuation = this.prefetchCaches[side];
-						first = false;
+						started.add(direction);
 						if (generation !== this.prefetchGeneration) {
 							return;
 						}
@@ -411,7 +415,7 @@ export class SessionInteraction {
 					try {
 						const next = await this.client.request('nvim_exec_lua', [
 							"return require('nido_scroll').prefetch(...)",
-							[down, continuation ?? false, scrolling]
+							[direction, this.prefetchCaches[side] ?? false, scrolling]
 						]);
 						await this.client.request('nvim_eval', ['1']);
 						if (next && generation === this.prefetchGeneration) {
@@ -423,7 +427,10 @@ export class SessionInteraction {
 						this.prefetchingStrip = false;
 					}
 				});
-			} while (continuation && generation === this.prefetchGeneration);
+				if (continuation) {
+					directions.push(direction);
+				}
+			}
 		} finally {
 			if (generation === this.prefetchGeneration) {
 				this.prefetchDown = undefined;
@@ -453,8 +460,7 @@ export class SessionInteraction {
 			// published alone, ahead of the grid it belongs with.
 			this.events.beginScrollBatch();
 			try {
-				// Ignore the wheel while a command waits for its key.
-				if (await this.awaitingKey()) {
+				if (!(await this.readyToScroll(pixel))) {
 					return false;
 				}
 				this.scrollDetached = true;
@@ -476,6 +482,23 @@ export class SessionInteraction {
 			}
 			return true;
 		});
+	}
+
+	private async readyToScroll(pixel: boolean): Promise<boolean> {
+		let mode = await this.neovimMode();
+		if (pixel && mode.mode === 'n' && mode.blocking && !this.events.hasInputPrompt) {
+			// Treat a wheel gesture as canceling an unfinished normal command such as z.
+			// Only fast RPCs can run until Neovim consumes the cancellation.
+			await this.client.request('nvim_input', ['<Esc>']);
+			for (let attempt = 0; attempt < 20 && mode.mode === 'n' && mode.blocking; attempt++) {
+				mode = await this.neovimMode();
+				if (mode.mode === 'n' && mode.blocking) {
+					await new Promise((resolve) => setTimeout(resolve, 1));
+				}
+			}
+			return mode.mode === 'n' && !mode.blocking;
+		}
+		return !mode.blocking && !mode.mode.startsWith('r');
 	}
 
 	/**

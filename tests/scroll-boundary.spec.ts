@@ -263,18 +263,23 @@ test('upward touchpad gestures stop at the first row while replies are delayed',
 				)
 			)
 			.toMatch(/import.*useLayoutEffect/);
-		await canvas.evaluate(async (node) => {
-			(
+		const frameTops = await canvas.evaluate(async (node) => {
+			const measurement = (
 				window as unknown as {
 					boundaryMeasurement: { samples: unknown[]; events: unknown[] };
 				}
-			).boundaryMeasurement.samples = [];
+			).boundaryMeasurement;
+			// A stationary canvas keeps its last painted row across animation frames.
+			measurement.samples = measurement.samples.slice(-1);
+			const tops: number[] = [];
 			for (let index = 0; index < 60; index++) {
 				await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+				tops.push(Number(node.dataset.boundaryTop));
 				node.dispatchEvent(
 					new WheelEvent('wheel', { bubbles: true, deltaY: index % 2 ? -2 : -20 })
 				);
 			}
+			return tops;
 		});
 		await page.waitForTimeout(300);
 		const measured = await page.evaluate(
@@ -289,7 +294,7 @@ test('upward touchpad gestures stop at the first row while replies are delayed',
 				).boundaryMeasurement
 		);
 		await writeFile('test-results/scroll-boundary.json', JSON.stringify(measured, null, 2));
-		expect(measured.samples.length).toBeGreaterThan(10);
+		expect(frameTops).toEqual(Array(60).fill(0));
 		expect(
 			measured.samples.every(
 				(sample) => sample.y === 0 && /import.*useLayoutEffect/.test(sample.text)
