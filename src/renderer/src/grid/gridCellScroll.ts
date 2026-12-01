@@ -45,10 +45,13 @@ export function scrollGridCells(
 			destination.fill(blankCell, left, right);
 			continue;
 		}
-		if (rows === 0) {
-			destination.copyWithin(first, first + horizontal, last + horizontal);
+		const source = cells[sourceRow];
+		// Copy rightward shifts from the end before overwriting cells still needed.
+		if (rows === 0 && horizontal < 0) {
+			for (let col = last - 1; col >= first; col--) {
+				destination[col] = source[col + horizontal];
+			}
 		} else {
-			const source = cells[sourceRow];
 			for (let col = first; col < last; col++) {
 				destination[col] = source[col + horizontal];
 			}
