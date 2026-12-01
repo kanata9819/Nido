@@ -103,7 +103,25 @@ export function createGridGuides(
 		}
 		const cuts: number[] = [];
 		for (const column of columns) {
-			for (const [start, end] of indentCuts(column)) {
+			const spans = indentCuts(column);
+			// The merged spans are disjoint. Only the last one starting before
+			// the row and those starting inside it can cover any of its pixels.
+			let low = 0;
+			let high = spans.length;
+			// Scan the final few entries directly, including short lists.
+			while (high - low > 3) {
+				const middle = (low + high) >>> 1;
+				if (spans[middle][0] < top) {
+					low = middle + 1;
+				} else {
+					high = middle;
+				}
+			}
+			for (let i = Math.max(0, low - 1); i < spans.length; i++) {
+				const [start, end] = spans[i];
+				if (start >= top + height) {
+					break;
+				}
 				const first = Math.max(0, start - top);
 				const last = Math.min(height, end - top);
 				if (first < last) {
