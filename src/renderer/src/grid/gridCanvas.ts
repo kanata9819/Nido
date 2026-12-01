@@ -780,8 +780,7 @@ export class GridCanvas implements GlyphMeasure {
 		});
 		if (clip) {
 			ctx.restore();
-			// A prefix upload also covers this subrange and any pending edits in the row.
-			this.linearRows?.invalidate(image, clip.right);
+			this.linearRows?.invalidate(image, clip);
 		}
 	}
 

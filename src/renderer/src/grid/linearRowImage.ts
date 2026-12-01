@@ -6,7 +6,7 @@
 interface Texture {
 	image: WebGLTexture;
 	pixels: number;
-	dirtyWidth: number;
+	dirty?: { left: number; right: number };
 }
 
 /** The compiled shaders and their uniform locations. */
@@ -126,13 +126,22 @@ export class LinearRowImages {
 		return true;
 	}
 
-	/** Drop a changed row texture or mark its repainted prefix for a later upload. */
-	invalidate(source: HTMLCanvasElement, width?: number): void {
+	/** Drop a changed row texture or accumulate the columns to upload next time it is used. */
+	invalidate(source: HTMLCanvasElement, range?: { left: number; right: number }): void {
 		const texture = this.textures.get(source);
 		if (texture) {
-			if (width !== undefined && width < source.width) {
-				texture.dirtyWidth = Math.max(texture.dirtyWidth, width);
-				return;
+			if (range) {
+				const left = Math.min(range.left, texture.dirty?.left ?? source.width);
+				const right = Math.min(
+					source.width,
+					Math.max(range.right, texture.dirty?.right ?? 0)
+				);
+				if (left > 0 || right < source.width) {
+					if (left < right) {
+						texture.dirty = { left, right };
+					}
+					return;
+				}
 			}
 			this.gl!.deleteTexture(texture.image);
 			this.textures.delete(source);
@@ -155,22 +164,32 @@ export class LinearRowImages {
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 			gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
-			texture = { image, pixels: source.width * source.height, dirtyWidth: 0 };
+			texture = { image, pixels: source.width * source.height };
 			this.cachedPixels += texture.pixels;
-		} else if (texture.dirtyWidth) {
+		} else if (texture.dirty) {
+			const { left, right } = texture.dirty;
 			gl.bindTexture(gl.TEXTURE_2D, texture.image);
-			gl.texSubImage2D(
-				gl.TEXTURE_2D,
-				0,
-				0,
-				0,
-				texture.dirtyWidth,
-				source.height,
-				gl.RGBA,
-				gl.UNSIGNED_BYTE,
-				source
-			);
-			texture.dirtyWidth = 0;
+			if (left) {
+				gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, left);
+			}
+			try {
+				gl.texSubImage2D(
+					gl.TEXTURE_2D,
+					0,
+					left,
+					0,
+					right - left,
+					source.height,
+					gl.RGBA,
+					gl.UNSIGNED_BYTE,
+					source
+				);
+			} finally {
+				if (left) {
+					gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+				}
+			}
+			texture.dirty = undefined;
 		}
 		// Refresh insertion order for a bounded LRU cache.
 		this.textures.delete(source);
