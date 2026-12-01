@@ -100,6 +100,9 @@ export async function clickCell(
 		if (delta) {
 			await window.nido.scroll(id, 0, false, true, delta);
 			await nextFrame();
+			if (!mounted()) {
+				return;
+			}
 		}
 	}
 	let target = body
@@ -108,6 +111,9 @@ export async function clickCell(
 	if (body && target < currentGutter) {
 		// The leftmost partial cell can still belong to the previous native frame.
 		await window.nido.scroll(id, 0, false, true, target - currentGutter);
+		if (!mounted()) {
+			return;
+		}
 		target = currentGutter;
 	}
 	await window.nido.click(id, row, Math.max(0, target));
