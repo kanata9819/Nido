@@ -29,12 +29,11 @@ export function scrollGridCells(
 		}
 		return;
 	}
-	// Partial scrolls only read their rectangle, not the entire viewport.
-	const old = cells.slice(top, bottom).map((row) => row.slice(left, right));
 	const first = Math.min(right, Math.max(left, left - horizontal));
 	const last = Math.max(first, Math.min(right, right - horizontal));
-	const offset = horizontal - left;
-	for (let row = top; row < bottom; row++) {
+	// Visit destinations after their old contents have been read by other rows.
+	const step = rows < 0 ? -1 : 1;
+	for (let row = rows < 0 ? bottom - 1 : top; row >= top && row < bottom; row += step) {
 		if (retainedRows?.has(cells[row])) {
 			const before = cells[row];
 			cells[row] = before.slice();
@@ -44,21 +43,20 @@ export function scrollGridCells(
 		rowLayout.invalidate(cells[row]);
 		rowText.delete(cells[row]);
 		const destination = cells[row];
-		const source = old[row + rows - top];
-		if (!source) {
-			for (let col = left; col < right; col++) {
-				destination[col] = blank;
-			}
+		const sourceRow = row + rows;
+		if (sourceRow < top || sourceRow >= bottom || first === last) {
+			destination.fill(blank, left, right);
 			continue;
 		}
-		for (let col = left; col < first; col++) {
-			destination[col] = blank;
+		if (rows === 0) {
+			destination.copyWithin(first, first + horizontal, last + horizontal);
+		} else {
+			const source = cells[sourceRow];
+			for (let col = first; col < last; col++) {
+				destination[col] = source[col + horizontal];
+			}
 		}
-		for (let col = first; col < last; col++) {
-			destination[col] = source[col + offset];
-		}
-		for (let col = last; col < right; col++) {
-			destination[col] = blank;
-		}
+		destination.fill(blank, left, first);
+		destination.fill(blank, last, right);
 	}
 }
