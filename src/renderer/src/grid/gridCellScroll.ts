@@ -16,9 +16,13 @@ export function scrollGridCells(
 	if (left === 0 && right === columns && horizontal === 0) {
 		const count = Math.min(Math.abs(rows), bottom - top);
 		if (rows > 0) {
-			cells.copyWithin(top, top + count, bottom);
+			for (let row = top; row < bottom - count; row++) {
+				cells[row] = cells[row + count];
+			}
 		} else if (rows < 0) {
-			cells.copyWithin(top + count, top, bottom - count);
+			for (let row = bottom - 1; row >= top + count; row--) {
+				cells[row] = cells[row - count];
+			}
 		}
 		const firstBlank = rows > 0 ? bottom - count : top;
 		for (let row = firstBlank; row < firstBlank + count; row++) {
