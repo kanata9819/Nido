@@ -288,7 +288,7 @@ export async function gitDeleteBranchAtHead(
 }
 
 async function branchDestination(cwd: string): Promise<GitRemoteInfo> {
-	const branch = (await git(cwd, ['branch', '--show-current'])).trim();
+	const branch = (await git(cwd, ['branch', '--show-current'])).replace(/\r?\n$/, '');
 	if (!branch) {
 		return { branch: '', remote: '', upstream: '' };
 	}
@@ -298,7 +298,7 @@ async function branchDestination(cwd: string): Promise<GitRemoteInfo> {
 			'--format=%(upstream:remotename)%00%(upstream:remoteref)',
 			`refs/heads/${branch}`
 		])
-	).trim();
+	).replace(/\r?\n$/, '');
 	const [remote = '', upstream = ''] = record.split('\0');
 	return { branch: record ? branch : '', remote, upstream };
 }
@@ -351,7 +351,10 @@ export async function gitSyncState(
 		return undefined;
 	}
 	const local = `refs/heads/${info.branch}`;
-	const tracking = (await git(cwd, ['for-each-ref', '--format=%(upstream)', local])).trim();
+	const tracking = (await git(cwd, ['for-each-ref', '--format=%(upstream)', local])).replace(
+		/\r?\n$/,
+		''
+	);
 	if (!tracking.startsWith('refs/remotes/')) {
 		return undefined;
 	}
