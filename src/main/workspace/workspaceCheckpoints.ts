@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { SavedLayout } from './persistence';
 
 /**
@@ -8,7 +9,8 @@ import type { SavedLayout } from './persistence';
 export class WorkspaceCheckpoints {
 	private pending?: Promise<void>;
 	private queued = false;
-	private saved?: string;
+	// Snapshots keep immutable draft lines shared until Neovim's changedtick advances.
+	private saved?: SavedLayout;
 	private disposed = false;
 	private reportedError = false;
 
@@ -36,12 +38,11 @@ export class WorkspaceCheckpoints {
 			if (!layout || this.disposed) {
 				return;
 			}
-			const serialized = JSON.stringify(layout);
-			if (serialized === this.saved && !this.shouldWriteUnchanged()) {
+			if (!this.shouldWriteUnchanged() && isDeepStrictEqual(layout, this.saved)) {
 				return;
 			}
 			await this.write(layout);
-			this.saved = serialized;
+			this.saved = layout;
 			this.reportedError = false;
 		})()
 			.catch((error: unknown) => {
