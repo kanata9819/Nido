@@ -41,13 +41,8 @@ const maxTotalUntitledBytes = 16 * 1024 * 1024;
 
 type SavedDraft = NonNullable<SavedWorkspace['untitled']>[number];
 
-/** Bytes of a draft's lines, counting a newline after each line. */
-function draftBytes(draft: SavedDraft): number {
-	return draft.lines.reduce((bytes, line) => bytes + Buffer.byteLength(line) + 1, 0);
-}
-
-/** Whether a saved untitled buffer is well formed and within its size limit. */
-function validDraft(draft: SavedDraft): boolean {
+/** Whether a saved untitled buffer is well formed before inspecting its lines. */
+function validDraftMetadata(draft: SavedDraft): boolean {
 	return (
 		!!draft &&
 		(draft.id === undefined ||
@@ -55,8 +50,6 @@ function validDraft(draft: SavedDraft): boolean {
 		(draft.index === undefined || (Number.isSafeInteger(draft.index) && draft.index > 0)) &&
 		Array.isArray(draft.lines) &&
 		draft.lines.length > 0 &&
-		draft.lines.every((line) => typeof line === 'string' && !line.includes('\n')) &&
-		draftBytes(draft) <= maxUntitledBytes + 1 &&
 		typeof draft.endOfLine === 'boolean' &&
 		['unix', 'dos', 'mac'].includes(draft.fileformat) &&
 		Number.isSafeInteger(draft.line) &&
@@ -68,14 +61,33 @@ function validDraft(draft: SavedDraft): boolean {
 
 /** Whether a workspace's untitled buffers are valid and together within the total limit. */
 function validDrafts(drafts: SavedWorkspace['untitled']): boolean {
-	return (
-		drafts === undefined ||
-		(Array.isArray(drafts) &&
-			drafts.length <= maxUntitledBuffers &&
-			drafts.every(validDraft) &&
-			drafts.reduce((bytes, draft) => bytes + draftBytes(draft), 0) <=
-				maxTotalUntitledBytes + drafts.length)
-	);
+	if (drafts === undefined) {
+		return true;
+	}
+	if (!Array.isArray(drafts) || drafts.length > maxUntitledBuffers) {
+		return false;
+	}
+	let total = 0;
+	for (const draft of drafts) {
+		if (!validDraftMetadata(draft)) {
+			return false;
+		}
+		let bytes = 0;
+		for (const line of draft.lines) {
+			if (typeof line !== 'string' || line.includes('\n')) {
+				return false;
+			}
+			bytes += Buffer.byteLength(line) + 1;
+			if (bytes > maxUntitledBytes + 1) {
+				return false;
+			}
+		}
+		total += bytes;
+		if (total > maxTotalUntitledBytes + drafts.length) {
+			return false;
+		}
+	}
+	return true;
 }
 
 /** Whether an open file entry has an absolute path and a valid cursor. */
