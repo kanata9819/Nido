@@ -6,39 +6,10 @@ import type { SessionClient } from './sessionClient';
 import type { SessionInteraction } from './sessionInteraction';
 
 /**
- * Saves and restores what a workspace has open (files, cursors and unsaved untitled buffers),
- * for workspace checkpoints, sleeping workspaces and the next launch.
+ * Lists the open files with their cursors and, when asked, the modified untitled buffers.
+ * Drafts whose changedtick matches `known` come back without their lines.
  */
-export class SessionPersistence {
-	/**
-	 * The lines last read from each untitled draft, by recovery ID, with the buffer's
-	 * changedtick. Checkpoints run every few seconds; a draft that has not changed since
-	 * is not read and sent again, which for a large draft paused the editor each time.
-	 */
-	private drafts = new Map<string, { tick: number; lines: string[] }>();
-
-	constructor(
-		private readonly workspace: Workspace,
-		private readonly client: SessionClient,
-		private readonly interaction: SessionInteraction,
-		private readonly hasTerminal: () => boolean
-	) {}
-
-	/**
-	 * Read the open files and untitled drafts from Neovim. `restoreScroll` first returns a window
-	 * scrolled away from its cursor; `includeUntitled` false leaves the drafts out.
-	 */
-	async snapshot(
-		options: { restoreScroll?: boolean; includeUntitled?: boolean } = {}
-	): Promise<SavedWorkspace> {
-		if (options.restoreScroll !== false) {
-			await this.interaction.restoreScroll();
-		}
-		if (this.workspace.kind === 'terminal') {
-			return { root: this.workspace.root, kind: 'terminal', files: [], current: '' };
-		}
-		const data = (await this.client.request('nvim_exec_lua', [
-			`local include_untitled, recovery_scope, known = ...
+const readOpenBuffersLua = `local include_untitled, recovery_scope, known = ...
       local files, untitled, current_untitled, total = {}, {}, nil, 0
       local buffers = require('nido_buffers')
       for _, b in ipairs(buffers.list()) do
@@ -86,7 +57,90 @@ export class SessionPersistence {
       local result = {files=files, current=vim.api.nvim_buf_get_name(0)}
       if #untitled > 0 then result.untitled = untitled end
       if current_untitled then result.currentUntitled = current_untitled end
-      return result`,
+      return result`;
+
+/** Recreates untitled drafts as modified buffers at their tab positions and cursors. */
+const restoreDraftsLua = `local drafts, active = ...
+        local buffers = {}
+        for _, draft in ipairs(drafts) do
+          local buffer = vim.api.nvim_create_buf(true, false)
+          if draft.id then vim.b[buffer].nido_recovery_id = draft.id end
+          vim.api.nvim_buf_set_lines(buffer, 0, -1, false, draft.lines)
+          vim.bo[buffer].endofline = draft.endOfLine
+          vim.bo[buffer].fileformat = draft.fileformat
+          vim.bo[buffer].modified = true
+          local line = math.min(draft.line, #draft.lines)
+          local column = math.min(draft.column, #draft.lines[line])
+          vim.api.nvim_buf_set_mark(buffer, '"', line, column, {})
+          table.insert(buffers, buffer)
+          if draft.index then require('nido_buffers').place(buffer, draft.index) end
+        end
+        if active ~= vim.NIL and active ~= nil then
+          local buffer = buffers[active + 1]
+          vim.api.nvim_set_current_buf(buffer)
+          local draft = drafts[active + 1]
+          local line = math.min(draft.line, #draft.lines)
+          vim.api.nvim_win_set_cursor(0, {line, math.min(draft.column, #draft.lines[line])})
+        end`;
+
+/** Makes the buffer of a restored file current, when it is open. */
+const selectFileLua = `local b = require('nido_buffers').find(...)
+      if b > 0 then
+        vim.api.nvim_set_current_buf(b)
+      end`;
+
+/**
+ * A draft's index is its tab position among files and drafts. Files that failed to open left
+ * no tab, so drafts move up by the number of failed files (1-based indexes) before them.
+ */
+function withoutFailedFiles(
+	drafts: NonNullable<SavedWorkspace['untitled']>,
+	failedFiles: number[]
+): NonNullable<SavedWorkspace['untitled']> {
+	return drafts.map((draft, index) => {
+		const position = draft.index;
+		if (position === undefined) {
+			return draft;
+		}
+		const failedBefore = failedFiles.filter((file) => file <= position - index - 1).length;
+		return { ...draft, index: position - failedBefore };
+	});
+}
+
+/**
+ * Saves and restores what a workspace has open (files, cursors and unsaved untitled buffers),
+ * for workspace checkpoints, sleeping workspaces and the next launch.
+ */
+export class SessionPersistence {
+	/**
+	 * The lines last read from each untitled draft, by recovery ID, with the buffer's
+	 * changedtick. Checkpoints run every few seconds; a draft that has not changed since
+	 * is not read and sent again, which for a large draft paused the editor each time.
+	 */
+	private drafts = new Map<string, { tick: number; lines: string[] }>();
+
+	constructor(
+		private readonly workspace: Workspace,
+		private readonly client: SessionClient,
+		private readonly interaction: SessionInteraction,
+		private readonly hasTerminal: () => boolean
+	) {}
+
+	/**
+	 * Read the open files and untitled drafts from Neovim. `restoreScroll` first returns a window
+	 * scrolled away from its cursor; `includeUntitled` false leaves the drafts out.
+	 */
+	async snapshot(
+		options: { restoreScroll?: boolean; includeUntitled?: boolean } = {}
+	): Promise<SavedWorkspace> {
+		if (options.restoreScroll !== false) {
+			await this.interaction.restoreScroll();
+		}
+		if (this.workspace.kind === 'terminal') {
+			return { root: this.workspace.root, kind: 'terminal', files: [], current: '' };
+		}
+		const data = (await this.client.request('nvim_exec_lua', [
+			readOpenBuffersLua,
 			[
 				options.includeUntitled !== false,
 				this.workspace.id,
@@ -175,45 +229,8 @@ export class SessionPersistence {
 		});
 		if (saved.untitled?.length) {
 			await this.client.request('nvim_exec_lua', [
-				`local drafts, active = ...
-        local buffers = {}
-        for _, draft in ipairs(drafts) do
-          local buffer = vim.api.nvim_create_buf(true, false)
-          if draft.id then vim.b[buffer].nido_recovery_id = draft.id end
-          vim.api.nvim_buf_set_lines(buffer, 0, -1, false, draft.lines)
-          vim.bo[buffer].endofline = draft.endOfLine
-          vim.bo[buffer].fileformat = draft.fileformat
-          vim.bo[buffer].modified = true
-          local line = math.min(draft.line, #draft.lines)
-          local column = math.min(draft.column, #draft.lines[line])
-          vim.api.nvim_buf_set_mark(buffer, '"', line, column, {})
-          table.insert(buffers, buffer)
-          if draft.index then require('nido_buffers').place(buffer, draft.index) end
-        end
-        if active ~= vim.NIL and active ~= nil then
-          local buffer = buffers[active + 1]
-          vim.api.nvim_set_current_buf(buffer)
-          local draft = drafts[active + 1]
-          local line = math.min(draft.line, #draft.lines)
-          vim.api.nvim_win_set_cursor(0, {line, math.min(draft.column, #draft.lines[line])})
-        end`,
-				[
-					// A draft's index is its tab position among files and drafts. Files that failed to open
-					// left no tab, so drafts move up by the number of failed files before them.
-					saved.untitled.map((draft, index) => {
-						const position = draft.index;
-						return position === undefined
-							? draft
-							: {
-									...draft,
-									index:
-										position -
-										failedFiles.filter((file) => file <= position - index - 1)
-											.length
-								};
-					}),
-					saved.currentUntitled ?? null
-				]
+				restoreDraftsLua,
+				[withoutFailedFiles(saved.untitled, failedFiles), saved.currentUntitled ?? null]
 			]);
 		}
 		// The current buffer was a draft, already selected above; otherwise select the current file.
@@ -221,10 +238,7 @@ export class SessionPersistence {
 			return errors;
 		}
 		await this.client.request('nvim_exec_lua', [
-			`local b = require('nido_buffers').find(...)
-      if b > 0 then
-        vim.api.nvim_set_current_buf(b)
-      end`,
+			selectFileLua,
 			[editorPath(this.workspace.root, saved.current)]
 		]);
 		return errors;
