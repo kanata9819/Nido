@@ -275,3 +275,16 @@
 	border-color: var(--ui-accent);
 	box-shadow: 0 0 0 3px #4ee6ff1f;
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .tabs button[aria-selected='true'] {
+	border-bottom-color: var(--ui-accent);
+	color: #fff8ec;
+}
+:global(:root[data-theme='sumi']) .card:hover {
+	border-color: var(--sumi-rim-border);
+	box-shadow: 5px 5px 0 #000000a6;
+}
+:global(:root[data-theme='sumi']) .search:focus-within {
+	border-color: var(--ui-accent);
+	box-shadow: none;
+}

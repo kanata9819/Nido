@@ -131,3 +131,14 @@
 :global(:root[data-theme='neon']) .settings small {
 	color: var(--ui-text-secondary);
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .settings h3 {
+	color: var(--sumi-washi);
+	letter-spacing: 2px;
+	text-transform: uppercase;
+	border-left: 3px solid var(--ui-accent);
+	padding-left: 8px;
+}
+:global(:root[data-theme='sumi']) .settings small {
+	color: var(--ui-text-secondary);
+}

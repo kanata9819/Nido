@@ -94,3 +94,27 @@
 :global(:root[data-theme='neon']) .leader footer {
 	font-size: 11px;
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .leader {
+	border-color: var(--sumi-rim-border);
+	border-radius: 2px;
+	box-shadow: 8px 8px 0 #000000b3;
+}
+:global(:root[data-theme='sumi']) .leaderTitle > kbd {
+	color: var(--sumi-ink);
+	background: var(--ui-accent);
+	border-color: transparent;
+	border-radius: 0;
+}
+:global(:root[data-theme='sumi']) .leaderGrid kbd {
+	color: var(--sumi-washi);
+	border-color: var(--ui-border-strong);
+	border-radius: 0;
+}
+:global(:root[data-theme='sumi']) .leader footer,
+:global(:root[data-theme='sumi']) .leaderTitle > button {
+	color: var(--ui-text-secondary);
+}
+:global(:root[data-theme='sumi']) .leader footer {
+	font-size: 11px;
+}

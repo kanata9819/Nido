@@ -268,3 +268,13 @@
 	color: #7a8a96;
 	text-align: right;
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .selected {
+	background: var(--sumi-row);
+}
+:global(:root[data-theme='sumi']) .diff pre {
+	background: #0b0a09;
+}
+:global(:root[data-theme='sumi']) .diff pre:last-child {
+	background: #1a1410;
+}

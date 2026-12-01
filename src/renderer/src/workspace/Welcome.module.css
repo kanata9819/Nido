@@ -114,3 +114,30 @@
 	background: var(--neon-gradient);
 	filter: brightness(1.12);
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .welcomeMark {
+	border-color: var(--sumi-rim-border);
+	border-radius: 2px;
+	box-shadow: 8px 8px 0 #000000b3;
+}
+:global(:root[data-theme='sumi']) .welcomeMark svg {
+	color: var(--ui-accent);
+}
+:global(:root[data-theme='sumi']) .eyebrow {
+	color: var(--sumi-ochre) !important;
+	letter-spacing: 3px;
+}
+:global(:root[data-theme='sumi']) .welcome h1 {
+	color: var(--sumi-washi);
+}
+:global(:root[data-theme='sumi']) .primary {
+	background: var(--ui-accent);
+	border-color: transparent;
+	border-radius: 2px;
+	color: var(--sumi-ink);
+	font-weight: 600;
+	box-shadow: 4px 4px 0 #000000a6;
+}
+:global(:root[data-theme='sumi']) .primary:hover {
+	background: var(--ui-accent-hover);
+}

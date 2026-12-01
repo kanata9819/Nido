@@ -138,3 +138,22 @@
 	color: #9fefff;
 	border-color: #4ee6ff2e;
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .card {
+	border-color: var(--sumi-rim-border);
+	border-radius: 2px;
+	box-shadow: var(--sumi-rim);
+}
+:global(:root[data-theme='sumi']) .item[aria-selected='true'] {
+	background: var(--sumi-row);
+	outline: 0;
+	box-shadow: inset 3px 0 var(--ui-accent);
+}
+:global(:root[data-theme='sumi']) .footer {
+	border-top-color: var(--ui-border);
+}
+:global(:root[data-theme='sumi']) .footer kbd {
+	color: var(--sumi-washi);
+	border-color: var(--ui-border-strong);
+	border-radius: 0;
+}

@@ -217,3 +217,32 @@
 :global(:root[data-theme='neon']) .sidebarFooter kbd {
 	font-size: 10px;
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .sidebarHeading button,
+:global(:root[data-theme='sumi']) .emptyTree {
+	color: var(--ui-text-secondary);
+}
+:global(:root[data-theme='sumi']) .sidebarHeading {
+	letter-spacing: 3px;
+	color: var(--sumi-washi);
+}
+:global(:root[data-theme='sumi']) .treeItem {
+	border-radius: 0;
+}
+:global(:root[data-theme='sumi']) .treeSelected {
+	background: var(--sumi-row) !important;
+	box-shadow: inset 3px 0 var(--ui-accent);
+	color: #fff8ec;
+}
+:global(:root[data-theme='sumi']) .currentFile {
+	color: var(--ui-accent-hover);
+}
+:global(:root[data-theme='sumi']) .sidebarFooter {
+	font-size: 11px;
+	color: var(--ui-text-secondary);
+	border-top-color: var(--ui-border);
+}
+:global(:root[data-theme='sumi']) .sidebarFooter kbd {
+	font-size: 10px;
+	border-radius: 0;
+}

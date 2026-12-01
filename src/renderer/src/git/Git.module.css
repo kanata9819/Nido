@@ -1032,3 +1032,131 @@
 	background: var(--ui-accent-soft);
 	border-color: var(--ui-border);
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .toolbar,
+:global(:root[data-theme='sumi']) .composer,
+:global(:root[data-theme='sumi']) .diffHeading {
+	border-bottom-color: var(--ui-border);
+}
+:global(:root[data-theme='sumi']) .commit {
+	border-top-color: var(--ui-border);
+}
+:global(:root[data-theme='sumi']) .sidebar,
+:global(:root[data-theme='sumi']) .list,
+:global(:root[data-theme='sumi']) .splitDiff[data-layout='split'] .diffPane:first-child {
+	border-right-color: var(--ui-border);
+}
+:global(:root[data-theme='sumi']) .panel button,
+:global(:root[data-theme='sumi']) .commit input,
+:global(:root[data-theme='sumi']) .composer textarea {
+	border-color: var(--ui-border-strong);
+	border-radius: 2px;
+}
+:global(:root[data-theme='sumi']) .commit input,
+:global(:root[data-theme='sumi']) .composer textarea,
+:global(:root[data-theme='sumi']) .preview {
+	background: var(--surface-input);
+}
+:global(:root[data-theme='sumi']) .composer textarea:focus-visible {
+	border-color: var(--ui-accent);
+	box-shadow: 3px 3px 0 var(--ui-accent-soft);
+}
+:global(:root[data-theme='sumi']) .viewTabs {
+	border-color: var(--ui-border);
+}
+:global(:root[data-theme='sumi']) .viewTabs button[aria-current='page'],
+:global(:root[data-theme='sumi']) .panel button[aria-current='page'] {
+	color: var(--ui-accent);
+	background: var(--ui-accent-soft);
+}
+:global(:root[data-theme='sumi']) .panel .commitButton {
+	background: var(--ui-accent);
+	border-color: transparent;
+	color: var(--sumi-ink);
+	font-weight: 600;
+	box-shadow: 3px 3px 0 #000000a6;
+}
+:global(:root[data-theme='sumi']) .panel .commitButton:disabled {
+	color: var(--ui-text-secondary);
+	background: #ffffff06;
+	border-color: var(--ui-border);
+	box-shadow: none;
+}
+:global(:root[data-theme='sumi']) .panel .commitButton:not(:disabled):hover {
+	background: var(--ui-accent-hover);
+}
+:global(:root[data-theme='sumi']) .change[aria-selected='true'] {
+	background: var(--sumi-row);
+	box-shadow: inset 3px 0 var(--ui-accent);
+}
+:global(:root[data-theme='sumi']) .list h3,
+:global(:root[data-theme='sumi']) .change b,
+:global(:root[data-theme='sumi']) .summaryLabel {
+	color: var(--sumi-ochre);
+}
+:global(:root[data-theme='sumi']) .hashBadge,
+:global(:root[data-theme='sumi']) .commitDetails code {
+	color: var(--sumi-ochre);
+}
+:global(:root[data-theme='sumi']) .currentBadge {
+	background: var(--ui-accent-soft);
+	color: var(--ui-accent);
+	border-radius: 0;
+}
+:global(:root[data-theme='sumi']) .commitDetails {
+	background: #ffffff05;
+	border-color: var(--ui-border);
+}
+:global(:root[data-theme='sumi']) .commitSummary:focus-visible,
+:global(:root[data-theme='sumi']) .list:focus-visible {
+	outline-color: var(--ui-accent);
+}
+:global(:root[data-theme='sumi']) .diffMessage {
+	background: var(--surface-input);
+}
+:global(:root[data-theme='sumi']) .splitDiff {
+	--diff-gutter: #141311;
+	--diff-number: #6f685d;
+	--diff-separator: var(--sumi-ochre);
+	--diff-active: var(--ui-accent);
+	background: var(--surface-input);
+}
+:global(:root[data-theme='sumi']) .separator {
+	background: #d8a64a0d;
+	box-shadow:
+		inset 0 1px #d8a64a26,
+		inset 0 -1px #d8a64a26;
+}
+:global(:root[data-theme='sumi']) .separator .gutter {
+	background: #d8a64a14;
+}
+:global(:root[data-theme='sumi']) .layoutSwitch {
+	border-color: var(--ui-border);
+}
+:global(:root[data-theme='sumi']) .layoutSwitch button[aria-pressed='true'] {
+	color: var(--ui-accent);
+	background: var(--ui-accent-soft);
+}
+:global(:root[data-theme='sumi']) .hunk {
+	color: var(--sumi-ochre);
+}
+:global(:root[data-theme='sumi']) .shortcuts > div {
+	border-color: var(--sumi-rim-border);
+	border-radius: 2px;
+	box-shadow: var(--sumi-rim);
+	background: var(--surface-popover);
+}
+:global(:root[data-theme='sumi']) .panel button.syncReady:not(:disabled) {
+	background: var(--ui-accent);
+	border-color: transparent;
+	color: var(--sumi-ink);
+}
+:global(:root[data-theme='sumi']) .panel button.syncReady:not(:disabled):hover {
+	background: var(--ui-accent-hover);
+}
+:global(:root[data-theme='sumi']) .remoteNotice,
+:global(:root[data-theme='sumi']) .syncChip[data-state='synced'] {
+	color: var(--sumi-pine);
+	background: #93b27f14;
+	border-color: var(--ui-border);
+}

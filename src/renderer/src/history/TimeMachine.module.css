@@ -226,3 +226,62 @@
 	color: #86def0;
 	background: #4ee6ff0a;
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .toolbar,
+:global(:root[data-theme='sumi']) .reassurance {
+	border-bottom-color: var(--ui-border);
+}
+:global(:root[data-theme='sumi']) .timeline {
+	border-right-color: var(--ui-border);
+}
+:global(:root[data-theme='sumi']) .panel footer {
+	border-top-color: var(--ui-border);
+}
+:global(:root[data-theme='sumi']) .toolbar span,
+:global(:root[data-theme='sumi']) .empty,
+:global(:root[data-theme='sumi']) .panel footer {
+	color: var(--ui-text-secondary);
+}
+:global(:root[data-theme='sumi']) .toolbar button {
+	border-color: var(--ui-border-strong);
+	border-radius: 2px;
+}
+:global(:root[data-theme='sumi']) .toolbar .restore {
+	color: var(--sumi-ink);
+	background: var(--ui-accent);
+	border-color: transparent;
+	font-weight: 600;
+	box-shadow: 3px 3px 0 #000000a6;
+}
+:global(:root[data-theme='sumi']) .toolbar kbd {
+	color: var(--sumi-washi);
+	border-radius: 0;
+}
+:global(:root[data-theme='sumi']) .reassurance {
+	background: #d8a64a0d;
+	color: #d9c9a8;
+}
+:global(:root[data-theme='sumi']) .version[aria-selected='true'] {
+	background: var(--sumi-row);
+	border-color: var(--sumi-rim-border);
+}
+:global(:root[data-theme='sumi']) .dot {
+	background: #3a3631;
+	border-color: #6f685d;
+	border-radius: 0;
+}
+:global(:root[data-theme='sumi']) .version[aria-selected='true'] .dot {
+	background: var(--ui-accent);
+	border-color: var(--ui-accent);
+	box-shadow: 0 0 0 3px var(--ui-accent-soft);
+}
+:global(:root[data-theme='sumi']) .version time {
+	color: #c9c0b0;
+}
+:global(:root[data-theme='sumi']) .version small {
+	color: var(--ui-text-secondary);
+}
+:global(:root[data-theme='sumi']) .same {
+	color: var(--sumi-pine);
+	background: #93b27f0f;
+}

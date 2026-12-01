@@ -164,3 +164,25 @@
 	font-size: 11px;
 	white-space: nowrap;
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .breadcrumb {
+	color: var(--ui-text-secondary);
+}
+:global(:root[data-theme='sumi']) .fileTab {
+	border-right-color: var(--ui-border);
+	color: var(--ui-text-secondary);
+}
+:global(:root[data-theme='sumi']) .fileTab:hover {
+	color: var(--sumi-washi);
+}
+:global(:root[data-theme='sumi']) .activeFile {
+	border-top-color: transparent;
+	color: #fff8ec;
+	background:
+		linear-gradient(var(--ui-accent), var(--ui-accent)) top / 100% 2px no-repeat border-box,
+		var(--surface-editor);
+}
+:global(:root[data-theme='sumi']) .breadcrumbHint {
+	letter-spacing: 3px;
+	color: var(--sumi-ochre);
+}

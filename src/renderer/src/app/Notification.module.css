@@ -67,3 +67,10 @@
 	border-left-color: var(--accent);
 	box-shadow: var(--neon-rim);
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .notice {
+	border-color: var(--sumi-rim-border);
+	border-left-color: var(--accent);
+	border-radius: 2px;
+	box-shadow: var(--sumi-rim);
+}

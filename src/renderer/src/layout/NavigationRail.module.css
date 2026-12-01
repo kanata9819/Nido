@@ -82,3 +82,15 @@
 	background: linear-gradient(180deg, var(--ui-accent), var(--neon-violet));
 	box-shadow: 0 0 10px var(--ui-accent);
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .rail button {
+	color: var(--ui-text-secondary);
+}
+:global(:root[data-theme='sumi']) .rail .railActive {
+	color: var(--sumi-washi);
+	background: transparent;
+}
+:global(:root[data-theme='sumi']) .railActive::before {
+	background: var(--ui-accent);
+	border-radius: 0;
+}

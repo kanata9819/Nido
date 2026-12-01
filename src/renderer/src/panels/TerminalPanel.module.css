@@ -136,3 +136,7 @@
 		visibility: hidden;
 	}
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .terminalPanel:focus-within {
+	box-shadow: inset 0 1px var(--ui-accent);
+}

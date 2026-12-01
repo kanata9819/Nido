@@ -88,3 +88,10 @@
 :global(:root[data-theme='neon']) .prose a {
 	color: var(--ui-accent);
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .prose blockquote {
+	border-left-color: var(--ui-accent);
+}
+:global(:root[data-theme='sumi']) .prose a {
+	color: var(--ui-accent);
+}

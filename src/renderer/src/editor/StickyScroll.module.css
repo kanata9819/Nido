@@ -56,3 +56,9 @@
 		0 1px 0 #4ee6ff26,
 		0 6px 14px #000000b3;
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .sticky {
+	box-shadow:
+		0 1px 0 var(--ui-border-strong),
+		0 4px 0 #00000059;
+}

@@ -30,3 +30,7 @@
 :global(:root[data-theme='neon']) .main {
 	background: var(--surface-editor);
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .main {
+	background: var(--surface-editor);
+}

@@ -386,3 +386,30 @@
 .folderKeys > span {
 	white-space: nowrap;
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .palette {
+	border-color: var(--sumi-rim-border);
+	border-radius: 2px;
+	box-shadow: 8px 8px 0 #000000b3;
+}
+:global(:root[data-theme='sumi']) .paletteInput {
+	border-radius: 0;
+}
+:global(:root[data-theme='sumi']) .paletteInput:focus {
+	border-color: var(--ui-accent);
+	box-shadow: none;
+}
+:global(:root[data-theme='sumi']) .selectedItem {
+	background: var(--sumi-row);
+	box-shadow: inset 3px 0 var(--ui-accent);
+	border-radius: 0;
+}
+:global(:root[data-theme='sumi']) .paletteFooter {
+	font-size: 11px;
+	color: var(--ui-text-secondary);
+}
+:global(:root[data-theme='sumi']) .paletteItems small,
+:global(:root[data-theme='sumi']) .folderSection,
+:global(:root[data-theme='sumi']) .noResults {
+	color: var(--ui-text-secondary);
+}

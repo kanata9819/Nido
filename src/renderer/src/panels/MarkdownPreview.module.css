@@ -66,3 +66,7 @@
 	background: #e06c7520;
 	color: #f0a3a8;
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .markdownPreview {
+	background: var(--surface-editor);
+}

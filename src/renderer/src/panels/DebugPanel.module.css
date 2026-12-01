@@ -157,3 +157,27 @@
 	background: var(--neon-row);
 	box-shadow: inset 2px 0 var(--ui-accent);
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .debugPanel:focus-within {
+	box-shadow: inset 0 1px var(--ui-accent);
+}
+:global(:root[data-theme='sumi']) .debugToolbar button {
+	color: var(--sumi-washi);
+}
+:global(:root[data-theme='sumi']) .debugPanel button:focus-visible {
+	background: var(--ui-accent-soft);
+}
+:global(:root[data-theme='sumi']) .debugHeading,
+:global(:root[data-theme='sumi']) .debugScope {
+	background: #ffffff06;
+}
+:global(:root[data-theme='sumi']) .debugConsole {
+	border-color: var(--ui-border);
+}
+:global(:root[data-theme='sumi']) .debugVariable {
+	border-bottom-color: var(--ui-border);
+}
+:global(:root[data-theme='sumi']) .debugVariable[aria-selected='true']:focus {
+	background: var(--sumi-row);
+	box-shadow: inset 3px 0 var(--ui-accent);
+}

@@ -67,7 +67,8 @@ function registerWindowHandlers(handle: Handle, window: BrowserWindow): void {
 			nativeTheme.themeSource = 'dark';
 			window.setBackgroundMaterial(acrylic ? 'acrylic' : 'none');
 		}
-		window.setBackgroundColor(acrylic ? '#00000000' : value === 'neon' ? '#07080b' : '#141414');
+		const backing = { neon: '#07080b', sumi: '#0f0e0d' }[value as string] ?? '#141414';
+		window.setBackgroundColor(acrylic ? '#00000000' : backing);
 	});
 	handle('windowState', () => ({ maximized: window.isMaximized() }));
 	handle('window', (action) => {

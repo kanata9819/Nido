@@ -98,3 +98,13 @@
 	background: #07080bcc;
 	border-color: var(--ui-border);
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .card {
+	border-color: var(--sumi-rim-border);
+	border-radius: 2px;
+	box-shadow: var(--sumi-rim);
+}
+:global(:root[data-theme='sumi']) .code {
+	background: #0b0a09;
+	border-color: var(--ui-border);
+}

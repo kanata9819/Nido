@@ -272,6 +272,23 @@ test('acrylic switches live without losing edits and persists across restarts', 
 		await expect
 			.poll(() => restored.evaluate(() => localStorage.getItem('nido.theme')))
 			.toBe('neon');
+		// Sumi Ink is opaque and matte: a warm ink backing, no glass and vermilion accents.
+		await restoredTheme.selectOption('sumi');
+		await expect(restored.locator('html')).toHaveAttribute('data-theme', 'sumi');
+		await expect(restored.getByRole('dialog', { name: 'Settings' })).toHaveCSS(
+			'backdrop-filter',
+			'none'
+		);
+		await expect
+			.poll(() =>
+				running.evaluate(({ BrowserWindow }) =>
+					BrowserWindow.getAllWindows()[0].getBackgroundColor()
+				)
+			)
+			.toBe('#0F0E0D');
+		await expect
+			.poll(() => restored.evaluate(() => localStorage.getItem('nido.theme')))
+			.toBe('sumi');
 		await restored.evaluate(() => localStorage.setItem('nido.theme', 'retired-theme'));
 		await running.close();
 		running = await launch();

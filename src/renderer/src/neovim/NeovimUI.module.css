@@ -239,3 +239,22 @@
 :global(:root[data-theme='neon']) .messageBody article {
 	border-left-color: #4ee6ff59;
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .messages,
+:global(:root[data-theme='sumi']) .command {
+	border-color: var(--sumi-rim-border);
+	border-radius: 2px;
+	box-shadow: var(--sumi-rim);
+}
+:global(:root[data-theme='sumi']) .caret {
+	background: var(--ui-accent);
+	color: var(--sumi-ink);
+}
+:global(:root[data-theme='sumi']) .completionItems > div[aria-selected='true'] {
+	background: var(--sumi-row);
+	color: #fff8ec;
+	box-shadow: inset 3px 0 var(--ui-accent);
+}
+:global(:root[data-theme='sumi']) .messageBody article {
+	border-left-color: var(--sumi-ochre);
+}

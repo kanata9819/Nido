@@ -231,3 +231,27 @@
 .indentation:focus-visible {
 	outline: 1px solid var(--ui-accent, #a8cf9e);
 }
+/* Sumi Ink: matte surfaces, vermilion accents, square corners and hard shadows. */
+:global(:root[data-theme='sumi']) .statusbar {
+	background: var(--surface-title);
+	border-top: 1px solid var(--ui-border);
+}
+:global(:root[data-theme='sumi']) .mode {
+	background: var(--ui-accent);
+	color: var(--sumi-ink);
+	border-radius: 0;
+	letter-spacing: 2px;
+	font-weight: 700;
+}
+:global(:root[data-theme='sumi']) .mode[data-mode='INSERT'] {
+	background: var(--sumi-washi);
+}
+:global(:root[data-theme='sumi']) .mode[data-mode='VISUAL'] {
+	background: var(--sumi-ochre);
+}
+:global(:root[data-theme='sumi']) .mode[data-mode='COMMAND'] {
+	background: var(--sumi-indigo);
+}
+:global(:root[data-theme='sumi']) .sessionCount {
+	color: var(--ui-text-secondary);
+}

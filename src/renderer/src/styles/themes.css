@@ -80,3 +80,48 @@
 		inset 0 1px 0 #ffffff12;
 	--neon-row: linear-gradient(90deg, #4ee6ff24, #b48cff0d 70%, transparent);
 }
+
+/* Sumi Ink is Neon Noir's opposite: matte ink-black chrome, washi-white text and a
+   single vermilion accent. Flat fills, square corners and hard offset shadows instead
+   of gradients, glass and glow. */
+:root[data-theme='sumi'] {
+	color-scheme: dark;
+	--window-background: #0f0e0d;
+	--app-background: #0f0e0d;
+	--surface-title: #0a0908;
+	--surface-rail: #0a0908;
+	--surface-panel: #141311;
+	--surface-tabs: #141311;
+	--surface-active: #f1e7d40d;
+	--surface-popover: #181614;
+	--surface-input: #0b0a09;
+	--surface-editor: #121110;
+	--ui-accent: #f0603f;
+	--ui-accent-hover: #ff8466;
+	--ui-accent-soft: #f0603f1c;
+	--ui-focus: #f0603f66;
+	--ui-border: #ece4d414;
+	--ui-border-strong: #ece4d42e;
+	--ui-selection: #f0603f33;
+	--ui-text-secondary: #a8a092;
+	--glass-blur: none;
+	--glass-highlight: none;
+	--sumi-washi: #ece4d4;
+	--sumi-ink: #120c0a;
+	--sumi-ochre: #d8a64a;
+	--sumi-indigo: #7f9fca;
+	--sumi-pine: #93b27f;
+	--sumi-rim-border: #ece4d433;
+	--sumi-rim: 6px 6px 0 #000000a6;
+	--sumi-row: #f0603f1f;
+}
+:root[data-theme='sumi'] body {
+	color: var(--sumi-washi);
+}
+:root[data-theme='sumi'] ::-webkit-scrollbar-thumb {
+	background: #ece4d426;
+	border-radius: 0;
+}
+:root[data-theme='sumi'] ::-webkit-scrollbar-thumb:hover {
+	background: #f0603f99;
+}
