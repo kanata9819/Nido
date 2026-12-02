@@ -88,6 +88,15 @@ test('Ctrl+C after touchpad scrolling keeps the gutter width in each mode', asyn
 			assert.equal(await textOffset(), offset, `${[...before, ...after].join(' ')}`);
 			assert.equal(await session.inputMode(), 'n');
 		}
+		// Any edit leaves a gutter redraw that a quick Ctrl+C can interrupt, scrolled or not.
+		// The interruption depends on timing, so repeat it.
+		for (let attempt = 0; attempt < 8; attempt++) {
+			for (const key of ['dd', 'u', '<C-c>']) {
+				await session.input(key);
+			}
+			await settle();
+			assert.equal(await textOffset(), offset, `dd u <C-c>, attempt ${attempt + 1}`);
+		}
 	} finally {
 		await session?.stop();
 		await rm(root, { recursive: true, force: true });
