@@ -23,10 +23,10 @@ function cellBackground(h: Highlight, background: string, foreground: string): s
 	if (h.background === undefined) {
 		return background;
 	}
-	if (h.wordHighlight && h.background === 0xffffff) {
+	if (h.wordHighlight && h.blend !== undefined) {
 		return (
-			'#ffffff' +
-			Math.round(255 * (1 - (h.blend ?? 88) / 100))
+			color(h.background) +
+			Math.round(255 * (1 - h.blend / 100))
 				.toString(16)
 				.padStart(2, '0')
 		);

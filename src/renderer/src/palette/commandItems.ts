@@ -281,6 +281,8 @@ function editingCommands(context: CommandContext): Item[] {
 const debugCommandList: [string, string, DebugAction][] = [
 	['Start / continue debugging', 'F5', 'start'],
 	['Toggle breakpoint', 'F9', 'breakpoint'],
+	['List breakpoints', '', 'listBreakpoints'],
+	['Remove all breakpoints', '', 'clearBreakpoints'],
 	['Step over', 'F10', 'over'],
 	['Step into', 'F11', 'into'],
 	['Step out', 'Shift+F11', 'out'],

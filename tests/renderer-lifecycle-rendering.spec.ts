@@ -371,13 +371,13 @@ for (const scale of [1, 1.25, 1.5]) {
 						],
 						[
 							2,
-							{ background: 0xffffff, blend: 88 },
+							{ background: 0x575757, blend: 28 },
 							{},
 							[{ hi_name: 'LspReferenceRead' }]
 						],
 						[
 							3,
-							{ background: 0xffffff, blend: 80 },
+							{ background: 0x004972, blend: 28 },
 							{},
 							[{ hi_name: 'LspReferenceWrite' }]
 						]
@@ -463,11 +463,14 @@ for (const scale of [1, 1.25, 1.5]) {
 			expect(result.border).toEqual([137, 137, 137]);
 			expect(result.margins).toEqual(Array.from({ length: 4 }, () => [18, 18, 18]));
 			expect(result.erased).toEqual([18, 18, 18]);
-			expect(result.read[0]).toBeGreaterThan(18);
-			expect(result.read[0]).toBeLessThan(55);
-			expect(result.read[0]).toBe(result.read[1]);
-			expect(result.read[1]).toBe(result.read[2]);
-			expect(result.write[0]).toBeGreaterThan(result.read[0]);
+			for (const [actual, expected] of [
+				[result.read, [68, 68, 68]],
+				[result.write, [5, 58, 87]]
+			]) {
+				actual.forEach((channel, i) =>
+					expect(Math.abs(channel - expected[i])).toBeLessThanOrEqual(1)
+				);
+			}
 			expect(result.widths).toEqual([result.cellWidth * 2, result.cellWidth * 1.5, 2]);
 		} finally {
 			await context.close();
