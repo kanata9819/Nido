@@ -65,7 +65,9 @@ before(async () => {
 
 after(async () => {
 	useGhExecutable('gh');
-	await rm(folder, { recursive: true, force: true });
+	// A failed pull request read returns without waiting for its threads' read, so that gh
+	// can still be running in this folder; on Windows the folder stays busy until it exits.
+	await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** Answer gh calls from `replies`, run `action`, and return the calls gh received. */
