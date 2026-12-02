@@ -126,11 +126,17 @@ export class Grid {
 
 	/** Keep accessibility text current without rereading the entire viewport after every edit. */
 	get description(): string {
+		let characters: string[] | undefined;
 		return this.cells
 			.map((row) => {
 				let text = this.rowText.get(row);
 				if (text === undefined) {
-					text = row.map((cell) => cell.text).join('');
+					characters ??= [];
+					characters.length = row.length;
+					for (let col = 0; col < row.length; col++) {
+						characters[col] = row[col].text;
+					}
+					text = characters.join('');
 					this.rowText.set(row, text);
 				}
 				return text;
@@ -821,16 +827,18 @@ export class Grid {
 						? retainedLower[source - (this.rows - 1)]
 						: retainedView[source];
 			const after = this.cells[row];
-			if (
-				before !== after &&
-				before &&
-				after &&
-				before.length === after.length &&
-				before.every(
-					(cell, col) =>
-						cell.text === after[col].text && cell.highlight === after[col].highlight
-				)
-			) {
+			if (before === after || !before || !after || before.length !== after.length) {
+				continue;
+			}
+			let col = 0;
+			for (; col < before.length; col++) {
+				const old = before[col];
+				const next = after[col];
+				if (old !== next && (old.text !== next.text || old.highlight !== next.highlight)) {
+					break;
+				}
+			}
+			if (col === before.length) {
 				this.cells[row] = before;
 			}
 		}
