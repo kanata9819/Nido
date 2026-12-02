@@ -126,7 +126,7 @@ async function compareAtlas(
 						['hl_attr_define', [4, { background: 0x264f78 }, {}, []]],
 						[
 							'hl_attr_define',
-							[5, { background: 0xffffff, blend: 88 }, {}, info('LspReferenceText')]
+							[5, { background: 0x575757, blend: 28 }, {}, info('LspReferenceText')]
 						],
 						[
 							'hl_attr_define',

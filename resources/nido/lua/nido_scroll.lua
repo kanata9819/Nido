@@ -89,7 +89,10 @@ M.number_column = "%s%C%=%{v:virtnum ? '' : (&rnu && (v:relnum || !&nu) ? v:reln
 --- relative to the anchored cursor. It is never swapped: setting 'statuscolumn' makes Neovim
 --- re-estimate the column's width, and until it grows back the window's text offset is a column
 --- short, which drew bracket guides a column to the left on the first scroll after a move.
-M.column = "%!v:lua.require'nido_scroll'.statuscolumn()"
+--- %{%...%} rather than %!: a Ctrl+C interrupts the redraw it arrives during, and a failed %!
+--- drew the expression's own text, widening the gutter to 41 cells for good. A failed %{%}
+--- draws nothing, and the next redraw restores the numbers.
+M.column ="%{%v:lua.require'nido_scroll'.statuscolumn()%}"
 
 --- Redraw a window's line numbers after the anchor changed.
 local function redraw_numbers(window)
