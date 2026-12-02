@@ -43,7 +43,9 @@ function moveHalfPage(event: KeyboardEvent, variableList: HTMLElement | null): v
 	} else if (target.tagName === 'PRE') {
 		event.preventDefault();
 		event.stopPropagation();
-		target.scrollTop += (direction * target.clientHeight) / 2;
+		// A whole-pixel step: half of an odd height scrolled down and back up by different
+		// rounded amounts, so Ctrl+U no longer returned to where Ctrl+D started.
+		target.scrollTop += direction * Math.max(1, Math.floor(target.clientHeight / 2));
 	}
 }
 
