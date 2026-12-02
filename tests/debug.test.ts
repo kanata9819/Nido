@@ -16,7 +16,8 @@ test('breakpoint commands list and clear locations across files before debugging
 			await session.debug('breakpoint');
 		}
 		await session.debug('listBreakpoints');
-		const lua = (code: string) => session!.client.request('nvim_exec_lua', [code, []]);
+		const lua = (code: string): Promise<unknown> =>
+			session!.client.request('nvim_exec_lua', [code, []]);
 		assert.equal(await lua('return vim.bo.buftype'), 'quickfix');
 		assert.equal(await lua('return #vim.fn.getqflist()'), 2);
 		await session.debug('clearBreakpoints');
