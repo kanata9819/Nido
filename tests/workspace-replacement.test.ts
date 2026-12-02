@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -274,7 +274,14 @@ error('No buffer for ' .. ...)`,
 		assert.deepEqual(await lines(), ['new thread and more']);
 
 		await session.saveAll();
-		await writeFile(join(root, 'background.txt'), 'rewritten again\n');
+		// A rewrite right after the save can keep the saved modification time on Windows. Pin
+		// the time so that only the size tells the files apart.
+		const file = join(root, 'background.txt');
+		const time = new Date('2024-01-02T03:04:05Z');
+		await utimes(file, time, time);
+		await session.refreshFiles();
+		await writeFile(file, 'rewritten again\n');
+		await utimes(file, time, time);
 		await session.refreshFiles();
 		assert.deepEqual(await lines(), ['rewritten again']);
 	}));

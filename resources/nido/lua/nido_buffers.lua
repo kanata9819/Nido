@@ -20,6 +20,26 @@ api.nvim_create_autocmd('BufWinEnter', {callback=function(event)
   end
 end})
 
+-- The size and modification time of each buffer's file when the buffer last read or wrote it.
+api.nvim_create_autocmd({'BufReadPost', 'BufWritePost', 'FileChangedShellPost'}, {callback=function(event)
+  local stat = vim.uv.fs_stat(api.nvim_buf_get_name(event.buf))
+  vim.b[event.buf].nido_disk = stat and {stat.size, stat.mtime.sec, stat.mtime.nsec} or nil
+end})
+
+--- Reload an unmodified `buffer` whose file changed on disk, even while it is not shown.
+function M.checktime(buffer)
+  vim.cmd.checktime(buffer)
+  -- :checktime compares only the modification time. On Windows a file rewritten right after
+  -- a save can keep the same time to the 100 ns, so also reload when only the size changed.
+  -- Otherwise the old text stays, and the next save overwrites the change without a warning.
+  local disk = vim.b[buffer].nido_disk
+  local stat = vim.uv.fs_stat(api.nvim_buf_get_name(buffer))
+  if disk and stat and not vim.bo[buffer].modified and stat.size ~= disk[1]
+      and stat.mtime.sec == disk[2] and stat.mtime.nsec == disk[3] then
+    api.nvim_buf_call(buffer, function() vim.cmd('silent edit') end)
+  end
+end
+
 --- The buffer of `path`, or -1 when there is none.
 function M.find(path)
   -- bufnr() treats names as patterns; check existence before exact lookup without creating a buffer.
