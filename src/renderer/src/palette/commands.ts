@@ -24,14 +24,21 @@ export function buildProblemItems(
 }
 
 /** Items whose title or detail contains `query`, ignoring case. */
-export function filterItems(items: Item[], query: string): Item[] {
+export function filterItems(items: Item[], query: string, limit = Infinity): Item[] {
+	if (!query) {
+		return items.length <= limit ? items : items.slice(0, limit);
+	}
 	// Windows paths use backslashes, but a query such as src/main is typed with slashes.
 	const comparable = (text: string): string => text.toLowerCase().replaceAll('\\', '/');
 	const needle = comparable(query);
-	return items.filter(
-		(item) =>
-			comparable(item.title).includes(needle) || comparable(item.detail).includes(needle)
-	);
+	const matches: Item[] = [];
+	for (const item of items) {
+		if (matches.length >= limit) break;
+		if (comparable(item.title).includes(needle) || comparable(item.detail).includes(needle)) {
+			matches.push(item);
+		}
+	}
+	return matches;
 }
 
 /**
@@ -164,7 +171,7 @@ export function buildItems(
 	const filtered =
 		panel === 'problems' && preparedProblems
 			? preparedProblems.filtered
-			: filterItems(items, query).slice(0, panel === 'problems' ? undefined : 100);
+			: filterItems(items, query, panel === 'problems' ? undefined : 100);
 
 	return { commands, items, filtered };
 }
