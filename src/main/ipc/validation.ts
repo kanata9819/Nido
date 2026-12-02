@@ -39,6 +39,8 @@ export function shellChoice(value: unknown = 'auto'): TerminalShell {
 const debugActions: readonly DebugAction[] = [
 	'start',
 	'breakpoint',
+	'clearBreakpoints',
+	'listBreakpoints',
 	'over',
 	'into',
 	'out',
