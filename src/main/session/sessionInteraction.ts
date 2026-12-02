@@ -338,8 +338,10 @@ export class SessionInteraction {
 		if (!this.scrollDetached) {
 			return;
 		}
+		// Draw the returned view before the next key: a Ctrl+C interrupts as soon as it arrives,
+		// and a gutter drawn afterwards evaluated 'statuscolumn' interrupted and widened it.
 		await this.client.request('nvim_exec_lua', [
-			"require('nido_scroll').restore(false, ...)",
+			"require('nido_scroll').restore(false, ...); vim.cmd.redraw()",
 			sticky ? [sticky] : []
 		]);
 		this.scrollDetached = false;
