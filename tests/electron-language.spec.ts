@@ -1290,6 +1290,9 @@ test('Rust debugger keyboard controls stop, inspect and step in the packaged app
 		await expect(childVariables.first()).toBeFocused();
 		await page.keyboard.press('Tab');
 		const output = page.getByLabel('Debug output');
+		await expect(page.getByRole('button', { name: 'Console', exact: true })).toBeFocused();
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Tab');
 		await expect(output).toBeFocused();
 		await page.keyboard.press('Home');
 		const beforeScroll = await output.evaluate((element) => element.scrollTop);

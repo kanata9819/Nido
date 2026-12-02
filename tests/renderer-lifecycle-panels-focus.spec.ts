@@ -50,12 +50,25 @@ test('Debugger focuses arriving variables, restores focus after stepping and res
 	await renderVariables(1);
 	const variable = page.getByRole('treeitem', { name: 'number = 21 (int)' });
 	await expect(variable).toBeFocused();
+	const toggle = page.getByRole('button', { name: 'Console', exact: true });
+	const output = page.getByLabel('Debug output');
+	await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+	await expect(output).toBeHidden();
+	const panel = page.getByRole('region', { name: 'Debugger', exact: true });
+	const compactHeight = await panel.evaluate((element) => element.clientHeight);
+	await toggle.click();
+	await expect(output).toBeVisible();
+	expect(await panel.evaluate((element) => element.clientHeight)).toBeGreaterThan(compactHeight);
+	await toggle.press('Enter');
+	await expect(output).toBeHidden();
+	await variable.focus();
 	await page.evaluate(() =>
 		window.rendererTest.render({
 			debugState: { status: 'running', output: '', targets: [], variables: [] }
 		})
 	);
 	await expect(variable).toHaveCount(0);
+	await expect(output).toBeVisible();
 	await renderVariables(2);
 	await expect(variable).toBeFocused();
 	const outside = page.getByRole('button', { name: 'Outside debugger' });

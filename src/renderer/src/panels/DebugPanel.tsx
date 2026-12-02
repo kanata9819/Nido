@@ -117,6 +117,8 @@ export default function DebugPanel({
 	const [selected, setSelected] = useState<number>();
 	useFocusRestoration(panel, focused, awaitingVariables, focusTick, state?.variables);
 	const paused = state?.status === 'paused';
+	const [showPausedConsole, setShowPausedConsole] = useState(false);
+	const consoleExpanded = !paused || showPausedConsole;
 	const variables = state?.variables || [];
 	const selectedId = variables.some((value) => value.id === selected)
 		? selected
@@ -217,7 +219,7 @@ export default function DebugPanel({
 				</div>
 			)}
 			{state?.location && <div className={styles.debugLocation}>{state.location}</div>}
-			<div className={styles.debugDetails}>
+			<div className={styles.debugDetails} data-compact={!consoleExpanded || undefined}>
 				{state?.kind !== 'run' && (
 					<div className={styles.debugVariables} aria-label={t('Debug variables')}>
 						<div className={styles.debugHeading}>
@@ -267,10 +269,23 @@ export default function DebugPanel({
 					</div>
 				)}
 				<div className={styles.debugConsole}>
-					<div className={styles.debugHeading}>
-						<strong>{t('Console')}</strong>
-					</div>
-					<pre aria-label={t('Debug output')} tabIndex={0}>
+					{paused ? (
+						<button
+							className={styles.debugHeading}
+							aria-expanded={consoleExpanded}
+							onClick={() => setShowPausedConsole(!showPausedConsole)}
+						>
+							<strong>
+								<span aria-hidden="true">{consoleExpanded ? '▾' : '▸'} </span>
+								{t('Console')}
+							</strong>
+						</button>
+					) : (
+						<div className={styles.debugHeading}>
+							<strong>{t('Console')}</strong>
+						</div>
+					)}
+					<pre hidden={!consoleExpanded} aria-label={t('Debug output')} tabIndex={0}>
 						{state?.output ||
 							t('CodeLLDB · Save files, set a breakpoint and press F5.')}
 						{state?.terminal && `\n${state.terminal}`}
