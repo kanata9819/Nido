@@ -78,7 +78,7 @@ export default function SymbolPalette({
 				: [],
 		[loading, failure, current, t, captureFocus, workspaceId, focusEditor]
 	);
-	const filtered = useMemo(() => filterItems(items, query).slice(0, 100), [items, query]);
+	const filtered = useMemo(() => filterItems(items, query, 100), [items, query]);
 	return (
 		<PaletteItems
 			panel="symbols"
