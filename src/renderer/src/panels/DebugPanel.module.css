@@ -59,6 +59,15 @@
 .debugConsole {
 	flex: 1;
 }
+.debugDetails[data-compact] {
+	height: clamp(180px, 27vh, 350px);
+}
+.debugDetails[data-compact] .debugConsole {
+	flex: none;
+}
+.debugConsole button:focus-visible {
+	outline-offset: -2px;
+}
 .debugHeading {
 	display: flex;
 	justify-content: space-between;
