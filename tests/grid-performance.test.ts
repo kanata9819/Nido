@@ -659,7 +659,10 @@ test('lower preview cache is bounded, cleared on edits and stops at EOF', () => 
 
 test('height-only resizes keep surviving rows and initialize newly exposed rows', () => {
 	const grid = new Grid();
-	grid.apply([['grid_resize', [1, 8, 3]], ['grid_line', [1, 0, 0, [['字', 2], ['']]]]]);
+	grid.apply([
+		['grid_resize', [1, 8, 3]],
+		['grid_line', [1, 0, 0, [['字', 2], ['']]]]
+	]);
 	const first = grid.cells[0];
 	const description = grid.description;
 	grid.apply([['grid_resize', [1, 8, 5]]]);

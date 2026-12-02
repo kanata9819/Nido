@@ -13,6 +13,8 @@ export default defineConfig({
 	retries: 0,
 	forbidOnly: true,
 	timeout: 120000,
+	// Match the packaged app tests: the first launch starts Neovim and can take over 5 s.
+	expect: { timeout: 15000 },
 	outputDir: 'test-results/updater',
 	reporter: [
 		['list'],

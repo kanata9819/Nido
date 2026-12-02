@@ -1175,7 +1175,16 @@ test('remote actions preserve full-width spaces in branch and upstream names', a
 	};
 	const branch = 'topic\u3000';
 	git('init', '-q', '-b', branch);
-	git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '--allow-empty', '-qm', 'initial');
+	git(
+		'-c',
+		'user.name=Test',
+		'-c',
+		'user.email=test@example.com',
+		'commit',
+		'--allow-empty',
+		'-qm',
+		'initial'
+	);
 	git('branch', 'topic');
 	git('remote', 'add', 'origin', '.');
 	git('update-ref', `refs/remotes/origin/${branch}`, 'HEAD');
