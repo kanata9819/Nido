@@ -64,6 +64,10 @@ vim.o.wildmenu = true
 vim.opt.wildoptions:append('pum')
 -- Normal-mode Ctrl+C should cancel without Neovim's terminal quit hint.
 vim.keymap.set('n', '<C-c>', '<Esc>', { remap = true, silent = true })
+-- An unmapped Ctrl+C interrupts as soon as it arrives, so the redraw of a view returning
+-- from detached scrolling evaluated 'statuscolumn' interrupted and widened the gutter.
+-- Mapped, it is an ordinary key; <Esc> also runs InsertLeave, which i_CTRL-C skips.
+vim.keymap.set('i', '<C-c>', '<Esc>', { silent = true })
 -- Keep undo/redo progress out of the command line while retaining errors.
 for _, key in ipairs({'u', 'U', '<C-r>', 'g-', 'g+'}) do
   vim.keymap.set('n', key, function()

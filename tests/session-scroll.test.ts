@@ -42,6 +42,47 @@ test('touchpad scrolling cancels a pending z while zz still works without a gest
 	}
 });
 
+test('Ctrl+C after insert-mode touchpad scrolling keeps the gutter width', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-ctrl-c-gutter-'));
+	const grid = new Grid();
+	let session: Session | undefined;
+	const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 300));
+	try {
+		await writeFile(
+			join(root, 'lines.rs'),
+			Array.from(
+				{ length: 400 },
+				(_, i) => `    let value_${i} = compute(${i}); // ${i}`
+			).join('\n')
+		);
+		session = await Session.create(root, (event) => {
+			if (event.type === 'redraw') grid.apply(event.events);
+		});
+		await session.attach(100, 30);
+		await session.openFile('lines.rs');
+		const textOffset = (): Promise<unknown> =>
+			session!.client.request('nvim_eval', ['getwininfo(win_getid())[0].textoff']);
+		await session.input('200Gzz');
+		await settle();
+		const offset = await textOffset();
+		await session.input('i');
+		await settle();
+		for (let step = 0; step < 10; step++) {
+			await session.scroll(1.37, false, true);
+		}
+		// Let the scrolled view finish drawing, as between a gesture and a later key.
+		await settle();
+		// The returning view redraws the gutter; an interrupting Ctrl+C widened it.
+		await session.input('<C-c>');
+		await settle();
+		assert.equal(await textOffset(), offset);
+		assert.equal(await session.inputMode(), 'n');
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
 test('gutter numbers and current-line colors stay based on the edit anchor during pixel scrolling', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-relative-scroll-'));
 	const grid = new Grid();
