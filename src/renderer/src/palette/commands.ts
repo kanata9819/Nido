@@ -33,7 +33,9 @@ export function filterItems(items: Item[], query: string, limit = Infinity): Ite
 	const needle = comparable(query);
 	const matches: Item[] = [];
 	for (const item of items) {
-		if (matches.length >= limit) break;
+		if (matches.length >= limit) {
+			break;
+		}
 		if (comparable(item.title).includes(needle) || comparable(item.detail).includes(needle)) {
 			matches.push(item);
 		}
