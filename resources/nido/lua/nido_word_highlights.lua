@@ -110,9 +110,11 @@ end
 
 --- Define the highlight colors, again after a color scheme change.
 local function set_colors()
-  api.nvim_set_hl(0, 'LspReferenceText', {bg='#ffffff', blend=88})
-  api.nvim_set_hl(0, 'LspReferenceRead', {bg='#ffffff', blend=88})
-  api.nvim_set_hl(0, 'LspReferenceWrite', {bg='#ffffff', blend=80})
+  local dark = vim.o.background == 'dark'
+  local read = {bg='#575757', blend=dark and 28 or 75}
+  api.nvim_set_hl(0, 'LspReferenceText', read)
+  api.nvim_set_hl(0, 'LspReferenceRead', read)
+  api.nvim_set_hl(0, 'LspReferenceWrite', {bg=dark and '#004972' or '#0e639c', blend=read.blend})
 end
 set_colors()
 api.nvim_create_autocmd('ColorScheme', {callback=set_colors})

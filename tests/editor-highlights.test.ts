@@ -566,7 +566,7 @@ vim.cmd('redraw!')
 			highlighted,
 			Array.from({ length: 11 }, (_, i) => start + i).filter((i) => i !== start + 5)
 		);
-		assert.equal(grid.highlights.get(cells[start].highlight)?.background, 0xffffff);
+		assert.equal(grid.highlights.get(cells[start].highlight)?.background, 0x575757);
 		await session.client.request('nvim_exec_lua', [
 			String.raw`
 local api = vim.api
