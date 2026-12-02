@@ -51,6 +51,11 @@ export function useMeasuredList<T>(
 	}, [enabled, items, measurements, estimate]);
 	const first = Math.max(0, rowAt(offsets, viewport.top) - 6);
 	const end = Math.min(items.length, rowAt(offsets, viewport.top + viewport.height) + 7);
+	// Only an offscreen selection adds a node to the observed window.
+	const extraRow =
+		selected >= 0 && selected < items.length && (selected < first || selected >= end)
+			? selected
+			: undefined;
 	useLayoutEffect(() => {
 		const list = listRef.current;
 		if (!enabled || !list) {
@@ -90,7 +95,7 @@ export function useMeasuredList<T>(
 			observer.observe(node);
 		}
 		return () => observer.disconnect();
-	}, [enabled, items, first, end, selected, listRef]);
+	}, [enabled, items, first, end, extraRow, listRef]);
 
 	const rows = enabled
 		? Array.from({ length: end - first }, (_, offset) => ({
@@ -98,10 +103,10 @@ export function useMeasuredList<T>(
 				top: offsets[first + offset]
 			}))
 		: undefined;
-	if (rows && selected >= 0 && selected < items.length && (selected < first || selected >= end)) {
-		rows.splice(selected < first ? 0 : rows.length, 0, {
-			index: selected,
-			top: offsets[selected]
+	if (rows && extraRow !== undefined) {
+		rows.splice(extraRow < first ? 0 : rows.length, 0, {
+			index: extraRow,
+			top: offsets[extraRow]
 		});
 	}
 	return { height: offsets[offsets.length - 1], rows, scrolled };
