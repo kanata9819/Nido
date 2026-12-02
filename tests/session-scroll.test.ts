@@ -42,7 +42,7 @@ test('touchpad scrolling cancels a pending z while zz still works without a gest
 	}
 });
 
-test('Ctrl+C after insert-mode touchpad scrolling keeps the gutter width', async () => {
+test('Ctrl+C after touchpad scrolling keeps the gutter width in each mode', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-ctrl-c-gutter-'));
 	const grid = new Grid();
 	let session: Session | undefined;
@@ -65,18 +65,29 @@ test('Ctrl+C after insert-mode touchpad scrolling keeps the gutter width', async
 		await session.input('200Gzz');
 		await settle();
 		const offset = await textOffset();
-		await session.input('i');
-		await settle();
-		for (let step = 0; step < 10; step++) {
-			await session.scroll(1.37, false, true);
+		// Scroll in Insert or Normal mode, then press Ctrl+C there or after entering Visual mode.
+		for (const [before, after] of [
+			[['i'], ['<C-c>']],
+			[[], ['<C-c>']],
+			[[], ['v', '<C-c>']]
+		]) {
+			for (const key of before) {
+				await session.input(key);
+			}
+			await settle();
+			for (let step = 0; step < 10; step++) {
+				await session.scroll(1.37, false, true);
+			}
+			// Let the scrolled view finish drawing, as between a gesture and a later key.
+			await settle();
+			// The returning view redraws the gutter; an interrupting Ctrl+C widened it.
+			for (const key of after) {
+				await session.input(key);
+			}
+			await settle();
+			assert.equal(await textOffset(), offset, `${[...before, ...after].join(' ')}`);
+			assert.equal(await session.inputMode(), 'n');
 		}
-		// Let the scrolled view finish drawing, as between a gesture and a later key.
-		await settle();
-		// The returning view redraws the gutter; an interrupting Ctrl+C widened it.
-		await session.input('<C-c>');
-		await settle();
-		assert.equal(await textOffset(), offset);
-		assert.equal(await session.inputMode(), 'n');
 	} finally {
 		await session?.stop();
 		await rm(root, { recursive: true, force: true });
