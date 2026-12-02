@@ -210,7 +210,17 @@ export interface StickyScrollState {
 }
 /** Actions of the Run and Debug panel. */
 export type DebugAction =
-	'start' | 'breakpoint' | 'over' | 'into' | 'out' | 'pause' | 'stop' | 'launch' | 'variable';
+	| 'start'
+	| 'breakpoint'
+	| 'clearBreakpoints'
+	| 'listBreakpoints'
+	| 'over'
+	| 'into'
+	| 'out'
+	| 'pause'
+	| 'stop'
+	| 'launch'
+	| 'variable';
 /** A row of the debugger's variable tree; `depth` and `parent` place it in the tree. */
 export interface DebugVariable {
 	id: number;
