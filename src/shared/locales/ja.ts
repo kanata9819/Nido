@@ -568,6 +568,8 @@ export const japanese: Record<string, string> = {
 	'Focus debugger · Space then Shift+D': 'デバッガーにフォーカス · Spaceの後にShift+D',
 	'Start / continue debugging': 'デバッグを開始／続行',
 	'Toggle breakpoint': 'ブレークポイントを切り替え',
+	'List breakpoints': 'ブレークポイント一覧を表示',
+	'Remove all breakpoints': 'すべてのブレークポイントを削除',
 	'Pause debugging': 'デバッグを一時停止',
 	'Stop debugging': 'デバッグを停止',
 	'Convert line endings to {format}': '改行コードを{format}に変換',

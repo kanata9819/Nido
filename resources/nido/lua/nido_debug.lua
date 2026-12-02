@@ -326,6 +326,14 @@ local function action_impl(action, rpc, index)
     assert(vim.bo.buftype == '' and vim.api.nvim_buf_get_name(0) ~= '', 'Open a source file first')
     dap.toggle_breakpoint()
     publish()
+  elseif action == 'listBreakpoints' then
+    dap.list_breakpoints(true)
+  elseif action == 'clearBreakpoints' then
+    dap.clear_breakpoints()
+    if vim.fn.getqflist({title=1}).title == 'DAP Breakpoints' then
+      dap.list_breakpoints(false)
+    end
+    publish()
   elseif action == 'start' then
     if dap.session() then
       if dap.session().stopped_thread_id then
