@@ -5,6 +5,30 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Session } from '../src/main/session/session';
 
+test('breakpoint commands list and clear locations across files before debugging', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-breakpoints-'));
+	let session: Session | undefined;
+	try {
+		session = await Session.create(root, () => {});
+		for (const file of ['first.txt', 'second.txt']) {
+			await writeFile(join(root, file), 'one\ntwo\n');
+			await session.openFile(file);
+			await session.debug('breakpoint');
+		}
+		await session.debug('listBreakpoints');
+		const lua = (code: string) => session!.client.request('nvim_exec_lua', [code, []]);
+		assert.equal(await lua('return vim.bo.buftype'), 'quickfix');
+		assert.equal(await lua('return #vim.fn.getqflist()'), 2);
+		await session.debug('clearBreakpoints');
+		assert.equal(await lua('return #vim.fn.getqflist()'), 0);
+		assert.equal(await lua("return vim.tbl_isempty(require('dap.breakpoints').get())"), true);
+		await session.debug('clearBreakpoints');
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});
+
 test(
 	'Rust runnables execute main, individual tests and modules without CodeLens rows',
 	{ timeout: 90000 },
