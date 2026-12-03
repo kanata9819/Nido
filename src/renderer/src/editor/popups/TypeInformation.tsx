@@ -25,7 +25,7 @@ function wideBlockInView(body: HTMLElement): HTMLElement | undefined {
 }
 
 /**
- * The card's keys: Esc or Ctrl+C/K close, Ctrl+D/U/F/B scroll, h/l scroll wide code
+ * The preview's keys: Esc or Ctrl+C close, Ctrl+D/U/F/B scroll, h/l scroll wide code
  * sideways, Tab cycles focus, and j/k and the page keys scroll. Any other key closes the card
  * and goes on to the editor, like moving away from a hover.
  */
@@ -41,7 +41,10 @@ function hoverKeyDown(
 	event.stopPropagation();
 	const key = event.key.toLowerCase();
 	const ctrl = event.ctrlKey && !event.altKey && !event.metaKey;
-	if (event.key === 'Escape' || (ctrl && ['c', 'k'].includes(key))) {
+	if (ctrl && key === 'c' && window.getSelection()?.toString()) {
+		return;
+	}
+	if (event.key === 'Escape' || (ctrl && key === 'c')) {
 		event.preventDefault();
 		close();
 	} else if (ctrl && ['d', 'u', 'f', 'b'].includes(key)) {
@@ -107,6 +110,7 @@ export default function TypeInformation({
 	const errorMessage = useErrorMessage();
 	const [info, setInfo] = useState<Extract<NidoEvent, { type: 'hover' }>>();
 	const [linkError, setLinkError] = useState('');
+	const [copyText, setCopyText] = useState<string>();
 	// Grows when the card closes or changes, so a slow link opened from an older card is ignored.
 	const linkRequest = useRef({ generation: 0 });
 	// Hiding the editor (for example behind a dialog) closes the card.
@@ -145,6 +149,7 @@ export default function TypeInformation({
 			}
 			requests.generation++;
 			setLinkError('');
+			setCopyText(undefined);
 			if (!event.markdown && card.current?.contains(document.activeElement)) {
 				input.current?.focus();
 			}
@@ -207,14 +212,38 @@ export default function TypeInformation({
 				data-type-information
 				onClick={(event) => event.stopPropagation()}
 				onWheel={(event) => event.stopPropagation()}
-				onKeyDown={(event) =>
+				onKeyDown={(event) => {
+					if (copyText !== undefined && event.target instanceof HTMLTextAreaElement) {
+						event.stopPropagation();
+						if (event.key === 'Escape') {
+							event.preventDefault();
+							close();
+						}
+						return;
+					}
+					if (
+						event.ctrlKey &&
+						!event.altKey &&
+						!event.metaKey &&
+						!event.shiftKey &&
+						event.key.toLowerCase() === 'k'
+					) {
+						event.preventDefault();
+						event.stopPropagation();
+						if (copyText === undefined && body.current) {
+							setCopyText(body.current.innerText);
+						} else {
+							body.current?.querySelector('textarea')?.focus();
+						}
+						return;
+					}
 					hoverKeyDown(event, {
 						body: body.current!,
 						card: card.current!,
 						close,
 						send: (keys) => void window.nido.input(id, keys).catch(() => {})
-					})
-				}
+					});
+				}}
 			>
 				<header>
 					<Braces size={15} />
@@ -222,7 +251,7 @@ export default function TypeInformation({
 					<span>{info.filetype}</span>
 					<button
 						aria-label={t('Close type information')}
-						title={t('Close (Esc / Ctrl+C)')}
+						title={t('Close type information')}
 						onClick={close}
 					>
 						<X size={14} />
@@ -231,27 +260,46 @@ export default function TypeInformation({
 				<div
 					ref={body}
 					className={styles.body}
-					tabIndex={0}
-					aria-label={t('Type information content')}
+					tabIndex={copyText === undefined ? 0 : undefined}
+					aria-label={copyText === undefined ? t('Type information content') : undefined}
 				>
-					<div className={proseStyles.prose}>
-						<HoverMarkdown
-							markdown={info.markdown}
-							codeBlocks={info.codeBlocks}
-							openLink={openLink}
+					{copyText !== undefined ? (
+						<textarea
+							className={styles.copyText}
+							aria-label={t('Type information content')}
+							value={copyText}
+							aria-readonly="true"
+							onBeforeInput={(event) => event.preventDefault()}
+							onChange={() => {}}
+							autoFocus
 						/>
-					</div>
+					) : (
+						<div className={proseStyles.prose}>
+							<HoverMarkdown
+								markdown={info.markdown}
+								codeBlocks={info.codeBlocks}
+								openLink={openLink}
+							/>
+						</div>
+					)}
 					{linkError && <p role="alert">{errorMessage(linkError)}</p>}
 				</div>
 				<footer>
-					<span
-						title={t(
-							'h/l / ← →: horizontal · j/k / ↑ ↓: line · Ctrl+D/U: half page · Ctrl+F/B: page · Other keys: close and continue in the editor'
-						)}
-					>
-						{t('h j k l · Scroll · Other keys · Close')}
+					{copyText === undefined && (
+						<span
+							title={t(
+								'h/l / ← →: horizontal · j/k / ↑ ↓: line · Ctrl+D/U: half page · Ctrl+F/B: page · Other keys: close and continue in the editor'
+							)}
+						>
+							{t('h j k l · Scroll · Other keys · Close')}
+						</span>
+					)}
+					<span>
+						{copyText === undefined
+							? t('Ctrl+K · Select text')
+							: t('Shift+arrows · Select · Ctrl+C · Copy')}
 					</span>
-					<span>{t('Esc / Ctrl C · Back to editor')}</span>
+					<span>Esc</span>
 				</footer>
 			</div>
 		</OverlayPresence>
