@@ -307,7 +307,8 @@ export class Session {
 						number,
 						unknown
 					];
-					// Finish startup before restoring buffers so startup cannot reset their cursor positions.
+					// Neovim 0.12 initializes windows during UI attachment. Install session.lua
+					// and its redraw handlers after VimEnter, before restoring any buffers.
 					await session.attach(80, 24);
 					await session.client.request('nvim_exec_lua', [
 						'assert(vim.wait(10000, function() return vim.v.vim_did_enter == 1 end), "Neovim startup timed out")',

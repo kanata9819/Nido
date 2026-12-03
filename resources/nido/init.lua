@@ -485,16 +485,16 @@ vim.api.nvim_create_autocmd('LspAttach', {
           local interactive = vim.fn.mode():match('^i') ~= nil
           local current = {}
           if interactive then client.nido_completion_request = current end
-          local ok, id = request(method, params, function(err, result)
+          local ok, id = request(method, params, function(err, result, request_id)
             -- Servers can reply after cancellation. Only the latest unchanged context may complete().
             if interactive and (client.nido_completion_request ~= current or vim.api.nvim_get_current_buf() ~= buffer
                 or not vim.fn.mode():match('^i') or vim.api.nvim_get_current_line() ~= line
                 or not vim.deep_equal(vim.api.nvim_win_get_cursor(0), cursor)) then return end
             -- Neovim otherwise assumes textEdit candidates were already filtered by the server.
-            for _, item in ipairs(result and (result.items or result) or {}) do
+            for _, item in ipairs(type(result) == 'table' and (result.items or result) or {}) do
               item.filterText = item.filterText or item.label
             end
-            callback(err, result)
+            callback(err, result, request_id)
           end, ...)
           current.id = id
           return ok, id
