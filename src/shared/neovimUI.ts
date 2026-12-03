@@ -125,6 +125,13 @@ function applyCommandLine(state: NeovimUIState, name: string, args: unknown[]): 
 			const level = Number(args[5]);
 			return {
 				...state,
+				// A new top-level Ex command starts a fresh message display on 0.12.
+				...(level === 1 &&
+					args[2] === ':' &&
+					!Object.hasOwn(state.commands, level) && {
+						messages: [],
+						history: null
+					}),
 				commands: {
 					...state.commands,
 					[level]: {
@@ -190,7 +197,9 @@ function applyMessages(state: NeovimUIState, name: string, args: unknown[]): Neo
 	switch (name) {
 		case 'msg_show': {
 			const kind = String(args[0]);
-			if (kind === 'empty') return state;
+			if (kind === 'empty') {
+				return state;
+			}
 			const id = args[5];
 			const message: NeovimMessage = { kind, content: chunks(args[1]) };
 			let index = -1;
@@ -205,8 +214,9 @@ function applyMessages(state: NeovimUIState, name: string, args: unknown[]): Neo
 			if (index === -1) {
 				messages.push(message);
 			} else {
-				if (args[4] === true)
+				if (args[4] === true) {
 					message.content = [...messages[index].content, ...message.content];
+				}
 				messages[index] = message;
 			}
 			return {
