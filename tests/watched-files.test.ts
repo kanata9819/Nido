@@ -29,6 +29,7 @@ local file = assert(io.open(root .. '/src/a.ts', 'w'))
 file:write('export const a = 1;\\nexport const b = 2;\\n')
 file:close()
 vim.wait(20000, function() return count() == 0 end, 100)
+if count() > 0 then io.stdout:write(vim.inspect(vim.diagnostic.get(0)) .. '\\n') end
 io.stdout:write('after=' .. count() .. '\\n')
 vim.cmd('qa!')
 `;

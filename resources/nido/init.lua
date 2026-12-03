@@ -4,6 +4,8 @@
 --
 -- Nido owns this configuration; personal Neovim config is not loaded.
 vim.g.nido = true
+-- Wait for language servers to release their workspace before Neovim exits.
+vim.lsp.config('*', {exit_timeout=1200})
 if vim.env.NIDO_WSL == '1' then
   -- Language servers and their child tools must use Linux executables.
   vim.env.PATH = vim.fs.dirname(vim.env.NIDO_NODE) .. ':' .. vim.fs.dirname(vim.v.progpath) .. ':' .. (vim.env.PATH or '')

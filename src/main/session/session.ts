@@ -251,9 +251,9 @@ export class Session {
 	/**
 	 * Start the workspace's Neovim and wait until it is ready:
 	 * 1. check the folder and the bundled resources
-	 * 2. start Neovim and run session.lua
+	 * 2. start Neovim and obtain the RPC channel ID
 	 * 3. attach an 80×24 UI and wait for init.lua to finish
-	 * 4. apply the language packs
+	 * 4. install session.lua and apply the language packs
 	 * Neovim is stopped if this does not finish within 12 seconds.
 	 */
 	static async create(
