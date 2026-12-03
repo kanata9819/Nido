@@ -18,6 +18,7 @@ import { explorerFilePath } from '../src/renderer/src/explorer/explorerState';
 import { searchLineEnding } from '../src/main/search/searchLines';
 import { SearchMatcher } from '../src/main/search/searchMatcher';
 import { defaultSearchOptions } from '../src/shared/search';
+import { lineCount } from '../src/shared/history';
 import type { FileEntry, StickyScrollState } from '../src/shared/types';
 
 const word = (random: Random): string => random.string(1, 8, 'abcdefghij');
@@ -414,8 +415,11 @@ test('file decorations count each problem once in every folder above it', () => 
 		(random) => {
 			// File names end in .ts, so a file is never also a folder of another file.
 			const files = random.array(1, 8, (r) => r.array(1, 3, word).join('/') + '.ts');
+			// A file's problems can name it in another spelling of the same Windows path.
 			const problems = random.array(0, 15, (r) => ({
-				path: 'C:/root/' + r.pick(files),
+				path: r.chance(0.3)
+					? 'c:\\ROOT\\' + r.pick(files).replaceAll('/', '\\')
+					: 'C:/root/' + r.pick(files),
 				line: 1,
 				column: 1,
 				severity: r.int(1, 4),
@@ -431,7 +435,27 @@ test('file decorations count each problem once in every folder above it', () => 
 			const root = decorations[gitFileKey('C:/root')];
 			assert.equal(root?.errors ?? 0, errors);
 			assert.equal(root?.warnings ?? 0, warnings);
+			for (const file of new Set(problems.map((problem) => gitFileKey(problem.path)))) {
+				const own = problems.filter((problem) => gitFileKey(problem.path) === file);
+				assert.equal(
+					decorations[file]?.errors ?? 0,
+					own.filter((problem) => problem.severity === 1).length
+				);
+				assert.equal(
+					decorations[file]?.warnings ?? 0,
+					own.filter((problem) => problem.severity === 2).length
+				);
+			}
 		}
+	);
+});
+
+// --- Time Machine ---------------------------------------------------------------------------
+
+test('a version’s line count is the number of parts it splits into at line feeds', () => {
+	forAll(
+		(random) => random.array(0, 6, (r) => r.string(0, 6, [...trickyCharacters, '\n'])).join(''),
+		(text) => assert.equal(lineCount(text), text.split('\n').length)
 	);
 });
 

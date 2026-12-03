@@ -17,6 +17,18 @@ export const historyLimits = {
 	files: 200
 } as const;
 
+/**
+ * The number of parts `text.split('\n')` would return, without creating them. Splitting a
+ * 100,000-line version took more than twice as long, and every captured version is counted.
+ */
+export function lineCount(text: string): number {
+	let count = 1;
+	for (let index = text.indexOf('\n'); index !== -1; index = text.indexOf('\n', index + 1)) {
+		count++;
+	}
+	return count;
+}
+
 /** Text of a version, with the line-ending details needed to restore it exactly. */
 export interface HistoryContent {
 	text: string;

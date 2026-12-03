@@ -1,7 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { historyLimits, type HistoryContent, type HistoryVersion } from '../../shared/history';
+import {
+	historyLimits,
+	lineCount,
+	type HistoryContent,
+	type HistoryVersion
+} from '../../shared/history';
 import { parseWslPath } from '../../shared/wsl';
 
 // The on-disk store of Time Machine. Each file with a history has one JSON file named by the
@@ -32,7 +37,7 @@ interface EncodedHistory {
 
 /** The line count of text that Time Machine can record; throws for larger or binary text. */
 function checkedLineCount(content: HistoryContent): number {
-	const lines = content.text.split('\n').length;
+	const lines = lineCount(content.text);
 	if (
 		Buffer.byteLength(content.text) > historyLimits.fileBytes ||
 		lines > historyLimits.lines + 1 ||

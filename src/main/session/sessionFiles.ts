@@ -12,6 +12,8 @@ import { WorkspaceReplacement } from '../search/workspaceReplacement';
 
 // Keep relative symbolic links relative so they follow their targets in a copied folder.
 const copyOptions = { recursive: true, force: false, errorOnExist: true, verbatimSymlinks: true };
+// The order of String.prototype.localeCompare, which takes longer for each comparison.
+const compareNames = new Intl.Collator().compare;
 
 /** A buffer as Neovim reports it, used to protect open files during file operations. */
 interface OpenBuffer {
@@ -46,7 +48,7 @@ export class SessionFiles {
 		this.search = new SessionSearch(
 			root,
 			(path) => this.path(path),
-			(path, checkIgnored) => this.files(path, checkIgnored),
+			(path, checkIgnored, folder) => this.files(path, checkIgnored, folder),
 			this.replacements
 		);
 	}
@@ -425,22 +427,26 @@ return false`,
 
 	/**
 	 * List one folder for the explorer: folders first, then files, without symbolic links or .git.
-	 * With `checkIgnored`, entries are marked when .gitignore excludes them.
+	 * With `checkIgnored`, entries are marked when .gitignore excludes them. A caller that has
+	 * already resolved the folder with path() passes the result as `folder`.
 	 */
-	async files(relativePath: string, checkIgnored = true): Promise<FileEntry[]> {
-		const directory = await this.path(relativePath);
+	async files(relativePath: string, checkIgnored = true, folder?: string): Promise<FileEntry[]> {
+		const directory = folder ?? (await this.path(relativePath));
 		const entries = await readdir(directory, { withFileTypes: true });
+		// Every entry is in the same folder. Resolving and relating each entry's path again took
+		// most of the time of listing a large folder.
+		const prefix = relative(this.root, directory);
 		const files = entries
 			.filter(
 				(e) => !e.isSymbolicLink() && e.name !== '.git' && (e.isFile() || e.isDirectory())
 			)
 			.map((e) => ({
 				name: e.name,
-				path: relative(this.root, resolve(directory, e.name)),
+				path: prefix ? `${prefix}${sep}${e.name}` : e.name,
 				directory: e.isDirectory()
 			}))
 			.sort(
-				(a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name)
+				(a, b) => Number(b.directory) - Number(a.directory) || compareNames(a.name, b.name)
 			);
 		if (!checkIgnored) {
 			return files;
