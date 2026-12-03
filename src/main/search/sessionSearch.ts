@@ -64,6 +64,25 @@ async function readTextFile(
 }
 
 /**
+ * The text shown for a match at `match` on the line [start, end) of `text`: up to 80 UTF-16
+ * units before the match and 220 from it. Text read as UTF-8 has no lone surrogates, so neither
+ * cut may leave half of a pair, which the results list would draw as a replacement character.
+ */
+function matchPreview(text: string, start: number, end: number, match: number): string {
+	let from = Math.max(start, match - 80);
+	let to = Math.min(end, match + 220);
+	const first = text.charCodeAt(from);
+	if (first >= 0xdc00 && first <= 0xdfff) {
+		from++;
+	}
+	const last = text.charCodeAt(to - 1);
+	if (last >= 0xd800 && last <= 0xdbff) {
+		to--;
+	}
+	return text.slice(from, to).trim();
+}
+
+/**
  * Plain case-sensitive search, used by the quick search without options. Returns the first
  * match on each line, up to 201 lines so the caller can tell that results were truncated.
  */
@@ -86,7 +105,7 @@ function literalMatches(path: string, text: string, query: string): SearchResult
 				line,
 				// Columns are UTF-8 byte offsets for Neovim, including wide characters.
 				column: Buffer.byteLength(text.slice(start, match)) + 1,
-				text: text.slice(Math.max(start, match - 80), Math.min(end, match + 220)).trim()
+				text: matchPreview(text, start, end, match)
 			});
 			if (found.length === 201) {
 				break;
@@ -270,16 +289,15 @@ export class SessionSearch {
 				return result;
 			}
 		}
-		// Walk the folder breadth-first, up to 16 directories at a time.
+		// Walk the folder breadth-first, up to 16 directories at a time. Taking the oldest ones
+		// keeps the results level by level and in name order; taking the newest ones listed
+		// a level's folders backwards and searched deeper folders before their parents' siblings.
 		while (directories.length) {
 			if (cancelled()) {
 				return { matches: [], truncated: false };
 			}
 			const listings = await Promise.all(
-				directories
-					.splice(-16)
-					.reverse()
-					.map((directory) => this.searchableEntries(directory))
+				directories.splice(0, 16).map((directory) => this.searchableEntries(directory))
 			);
 			const ignored = checkIgnored
 				? await this.ignoredEntries(listings, ignores, cancelled)

@@ -396,6 +396,47 @@ test('Git staging keeps the reviewed file selected and commits only staged chang
 	await expect(commit).toBeDisabled();
 });
 
+test('Git selects the first listed change, though Git reports changes by path', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=git&defer=gitStatus`);
+	// The list shows staged changes first, so b.ts is listed before a.ts.
+	const status = {
+		root: '/alpha',
+		branch: 'main',
+		changes: [
+			{ path: 'a.ts', status: 'M', staged: false },
+			{ path: 'b.ts', status: 'M', staged: true }
+		]
+	};
+	await page.evaluate((status) => window.rendererTest.settle('gitStatus', 0, status), status);
+	const list = page.getByRole('listbox', { name: 'Changed files' });
+	await expect(list.getByRole('option').first()).toHaveAccessibleName('b.ts');
+	await expect(list.getByRole('option', { selected: true })).toHaveAccessibleName('b.ts');
+
+	// When the selected change is gone, the selection also moves to the first listed change.
+	await list.getByRole('option', { name: 'a.ts', exact: true }).click();
+	await expect(list.getByRole('option', { selected: true })).toHaveAccessibleName('a.ts');
+	await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest?.pending.filter((call) => call.method === 'gitStatus')
+						.length
+			)
+		)
+		.toBe(1);
+	await page.evaluate((status) => window.rendererTest.settle('gitStatus', 0, status), {
+		...status,
+		changes: [
+			{ path: 'c.ts', status: 'M', staged: false },
+			{ path: 'd.ts', status: 'A', staged: true }
+		]
+	});
+	await expect(list.getByRole('option', { selected: true })).toHaveAccessibleName('d.ts');
+});
+
 test('Git commit failures preserve the draft and it survives switching views', async ({ page }) => {
 	await page.goto(`${origin}?view=git&defer=gitStatus,gitCommit`);
 	await page.evaluate(() =>

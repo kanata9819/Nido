@@ -172,6 +172,59 @@ test('saved-text search keeps embedded CR characters inside LF and CRLF rows', a
 	}
 });
 
+test('text search lists shallower files first, each level in name order', async () => {
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'nido-search-order-')));
+	try {
+		// More folders than one batch of 16 listings, each with a subfolder.
+		const folders = Array.from(
+			{ length: 20 },
+			(_, index) => `f${String(index).padStart(2, '0')}`
+		);
+		await writeFile(join(root, 'top.txt'), 'needle\n');
+		for (const folder of folders) {
+			await mkdir(join(root, folder, 'sub'), { recursive: true });
+			await writeFile(join(root, folder, 'x.txt'), 'needle\n');
+			await writeFile(join(root, folder, 'sub', 'x.txt'), 'needle\n');
+		}
+		const files = new SessionFiles(root, {} as NeovimClient);
+		const expected = [
+			'top.txt',
+			...folders.map((folder) => join(folder, 'x.txt')),
+			...folders.map((folder) => join(folder, 'sub', 'x.txt'))
+		];
+		for (const options of [undefined, defaultSearchOptions]) {
+			const result = await files.searchText('needle', options);
+			assert.deepEqual(
+				result.matches.map((match) => match.path),
+				expected
+			);
+		}
+	} finally {
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
+test('match previews never cut a surrogate pair in half', async () => {
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'nido-search-preview-')));
+	try {
+		// A preview starts 80 UTF-16 units before its match and ends 220 units after the match
+		// starts. On these lines, each cut falls between the two halves of an emoji.
+		const before = '😀'.repeat(60) + '!needle';
+		const after = 'needle!' + '😀'.repeat(150);
+		await writeFile(join(root, 'sample.txt'), `${before}\n${after}\n`);
+		const files = new SessionFiles(root, {} as NeovimClient);
+		for (const options of [undefined, defaultSearchOptions]) {
+			const result = await files.searchText('needle', options);
+			assert.deepEqual(
+				result.matches.map((match) => match.text),
+				['😀'.repeat(39) + '!needle', 'needle!' + '😀'.repeat(106)]
+			);
+		}
+	} finally {
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
 test('selected-line replacement includes matches on both sides of an embedded CR', async () => {
 	const matcher = new SearchMatcher('needle', defaultSearchOptions);
 	try {
