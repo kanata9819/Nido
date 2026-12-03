@@ -308,8 +308,7 @@ export class Session {
 						unknown
 					];
 					await session.client.request('nvim_exec_lua', [setup, [api[0]]]);
-					// Embedded Neovim loads init.lua only after a UI attaches. Finish startup
-					// before restoring buffers so startup cannot reset their cursor positions.
+					// Finish startup before restoring buffers so startup cannot reset their cursor positions.
 					await session.attach(80, 24);
 					await session.client.request('nvim_exec_lua', [
 						'assert(vim.wait(10000, function() return vim.v.vim_did_enter == 1 end), "Neovim startup timed out")',
