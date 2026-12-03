@@ -5,6 +5,14 @@ local M = {}
 local shells = {}
 -- Index of the shown shell.
 local current = 0
+-- Process IDs of the jobs that have not exited, including ones a restart or close stopped.
+local running = {}
+-- Set once Neovim exits: shells that end then leave no tab to remove.
+local leaving = false
+-- Set from stopping Terminal mode until Neovim leaves it, which it does once no event is
+-- queued. Until then mode() still reports Terminal mode, and leaving it drops a startinsert
+-- made meanwhile, so the new shell would get no keys.
+local stopping_input = false
 
 local choices = {
   auto = true,
@@ -37,10 +45,16 @@ local function window_options()
   vim.o.ruler = false
 end
 
+--- Leave Terminal mode to switch buffers (see `stopping_input`).
+local function stop_input()
+  stopping_input = stopping_input or vim.fn.mode() == 't'
+  vim.cmd('stopinsert')
+end
+
 --- Show the shell at `index` and type into it.
 local function show(index)
   current = index
-  vim.cmd('stopinsert')
+  stop_input()
   vim.api.nvim_set_current_buf(shells[index].buffer)
   window_options()
   vim.cmd('startinsert')
@@ -90,7 +104,7 @@ end
 
 --- Run `command` in a new terminal buffer for `shell`, shown in the current window.
 local function spawn(shell, command)
-  vim.cmd('stopinsert')
+  stop_input()
   shell.buffer = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_set_current_buf(shell.buffer)
   -- Entering the new buffer ran the editor window autocommand; undo its columns.
@@ -102,15 +116,17 @@ local function spawn(shell, command)
     term = true,
     cwd = vim.fn.getcwd(),
     on_exit = function()
+      running[job] = nil
       vim.schedule(function()
         -- Restarting a shell also exits its old job; only remove the shell's current one.
-        if shell.job == job then
+        if shell.job == job and not leaving then
           exited(shell)
         end
       end)
     end,
   })
   assert(job > 0, 'Could not start ' .. command[1])
+  running[job] = vim.fn.jobpid(job)
   shell.job = job
   -- Copy mode (Ctrl+Shift+C): a yank copies the text to the system clipboard through Nido,
   -- which also works inside WSL, and returns to the shell.
@@ -195,6 +211,43 @@ end
 function M.close(index)
   local shell = assert(shells[index], 'No such shell.')
   vim.fn.jobstop(shell.job)
+end
+
+vim.api.nvim_create_autocmd('TermLeave', {
+  callback = function()
+    stopping_input = false
+  end,
+})
+
+--- Whether typed keys reach the shown shell: Terminal mode that is not about to end.
+function M.input_ready()
+  return vim.fn.mode(1) == 't' and not stopping_input
+end
+
+-- On Windows, Neovim stops a terminal job by closing the pipes of its console, and the console
+-- host then closes the shell; Neovim's own kill follows 2 seconds later. When Neovim exits, it
+-- neither kills its jobs nor waits for that kill. A shell that is still starting misses the
+-- close, so a shell restarted, closed or left running just before Neovim exited outlived it,
+-- together with its console host, and kept the workspace folder in use. Before Neovim exits,
+-- stop the remaining shells and kill those that do not end within half a second.
+if vim.fn.has('win32') == 1 then
+  vim.api.nvim_create_autocmd('VimLeavePre', {
+    callback = function()
+      leaving = true
+      for job in pairs(running) do
+        vim.fn.jobstop(job)
+      end
+      local function ended()
+        return next(running) == nil
+      end
+      if not vim.wait(500, ended, 10) then
+        for _, pid in pairs(running) do
+          vim.uv.kill(pid, 'sigkill')
+        end
+        vim.wait(1000, ended, 10)
+      end
+    end,
+  })
 end
 
 return M
