@@ -3,8 +3,8 @@ $ErrorActionPreference = 'Stop'
 $nidoRoot = Split-Path $PSScriptRoot -Parent
 $nidoResources = Join-Path $nidoRoot 'resources'
 $nidoBundle = Join-Path $nidoResources 'nvim-win64'
-$nidoVersion = '0.11.5'
-$nidoHash = '718e731326e7759cf17bbbb33f38975707a2ac85642614686b818ef5fde38f48'
+$nidoVersion = '0.11.7'
+$nidoHash = '7b10e6e08b14bf256422b72cfe706ef0452fd9c0a40e138426e1af09803d697f'
 $nidoMarker = Join-Path $nidoBundle 'nido-version.txt'
 if ((Test-Path $nidoMarker) -and ((Get-Content $nidoMarker -Raw).Trim() -eq $nidoHash) -and
     (Test-Path (Join-Path $nidoBundle 'bin/nvim.exe')) -and
