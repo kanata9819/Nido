@@ -46,16 +46,19 @@ test('empty definition and reference results become native notices without grid 
 		});
 		await session.client.request('nvim_exec_lua', [
 			`local original = vim.lsp.get_clients
-local client = {offset_encoding = 'utf-16', request = function(_, _, _, callback)
-  callback(nil, nil)
-  return true
+local original_by_id = vim.lsp.get_client_by_id
+local client = {id=901, offset_encoding='utf-16', supports_method=function() return true end, request=function(_, method, _, callback)
+  callback(nil, method == 'textDocument/references' and vim.NIL or {}, {client_id=901, bufnr=0})
+  return true, 1
 end}
 vim.lsp.get_clients = function() return {client} end
+vim.lsp.get_client_by_id = function(id) return id == 901 and client or original_by_id(id) end
 local ok, err = pcall(function()
   vim.lsp.buf.definition()
   require('nido_references').find()
 end)
 vim.lsp.get_clients = original
+vim.lsp.get_client_by_id = original_by_id
 assert(ok, err)
 vim.notify('Server unavailable', vim.log.levels.WARN, {title = 'Language server'})
 vim.notify('Debug detail', vim.log.levels.DEBUG)

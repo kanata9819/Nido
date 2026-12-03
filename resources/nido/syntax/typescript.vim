@@ -1,6 +1,6 @@
 " Continue type-only imports into their named bindings, including multiline imports.
 syntax keyword typescriptImportType type contained nextgroup=nidoTypeImportBlock,typescriptDefaultImportName skipwhite skipnl
-syntax region nidoTypeImportBlock matchgroup=typescriptBraces start=/{/ end=/}/ contained contains=typescriptIdentifierName,typescriptImport fold
+syntax region nidoTypeImportBlock matchgroup=typescriptBraces start=/{/ end=/}/ contained contains=typescriptImport fold
 
 " Color unclassified properties while preserving built-in member syntax.
 syntax match typescriptProp contained /\K\k*!\?/ contains=@props nextgroup=@afterIdentifier skipwhite skipempty
@@ -22,3 +22,7 @@ syntax region typescriptArrowFuncDef contained start=/(\%(\_[^()]\+\|(\_[^()]*)\
   \ matchgroup=typescriptArrowFunc end=/=>/
   \ contains=typescriptArrowFuncArg,typescriptTypeAnnotation,@typescriptCallSignature
   \ nextgroup=@typescriptExpression,typescriptBlock skipwhite skipempty
+
+" Named value imports use the theme color for imported bindings.
+syntax match nidoImportBinding /\<\K\k*/ contained containedin=typescriptImportBlock
+highlight default link nidoImportBinding typescriptDefaultImportName

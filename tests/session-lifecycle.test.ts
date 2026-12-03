@@ -12,6 +12,31 @@ import { neovimError } from '../src/main/session/sessionClient';
 // The neovim package replaces console methods for the process when its logger is created.
 const consoleAtStart = { ...console };
 
+// A definition server for the real vim.lsp.buf.definition() request/response path.
+// Each test supplies the locations and controls when its reply arrives.
+function definitionClient(request: string): string {
+	return `local get_clients, get_client = vim.lsp.get_clients, vim.lsp.get_client_by_id
+local client = { id = 901, offset_encoding = 'utf-16',
+  supports_method = function(_, method) return method == 'textDocument/definition' end }
+function client:request(_, _, callback, buffer)
+  local function respond(location)
+    callback(nil, location, {client_id=self.id, bufnr=buffer})
+  end
+  ${request}
+  return true, 1
+end
+vim.lsp.get_clients = function(opts)
+  if opts and opts.bufnr and (not opts.method or opts.method == 'textDocument/definition') then
+    return {client}
+  end
+  return get_clients(opts)
+end
+vim.lsp.get_client_by_id = function(id)
+  if id == client.id then return client end
+  return get_client(id)
+end`;
+}
+
 async function referenceTo(session: Session, path: string, line = 1): Promise<void> {
 	await session.client.request('nvim_exec_lua', [
 		`local target, line = ...
@@ -77,21 +102,14 @@ test('a delayed definition jump uses its original window and Ctrl+T returns to t
 local win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
 api.nvim_win_set_cursor(win, { 2, 2 })
 api.nvim_exec_autocmds('LspAttach', { buffer = buf, data = { client_id = 0 } })
-local get_clients = vim.lsp.get_clients
 local reply
-vim.lsp.get_clients = function(opts)
-  if opts and opts.method == 'textDocument/definition' then
-    return {{ offset_encoding = 'utf-16', request = function(_, _, _, callback) reply = callback end }}
-  end
-  return get_clients(opts)
-end
+${definitionClient('reply = respond')}
 vim.fn.maparg('gd', 'n', false, true).callback()
-vim.lsp.get_clients = get_clients
 
 vim.cmd.vnew()
 local other_win, other_buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
 local position = { line = 0, character = 1 }
-reply(nil, { uri = vim.uri_from_fname(...), range = { start = position, ['end'] = position } })
+reply({ uri = vim.uri_from_fname(...), range = { start = position, ['end'] = position } })
 assert(api.nvim_get_current_win() == other_win and api.nvim_get_current_buf() == other_buf,
   'The definition jump changed the focused split')
 return api.nvim_win_call(win, function()
@@ -126,16 +144,8 @@ test('gd on a function definition keeps the viewport still', async () => {
 		await session.client.request('nvim_exec_lua', [
 			`vim.fn.winrestview({ topline = 60, lnum = 67, col = 5 })
 vim.api.nvim_exec_autocmds('LspAttach', { buffer = 0, data = { client_id = 0 } })
-local get_clients = vim.lsp.get_clients
-vim.lsp.get_clients = function(opts)
-  if opts and opts.method == 'textDocument/definition' then
-    return {{ offset_encoding = 'utf-16', request = function(_, _, _, reply)
-      local position = { line = 66, character = 3 }
-      reply(nil, { uri = vim.uri_from_bufnr(0), range = { start = position, ['end'] = position } })
-    end }}
-  end
-  return get_clients(opts)
-end`,
+${definitionClient(`local position = { line = 66, character = 3 }
+  respond({ uri = vim.uri_from_bufnr(0), range = { start = position, ['end'] = position } })`)}`,
 			[]
 		]);
 		assert.equal(await session.client.request('nvim_eval', ["line('w0')"]), 60);
@@ -169,16 +179,8 @@ test('gd to a far line of the same file appears as one centered frame without re
 		await session.client.request('nvim_exec_lua', [
 			`vim.fn.winrestview({ topline = 1, lnum = 5, col = 3 })
 vim.api.nvim_exec_autocmds('LspAttach', { buffer = 0, data = { client_id = 0 } })
-local get_clients = vim.lsp.get_clients
-vim.lsp.get_clients = function(opts)
-  if opts and opts.method == 'textDocument/definition' then
-    return {{ offset_encoding = 'utf-16', request = function(_, _, _, reply)
-      local position = { line = 299, character = 3 }
-      reply(nil, { uri = vim.uri_from_bufnr(0), range = { start = position, ['end'] = position } })
-    end }}
-  end
-  return get_clients(opts)
-end`,
+${definitionClient(`local position = { line = 299, character = 3 }
+  respond({ uri = vim.uri_from_bufnr(0), range = { start = position, ['end'] = position } })`)}`,
 			[]
 		]);
 		const changedtick = await session.client.request('nvim_eval', ['b:changedtick']);

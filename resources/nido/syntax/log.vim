@@ -1,7 +1,6 @@
 " Independent, single-line matches keep large application logs cheap to scroll.
-if exists('b:current_syntax')
-  finish
-endif
+" Replace the generic log rules already loaded from the bundled runtime.
+syntax clear
 
 syntax case ignore
 " The backtracking engine is cheaper for these single-line tokens on dense logs.

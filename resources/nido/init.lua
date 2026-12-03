@@ -210,7 +210,8 @@ vim.o.fillchars = 'eob: '
 vim.cmd('syntax enable')
 vim.cmd('filetype plugin indent on')
 -- Keep Neovim's specialized log formats ahead of the generic log fallback.
-vim.filetype.add({pattern={
+-- Previews can name files that only exist in Git or local history.
+vim.filetype.add({filename={['pacman.log']='pacmanlog'}, pattern={
   ['.*%.[lL][oO][gG]'] = {'log', {priority=-math.huge}},
   ['.*%.[lL][oO][gG]%.%d+'] = {'log', {priority=-math.huge}},
 }})

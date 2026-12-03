@@ -8,6 +8,7 @@ export type MessageChunk = [highlight: number, text: string];
 /** A message; `kind` is Neovim's msg_show kind, such as emsg or confirm. */
 export interface NeovimMessage {
 	kind: string;
+	id?: string | number;
 	content: MessageChunk[];
 }
 /** One level of the command line, from cmdline_show. `position` is the cursor's byte offset. */
@@ -160,7 +161,17 @@ function applyCommandLine(state: NeovimUIState, name: string, args: unknown[]): 
 		}
 		case 'cmdline_hide': {
 			const commands = { ...state.commands };
-			delete commands[Number(args[0])];
+			const level = Number(args[0]);
+			const promptClosed = commands[level]?.prompt && !commands[level].firstCharacter;
+			delete commands[level];
+			if (promptClosed && state.messages.some((message) => message.kind === 'confirm')) {
+				return {
+					...state,
+					commands,
+					messages: state.messages.filter((message) => message.kind !== 'confirm'),
+					messageVersion: state.messageVersion + 1
+				};
+			}
 			return { ...state, commands };
 		}
 		case 'cmdline_block_show':
@@ -178,11 +189,29 @@ function applyCommandLine(state: NeovimUIState, name: string, args: unknown[]): 
 function applyMessages(state: NeovimUIState, name: string, args: unknown[]): NeovimUIState {
 	switch (name) {
 		case 'msg_show': {
-			const message = { kind: String(args[0]), content: chunks(args[1]) };
-			const messages = args[2] === true ? state.messages.slice(0, -1) : state.messages;
+			const kind = String(args[0]);
+			if (kind === 'empty') return state;
+			const id = args[5];
+			const message: NeovimMessage = { kind, content: chunks(args[1]) };
+			let index = -1;
+			if (typeof id === 'number' || typeof id === 'string') {
+				message.id = id;
+				index = state.messages.findIndex((entry) => entry.id === id);
+			}
+			if (index === -1 && (args[2] === true || args[4] === true)) {
+				index = state.messages.length - 1;
+			}
+			const messages = state.messages.slice();
+			if (index === -1) {
+				messages.push(message);
+			} else {
+				if (args[4] === true)
+					message.content = [...messages[index].content, ...message.content];
+				messages[index] = message;
+			}
 			return {
 				...state,
-				messages: [...messages, message],
+				messages,
 				messageVersion: state.messageVersion + 1
 			};
 		}

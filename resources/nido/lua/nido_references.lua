@@ -97,7 +97,7 @@ function M.find()
       if err then
         state.error = err.message or tostring(err)
       else
-        for _, item in ipairs(vim.lsp.util.locations_to_items(locations or {}, client.offset_encoding)) do
+        for _, item in ipairs(vim.lsp.util.locations_to_items(type(locations) == 'table' and locations or {}, client.offset_encoding)) do
           local key = item.filename .. ':' .. item.lnum .. ':' .. item.col
           if not seen[key] then
             seen[key] = true

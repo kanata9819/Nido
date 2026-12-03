@@ -864,7 +864,7 @@ test('Rust sticky headers pick up delayed semantic colors even when their source
                     local id = next_id
                     local function reply(result)
                       if notify_reply then notify_reply(id) end
-                      callback(nil, result)
+                      callback(nil, result, id)
                     end
                     if method == 'initialize' then
                       vim.schedule(function() reply({capabilities={

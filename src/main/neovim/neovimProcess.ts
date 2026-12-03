@@ -18,8 +18,6 @@ export function spawnNeovim(
 ): ChildProcessWithoutNullStreams {
 	const args = [
 		'--embed',
-		// Initialize the editor before attaching the external highlight-state UI on 0.12.
-		'--headless',
 		// Skip plugin loading; -u below selects Nido's own init.lua.
 		'--noplugin',
 		// Time Machine owns recovery; an embedded startup cannot answer swap prompts.
