@@ -1,5 +1,7 @@
 // Entry point of the Electron main process. It creates the window, registers the IPC
 // handlers (ipc/handlers.ts) and loads the renderer.
+// First, so that every program started from here on is looked up on PATH.
+import './platform/executableSearch';
 import { app, BrowserWindow, dialog, Menu, screen } from 'electron';
 import { dirname, join } from 'node:path';
 import { existsSync } from 'node:fs';

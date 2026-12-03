@@ -40,6 +40,7 @@ import type { SearchOptions, ReplacementPreview, ReplacementResult } from '../..
 import { terminalShells, type TerminalShell } from '../../shared/types';
 import type { Indentation } from '../../shared/types';
 import { resolveTerminalShell } from '../platform/terminalShells';
+import { addedVariables } from '../platform/executableSearch';
 import { SessionPersistence } from './sessionPersistence';
 import { SessionHistory } from './sessionHistory';
 import { SessionUI } from './sessionUI';
@@ -427,7 +428,7 @@ export class Session {
 			const command = this.workspace.wsl ? [] : await resolveTerminalShell(shell);
 			await this.client.request('nvim_exec_lua', [
 				`require('nido_terminal').${action}(...)`,
-				[shell, command]
+				[shell, command, addedVariables]
 			]);
 			this.workspace.kind = 'terminal';
 			this.workspace.name = `Terminal · ${basename(this.workspace.root)}`;
