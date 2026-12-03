@@ -20,6 +20,9 @@ vim.o.incsearch = true
 vim.o.timeoutlen = 250
 for _, key in ipairs({'*', '#', 'n', 'N', 'g*', 'g#'}) do
   vim.keymap.set('n', key, function()
+    if (key == 'n' or key == 'N') and vim.fn.getreg('/') == '' then
+      return
+    end
     vim.cmd.normal({args={(vim.v.count > 0 and tostring(vim.v.count) or '') .. key}, bang=true, mods={silent=true}})
     vim.api.nvim_exec_autocmds('User', {pattern='NidoSearch'})
   end, {silent=true})
