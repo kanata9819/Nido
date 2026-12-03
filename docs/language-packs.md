@@ -43,6 +43,6 @@ The pack describes a connection to an LSP server. Nido and Neovim provide the co
 
 For WSL workspaces, the same installed pack is used, while commands and dependencies are resolved inside that WSL distribution. Use PATH-based commands or a `commands.linux` entry, rather than a Windows absolute path. Built-in TypeScript continues to use Nido's Linux Node runtime; Deno/TypeScript project selection and Rust toolchain discovery are preserved.
 
-Nido uses a compatible Neovim 0.11.x installation or its private pinned 0.11.5 runtime. Newer system versions currently fall back to the private runtime because their external highlight-state UI is not supported.
+Nido uses a compatible Neovim 0.11.x installation or its private pinned 0.11.7 runtime. Newer system versions currently fall back to the private runtime because their external highlight-state UI is not supported.
 
 Built-in adapters live beside their manifests under `resources/nido/language-packs/`. Only built-in packs can select an adapter; additional packs are declarative JSON. Malformed packs are listed as errors while valid packs continue loading. The manager stores manifests in the Nido user-data `language-packs` folder and preferences in `language-packs-state.json`.
