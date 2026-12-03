@@ -117,9 +117,11 @@ export class SessionSearch {
 	constructor(
 		private readonly root: string,
 		private readonly path: (relativePath: string) => Promise<string>,
+		/** Lists a folder; `folder` is the real path that `path` returned for it. */
 		private readonly files: (
 			relativePath: string,
-			checkIgnored?: boolean
+			checkIgnored?: boolean,
+			folder?: string
 		) => Promise<FileEntry[]>,
 		private readonly replacements: WorkspaceReplacement
 	) {}
@@ -490,12 +492,14 @@ export class SessionSearch {
 	/** List a folder for searching, from the cache when it is still fresh. */
 	private async directoryEntries(directory: string): Promise<FileEntry[]> {
 		const cache = this.searchDirectories;
-		const info = await stat(await this.path(directory));
+		// Resolve the folder once: listing it reuses the real path instead of resolving it again.
+		const folder = await this.path(directory);
+		const info = await stat(folder);
 		const cached = cache.get(directory);
 		const entries =
 			cached && cached.mtime === info.mtimeMs && Date.now() - cached.checked < 2000
 				? cached.entries
-				: await this.files(directory, false);
+				: await this.files(directory, false, folder);
 		// A listing started before an in-app rename must not refill the invalidated cache.
 		if (cache !== this.searchDirectories) {
 			return entries;

@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import {
 	historyLimits,
+	lineCount,
 	type HistoryContent,
 	type HistoryList,
 	type HistoryPreview,
@@ -44,7 +45,7 @@ async function readDiskVersion(
 				: text;
 	if (
 		text.includes('\0') ||
-		text.split('\n').length > historyLimits.lines + Number(text.endsWith('\n')) ||
+		lineCount(text) > historyLimits.lines + Number(text.endsWith('\n')) ||
 		Buffer.byteLength(text) > historyLimits.fileBytes
 	) {
 		return undefined;
