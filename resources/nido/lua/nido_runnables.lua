@@ -25,7 +25,7 @@ local function request(buffer, callback, attempt)
       end, 200)
       return
     end
-    callback(err and err.message, result or {})
+    callback(err and err.message, require('nido_lsp_result').without_null(result) or {})
   end, buffer)
 end
 

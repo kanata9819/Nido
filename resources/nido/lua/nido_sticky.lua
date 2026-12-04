@@ -317,7 +317,7 @@ local function refresh(buffer)
             if item.children then visit(item.children) end
           end
         end
-        visit(result)
+        visit(require('nido_lsp_result').without_null(result))
         set_scopes(buffer, entry, outline)
         table.sort(methods)
         set_methods(buffer, entry, methods)
