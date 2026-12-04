@@ -11,6 +11,104 @@ import { vimKey } from '../../keyboard/keyboard';
 import { cycleFocus, lineKeys, scrollLines, scrollPage } from '../../ui/popupKeys';
 import HoverMarkdown from './hover/HoverMarkdown';
 
+const copyMotions = {
+	h: ['backward', 'character'],
+	j: ['forward', 'line'],
+	k: ['backward', 'line'],
+	l: ['forward', 'character']
+} as const;
+
+function CopyText({
+	text,
+	label,
+	close
+}: {
+	text: string;
+	label: string;
+	close: () => void;
+}): React.JSX.Element {
+	const field = useRef<HTMLDivElement>(null);
+	const selecting = useRef(false);
+	useLayoutEffect(() => {
+		const element = field.current!;
+		const preventEdits = (event: Event): void => event.preventDefault();
+		element.addEventListener('beforeinput', preventEdits);
+		element.focus();
+		window.getSelection()?.setPosition(element, 0);
+		return () => element.removeEventListener('beforeinput', preventEdits);
+	}, []);
+
+	return (
+		<div
+			ref={field}
+			className={styles.copyText}
+			role="textbox"
+			aria-label={label}
+			aria-multiline="true"
+			aria-readonly="true"
+			contentEditable="plaintext-only"
+			spellCheck={false}
+			suppressContentEditableWarning
+			onInput={(event) => {
+				// Some IME input cannot be cancelled with beforeinput.
+				const element = event.currentTarget;
+				if (element.textContent !== text) {
+					element.textContent = text;
+					selecting.current = false;
+					window.getSelection()?.setPosition(element, 0);
+				}
+			}}
+			onPointerDown={() => (selecting.current = false)}
+			onKeyDown={(event) => {
+				event.stopPropagation();
+				if (event.key === 'Escape') {
+					event.preventDefault();
+					close();
+					return;
+				}
+				if (
+					event.ctrlKey ||
+					event.altKey ||
+					event.metaKey ||
+					event.nativeEvent.isComposing
+				) {
+					return;
+				}
+				const element = event.currentTarget;
+				const selection = window.getSelection();
+				if (!selection || !element.contains(selection.focusNode)) {
+					return;
+				}
+				if (event.key === 'v') {
+					event.preventDefault();
+					if (event.repeat) {
+						return;
+					}
+					selection.collapse(selection.focusNode, selection.focusOffset);
+					selecting.current = !selecting.current;
+				} else if (Object.hasOwn(copyMotions, event.key)) {
+					event.preventDefault();
+					const [direction, granularity] =
+						copyMotions[event.key as keyof typeof copyMotions];
+					selection.modify(selecting.current ? 'extend' : 'move', direction, granularity);
+					if (!selection.focusNode) {
+						return;
+					}
+					const caret = document.createRange();
+					caret.setStart(selection.focusNode, selection.focusOffset);
+					caret.collapse(true);
+					const { top, bottom } = caret.getBoundingClientRect();
+					const viewport = element.getBoundingClientRect();
+					element.scrollTop +=
+						Math.min(0, top - viewport.top) + Math.max(0, bottom - viewport.bottom);
+				}
+			}}
+		>
+			{text}
+		</div>
+	);
+}
+
 /** The first code block or table in view that is wider than the card, to scroll sideways. */
 function wideBlockInView(body: HTMLElement): HTMLElement | undefined {
 	const bounds = body.getBoundingClientRect();
@@ -222,27 +320,23 @@ export default function TypeInformation({
 				onClick={(event) => event.stopPropagation()}
 				onWheel={(event) => event.stopPropagation()}
 				onKeyDown={(event) => {
-					if (copyText !== undefined && event.target instanceof HTMLTextAreaElement) {
-						event.stopPropagation();
-						if (event.key === 'Escape') {
-							event.preventDefault();
-							close();
-						}
-						return;
-					}
 					if (
-						event.ctrlKey &&
+						!event.ctrlKey &&
 						!event.altKey &&
 						!event.metaKey &&
-						!event.shiftKey &&
-						event.key.toLowerCase() === 'k'
+						event.shiftKey &&
+						event.key === 'K' &&
+						!event.nativeEvent.isComposing
 					) {
 						event.preventDefault();
 						event.stopPropagation();
+						if (event.repeat) {
+							return;
+						}
 						if (copyText === undefined && prose.current) {
 							setCopyText(prose.current.innerText);
 						} else {
-							body.current?.querySelector('textarea')?.focus();
+							body.current?.querySelector<HTMLElement>('[contenteditable]')?.focus();
 						}
 						return;
 					}
@@ -273,15 +367,10 @@ export default function TypeInformation({
 					aria-label={copyText === undefined ? t('Type information content') : undefined}
 				>
 					{copyText !== undefined ? (
-						<textarea
-							className={styles.copyText}
-							aria-label={t('Type information content')}
-							value={copyText}
-							// Chromium disables Shift+Arrow selection on native readonly textareas.
-							aria-readonly="true"
-							onBeforeInput={(event) => event.preventDefault()}
-							onChange={() => {}}
-							autoFocus
+						<CopyText
+							text={copyText}
+							label={t('Type information content')}
+							close={close}
 						/>
 					) : (
 						<div ref={prose} className={proseStyles.prose}>
@@ -306,8 +395,8 @@ export default function TypeInformation({
 					)}
 					<span>
 						{copyText === undefined
-							? t('Ctrl+K · Select text')
-							: t('Shift+arrows · Select · Ctrl+C · Copy')}
+							? t('Shift+K · Select text')
+							: t('h j k l · Move · v · Select · Ctrl+C · Copy')}
 					</span>
 					<span>Esc</span>
 				</footer>

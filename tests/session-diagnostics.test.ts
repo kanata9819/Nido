@@ -170,13 +170,12 @@ test('hover without an LSP never opens help and successful saves stay quiet', as
 		await session.client.request('nvim_exec_lua', [
 			`assert(vim.g.nido_channel, 'missing channel')
 vim.lsp.enable('typescript', false)
-for _, key in ipairs({'K', '<C-k>'}) do
-  local mapping = vim.fn.maparg(key, 'n', false, true)
-  assert(type(mapping.callback) == 'function')
-  mapping.callback()
-  assert(#vim.api.nvim_list_wins() == 1)
-  assert(vim.bo.filetype == 'typescript')
-end
+assert(vim.fn.maparg('<C-k>', 'n') == '')
+local mapping = vim.fn.maparg('K', 'n', false, true)
+assert(type(mapping.callback) == 'function')
+mapping.callback()
+assert(#vim.api.nvim_list_wins() == 1)
+assert(vim.bo.filetype == 'typescript')
 local calls = 0
 local get_clients, request_all = vim.lsp.get_clients, vim.lsp.buf_request_all
 vim.lsp.get_clients = function() return {{}} end

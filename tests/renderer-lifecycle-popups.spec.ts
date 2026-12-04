@@ -485,6 +485,30 @@ test('scroll keys move type information and any other key closes it and continue
 	await expect
 		.poll(inputs)
 		.toEqual(['w', 'e', 'b', 'G', 'i', '<CR>', '<C-o>', ':'].map((key) => ['alpha', key]));
+
+	await show();
+	await expect(content).toBeFocused();
+	await expect(card.getByText('Shift+K · Select text')).toBeVisible();
+	await page.keyboard.press('Shift+K');
+	const selection = card.getByRole('textbox', { name: 'Type information content' });
+	await expect(selection).toBeFocused();
+	await page.keyboard.type('changed');
+	await expect(selection).toHaveText(/^Line 0/);
+	await page.keyboard.press('l');
+	await page.keyboard.press('j');
+	await page.keyboard.press('j');
+	expect(await page.evaluate(() => window.getSelection()?.focusOffset)).toBeGreaterThan(1);
+	await page.keyboard.press('k');
+	await page.keyboard.press('k');
+	await page.keyboard.press('v');
+	await page.keyboard.press('h');
+	await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe('L');
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.keyboard.press('Control+c');
+	await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('L');
+	await page.keyboard.press('Escape');
+	await expect(card).toHaveCount(0);
+	await expect(editor).toBeFocused();
 });
 
 test('type information code uses the editor font', async ({ page }) => {

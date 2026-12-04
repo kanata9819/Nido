@@ -63,7 +63,7 @@ function Message({ text, fontFamily }: { text: string; fontFamily: string }): Re
 }
 
 /**
- * The card's keys. Esc or Ctrl+C (without a selection) close it, Ctrl+K closes it and opens
+ * The card's keys. Esc or Ctrl+C (without a selection) close it, Shift+K closes it and opens
  * Neovim's hover. [d / ]d with an optional count jump on, and [D / ]D jump to the ends.
  * The keys typed so far of a jump wait in `pendingRef`. y copies every diagnostic.
  * Ctrl+D/U/F/B, h/l, j/k and the page keys scroll. Tab cycles focus.
@@ -100,10 +100,10 @@ function diagnosticKeyDown(
 	if (key === 'escape' || (ctrl && key === 'c' && !window.getSelection()?.toString())) {
 		event.preventDefault();
 		close();
-	} else if (ctrl && key === 'k') {
+	} else if (plain && editorKey === 'K') {
 		event.preventDefault();
 		close();
-		jump('<C-k>');
+		jump(editorKey);
 	} else if (plain && /^[0-9]$/.test(key) && !/\[|\]/.test(typed) && (key !== '0' || typed)) {
 		event.preventDefault();
 		pendingRef.current = (typed + key).slice(0, 6);
