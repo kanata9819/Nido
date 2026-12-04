@@ -326,14 +326,14 @@ end, positions)`,
 			assert.doesNotMatch(session.state.lspProgress || '', /Cargo test/);
 			assert.match(JSON.stringify(await request('textDocument/hover', params)), /greet/);
 			await session.client.request('nvim_win_set_cursor', [0, [3, 18]]);
-			await session.input('<C-k>');
+			await session.input('K');
 			for (let i = 0; i < 50 && !hovers.some((markdown) => markdown.includes('greet')); i++) {
 				await new Promise((done) => setTimeout(done, 100));
 			}
 			assert.match(
 				hovers.join('\n'),
 				/greet/,
-				'Ctrl+K publishes the native type information card'
+				'Shift+K publishes the native type information card'
 			);
 			assert.equal(await lua('return #vim.api.nvim_list_wins()'), 1);
 			assert.match(

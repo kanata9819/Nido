@@ -722,7 +722,7 @@ test('diagnostic jumps show native cards with severity, keyboard navigation and 
 		await expect(editor).toBeFocused();
 		await page.keyboard.type('gl');
 		await expect(popup).toContainText('E0277');
-		await page.keyboard.press('Control+k');
+		await page.keyboard.press('Shift+K');
 		await expect(popup).toHaveCount(0);
 		await expect(
 			page.getByRole('dialog', { name: 'Type information', exact: true })
@@ -832,7 +832,7 @@ test('type information is a selectable Nido card with keyboard scrolling and dis
 		const popup = page.getByRole('dialog', { name: 'Type information', exact: true });
 		await expect(async () => {
 			await editor.focus();
-			await page.keyboard.press('Control+k');
+			await page.keyboard.press('Shift+K');
 			await expect(popup.locator('pre')).toContainText('setCursor', { timeout: 1000 });
 		}).toPass({ timeout: 15000 });
 		const content = page.getByLabel('Type information content', { exact: true });
@@ -920,31 +920,29 @@ test('type information is a selectable Nido card with keyboard scrolling and dis
 			await page.keyboard.press('Home');
 		}
 		await popup.screenshot({ path: 'test-results/nido-type-information.png' });
-		await page.keyboard.press('Control+k');
+		await page.keyboard.press('Shift+K');
 		const copyText = popup.getByRole('textbox', { name: 'Type information content' });
 		await expect(copyText).toBeFocused();
-		const original = await copyText.inputValue();
+		const original = (await copyText.textContent())!;
 		await page.keyboard.press('Control+Home');
 		await page.keyboard.type('changed');
-		await expect(copyText).toHaveValue(original);
+		expect(await copyText.textContent()).toBe(original);
 		await page.keyboard.press('Control+Home');
-		await page.keyboard.press('Shift+ArrowRight');
-		expect(
-			await copyText.evaluate((el: HTMLTextAreaElement) => [
-				el.selectionStart,
-				el.selectionEnd
-			])
-		).toEqual([0, 1]);
+		await page.keyboard.press('v');
+		await page.keyboard.press('l');
+		const copied = original.slice(0, 1);
+		await expect
+			.poll(() => page.evaluate(() => window.getSelection()?.toString()))
+			.toBe(copied);
 		await page.keyboard.press('Control+c');
 		await expect(popup.getByRole('alert')).toHaveCount(0);
-		const copied = (await copyText.inputValue()).slice(0, 1);
 		await expect
 			.poll(() => running.evaluate(({ clipboard }) => clipboard.readText()))
 			.toBe(copied);
 		await expect(copyText).toBeFocused();
 		await page.keyboard.press('Escape');
 		await expect(editor).toBeFocused();
-		await page.keyboard.press('Control+k');
+		await page.keyboard.press('Shift+K');
 		await expect(content).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('button', { name: 'Close type information' })).toBeFocused();
@@ -960,7 +958,7 @@ test('type information is a selectable Nido card with keyboard scrolling and dis
 		await page.keyboard.press('Control+c');
 		await expect(popup).toBeHidden();
 		await expect(editor).toBeFocused();
-		await page.keyboard.press('Control+k');
+		await page.keyboard.press('Shift+K');
 		await expect(popup.locator('pre')).toContainText('setCursor');
 		await page.getByRole('button', { name: 'Close type information' }).click();
 		await expect(popup).toBeHidden();

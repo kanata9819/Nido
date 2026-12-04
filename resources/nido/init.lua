@@ -434,9 +434,7 @@ for _, key in ipairs({'<C-d>', '<C-f>', '<PageDown>'}) do
   vim.keymap.set('n', key, function() require('nido_scroll').page(key, vim.v.count) end)
 end
 -- Always override the built-in K help lookup, including files without an LSP.
-for _, key in ipairs({ 'K', '<C-k>' }) do
-  vim.keymap.set('n', key, show_type_information)
-end
+vim.keymap.set('n', 'K', show_type_information)
 --- Rename the symbol under the cursor through the language server, asking for the new name.
 local function rename_symbol()
   if #vim.lsp.get_clients({bufnr=0, method='textDocument/rename'}) == 0 then
@@ -462,9 +460,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
     vim.keymap.set('n', 'gd', go_to('definition', 'definitions'), opts)
     vim.keymap.set('n', 'gr', function() require('nido_references').find() end, opts)
     vim.keymap.set('n', '<S-F12>', function() require('nido_references').find() end, opts)
-    for _, key in ipairs({ 'K', '<C-k>' }) do
-      vim.keymap.set('n', key, show_type_information, opts)
-    end
+    vim.keymap.set('n', 'K', show_type_information, opts)
     vim.keymap.set('n', '<F12>', go_to('definition', 'definitions'), opts)
     vim.keymap.set('n', 'gI', go_to('implementation', 'implementations'), opts)
     -- Neovim's own grr and gri use the same panel instead of the quickfix window.
