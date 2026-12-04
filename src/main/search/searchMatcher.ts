@@ -71,9 +71,18 @@ parentPort.on('message', ({ id, source, flags, text, ending, replacement, select
         const line = text.slice(start, end === -1 ? text.length : end);
         pattern.lastIndex = 0;
         const match = pattern.exec(line);
-        if (match) matches.push({ line: number, index: match.index,
-          column: Buffer.byteLength(line.slice(0, match.index)) + 1,
-          text: line.slice(Math.max(0, match.index - 80), match.index + 220).trim() });
+        if (match) {
+          // As matchPreview in sessionSearch.ts: never leave half of a surrogate pair.
+          let from = Math.max(0, match.index - 80);
+          let to = Math.min(line.length, match.index + 220);
+          const first = line.charCodeAt(from);
+          if (first >= 0xdc00 && first <= 0xdfff) from++;
+          const last = line.charCodeAt(to - 1);
+          if (last >= 0xd800 && last <= 0xdbff) to--;
+          matches.push({ line: number, index: match.index,
+            column: Buffer.byteLength(line.slice(0, match.index)) + 1,
+            text: line.slice(from, to).trim() });
+        }
         start = end + ending.length;
         // A final line ending does not introduce another editable Neovim row.
         if (end === -1 || start === text.length || matches.length === 201) break;

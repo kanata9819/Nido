@@ -1,6 +1,7 @@
+import { removeSessionWorkspace } from './helpers/files';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Session } from '../src/main/session/session';
@@ -264,11 +265,11 @@ api.nvim_buf_set_name(first, root .. '/.downloads/first.txt')
 api.nvim_buf_set_name(second, root .. '/.downloads/second.txt')
 api.nvim_buf_set_lines(first, 0, -1, false, {'first edit'})
 api.nvim_buf_set_lines(second, 0, -1, false, {'second edit'})
-local original, calls, killed = vim.system, {}, 0
+local original, calls, killed, waited = vim.system, {}, 0, 0
 vim.system = function(command, options, callback)
   if command[1] ~= 'git' then return original(command, options, callback) end
   calls[#calls + 1] = {command=command, callback=callback}
-  return {kill=function() killed=killed+1 end}
+  return {kill=function() killed=killed+1 end, wait=function() waited=waited+1 end}
 end
 local function respond(index, stdout)
   calls[index].callback({stdout=stdout or '', stderr='', code=0})
@@ -300,7 +301,7 @@ local ok, err = pcall(function()
   assert(#calls == 5, 'a deleted buffer restarted queued work')
   signs.refresh(second)
   api.nvim_exec_autocmds('VimLeavePre', {})
-  assert(killed == 3)
+  assert(killed == 3 and waited == 1)
   respond(6, revision)
   signs.refresh(second)
   assert(#calls == 6, 'stopping must discard callbacks and prevent refreshes')
@@ -1241,7 +1242,7 @@ return ready`,
 		assert.equal(grid.needsLowerRows, false, 'EOF must not repeatedly refill an empty cache');
 	} finally {
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1316,7 +1317,7 @@ test('scroll input runs between prefetch strips without losing the viewport or c
 	} finally {
 		release();
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1393,7 +1394,7 @@ for (const down of [false, true]) {
 		} finally {
 			release();
 			await session.stop();
-			await rm(root, { recursive: true, force: true });
+			await removeSessionWorkspace(root);
 		}
 	});
 }
@@ -1422,6 +1423,8 @@ test('buffer switches discard cached rows and cancel an unfinished prefetch', as
 		await session.attach(80, 40);
 		await session.openFile('old.txt');
 		await session.input('400Gzt');
+		// nvim_input acknowledges queued keys before the initial viewport has been drawn.
+		await session.client.request('nvim_exec_lua', ['vim.cmd.redraw()', []]);
 		await session.prefetchScroll(true);
 		assert.equal(grid.futureRows.length, 256);
 		assert.match(grid.futureRows[0].map((cell) => cell.text).join(''), /old_ROW_/);
@@ -1462,7 +1465,7 @@ test('buffer switches discard cached rows and cancel an unfinished prefetch', as
 	} finally {
 		release();
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1520,6 +1523,6 @@ test('fractional gestures publish every offset without native repaints and prese
 		assert.equal(await session.client.request('nvim_get_current_line', []), 'Qrow 50');
 	} finally {
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });

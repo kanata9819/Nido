@@ -1,6 +1,7 @@
+import { removeSessionWorkspace } from './helpers/files';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Session } from '../src/main/session/session';
@@ -39,6 +40,6 @@ test('files that are not UTF-8 are read as Shift_JIS when they decode as one, el
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });

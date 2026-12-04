@@ -1,3 +1,4 @@
+import { removeSessionWorkspace } from './helpers/files';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -255,7 +256,7 @@ test(
 			assert.match(session.state.debug!.output, /Cargo build failed/);
 		} finally {
 			await session?.stop();
-			await rm(root, { recursive: true, force: true });
+			await removeSessionWorkspace(root);
 		}
 	}
 );

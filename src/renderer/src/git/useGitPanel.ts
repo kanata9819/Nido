@@ -72,7 +72,8 @@ export function useGitPanel({
 	const canCommit = stagedCount > 0 || !!status?.merging;
 
 	// Show a new status, keeping the selection on the same change, or the same file on the other
-	// side when it was staged or unstaged, or else the first change.
+	// side when it was staged or unstaged, or else the first change in the list. Git reports
+	// changes by path, but the list shows the staged ones first.
 	const applyStatus = useCallback((next: GitStatus): void => {
 		setStatus(next);
 		setSelected((previous) => {
@@ -81,6 +82,7 @@ export function useGitPanel({
 				next.changes.find(
 					(change) => change.path === previous.slice(previous.indexOf(':') + 1)
 				) ||
+				next.changes.find((change) => change.staged) ||
 				next.changes[0];
 			if (first) {
 				return key(first);

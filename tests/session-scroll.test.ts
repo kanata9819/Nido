@@ -1,6 +1,7 @@
+import { removeSessionWorkspace } from './helpers/files';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Session } from '../src/main/session/session';
@@ -38,7 +39,7 @@ test('touchpad scrolling cancels a pending z while zz still works without a gest
 		assert.equal(await session.inputMode(), 'n');
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -99,7 +100,7 @@ test('Ctrl+C after touchpad scrolling keeps the gutter width in each mode', asyn
 		}
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -198,7 +199,7 @@ test('gutter numbers and current-line colors stay based on the edit anchor durin
 		}
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -248,7 +249,7 @@ test('wheel scrolling can retain the edit position and resumes input and paste a
 		assert.ok(Number(await session.client.request('nvim_eval', ["line('.')"])) > 20);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -286,7 +287,7 @@ test('resizing reports whether the wheel-scrolled cursor is visible in the new g
 		}
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -339,7 +340,7 @@ test('word motions resume at the edit position without undoing vertical wheel sc
 		}
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -426,7 +427,7 @@ test('keyboard movement and editing keep the cursor above pixel-scroll overscan'
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -469,7 +470,7 @@ test('keyboard page scrolling reveals the last row hidden by pixel-scroll oversc
 		assert.ok(wrappedEnd > 0 && wrappedEnd <= 43, `wrapped EOF at screen row ${wrappedEnd}`);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -507,7 +508,7 @@ test('zz centers the cursor in the visible viewport for odd and even grid height
 		}
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -568,7 +569,7 @@ test('pixel scrolling publishes the grid, offset and anchored cursor in a single
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -614,7 +615,7 @@ test('resizing during insert-mode wheel scrolling keeps the CodeLens viewport in
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -696,7 +697,7 @@ test('pixel scroll previews agree with native movement through CodeLens rows', a
 		assert.deepEqual(reports, [], 'acknowledging a gesture must not jump at a CodeLens row');
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -780,7 +781,7 @@ test('upward pixel scrolling at the beginning never exposes cached rows or a fra
 		assert.equal(grid.hasUpperRows, true, 'wrapped line one retains its earlier screen rows');
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -815,7 +816,7 @@ test('idle scroll warmup publishes rows on both sides before either cache fills'
 		assert.ok(grid.futureRows.length > depths[1][1]);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -943,7 +944,7 @@ test('scroll prefetch caches upper rows without changing the view, cursor or buf
 		assert.equal(grid.needsLowerRows, false, 'the lower cache reaches EOF');
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1001,7 +1002,7 @@ vim.cmd.redraw()`,
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1030,7 +1031,7 @@ test('split redraw notifications remain invisible until flush and keep scroll me
 		assert.deepEqual(frames[1], [...first, ['flush', []]]);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1117,7 +1118,7 @@ for (const [kind, wide] of [
 			assert.equal(await readFile(file, 'utf8'), source);
 		} finally {
 			await session?.stop();
-			await rm(root, { recursive: true, force: true });
+			await removeSessionWorkspace(root);
 		}
 	});
 }
@@ -1154,7 +1155,7 @@ test('horizontal panning preserves the vertical viewport and ignores text inside
 		assert.equal(await lua('return vim.wo.scrolloff'), 8);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1199,7 +1200,7 @@ test('settling sideways lookahead puts a pushed cursor where the gesture alone w
 		assert.deepEqual(await state(), [20, [1, 40]]);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1250,7 +1251,7 @@ test('vertical scrolling keeps the panned column when the cursor reaches short l
 		assert.equal(await readFile(join(root, 'wide.txt'), 'utf8'), source);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1311,7 +1312,7 @@ test('scroll follows pixel distance and preserves insert mode and file contents'
 		assert.equal(offsets.at(-1), 0);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1593,7 +1594,7 @@ test('switching file tabs restores the scroll position, including a view scrolle
 		assert.equal(await session.client.request('nvim_eval', ['getline(900)']), 'Yline 900');
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1625,7 +1626,7 @@ test('resizing after returning to a scrolled file tab keeps its edit position', 
 		assert.equal(await session.client.request('nvim_eval', ["line('.')"]), 80);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1653,7 +1654,7 @@ test('opening a file into the empty start buffer drops the empty buffer scroll c
 		assert.equal(grid.limitScroll(3), 3, 'the wheel must not stop at the empty buffer end');
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1703,7 +1704,7 @@ test('opening folds drops scroll caches that ended at the folded end of the file
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1742,7 +1743,7 @@ test('toggling word wrap drops scroll caches measured with the other wrapping', 
 		assert.ok(grid.futureRows.length > 100, `${grid.futureRows.length} wrapped rows cached`);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1800,6 +1801,6 @@ test('prefetched rows number their lines from the real cursor', async () => {
 		}
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });

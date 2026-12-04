@@ -46,6 +46,32 @@ test('external messages preserve chunks, replace only the last entry and clear i
 	assert.deepEqual(applyNeovimUI(state, 'msg_showmode', [{}]).showmode, []);
 });
 
+test('Neovim 0.12 updates an earlier message by ID and appends highlighted chunks', () => {
+	let state = emptyNeovimUI();
+	state = applyNeovimUI(state, 'msg_show', [
+		'progress',
+		[[0, 'Indexing']],
+		false,
+		false,
+		false,
+		1
+	]);
+	state = applyNeovimUI(state, 'msg_show', ['echo', [[0, 'Saved']], false, false, false, 2]);
+	state = applyNeovimUI(state, 'msg_show', ['progress', [[0, 'Done']], false, false, false, 1]);
+	state = applyNeovimUI(state, 'msg_show', ['echo', [[3, '!']], false, false, true, 2]);
+	assert.deepEqual(state.messages, [
+		{ kind: 'progress', id: 1, content: [[0, 'Done']] },
+		{
+			kind: 'echo',
+			id: 2,
+			content: [
+				[0, 'Saved'],
+				[3, '!']
+			]
+		}
+	]);
+});
+
 test('nested command lines retain parent text, byte cursor and literal-input state', () => {
 	let state = emptyNeovimUI();
 	state = applyNeovimUI(state, 'cmdline_show', [[[0, 'echo ']], 5, ':', '', 0, 1, 4]);

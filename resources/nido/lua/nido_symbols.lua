@@ -104,7 +104,7 @@ function M.find()
       elseif err then
         state.error = type(err) == 'table' and type(err.message) == 'string' and err.message or tostring(err)
       else
-        local ok, message = pcall(collect, symbols or {}, '', client.offset_encoding)
+        local ok, message = pcall(collect, symbols == vim.NIL and {} or symbols or {}, '', client.offset_encoding)
         if not ok then state.error = 'Invalid symbols returned by the language server: ' .. tostring(message) end
       end
       remaining = remaining - 1

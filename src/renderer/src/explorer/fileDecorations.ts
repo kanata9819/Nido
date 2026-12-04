@@ -33,14 +33,21 @@ export function fileDecorations(
 	for (const [path, decoration] of Object.entries(git)) {
 		result[path] = { ...decoration };
 	}
+	// Neovim lists each file's problems together. Normalize a file's path once for its run of
+	// problems, not once for every problem.
+	let file: string | undefined;
+	let fileDecoration: Decoration | undefined;
 	for (const problem of problems) {
 		if (problem.severity !== 1 && problem.severity !== 2) {
 			continue;
 		}
-		const decoration = (result[gitFileKey(problem.path)] ||= { code: '', title: '' });
+		if (!fileDecoration || problem.path !== file) {
+			file = problem.path;
+			fileDecoration = result[gitFileKey(file)] ||= { code: '', title: '' };
+		}
 		const count = problem.severity === 1 ? 'errors' : 'warnings';
-		decoration[count] = (decoration[count] || 0) + 1;
-		decoration.diagnostic = decoration.errors ? 'error' : 'warning';
+		fileDecoration[count] = (fileDecoration[count] || 0) + 1;
+		fileDecoration.diagnostic = fileDecoration.errors ? 'error' : 'warning';
 	}
 	for (const [path, severity] of Object.entries(diagnostics)) {
 		if (severity !== 1 && severity !== 2) {

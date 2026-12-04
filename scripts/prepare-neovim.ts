@@ -7,25 +7,25 @@ import { createReadStream, existsSync } from 'node:fs';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
-export const neovimVersion = '0.11.5';
+export const neovimVersion = '0.12.7';
 
 /** Release archives by platform and architecture, as process.platform and process.arch name them. */
 export const neovimReleases: Record<string, { folder: string; sha256: string }> = {
 	'linux-x64': {
 		folder: 'nvim-linux-x86_64',
-		sha256: 'b2f91117be5b5ea39edd7297156dc2a4a8df4add6c95a90809a8df19e7ab6f52'
+		sha256: 'bb488a65a18b75c4bf35f128ac91b962eab845ba0e89685f33609b70f6090a12'
 	},
 	'linux-arm64': {
 		folder: 'nvim-linux-arm64',
-		sha256: 'ea4f9a31b11cc1477ff014aebb7b207684e7280f94ffa97abdab6cacd9b98519'
+		sha256: '30a7b798b35426f6d3197c6b780f6f3860125c14f8cc12d10df1d43e60aee4eb'
 	},
 	'darwin-arm64': {
 		folder: 'nvim-macos-arm64',
-		sha256: '79143d3b408f7034f90b7cf59af2276de09ef8a4c2f1a28e4c99581b249d3107'
+		sha256: '465d836c7a5bf950f026c4f2debc4764f5699a26e56f431da098bcbbfeab2c70'
 	},
 	'darwin-x64': {
 		folder: 'nvim-macos-x86_64',
-		sha256: '6612760a7037ca2518e456908baf5e43101fa79819d18979fc4d4e8441d9dfa5'
+		sha256: '1a50e1483158dd5a12e7ebdbdef194848950e25589e948ddfa00ec02fd49c7b5'
 	}
 };
 

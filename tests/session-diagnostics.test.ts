@@ -1,7 +1,8 @@
+import { removeSessionWorkspace } from './helpers/files';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -32,7 +33,7 @@ test('F2 and NidoRename report unsupported files without modifying their text', 
 		assert.equal(await session.modified(), false);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -46,16 +47,19 @@ test('empty definition and reference results become native notices without grid 
 		});
 		await session.client.request('nvim_exec_lua', [
 			`local original = vim.lsp.get_clients
-local client = {offset_encoding = 'utf-16', request = function(_, _, _, callback)
-  callback(nil, nil)
-  return true
+local original_by_id = vim.lsp.get_client_by_id
+local client = {id=901, offset_encoding='utf-16', supports_method=function() return true end, request=function(_, method, _, callback)
+  callback(nil, method == 'textDocument/references' and vim.NIL or {}, {client_id=901, bufnr=0})
+  return true, 1
 end}
 vim.lsp.get_clients = function() return {client} end
+vim.lsp.get_client_by_id = function(id) return id == 901 and client or original_by_id(id) end
 local ok, err = pcall(function()
   vim.lsp.buf.definition()
   require('nido_references').find()
 end)
 vim.lsp.get_clients = original
+vim.lsp.get_client_by_id = original_by_id
 assert(ok, err)
 vim.notify('Server unavailable', vim.log.levels.WARN, {title = 'Language server'})
 vim.notify('Debug detail', vim.log.levels.DEBUG)
@@ -87,7 +91,7 @@ assert(vim.api.nvim_get_mode().mode ~= 'r')`,
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -149,7 +153,7 @@ test('gf reports missing files through native notices and preserves counted path
 		assert.equal(notices.length, 1);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -222,7 +226,7 @@ vim.cmd('messages clear')`,
 		await assert.rejects(session.save(false), /readonly|E45/);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -324,7 +328,7 @@ Remove these parentheses.]]},
 	} finally {
 		await session?.client.request('nvim_input', ['<Esc>']).catch(() => {});
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -374,7 +378,7 @@ test('Neovim publishes and clears diagnostics including unopened files', async (
 		await assert.rejects(session.openProblem(1, version), /Problems have changed/);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -435,7 +439,7 @@ test('word searches publish counts, distinguish current matches and clear on Esc
 		await waitForSearch({ ...search, current: 3 });
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -521,6 +525,6 @@ assert(ok, err)
 		]);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
