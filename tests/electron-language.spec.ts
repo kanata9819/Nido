@@ -907,16 +907,26 @@ test('type information is a selectable Nido card with keyboard scrolling and dis
 		] as const) {
 			const height = await content.evaluate((node) => node.clientHeight);
 			await page.keyboard.press(`Control+${down}`);
+			// Chromium rounds scroll offsets to device pixels.
+			await expect
+				.poll(async () =>
+					Math.abs((await content.evaluate((node) => node.scrollTop)) - height * fraction)
+				)
+				.toBeLessThanOrEqual(1);
+			await page.keyboard.press(`Control+${up}`);
 			await expect
 				.poll(() => content.evaluate((node) => node.scrollTop))
-				.toBeCloseTo(height * fraction, 0);
-			await page.keyboard.press(`Control+${up}`);
-			await expect.poll(() => content.evaluate((node) => node.scrollTop)).toBe(0);
+				.toBeLessThanOrEqual(1);
+			await page.keyboard.press('Home');
 		}
 		await popup.screenshot({ path: 'test-results/nido-type-information.png' });
 		await page.keyboard.press('Control+k');
 		const copyText = popup.getByRole('textbox', { name: 'Type information content' });
 		await expect(copyText).toBeFocused();
+		const original = await copyText.inputValue();
+		await page.keyboard.press('Control+Home');
+		await page.keyboard.type('changed');
+		await expect(copyText).toHaveValue(original);
 		await page.keyboard.press('Control+Home');
 		await page.keyboard.press('Shift+ArrowRight');
 		expect(

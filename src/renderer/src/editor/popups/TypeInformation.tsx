@@ -41,8 +41,16 @@ function hoverKeyDown(
 	event.stopPropagation();
 	const key = event.key.toLowerCase();
 	const ctrl = event.ctrlKey && !event.altKey && !event.metaKey;
-	if (ctrl && key === 'c' && window.getSelection()?.toString()) {
-		return;
+	if (ctrl && key === 'c') {
+		const selection = window.getSelection();
+		if (
+			selection &&
+			!selection.isCollapsed &&
+			body.contains(selection.anchorNode) &&
+			body.contains(selection.focusNode)
+		) {
+			return;
+		}
 	}
 	if (event.key === 'Escape' || (ctrl && key === 'c')) {
 		event.preventDefault();
@@ -123,6 +131,7 @@ export default function TypeInformation({
 	}
 	const card = useRef<HTMLDivElement>(null);
 	const body = useRef<HTMLDivElement>(null);
+	const prose = useRef<HTMLDivElement>(null);
 	const close = (): void => {
 		linkRequest.current.generation++;
 		setInfo(undefined);
@@ -230,8 +239,8 @@ export default function TypeInformation({
 					) {
 						event.preventDefault();
 						event.stopPropagation();
-						if (copyText === undefined && body.current) {
-							setCopyText(body.current.innerText);
+						if (copyText === undefined && prose.current) {
+							setCopyText(prose.current.innerText);
 						} else {
 							body.current?.querySelector('textarea')?.focus();
 						}
@@ -268,13 +277,14 @@ export default function TypeInformation({
 							className={styles.copyText}
 							aria-label={t('Type information content')}
 							value={copyText}
+							// Chromium disables Shift+Arrow selection on native readonly textareas.
 							aria-readonly="true"
 							onBeforeInput={(event) => event.preventDefault()}
 							onChange={() => {}}
 							autoFocus
 						/>
 					) : (
-						<div className={proseStyles.prose}>
+						<div ref={prose} className={proseStyles.prose}>
 							<HoverMarkdown
 								markdown={info.markdown}
 								codeBlocks={info.codeBlocks}
