@@ -321,6 +321,6 @@ test('two real Neovim sessions edit, save, switch buffers and isolate state', as
 		await first.resize(90, 30);
 	} finally {
 		await Promise.all(sessions.map((session) => session.stop()));
-		await rm(root, { recursive: true, force: true });
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
 });

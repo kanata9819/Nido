@@ -264,11 +264,11 @@ api.nvim_buf_set_name(first, root .. '/.downloads/first.txt')
 api.nvim_buf_set_name(second, root .. '/.downloads/second.txt')
 api.nvim_buf_set_lines(first, 0, -1, false, {'first edit'})
 api.nvim_buf_set_lines(second, 0, -1, false, {'second edit'})
-local original, calls, killed = vim.system, {}, 0
+local original, calls, killed, waited = vim.system, {}, 0, 0
 vim.system = function(command, options, callback)
   if command[1] ~= 'git' then return original(command, options, callback) end
   calls[#calls + 1] = {command=command, callback=callback}
-  return {kill=function() killed=killed+1 end}
+  return {kill=function() killed=killed+1 end, wait=function() waited=waited+1 end}
 end
 local function respond(index, stdout)
   calls[index].callback({stdout=stdout or '', stderr='', code=0})
@@ -300,7 +300,7 @@ local ok, err = pcall(function()
   assert(#calls == 5, 'a deleted buffer restarted queued work')
   signs.refresh(second)
   api.nvim_exec_autocmds('VimLeavePre', {})
-  assert(killed == 3)
+  assert(killed == 3 and waited == 1)
   respond(6, revision)
   signs.refresh(second)
   assert(#calls == 6, 'stopping must discard callbacks and prevent refreshes')
@@ -1464,7 +1464,7 @@ test('buffer switches discard cached rows and cancel an unfinished prefetch', as
 	} finally {
 		release();
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
 });
 

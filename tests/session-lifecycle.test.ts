@@ -471,7 +471,7 @@ test('literal file names open, reopen and restore without selecting a pattern ma
 		);
 	} finally {
 		await Promise.all([session?.stop(), restored?.stop()]);
-		await rm(root, { recursive: true, force: true });
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
 });
 
@@ -537,7 +537,7 @@ for (const navigation of ['selectBuffer', 'openFile', 'openReference', 'openProb
 		} finally {
 			release('');
 			await session?.stop();
-			await rm(root, { recursive: true, force: true });
+			await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 		}
 	});
 }

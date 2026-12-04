@@ -374,7 +374,7 @@ test('bracket pairs share depth colors, ignore strings and comments, and refresh
 		assert.equal(await readFile(join(root, 'pairs.txt'), 'utf8'), content);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
 });
 

@@ -344,7 +344,7 @@ vim.api.nvim_win_set_cursor(0,{1,2})`);
 		}
 	} finally {
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
 });
 
@@ -540,7 +540,7 @@ test('typing brackets and quotes inserts pairs, skips closers and deletes empty 
 		await lua("vim.bo.filetype = ''");
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
 });
 
@@ -584,7 +584,7 @@ vim.api.nvim_win_set_cursor(0, {1, col})`,
 		}
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
 });
 
