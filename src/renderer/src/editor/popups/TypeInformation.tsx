@@ -35,6 +35,7 @@ function CopyText({
 		element.addEventListener('beforeinput', preventEdits);
 		element.focus();
 		window.getSelection()?.setPosition(element, 0);
+		element.parentElement!.scrollTop = 0;
 		return () => element.removeEventListener('beforeinput', preventEdits);
 	}, []);
 
@@ -98,9 +99,10 @@ function CopyText({
 					caret.setStart(selection.focusNode, selection.focusOffset);
 					caret.collapse(true);
 					const { top, bottom } = caret.getBoundingClientRect();
-					const viewport = element.getBoundingClientRect();
-					element.scrollTop +=
-						Math.min(0, top - viewport.top) + Math.max(0, bottom - viewport.bottom);
+					const viewport = element.parentElement!;
+					const bounds = viewport.getBoundingClientRect();
+					viewport.scrollTop +=
+						Math.min(0, top - bounds.top) + Math.max(0, bottom - bounds.bottom);
 				}
 			}}
 		>

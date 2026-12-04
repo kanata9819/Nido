@@ -511,6 +511,49 @@ test('scroll keys move type information and any other key closes it and continue
 	await expect(editor).toBeFocused();
 });
 
+test('long type information keeps the caret and selection end visible in a short window', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1000, height: 420 });
+	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
+	await page.goto(`${origin}?view=app`);
+	await expect(page.getByRole('textbox', { name: 'Neovim input', exact: true })).toBeFocused();
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: Array.from({ length: 80 }, (_, line) => `Line ${line}`).join('\n\n'),
+			filetype: 'rust',
+			codeBlocks: []
+		})
+	);
+	const card = page.getByRole('dialog', { name: 'Type information', exact: true });
+	await expect(card.getByLabel('Type information content')).toBeFocused();
+	await page.keyboard.press('Shift+K');
+	const text = card.getByRole('textbox', { name: 'Type information content' });
+	await expect(text).toBeFocused();
+	const caretIsVisible = (): Promise<boolean> =>
+		text.evaluate((field) => {
+			const viewport = field.parentElement!.getBoundingClientRect();
+			const selection = window.getSelection()!;
+			const caret = document.createRange();
+			caret.setStart(selection.focusNode!, selection.focusOffset);
+			caret.collapse(true);
+			const { top, bottom, height } = caret.getBoundingClientRect();
+			return height > 0 && top >= viewport.top - 1 && bottom <= viewport.bottom + 1;
+		});
+	for (let row = 0; row < 30; row++) {
+		await page.keyboard.press('j');
+	}
+	expect(await caretIsVisible()).toBe(true);
+	await page.keyboard.press('v');
+	for (let row = 0; row < 30; row++) {
+		await page.keyboard.press('k');
+	}
+	expect(await page.evaluate(() => window.getSelection()?.toString())).toMatch(/^Line 0/);
+	expect(await caretIsVisible()).toBe(true);
+});
+
 test('type information code uses the editor font', async ({ page }) => {
 	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
 	await page.goto(`${origin}?view=app`);
