@@ -1,6 +1,7 @@
 -- The hover card (K): asks the language servers for hover information and sends the Markdown
 -- to the renderer (TypeInformation.tsx), with its code blocks highlighted.
 local M = {}
+local without_null = require('nido_lsp_result').without_null
 -- Grows with every request and dismissal, so a late response is dropped.
 local generation = 0
 local pending
@@ -85,13 +86,15 @@ function M.show()
     end
     local lines, errors = {}, {}
     for _, response in pairs(results) do
-      if response.err then
-        errors[#errors + 1] = response.err.message or 'Language server request failed.'
-      elseif response.result and response.result.contents then
+      local err = without_null(response.err)
+      local result = without_null(response.result)
+      if type(err) == 'table' then
+        errors[#errors + 1] = err.message or 'Language server request failed.'
+      elseif type(result) == 'table' and result.contents then
         if #lines > 0 then
           lines[#lines + 1] = ''
         end
-        vim.list_extend(lines, vim.lsp.util.convert_input_to_markdown_lines(response.result.contents))
+        vim.list_extend(lines, vim.lsp.util.convert_input_to_markdown_lines(result.contents))
       end
     end
     local markdown = table.concat(lines, '\n')

@@ -9,6 +9,8 @@ export type MessageChunk = [highlight: number, text: string];
 export interface NeovimMessage {
 	kind: string;
 	content: MessageChunk[];
+	/** Neovim's id for the message; a later message with the same id replaces it. */
+	id?: number | string;
 }
 /** One level of the command line, from cmdline_show. `position` is the cursor's byte offset. */
 export interface NeovimCommandLine {
@@ -122,8 +124,15 @@ function applyCommandLine(state: NeovimUIState, name: string, args: unknown[]): 
 	switch (name) {
 		case 'cmdline_show': {
 			const level = Number(args[5]);
+			// Opening a command line (":", "/", "?") clears the messages and the history, as
+			// msg_clear did before Neovim 0.12. A prompt keeps the messages that ask its question.
+			const clear =
+				!Object.keys(state.commands).length &&
+				String(args[2]) !== '' &&
+				(state.messages.length > 0 || state.history !== null);
 			return {
 				...state,
+				...(clear ? clearedMessages(state) : {}),
 				commands: {
 					...state.commands,
 					[level]: {
@@ -159,9 +168,17 @@ function applyCommandLine(state: NeovimUIState, name: string, args: unknown[]): 
 			};
 		}
 		case 'cmdline_hide': {
+			const level = Number(args[0]);
+			// Answering a prompt, such as confirm(), clears the messages that asked it.
+			const answered =
+				state.commands[level]?.firstCharacter === '' && state.messages.length > 0;
 			const commands = { ...state.commands };
-			delete commands[Number(args[0])];
-			return { ...state, commands };
+			delete commands[level];
+			return {
+				...state,
+				...(answered ? { messages: [], messageVersion: state.messageVersion + 1 } : {}),
+				commands
+			};
 		}
 		case 'cmdline_block_show':
 			return { ...state, block: Array.isArray(args[0]) ? args[0].map(chunks) : [] };
@@ -174,17 +191,60 @@ function applyCommandLine(state: NeovimUIState, name: string, args: unknown[]): 
 	}
 }
 
+/**
+ * No messages or history. Since Neovim 0.12 the UI decides when messages go away, and Nido clears
+ * them where Neovim 0.11 sent msg_clear.
+ */
+function clearedMessages(state: NeovimUIState): Partial<NeovimUIState> {
+	return {
+		...(state.messages.length
+			? { messages: [], messageVersion: state.messageVersion + 1 }
+			: {}),
+		...(state.history !== null
+			? { history: null, historyVersion: state.historyVersion + 1 }
+			: {})
+	};
+}
+
 /** Messages, mode and ruler text, and message history (ext_messages). */
 function applyMessages(state: NeovimUIState, name: string, args: unknown[]): NeovimUIState {
 	switch (name) {
 		case 'msg_show': {
-			const message = { kind: String(args[0]), content: chunks(args[1]) };
-			const messages = args[2] === true ? state.messages.slice(0, -1) : state.messages;
-			return {
-				...state,
-				messages: [...messages, message],
-				messageVersion: state.messageVersion + 1
+			const kind = String(args[0]);
+			// An empty message, such as from :echo "" or a canceled command line, clears them.
+			if (kind === 'empty') {
+				return state.messages.length
+					? { ...state, messages: [], messageVersion: state.messageVersion + 1 }
+					: state;
+			}
+			const id =
+				typeof args[5] === 'number' || typeof args[5] === 'string' ? args[5] : undefined;
+			const message: NeovimMessage = {
+				kind,
+				content: chunks(args[1]),
+				...(id === undefined ? {} : { id })
 			};
+			const index =
+				id === undefined ? -1 : state.messages.findIndex((shown) => shown.id === id);
+			const last = state.messages.at(-1);
+			let messages: NeovimMessage[];
+			if (index >= 0) {
+				messages = state.messages.map((shown, position) =>
+					position === index ? message : shown
+				);
+			} else if (args[4] === true && last) {
+				// :echon continues the previous message instead of starting a new line.
+				messages = [
+					...state.messages.slice(0, -1),
+					{ ...last, content: [...last.content, ...message.content] }
+				];
+			} else {
+				messages = [
+					...(args[2] === true ? state.messages.slice(0, -1) : state.messages),
+					message
+				];
+			}
+			return { ...state, messages, messageVersion: state.messageVersion + 1 };
 		}
 		case 'msg_clear':
 			return { ...state, messages: [], messageVersion: state.messageVersion + 1 };
@@ -194,17 +254,20 @@ function applyMessages(state: NeovimUIState, name: string, args: unknown[]): Neo
 			return { ...state, showcmd: chunks(args[0]) };
 		case 'msg_ruler':
 			return { ...state, ruler: chunks(args[0]) };
-		case 'msg_history_show':
-			return {
-				...state,
-				history: Array.isArray(args[0])
-					? args[0].map((entry) => ({
-							kind: String(entry[0]),
-							content: chunks(entry[1])
-						}))
-					: [],
-				historyVersion: state.historyVersion + 1
-			};
+		case 'msg_history_show': {
+			const history: NeovimMessage[] = [];
+			for (const entry of Array.isArray(args[0]) ? args[0] : []) {
+				const content = chunks(entry[1]);
+				const last = history.at(-1);
+				// An :echon entry continues the previous one.
+				if (entry[2] === true && last) {
+					last.content.push(...content);
+				} else {
+					history.push({ kind: String(entry[0]), content });
+				}
+			}
+			return { ...state, history, historyVersion: state.historyVersion + 1 };
+		}
 		case 'msg_history_clear':
 			return { ...state, history: null, historyVersion: state.historyVersion + 1 };
 		default:

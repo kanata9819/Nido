@@ -219,7 +219,7 @@ vim.cmd('redraw!')`,
 		await lua(`
 local module = require('nido_git_signs')
 local buffer = vim.api.nvim_get_current_buf()
-local system, diff, get_lines = vim.system, vim.diff, vim.api.nvim_buf_get_lines
+local system, diff, get_lines = vim.system, vim.text.diff, vim.api.nvim_buf_get_lines
 local active = 0
 local metrics = {git=0, shows=0, diffs=0, reads=0}
 vim.system = function(command, options, callback)
@@ -232,7 +232,7 @@ vim.system = function(command, options, callback)
     vim.schedule(function() active = active - 1 end)
   end)
 end
-vim.diff = function(...) metrics.diffs = metrics.diffs + 1; return diff(...) end
+vim.text.diff = function(...) metrics.diffs = metrics.diffs + 1; return diff(...) end
 vim.api.nvim_buf_get_lines = function(buf, first, last, strict)
   -- Other decoration providers read this buffer while vim.wait processes their timers.
   if buf == buffer and first == 0 and last == -1
@@ -266,7 +266,7 @@ local ok, err = pcall(function()
   vim.bo[buffer].endofline = true
   refresh()
 end)
-vim.system, vim.diff, vim.api.nvim_buf_get_lines = system, diff, get_lines
+vim.system, vim.text.diff, vim.api.nvim_buf_get_lines = system, diff, get_lines
 assert(ok, err)
 `);
 		await edit(['first', 'changed', 'third', 'added']);

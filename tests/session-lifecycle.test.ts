@@ -33,6 +33,30 @@ vim.lsp.get_clients = original`,
 	assert.equal(session.state.references?.items.length, 1);
 }
 
+/**
+ * Lua that answers textDocument/definition in the current buffer from a fake client, found
+ * through the same lookups vim.lsp.buf.definition() makes. The chunk defines respond(reply)
+ * first; reply(err, result) may be called right away or later. restore() removes the client.
+ */
+const definitionClient = `local fake_buf = vim.api.nvim_get_current_buf()
+local get_clients, get_client_by_id = vim.lsp.get_clients, vim.lsp.get_client_by_id
+local fake = { id = 1000, offset_encoding = 'utf-16' }
+function fake:supports_method(method) return method == 'textDocument/definition' end
+function fake:request(method, _, handler, bufnr)
+  respond(function(err, result)
+    handler(err, result, { client_id = self.id, method = method, bufnr = bufnr })
+  end)
+  return true, 1
+end
+vim.lsp.get_clients = function(opts)
+  if opts and opts.bufnr == fake_buf and (opts.method == nil or opts.method == 'textDocument/definition') then
+    return { fake }
+  end
+  return get_clients(opts)
+end
+vim.lsp.get_client_by_id = function(id) return id == fake.id and fake or get_client_by_id(id) end
+local function restore() vim.lsp.get_clients, vim.lsp.get_client_by_id = get_clients, get_client_by_id end`;
+
 test("Neovim's grr and gri use Nido's panels in language server buffers", async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-lsp-keys-'));
 	let session: Session | undefined;
@@ -77,21 +101,16 @@ test('a delayed definition jump uses its original window and Ctrl+T returns to t
 local win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
 api.nvim_win_set_cursor(win, { 2, 2 })
 api.nvim_exec_autocmds('LspAttach', { buffer = buf, data = { client_id = 0 } })
-local get_clients = vim.lsp.get_clients
 local reply
-vim.lsp.get_clients = function(opts)
-  if opts and opts.method == 'textDocument/definition' then
-    return {{ offset_encoding = 'utf-16', request = function(_, _, _, callback) reply = callback end }}
-  end
-  return get_clients(opts)
-end
+local function respond(callback) reply = callback end
+${definitionClient}
 vim.fn.maparg('gd', 'n', false, true).callback()
-vim.lsp.get_clients = get_clients
 
 vim.cmd.vnew()
 local other_win, other_buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
 local position = { line = 0, character = 1 }
 reply(nil, { uri = vim.uri_from_fname(...), range = { start = position, ['end'] = position } })
+restore()
 assert(api.nvim_get_current_win() == other_win and api.nvim_get_current_buf() == other_buf,
   'The definition jump changed the focused split')
 return api.nvim_win_call(win, function()
@@ -126,16 +145,11 @@ test('gd on a function definition keeps the viewport still', async () => {
 		await session.client.request('nvim_exec_lua', [
 			`vim.fn.winrestview({ topline = 60, lnum = 67, col = 5 })
 vim.api.nvim_exec_autocmds('LspAttach', { buffer = 0, data = { client_id = 0 } })
-local get_clients = vim.lsp.get_clients
-vim.lsp.get_clients = function(opts)
-  if opts and opts.method == 'textDocument/definition' then
-    return {{ offset_encoding = 'utf-16', request = function(_, _, _, reply)
-      local position = { line = 66, character = 3 }
-      reply(nil, { uri = vim.uri_from_bufnr(0), range = { start = position, ['end'] = position } })
-    end }}
-  end
-  return get_clients(opts)
-end`,
+local function respond(reply)
+  local position = { line = 66, character = 3 }
+  reply(nil, { uri = vim.uri_from_bufnr(0), range = { start = position, ['end'] = position } })
+end
+${definitionClient}`,
 			[]
 		]);
 		assert.equal(await session.client.request('nvim_eval', ["line('w0')"]), 60);
@@ -169,16 +183,11 @@ test('gd to a far line of the same file appears as one centered frame without re
 		await session.client.request('nvim_exec_lua', [
 			`vim.fn.winrestview({ topline = 1, lnum = 5, col = 3 })
 vim.api.nvim_exec_autocmds('LspAttach', { buffer = 0, data = { client_id = 0 } })
-local get_clients = vim.lsp.get_clients
-vim.lsp.get_clients = function(opts)
-  if opts and opts.method == 'textDocument/definition' then
-    return {{ offset_encoding = 'utf-16', request = function(_, _, _, reply)
-      local position = { line = 299, character = 3 }
-      reply(nil, { uri = vim.uri_from_bufnr(0), range = { start = position, ['end'] = position } })
-    end }}
-  end
-  return get_clients(opts)
-end`,
+local function respond(reply)
+  local position = { line = 299, character = 3 }
+  reply(nil, { uri = vim.uri_from_bufnr(0), range = { start = position, ['end'] = position } })
+end
+${definitionClient}`,
 			[]
 		]);
 		const changedtick = await session.client.request('nvim_eval', ['b:changedtick']);
@@ -1163,13 +1172,13 @@ test('a Lua error raised on purpose reaches the user without its location or sta
 	assert.equal(
 		neovimError(
 			'nvim_exec_lua',
-			"Error executing lua: C:\\Program Files\\nido\\resources\\nido\\lua\\nido_buffers.lua:79: File is unavailable: C:\\work\\a.txt\nstack traceback:\n\t[C]: in function 'assert'\n\tC:\\Program Files\\nido\\resources\\nido\\lua\\nido_buffers.lua:79: in function 'reopen'\n\t[string \"<nvim>\"]:1: in main chunk"
+			"Lua: C:\\Program Files\\nido\\resources\\nido\\lua\\nido_buffers.lua:79: File is unavailable: C:\\work\\a.txt\nstack traceback:\n\t[C]: in function 'assert'\n\tC:\\Program Files\\nido\\resources\\nido\\lua\\nido_buffers.lua:79: in function 'reopen'\n\t[string \"<nvim>\"]:1: in main chunk"
 		).message,
 		'File is unavailable: C:\\work\\a.txt'
 	);
 	// An unexpected failure keeps its location and traceback, which say where the bug is.
 	const unexpected =
-		'Error executing lua: [string "<nvim>"]:1: attempt to index a nil value\nstack traceback:\n\t[string "<nvim>"]:1: in main chunk';
+		'Lua: [string "<nvim>"]:1: attempt to index a nil value\nstack traceback:\n\t[string "<nvim>"]:1: in main chunk';
 	assert.equal(neovimError('nvim_exec_lua', unexpected).message, `nvim_exec_lua: ${unexpected}`);
 	assert.equal(
 		neovimError('nvim_buf_delete', 'Invalid buffer id: 99').message,

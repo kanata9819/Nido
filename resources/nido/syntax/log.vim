@@ -1,8 +1,10 @@
 " Independent, single-line matches keep large application logs cheap to scroll.
-if exists('b:current_syntax')
+" Neovim's own generic log syntax comes first in 'runtimepath'; this one replaces it.
+if exists('b:current_syntax') && b:current_syntax !=# 'log'
   finish
 endif
 
+syntax clear
 syntax case ignore
 " The backtracking engine is cheaper for these single-line tokens on dense logs.
 syntax match nidoLogNumber display /\%#=1\<\%(0x[0-9a-f]\+\|\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?\)\>/

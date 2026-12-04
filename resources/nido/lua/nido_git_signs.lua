@@ -107,7 +107,7 @@ function M.refresh(buffer)
       text = ''
     end
     -- Changed buffers still use a full diff; unchanged buffers reuse their signs.
-    local hunks = base and vim.diff(decode(base, buffer), text, { result_type = 'indices' }) or {}
+    local hunks = base and vim.text.diff(decode(base, buffer), text, { result_type = 'indices' }) or {}
     local wanted = {}
     local function sign(row, group, symbol)
       row = math.max(0, math.min(row, #lines - 1))

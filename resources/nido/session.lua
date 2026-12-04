@@ -272,6 +272,9 @@ publish = function()
   pending = true
   vim.schedule(function()
     pending = false
+    -- Neovim 0.12 runs scheduled callbacks while the UI attaches, before init.lua makes Nido's
+    -- Lua modules loadable, and crashes on an error raised there. VimEnter publishes the first state.
+    if vim.v.vim_did_enter == 0 then return end
     -- Formatters can yield inside a temporary buffer context while saving.
     if vim.g.nido_saving then return end
     refresh_diagnostics()
@@ -369,7 +372,7 @@ vim.api.nvim_create_autocmd('User', {
   pattern='NidoBuffers', callback=function() buffers_dirty = true; publish() end,
 })
 vim.api.nvim_create_autocmd({
-  'BufEnter', 'BufAdd', 'BufDelete', 'BufModifiedSet', 'BufFilePost', 'BufWritePost',
+  'VimEnter', 'BufEnter', 'BufAdd', 'BufDelete', 'BufModifiedSet', 'BufFilePost', 'BufWritePost',
   'ModeChanged', 'CursorMoved', 'CursorMovedI', 'FileType', 'TextChanged', 'TextChangedI', 'CmdlineLeave',
   'WinEnter', 'WinClosed', 'WinScrolled', 'WinResized', 'LspAttach', 'LspDetach',
 }, { callback = publish })

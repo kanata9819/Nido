@@ -41,7 +41,7 @@ function clientLogger(): ClientLogger {
  */
 export function neovimError(name: string, message: string): Error {
 	const raised =
-		/^Error executing lua: (?:(?:\[string "[^"\n]*"\]|[^\n]+?\.lua):\d+: )?([\s\S]*?)\nstack traceback:\n\s*\[C\]: in function '(?:error|assert)'/.exec(
+		/^Lua: (?:(?:\[string "[^"\n]*"\]|[^\n]+?\.lua):\d+: )?([\s\S]*?)\nstack traceback:\n\s*\[C\]: in function '(?:error|assert)'/.exec(
 			message
 		);
 	return new Error(raised ? raised[1] : `${name}: ${message}`);

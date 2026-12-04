@@ -150,7 +150,7 @@ end
 --- A unified diff with the whole file as context; identical texts give one unchanged hunk.
 function M.diff(before, after)
   if before ~= after then
-    return vim.diff(before, after, { result_type = 'unified', ctxlen = max_lines, algorithm = 'histogram' })
+    return vim.text.diff(before, after, { result_type = 'unified', ctxlen = max_lines, algorithm = 'histogram' })
   end
   local lines = vim.split(before, '\n', { plain = true })
   if lines[#lines] == '' and #lines > 1 then table.remove(lines) end

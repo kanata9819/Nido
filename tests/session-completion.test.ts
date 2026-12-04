@@ -156,7 +156,8 @@ end, 10))`);
 			await session.input(character);
 			await new Promise((resolve) => setTimeout(resolve, 80));
 		}
-		await waitFor(['printLine', 'println']);
+		// Neovim's fuzzy score ranks the exact-case match first.
+		await waitFor(['println', 'printLine']);
 		const typed = await labels();
 		await session.input('n');
 		await waitFor(['println', 'TOUCHPREDICTIONPARAMETERS_DEFAULT_RLS_LAMBDA_LEARNING_RATE']);
