@@ -27,7 +27,7 @@ util.apply_text_edits = function(edits, buffer, encoding)
     and (vim.bo[buffer].eol or (vim.bo[buffer].fixeol and not vim.bo[buffer].binary)) then
     table.remove(after)
   end
-  local hunks = vim.diff(table.concat(before, '\n') .. '\n', table.concat(after, '\n') .. '\n', {
+  local hunks = vim.text.diff(table.concat(before, '\n') .. '\n', table.concat(after, '\n') .. '\n', {
     result_type='indices',
   })
   for index = #hunks, 1, -1 do

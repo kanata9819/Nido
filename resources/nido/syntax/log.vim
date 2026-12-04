@@ -1,5 +1,8 @@
 " Independent, single-line matches keep large application logs cheap to scroll.
 " Replace the generic log rules already loaded from the bundled runtime.
+if exists('b:current_syntax') && b:current_syntax !=# 'log'
+  finish
+endif
 syntax clear
 
 syntax case ignore

@@ -117,6 +117,86 @@ test('command blocks, completion and history remain independent of regular messa
 	assert.equal(applyNeovimUI(state, 'msg_history_clear', []).history, null);
 });
 
+test('message cards follow ids, :echon, confirmation prompts and command lines', () => {
+	// msg_show arguments: kind, content, replace_last, history, append, id, trigger.
+	let state = emptyNeovimUI();
+	state = applyNeovimUI(state, 'msg_show', ['echo', [[0, 'a']], false, false, false, 1, '']);
+	state = applyNeovimUI(state, 'msg_show', ['echo', [[0, ' b']], false, false, true, 2, '']);
+	state = applyNeovimUI(state, 'msg_show', [
+		'progress',
+		[[0, '10%']],
+		false,
+		false,
+		false,
+		'job',
+		''
+	]);
+	state = applyNeovimUI(state, 'msg_show', ['emsg', [[0, 'E1']], false, true, false, 3, '']);
+	state = applyNeovimUI(state, 'msg_show', [
+		'progress',
+		[[0, '90%']],
+		false,
+		false,
+		false,
+		'job',
+		''
+	]);
+	assert.deepEqual(state.messages, [
+		{
+			kind: 'echo',
+			content: [
+				[0, 'a'],
+				[0, ' b']
+			],
+			id: 1
+		},
+		{ kind: 'progress', content: [[0, '90%']], id: 'job' },
+		{ kind: 'emsg', content: [[0, 'E1']], id: 3 }
+	]);
+	// A prompt keeps the question it asks, and answering it removes the question.
+	state = applyNeovimUI(state, 'msg_show', ['confirm', [[0, 'Q?']], false, false, false, 4, '']);
+	state = applyNeovimUI(state, 'cmdline_show', [[[0, '']], 0, '', '(Y)es, [N]o: ', 0, 1]);
+	assert.equal(state.messages.at(-1)?.kind, 'confirm');
+	state = applyNeovimUI(state, 'cmdline_hide', [1, false]);
+	assert.deepEqual(
+		state.messages.map((message) => message.kind),
+		['echo', 'progress', 'emsg']
+	);
+	// Opening a command line clears the messages and the history; messages shown while it is
+	// open stay after it closes.
+	state = applyNeovimUI(state, 'msg_show', ['echo', [[0, 'd']], false, false, false, 6, '']);
+	state = applyNeovimUI(state, 'msg_history_show', [
+		[
+			['echomsg', [[0, 'x']], false],
+			['echo', [[0, 'y']], true]
+		],
+		false
+	]);
+	assert.deepEqual(state.history, [
+		{
+			kind: 'echomsg',
+			content: [
+				[0, 'x'],
+				[0, 'y']
+			]
+		}
+	]);
+	state = applyNeovimUI(state, 'cmdline_show', [[[0, '']], 0, '/', '', 0, 1]);
+	assert.deepEqual(state.messages, []);
+	assert.equal(state.history, null);
+	state = applyNeovimUI(state, 'msg_show', [
+		'wildlist',
+		[[0, 'echo']],
+		false,
+		false,
+		false,
+		7,
+		''
+	]);
+	state = applyNeovimUI(state, 'cmdline_hide', [1, false]);
+	assert.equal(state.messages.length, 1);
+});
+
 test('UTF-8 positions split Japanese and emoji across highlight chunks without broken characters', () => {
 	assert.deepEqual(
 		splitCommandContent(
@@ -378,6 +458,13 @@ test(
 			assert.equal(grids.join('').includes('external-only-notice'), false);
 			await session.input(':NoSuchNidoCommand<CR>');
 			await until(() => latest.messages.some((message) => message.kind === 'emsg'));
+			// Opening the command line cleared the earlier notice.
+			assert.equal(
+				latest.messages.some((message) =>
+					message.content.some((chunk) => chunk[1].includes('external-only-notice'))
+				),
+				false
+			);
 			await session.input('<Esc>');
 
 			await session.input(':let g:nido_choice = confirm("Continue?", "&Yes\\n&No", 2)<CR>');

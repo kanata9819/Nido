@@ -93,6 +93,20 @@ local ok, err = pcall(function()
   hover.show()
   reply(28, 'after a failed request')
   assert(messages[#messages] == 'after a failed request')
+
+  hover.show()
+  requests[#requests].callback({[1]={result={contents=vim.NIL}}})
+  assert(messages[#messages] == 'No type information at this position.')
+
+  hover.show()
+  requests[#requests].callback({
+    [1]={result={contents=vim.NIL}},
+    [2]={err=vim.NIL, result={contents={language='typescript', kind=vim.NIL, value='valid hover'}}},
+    [3]={result=vim.NIL},
+  })
+  local fence = string.rep(string.char(96), 3)
+  assert(messages[#messages] == table.concat({fence .. 'typescript', 'valid hover', fence}, '\\n'),
+    'a null result must not hide a valid hover')
   latest = messages[#messages]
   hover.clear()
   local clears = #messages
@@ -100,8 +114,8 @@ local ok, err = pcall(function()
   assert(#messages == clears, 'editing without a hover must not send empty cards')
   hover.show()
   api.nvim_exec_autocmds('VimLeavePre', {})
-  assert(requests[29].cancelled, 'shutdown must cancel pending hover work')
-  reply(29, 'after stopping')
+  assert(requests[#requests].cancelled, 'shutdown must cancel pending hover work')
+  reply(#requests, 'after stopping')
   absent('after stopping')
 end)
 vim.lsp.get_clients, vim.lsp.buf_request_all, vim.rpcnotify = original_clients, original_request, original_notify
@@ -372,6 +386,8 @@ test('application logs detect their format and highlight levels, timestamps and 
 	];
 	try {
 		await writeFile(join(root, 'chibi-20261025.log'), lines.join('\n'));
+		// Neovim names pacman logs only when the file exists.
+		await writeFile(join(root, 'pacman.log'), '');
 		session = await Session.create(root, (event) => {
 			if (event.type === 'redraw') grid.apply(event.events);
 		});
@@ -409,7 +425,7 @@ for _, filename in ipairs({'sample.LOG', 'sample.Log', 'sample.log.1', 'sample.l
   assert(vim.filetype.match({filename=filename}) == 'log', filename)
 end
 assert(vim.filetype.match({filename='upstream.log'}) == 'upstreamlog', 'keep specialized log formats')
-assert(vim.filetype.match({filename='pacman.log'}) == 'pacmanlog', 'keep named log formats')
+assert(vim.filetype.match({filename=vim.fn.fnamemodify('pacman.log', ':p')}) == 'pacmanlog', 'keep named log formats')
 assert(vim.filetype.match({filename='sample.txt'}) == 'text', 'plain text is unaffected')
 vim.cmd('redraw!')
 return tokens`,

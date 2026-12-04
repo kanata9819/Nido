@@ -136,7 +136,7 @@ for color, groups in pairs({
     'rustSigil', 'rustQuestionMark',
     'typescriptFuncTypeArrow', 'typescriptLogicSymbols', 'javaScriptBraces',
   },
-  [c.vscLightBlue] = {'typescriptVariableDeclaration', 'typescriptLabel', 'typescriptCall', 'typescriptDestructureVariable', 'typescriptTypeBlock', 'typescriptDefaultImportName', 'typescriptMember', 'typescriptProp', 'typescriptParamImpl', 'typescriptArrowFuncArg', 'typescriptDocParamName', 'tsxAttrib'},
+  [c.vscLightBlue] = {'typescriptVariableDeclaration', 'typescriptLabel', 'typescriptCall', 'typescriptDestructureVariable', 'typescriptTypeBlock', 'typescriptImportBlock', 'typescriptDefaultImportName', 'typescriptMember', 'typescriptProp', 'typescriptParamImpl', 'typescriptArrowFuncArg', 'typescriptDocParamName', 'tsxAttrib'},
   [c.vscBlueGreen] = {'typescriptTypeReference', 'typescriptInterfaceName', 'typescriptClassName', 'typescriptAliasDeclaration', 'nidoTypeImportBlock', 'typescriptPredefinedType', 'typescriptTypeParameter', '@lsp.type.typeParameter', '@type.builtin.typescript', '@type.builtin.javascript', 'tsxTagName', 'rustLifetime'},
   [c.vscYellow] = {'typescriptFuncName', 'typescriptStringMethod', 'typescriptArrayMethod', 'typescriptObjectMethod', 'typescriptNumberMethod', 'typescriptMathMethod', 'typescriptJSONMethod', 'typescriptDateMethod', 'typescriptRegExpMethod', 'typescriptFunctionMethod', '@lsp.type.function', '@lsp.type.method', 'rustAssert', 'rustPanic'},
   [c.vscGreen] = {'typescriptDocComment'},

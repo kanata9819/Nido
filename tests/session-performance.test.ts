@@ -187,7 +187,7 @@ local buffer = api.nvim_get_current_buf()
 local root = vim.fn.getcwd()
 api.nvim_buf_set_name(buffer, root .. '/.downloads/first.txt')
 api.nvim_buf_set_lines(buffer, 0, -1, false, {'initial'})
-local original_system, original_diff = vim.system, vim.diff
+local original_system, original_diff = vim.system, vim.text.diff
 local calls, active, maximum, latest = {}, 0, 0, nil
 local fail_spawn = false
 vim.system = function(command, options, callback)
@@ -198,7 +198,7 @@ vim.system = function(command, options, callback)
   maximum = math.max(maximum, active)
   return {kill=function() end}
 end
-vim.diff = function(base, text, options)
+vim.text.diff = function(base, text, options)
   latest = {base=base, text=text}
   return original_diff(base, text, options)
 end
@@ -240,7 +240,7 @@ local ok, err = pcall(function()
   assert(latest.base == 'new commit\\n' and latest.text == 'latest-20\\n')
   assert(active == 0 and maximum == 1, 'failed Git command must release the buffer queue')
 end)
-vim.system, vim.diff = original_system, original_diff
+vim.system, vim.text.diff = original_system, original_diff
 assert(ok, err)
 return {refreshes=21, maximumConcurrentGit=maximum, initialPendingGit=1, latestText=latest.text}
 `,

@@ -125,9 +125,9 @@ function applyCommandLine(state: NeovimUIState, name: string, args: unknown[]): 
 			const level = Number(args[5]);
 			return {
 				...state,
-				// A new top-level Ex command starts a fresh message display on 0.12.
+				// A new top-level command or search starts a fresh message display on 0.12.
 				...(level === 1 &&
-					args[2] === ':' &&
+					(args[2] === ':' || args[2] === '/' || args[2] === '?') &&
 					!Object.hasOwn(state.commands, level) && {
 						messages: [],
 						history: null
@@ -216,6 +216,9 @@ function applyMessages(state: NeovimUIState, name: string, args: unknown[]): Neo
 			} else {
 				if (args[4] === true) {
 					message.content = [...messages[index].content, ...message.content];
+					if (args[2] !== true && messages[index].id !== undefined) {
+						message.id = messages[index].id;
+					}
 				}
 				messages[index] = message;
 			}
@@ -233,17 +236,19 @@ function applyMessages(state: NeovimUIState, name: string, args: unknown[]): Neo
 			return { ...state, showcmd: chunks(args[0]) };
 		case 'msg_ruler':
 			return { ...state, ruler: chunks(args[0]) };
-		case 'msg_history_show':
-			return {
-				...state,
-				history: Array.isArray(args[0])
-					? args[0].map((entry) => ({
-							kind: String(entry[0]),
-							content: chunks(entry[1])
-						}))
-					: [],
-				historyVersion: state.historyVersion + 1
-			};
+		case 'msg_history_show': {
+			const history: NeovimMessage[] = [];
+			for (const entry of Array.isArray(args[0]) ? args[0] : []) {
+				const content = chunks(entry[1]);
+				const last = history.at(-1);
+				if (entry[2] === true && last) {
+					last.content.push(...content);
+				} else {
+					history.push({ kind: String(entry[0]), content });
+				}
+			}
+			return { ...state, history, historyVersion: state.historyVersion + 1 };
+		}
 		case 'msg_history_clear':
 			return { ...state, history: null, historyVersion: state.historyVersion + 1 };
 		default:
