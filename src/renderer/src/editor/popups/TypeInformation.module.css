@@ -43,6 +43,18 @@
 	overscroll-behavior: contain;
 	padding: 8px 10px;
 }
+.copyText {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	field-sizing: content;
+	max-height: 18rem;
+	resize: none;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: 13px/1.5 var(--editor-font, monospace);
+}
 /* A quiet inset line instead of the global two-pixel focus ring, as in diagnostic cards. */
 .card .body:focus-visible {
 	outline: none;

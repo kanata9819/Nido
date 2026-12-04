@@ -907,13 +907,45 @@ test('type information is a selectable Nido card with keyboard scrolling and dis
 		] as const) {
 			const height = await content.evaluate((node) => node.clientHeight);
 			await page.keyboard.press(`Control+${down}`);
+			// Chromium rounds scroll offsets to device pixels.
+			await expect
+				.poll(async () =>
+					Math.abs((await content.evaluate((node) => node.scrollTop)) - height * fraction)
+				)
+				.toBeLessThanOrEqual(1);
+			await page.keyboard.press(`Control+${up}`);
 			await expect
 				.poll(() => content.evaluate((node) => node.scrollTop))
-				.toBeCloseTo(height * fraction, 0);
-			await page.keyboard.press(`Control+${up}`);
-			await expect.poll(() => content.evaluate((node) => node.scrollTop)).toBe(0);
+				.toBeLessThanOrEqual(1);
+			await page.keyboard.press('Home');
 		}
 		await popup.screenshot({ path: 'test-results/nido-type-information.png' });
+		await page.keyboard.press('Control+k');
+		const copyText = popup.getByRole('textbox', { name: 'Type information content' });
+		await expect(copyText).toBeFocused();
+		const original = await copyText.inputValue();
+		await page.keyboard.press('Control+Home');
+		await page.keyboard.type('changed');
+		await expect(copyText).toHaveValue(original);
+		await page.keyboard.press('Control+Home');
+		await page.keyboard.press('Shift+ArrowRight');
+		expect(
+			await copyText.evaluate((el: HTMLTextAreaElement) => [
+				el.selectionStart,
+				el.selectionEnd
+			])
+		).toEqual([0, 1]);
+		await page.keyboard.press('Control+c');
+		await expect(popup.getByRole('alert')).toHaveCount(0);
+		const copied = (await copyText.inputValue()).slice(0, 1);
+		await expect
+			.poll(() => running.evaluate(({ clipboard }) => clipboard.readText()))
+			.toBe(copied);
+		await expect(copyText).toBeFocused();
+		await page.keyboard.press('Escape');
+		await expect(editor).toBeFocused();
+		await page.keyboard.press('Control+k');
+		await expect(content).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('button', { name: 'Close type information' })).toBeFocused();
 		await page.keyboard.press('Tab');
