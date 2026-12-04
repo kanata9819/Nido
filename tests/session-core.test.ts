@@ -1,6 +1,7 @@
+import { removeSessionWorkspace } from './helpers/files';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Session } from '../src/main/session/session';
@@ -33,7 +34,7 @@ test('input mode queries observe preceding queued keys before following text', a
 	} finally {
 		await session?.client.request('nvim_input', ['<Esc>']).catch(() => {});
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -61,7 +62,7 @@ test('relative line numbers follow the setting when switching previously opened 
 		assert.equal(await session.client.request('nvim_eval', ['&l:relativenumber']), 0);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -100,7 +101,7 @@ return result`),
 		assert.equal(await lua('return #vim.api.nvim_get_current_line()'), 408);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -131,7 +132,7 @@ test('normal Ctrl+C avoids the Neovim quit hint while command entry remains visi
 		assert.equal(await session.client.request('nvim_eval', ['mode()']), 'n');
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -185,7 +186,7 @@ test(
 			assert.notEqual(terminal.process.exitCode, null);
 		} finally {
 			await session?.stop();
-			await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+			await removeSessionWorkspace(root);
 		}
 	}
 );
@@ -227,7 +228,7 @@ test('resize waits for UI reattachment instead of using a detached channel', asy
 	} finally {
 		release();
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -321,6 +322,6 @@ test('two real Neovim sessions edit, save, switch buffers and isolate state', as
 		await first.resize(90, 30);
 	} finally {
 		await Promise.all(sessions.map((session) => session.stop()));
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });

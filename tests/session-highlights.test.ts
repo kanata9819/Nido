@@ -1,6 +1,7 @@
+import { removeSessionWorkspace } from './helpers/files';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Session } from '../src/main/session/session';
@@ -69,7 +70,7 @@ vim.api.nvim_create_autocmd('FileType', {callback=function() vim.g.preview_filet
 		assert.equal(await session.client.request('nvim_eval', ['g:preview_filetypes']), 0);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -90,7 +91,7 @@ test('TypeScript import bindings and type-only keywords use the reference theme 
 		}
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -332,7 +333,7 @@ test('Dark Modern syntax colors match the official palette in TypeScript, TSX an
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -374,7 +375,7 @@ test('bracket pairs share depth colors, ignore strings and comments, and refresh
 		assert.equal(await readFile(join(root, 'pairs.txt'), 'utf8'), content);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -435,7 +436,7 @@ test('bracket guides follow the innermost scope, ignore quoted brackets and clea
 		assert.equal(grid.bracketGuides.length, 0);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -495,7 +496,7 @@ vim.cmd.redraw({bang=true})`,
 		assert.equal(misplaced.length, 0, `A guide arrived before its grid row at ${misplaced[0]}`);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -537,7 +538,7 @@ test('indent guides follow depth, tabs and blank lines without changing text', a
 		assert.equal(await readFile(join(root, 'indent.txt'), 'utf8'), content);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -574,6 +575,6 @@ test('a renderer joining after Neovim startup receives syntax colors', async () 
 		assert.equal(grid.highlights.get(row[string].highlight)?.foreground, 0xce9178);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });

@@ -1,6 +1,7 @@
+import { removeSessionWorkspace } from './helpers/files';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Session } from '../src/main/session/session';
@@ -45,7 +46,7 @@ test('clipboard sharing switches Vim yank, delete and paste between private and 
 		assert.deepEqual(await lua('return vim.g.test_clipboard[1]'), ['outside again']);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -92,7 +93,7 @@ vim.api.nvim_buf_set_lines(0,0,-1,false,{'one','    日本語','last'})`);
 		assert.equal(await lua("return vim.fn.getreg('\"')"), 'keep clipboard');
 	} finally {
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -122,7 +123,7 @@ vim.api.nvim_win_set_cursor(0, {1, 6})`);
 		assert.equal(await lua('return vim.api.nvim_get_current_line()'), '    foobar');
 	} finally {
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -154,7 +155,7 @@ vim.api.nvim_win_set_cursor(0, {1, 1})`);
 		assert.deepEqual(await lines(), ['two', 'four', 'onXe', 'three']);
 	} finally {
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -186,7 +187,7 @@ vim.api.nvim_win_set_cursor(0, {1, 1})`);
 		assert.deepEqual(await lines(), ['one', 'two', 'three', 'aXtwo', 'atwo', 'three']);
 	} finally {
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -225,7 +226,7 @@ vim.g.copy_test_mark = vim.api.nvim_buf_set_extmark(0, vim.g.copy_test_namespace
 		}
 	} finally {
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -251,7 +252,7 @@ vim.api.nvim_win_set_cursor(0, {1, 3})`);
 		}
 	} finally {
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -285,7 +286,7 @@ vim.api.nvim_win_set_cursor(0, {1, ${column}})`);
 		}
 	} finally {
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -344,7 +345,7 @@ vim.api.nvim_win_set_cursor(0,{1,2})`);
 		}
 	} finally {
 		await session.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -375,7 +376,7 @@ test('Ctrl G opens the command line to jump to a line, without a range from its 
 		assert.deepEqual(await lua('return {vim.fn.mode(), vim.fn.line(".")}'), ['n', 5]);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -402,7 +403,7 @@ test('pasting, deleting and undoing many lines does not report the line count', 
 		assert.doesNotMatch(shown.join('\n'), /more lines|fewer lines|lines yanked/);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -441,7 +442,7 @@ test('Ctrl Z and Ctrl Shift Z undo and redo in normal, insert and visual modes',
 		assert.equal(await lua('return vim.fn.mode()'), 'n');
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -540,7 +541,7 @@ test('typing brackets and quotes inserts pairs, skips closers and deletes empty 
 		await lua("vim.bo.filetype = ''");
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -584,7 +585,7 @@ vim.api.nvim_win_set_cursor(0, {1, col})`,
 		}
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -600,7 +601,7 @@ test('pasting preserves the order of preceding and following keyboard input', as
 		assert.deepEqual(lines, ['XYab']);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -643,6 +644,6 @@ test('clipboard reads serialize paste, following typing and saves and recover af
 	} finally {
 		release('');
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });

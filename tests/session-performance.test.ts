@@ -1,6 +1,7 @@
+import { removeSessionWorkspace } from './helpers/files';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Session } from '../src/main/session/session';
@@ -1241,7 +1242,7 @@ return ready`,
 		assert.equal(grid.needsLowerRows, false, 'EOF must not repeatedly refill an empty cache');
 	} finally {
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1316,7 +1317,7 @@ test('scroll input runs between prefetch strips without losing the viewport or c
 	} finally {
 		release();
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1393,7 +1394,7 @@ for (const down of [false, true]) {
 		} finally {
 			release();
 			await session.stop();
-			await rm(root, { recursive: true, force: true });
+			await removeSessionWorkspace(root);
 		}
 	});
 }
@@ -1464,7 +1465,7 @@ test('buffer switches discard cached rows and cancel an unfinished prefetch', as
 	} finally {
 		release();
 		await session.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1522,6 +1523,6 @@ test('fractional gestures publish every offset without native repaints and prese
 		assert.equal(await session.client.request('nvim_get_current_line', []), 'Qrow 50');
 	} finally {
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });

@@ -1,7 +1,8 @@
+import { removeSessionWorkspace } from './helpers/files';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -32,7 +33,7 @@ test('F2 and NidoRename report unsupported files without modifying their text', 
 		assert.equal(await session.modified(), false);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -90,7 +91,7 @@ assert(vim.api.nvim_get_mode().mode ~= 'r')`,
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -152,7 +153,7 @@ test('gf reports missing files through native notices and preserves counted path
 		assert.equal(notices.length, 1);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -225,7 +226,7 @@ vim.cmd('messages clear')`,
 		await assert.rejects(session.save(false), /readonly|E45/);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -327,7 +328,7 @@ Remove these parentheses.]]},
 	} finally {
 		await session?.client.request('nvim_input', ['<Esc>']).catch(() => {});
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -377,7 +378,7 @@ test('Neovim publishes and clears diagnostics including unopened files', async (
 		await assert.rejects(session.openProblem(1, version), /Problems have changed/);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -438,7 +439,7 @@ test('word searches publish counts, distinguish current matches and clear on Esc
 		await waitForSearch({ ...search, current: 3 });
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -524,6 +525,6 @@ assert(ok, err)
 		]);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });

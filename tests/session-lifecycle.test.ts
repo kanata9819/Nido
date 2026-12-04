@@ -1,3 +1,4 @@
+import { removeSessionWorkspace } from './helpers/files';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdtemp, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
@@ -84,7 +85,7 @@ return result`,
 		]);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -123,7 +124,7 @@ end)`,
 		assert.deepEqual(jump, ['target.txt', [1, 1], true, [2, 2]]);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -156,7 +157,7 @@ ${definitionClient(`local position = { line = 66, character = 3 }
 		assert.equal(scrolled, false);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -206,7 +207,7 @@ ${definitionClient(`local position = { line = 299, character = 3 }
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -241,7 +242,7 @@ test('reference previews reload external changes without switching files or chan
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -276,7 +277,7 @@ test('reference previews preserve unsaved target text after the disk file change
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -302,7 +303,7 @@ test('queued relative tab navigation uses the live buffer and custom tab order',
 		assert.equal(await session.client.request('nvim_eval', ['bufnr()']), second);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -357,7 +358,7 @@ test('file tabs reorder, reopen in their original positions and retain their cur
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -403,7 +404,7 @@ test('reopening tabs preserves live edits, retries missing files and never resto
 		assert.equal((await session.snapshot()).files.length, 1);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -432,7 +433,7 @@ test('reopening skips missing closed files until they become available again', a
 		assert.equal(await session.client.request('nvim_get_current_line', []), 'Available again');
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -471,7 +472,7 @@ test('literal file names open, reopen and restore without selecting a pattern ma
 		);
 	} finally {
 		await Promise.all([session?.stop(), restored?.stop()]);
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -537,7 +538,7 @@ for (const navigation of ['selectBuffer', 'openFile', 'openReference', 'openProb
 		} finally {
 			release('');
 			await session?.stop();
-			await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+			await removeSessionWorkspace(root);
 		}
 	});
 }
@@ -598,7 +599,7 @@ for (const inspection of ['modified', 'bufferModified', 'closeBuffer', 'fileActi
 		} finally {
 			release('');
 			await session?.stop();
-			await rm(root, { recursive: true, force: true });
+			await removeSessionWorkspace(root);
 		}
 	});
 }
@@ -629,7 +630,7 @@ test('reopening the active edited file preserves its draft, cursor and undo hist
 		assert.equal(await session.modified(), false);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -657,7 +658,7 @@ test('reference jumps retain their target after detached touchpad scrolling', as
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -720,7 +721,7 @@ test(
 			clearTimeout(timer);
 			await session?.client.request('nvim_input', ['<Esc>']).catch(() => {});
 			await session?.stop();
-			await rm(root, { recursive: true, force: true });
+			await removeSessionWorkspace(root);
 		}
 	}
 );
@@ -785,7 +786,7 @@ test(
 			clearTimeout(timer);
 			await session?.client.request('nvim_input', ['<Esc>']).catch(() => {});
 			await session?.stop();
-			await rm(root, { recursive: true, force: true });
+			await removeSessionWorkspace(root);
 		}
 	}
 );
@@ -828,7 +829,7 @@ test('a workspace coming back into focus reloads files changed by another progra
 		assert.deepEqual(await events(), ['FocusLost', 'FocusGained']);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -882,7 +883,7 @@ test('files whose names hold $, #, % or spaces open and save under their own nam
 	} finally {
 		delete process.env.NIDO_TEST_EXPANDED;
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1156,7 +1157,7 @@ test(
 			);
 		} finally {
 			await session.stop();
-			await rm(root, { recursive: true, force: true });
+			await removeSessionWorkspace(root);
 		}
 	}
 );
@@ -1195,7 +1196,7 @@ test('a Lua error raised on purpose reaches the user without its location or sta
 		});
 	} finally {
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 

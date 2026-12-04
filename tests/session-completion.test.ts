@@ -1,6 +1,7 @@
+import { removeSessionWorkspace } from './helpers/files';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Session } from '../src/main/session/session';
@@ -35,7 +36,7 @@ test('completion navigation leaves text unchanged until Tab accepts', async () =
 		assert.equal(await lua('return vim.api.nvim_get_current_line()'), candidates[0]);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -77,7 +78,7 @@ vim.api.nvim_win_set_cursor(0, {1, 0})`);
 		assert.equal(await highlights(), 0);
 	} finally {
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -169,7 +170,7 @@ end, 10))`);
 		assert.equal(await lua('return #vim.g.completion_prefixes'), requests);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -222,7 +223,7 @@ end`);
 		}
 	} finally {
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -283,6 +284,6 @@ test('completion ignores obsolete replies and closes when the latest prefix has 
 		assert.equal(await lua('return vim.api.nvim_get_current_line()'), 'prx');
 	} finally {
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
