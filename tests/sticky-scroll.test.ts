@@ -1,3 +1,4 @@
+import { removeSessionWorkspace } from './helpers/files';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
@@ -1024,7 +1025,7 @@ test('Rust sticky headers pick up delayed semantic colors even when their source
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1113,7 +1114,7 @@ test('sticky scope geometry shares the completed Neovim frame, survives pixel sc
 		assert.deepEqual(grid.stickyScroll?.scopes, []);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1208,7 +1209,7 @@ test('sticky headers follow wrapped lines, virtual rows and folds, and ignore ou
 		assert.deepEqual(grid.stickyScroll!.scopes, []);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
