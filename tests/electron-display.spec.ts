@@ -209,7 +209,7 @@ test('touchpad horizontal scrolling reveals long lines and preserves ordinary ed
 			canvas.evaluate(async (surface: HTMLCanvasElement) => {
 				const ctx = surface.getContext('2d')!;
 				const width =
-					Math.ceil(ctx.measureText('M').width * devicePixelRatio) / devicePixelRatio;
+					Math.round(ctx.measureText('M').width * devicePixelRatio) / devicePixelRatio;
 				const pixels = Array.from(
 					ctx.getImageData(
 						100 * devicePixelRatio,
