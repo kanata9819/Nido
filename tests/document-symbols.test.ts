@@ -92,7 +92,7 @@ _G.symbol_client = {offset_encoding='utf-16', request=function(_, method, params
   local symbols = {
     {name='tail', kind=12, location={uri=params.textDocument.uri, range=range(3, 9)}},
     {name='Palette', kind=5, selectionRange=range(0, 6), children={
-      {name='method', kind=6, selectionRange=range(1, 6)},
+      {name='method', kind=6, selectionRange=range(1, 6), children=vim.NIL},
     }},
     {name='tail', kind=12, location={uri=params.textDocument.uri, range=range(3, 9)}},
     {name='outside', kind=12, location={uri=vim.uri_from_fname('/outside.txt'), range=range(0, 0)}},

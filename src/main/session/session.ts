@@ -438,8 +438,13 @@ export class Session {
 	/** Buffer replacement leaves terminal mode asynchronously. Queue input until it returns. */
 	private async waitForTerminalInput(): Promise<void> {
 		for (let attempt = 0; attempt < 100; attempt++) {
-			const mode = (await this.client.request('nvim_get_mode', [])) as { mode: string };
-			if (mode.mode === 't') {
+			// The mode still reads 't' until Neovim has left the replaced shell's Terminal
+			// mode, and leaving it drops the startinsert for the new shell (nido_terminal.lua).
+			const ready = await this.client.request('nvim_exec_lua', [
+				"return require('nido_terminal').input_ready()",
+				[]
+			]);
+			if (ready) {
 				return;
 			}
 			await this.client.request('nvim_command', ['startinsert']);

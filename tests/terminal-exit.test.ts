@@ -53,10 +53,67 @@ test(
 			);
 		} finally {
 			await owner?.stop();
-			// Restarted shells are stopped without waiting for them to exit. On Windows the
-			// shell and its console host keep the folder in use for a few seconds after
-			// Neovim stops, so give the cleanup up to about 11 seconds (200 ms, 400 ms, ...).
-			await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+			await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		}
+	}
+);
+
+/** Whether the process with this ID is still running. */
+function running(pid: number): boolean {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+test(
+	'stopping a terminal ends its shells, including restarted ones, before Neovim exits',
+	{ timeout: 30000, skip: process.platform !== 'win32' && 'Windows console behavior' },
+	async () => {
+		const root = await mkdtemp(join(tmpdir(), 'nido-terminal-stop-'));
+		const pids: number[] = [];
+		let terminal: Session | undefined;
+		try {
+			terminal = await Session.create(root, () => {});
+			const session = terminal;
+			// A shell that is still starting when its console closes misses the close and keeps
+			// running. This stand-in waits in its close handler instead (Node.js with a SIGHUP
+			// listener), so only a kill ends it while the test runs.
+			const command = [
+				process.execPath,
+				'-e',
+				"process.on('SIGHUP', () => {}); setInterval(() => {}, 1000); console.log('ready')"
+			];
+			for (let shell = 0; shell < 2; shell++) {
+				// The second start restarts the shell, which stops the first one.
+				pids.push(
+					(await session.client.request('nvim_exec_lua', [
+						"require('nido_terminal').start('cmd.exe', ...) return vim.fn.jobpid(vim.b.terminal_job_id)",
+						[command]
+					])) as number
+				);
+				for (let attempt = 0; ; attempt++) {
+					const text = (await session.client.request('nvim_exec_lua', [
+						"return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '\\n')",
+						[]
+					])) as string;
+					if (text.includes('ready')) {
+						break;
+					}
+					assert.ok(attempt < 500, 'The stand-in shell did not start.');
+					await new Promise((done) => setTimeout(done, 10));
+				}
+			}
+			await session.stop();
+			assert.deepEqual(pids.filter(running), []);
+		} finally {
+			await terminal?.stop();
+			for (const pid of pids.filter(running)) {
+				process.kill(pid);
+			}
+			await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 		}
 	}
 );
