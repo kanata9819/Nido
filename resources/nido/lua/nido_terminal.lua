@@ -102,10 +102,8 @@ local function exited(shell)
   publish(was_shown)
 end
 
---- Run `command` in a new terminal buffer for `shell`, shown in the current window. The
---- environment variables named in `unset`, which Nido added for itself, are left out of the
---- shell's environment (src/main/platform/executableSearch.ts).
-local function spawn(shell, command, unset)
+--- Run `command` in a new terminal buffer for `shell`, shown in the current window.
+local function spawn(shell, command)
   stop_input()
   shell.buffer = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_set_current_buf(shell.buffer)
@@ -113,15 +111,8 @@ local function spawn(shell, command, unset)
   window_options()
   vim.bo[shell.buffer].scrollback = 10000
   shell.name = vim.fn.fnamemodify(command[1], ':t:r')
-  -- jobstart() copies Nvim's environment and cannot leave a variable out, so those variables
-  -- are removed from it while the shell starts, then restored.
-  local saved = {}
-  for _, name in ipairs(unset or {}) do
-    saved[name] = vim.env[name]
-    vim.env[name] = nil
-  end
   local job
-  local started, result = pcall(vim.fn.jobstart, command, {
+  job = vim.fn.jobstart(command, {
     term = true,
     cwd = vim.fn.getcwd(),
     on_exit = function()
@@ -134,13 +125,6 @@ local function spawn(shell, command, unset)
       end)
     end,
   })
-  for name, value in pairs(saved) do
-    vim.env[name] = value
-  end
-  if not started then
-    error(result, 0)
-  end
-  job = result
   assert(job > 0, 'Could not start ' .. command[1])
   running[job] = vim.fn.jobpid(job)
   shell.job = job
@@ -169,9 +153,8 @@ local function spawn(shell, command, unset)
   vim.cmd('startinsert')
 end
 
---- Start the first shell, or restart the shown one. Its environment leaves out the variables
---- named in `unset`.
-function M.start(choice, command, unset)
+--- Start the first shell, or restart the shown one.
+function M.start(choice, command)
   command = resolve(choice, command)
   local shell = shells[current]
   if not shell then
@@ -184,21 +167,21 @@ function M.start(choice, command, unset)
   if previous_job and vim.fn.jobwait({ previous_job }, 0)[1] == -1 then
     vim.fn.jobstop(previous_job)
   end
-  spawn(shell, command, unset)
+  spawn(shell, command)
   if previous_buffer and vim.api.nvim_buf_is_valid(previous_buffer) then
     vim.api.nvim_buf_delete(previous_buffer, { force = true })
   end
   publish()
 end
 
---- Start another shell after the others and show it, like M.start.
-function M.add(choice, command, unset)
+--- Start another shell after the others and show it.
+function M.add(choice, command)
   command = resolve(choice, command)
   local shell = {}
   local previous = current
   table.insert(shells, shell)
   current = #shells
-  local ok, err = pcall(spawn, shell, command, unset)
+  local ok, err = pcall(spawn, shell, command)
   if not ok then
     -- A shell that did not start leaves no tab; the previous one is shown again.
     table.remove(shells)

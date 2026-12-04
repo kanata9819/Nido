@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { Session } from '../src/main/session/session';
-import { skipCurrentFolderSearch } from '../src/main/platform/executableSearch';
 import {
 	availableTerminalShells,
 	powerShellArguments,
@@ -19,21 +18,6 @@ const environmentKeys = [
 	'SystemRoot',
 	'WINDIR'
 ] as const;
-
-test('sets Windows executable search policy and preserves inherited settings', () => {
-	const variable = 'NoDefaultCurrentDirectoryInExePath';
-	const missing: NodeJS.ProcessEnv = {};
-	assert.deepEqual(skipCurrentFolderSearch(missing, 'win32'), [variable]);
-	assert.deepEqual(missing, { [variable]: '1' });
-
-	const inherited: NodeJS.ProcessEnv = { [variable]: '' };
-	assert.deepEqual(skipCurrentFolderSearch(inherited, 'win32'), []);
-	assert.deepEqual(inherited, { [variable]: '' });
-
-	const linux: NodeJS.ProcessEnv = {};
-	assert.deepEqual(skipCurrentFolderSearch(linux, 'linux'), []);
-	assert.deepEqual(linux, {});
-});
 
 async function withShellEnvironment(run: (root: string) => Promise<void>): Promise<void> {
 	const root = await mkdtemp(join(tmpdir(), 'nido-shell-discovery-'));
