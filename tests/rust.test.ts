@@ -428,7 +428,7 @@ end, positions)`,
 			assert.match(JSON.stringify(diagnostics), /mismatched types|expected.*bool/i);
 		} finally {
 			await session?.stop();
-			await rm(root, { recursive: true, force: true });
+			await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 			await rm(externalRoot, { recursive: true, force: true });
 		}
 	}

@@ -1,3 +1,4 @@
+import { removeSessionWorkspace } from './helpers/files';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdtemp, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
@@ -11,6 +12,31 @@ import { neovimError } from '../src/main/session/sessionClient';
 
 // The neovim package replaces console methods for the process when its logger is created.
 const consoleAtStart = { ...console };
+
+// A definition server for the real vim.lsp.buf.definition() request/response path.
+// Each test supplies the locations and controls when its reply arrives.
+function definitionClient(request: string): string {
+	return `local get_clients, get_client = vim.lsp.get_clients, vim.lsp.get_client_by_id
+local client = { id = 901, offset_encoding = 'utf-16',
+  supports_method = function(_, method) return method == 'textDocument/definition' end }
+function client:request(_, _, callback, buffer)
+  local function respond(location)
+    callback(nil, location, {client_id=self.id, bufnr=buffer})
+  end
+  ${request}
+  return true, 1
+end
+vim.lsp.get_clients = function(opts)
+  if opts and opts.bufnr and (not opts.method or opts.method == 'textDocument/definition') then
+    return {client}
+  end
+  return get_clients(opts)
+end
+vim.lsp.get_client_by_id = function(id)
+  if id == client.id then return client end
+  return get_client(id)
+end`;
+}
 
 async function referenceTo(session: Session, path: string, line = 1): Promise<void> {
 	await session.client.request('nvim_exec_lua', [
@@ -59,7 +85,7 @@ return result`,
 		]);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -77,21 +103,14 @@ test('a delayed definition jump uses its original window and Ctrl+T returns to t
 local win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
 api.nvim_win_set_cursor(win, { 2, 2 })
 api.nvim_exec_autocmds('LspAttach', { buffer = buf, data = { client_id = 0 } })
-local get_clients = vim.lsp.get_clients
 local reply
-vim.lsp.get_clients = function(opts)
-  if opts and opts.method == 'textDocument/definition' then
-    return {{ offset_encoding = 'utf-16', request = function(_, _, _, callback) reply = callback end }}
-  end
-  return get_clients(opts)
-end
+${definitionClient('reply = respond')}
 vim.fn.maparg('gd', 'n', false, true).callback()
-vim.lsp.get_clients = get_clients
 
 vim.cmd.vnew()
 local other_win, other_buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
 local position = { line = 0, character = 1 }
-reply(nil, { uri = vim.uri_from_fname(...), range = { start = position, ['end'] = position } })
+reply({ uri = vim.uri_from_fname(...), range = { start = position, ['end'] = position } })
 assert(api.nvim_get_current_win() == other_win and api.nvim_get_current_buf() == other_buf,
   'The definition jump changed the focused split')
 return api.nvim_win_call(win, function()
@@ -105,7 +124,7 @@ end)`,
 		assert.deepEqual(jump, ['target.txt', [1, 1], true, [2, 2]]);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -126,16 +145,8 @@ test('gd on a function definition keeps the viewport still', async () => {
 		await session.client.request('nvim_exec_lua', [
 			`vim.fn.winrestview({ topline = 60, lnum = 67, col = 5 })
 vim.api.nvim_exec_autocmds('LspAttach', { buffer = 0, data = { client_id = 0 } })
-local get_clients = vim.lsp.get_clients
-vim.lsp.get_clients = function(opts)
-  if opts and opts.method == 'textDocument/definition' then
-    return {{ offset_encoding = 'utf-16', request = function(_, _, _, reply)
-      local position = { line = 66, character = 3 }
-      reply(nil, { uri = vim.uri_from_bufnr(0), range = { start = position, ['end'] = position } })
-    end }}
-  end
-  return get_clients(opts)
-end`,
+${definitionClient(`local position = { line = 66, character = 3 }
+  respond({ uri = vim.uri_from_bufnr(0), range = { start = position, ['end'] = position } })`)}`,
 			[]
 		]);
 		assert.equal(await session.client.request('nvim_eval', ["line('w0')"]), 60);
@@ -146,7 +157,7 @@ end`,
 		assert.equal(scrolled, false);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -169,16 +180,8 @@ test('gd to a far line of the same file appears as one centered frame without re
 		await session.client.request('nvim_exec_lua', [
 			`vim.fn.winrestview({ topline = 1, lnum = 5, col = 3 })
 vim.api.nvim_exec_autocmds('LspAttach', { buffer = 0, data = { client_id = 0 } })
-local get_clients = vim.lsp.get_clients
-vim.lsp.get_clients = function(opts)
-  if opts and opts.method == 'textDocument/definition' then
-    return {{ offset_encoding = 'utf-16', request = function(_, _, _, reply)
-      local position = { line = 299, character = 3 }
-      reply(nil, { uri = vim.uri_from_bufnr(0), range = { start = position, ['end'] = position } })
-    end }}
-  end
-  return get_clients(opts)
-end`,
+${definitionClient(`local position = { line = 299, character = 3 }
+  respond({ uri = vim.uri_from_bufnr(0), range = { start = position, ['end'] = position } })`)}`,
 			[]
 		]);
 		const changedtick = await session.client.request('nvim_eval', ['b:changedtick']);
@@ -204,7 +207,7 @@ end`,
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -239,7 +242,7 @@ test('reference previews reload external changes without switching files or chan
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -274,7 +277,7 @@ test('reference previews preserve unsaved target text after the disk file change
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -300,7 +303,7 @@ test('queued relative tab navigation uses the live buffer and custom tab order',
 		assert.equal(await session.client.request('nvim_eval', ['bufnr()']), second);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -355,7 +358,7 @@ test('file tabs reorder, reopen in their original positions and retain their cur
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -401,7 +404,7 @@ test('reopening tabs preserves live edits, retries missing files and never resto
 		assert.equal((await session.snapshot()).files.length, 1);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -430,7 +433,7 @@ test('reopening skips missing closed files until they become available again', a
 		assert.equal(await session.client.request('nvim_get_current_line', []), 'Available again');
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -469,7 +472,7 @@ test('literal file names open, reopen and restore without selecting a pattern ma
 		);
 	} finally {
 		await Promise.all([session?.stop(), restored?.stop()]);
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -535,7 +538,7 @@ for (const navigation of ['selectBuffer', 'openFile', 'openReference', 'openProb
 		} finally {
 			release('');
 			await session?.stop();
-			await rm(root, { recursive: true, force: true });
+			await removeSessionWorkspace(root);
 		}
 	});
 }
@@ -596,7 +599,7 @@ for (const inspection of ['modified', 'bufferModified', 'closeBuffer', 'fileActi
 		} finally {
 			release('');
 			await session?.stop();
-			await rm(root, { recursive: true, force: true });
+			await removeSessionWorkspace(root);
 		}
 	});
 }
@@ -627,7 +630,7 @@ test('reopening the active edited file preserves its draft, cursor and undo hist
 		assert.equal(await session.modified(), false);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -655,7 +658,7 @@ test('reference jumps retain their target after detached touchpad scrolling', as
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -718,7 +721,7 @@ test(
 			clearTimeout(timer);
 			await session?.client.request('nvim_input', ['<Esc>']).catch(() => {});
 			await session?.stop();
-			await rm(root, { recursive: true, force: true });
+			await removeSessionWorkspace(root);
 		}
 	}
 );
@@ -783,7 +786,7 @@ test(
 			clearTimeout(timer);
 			await session?.client.request('nvim_input', ['<Esc>']).catch(() => {});
 			await session?.stop();
-			await rm(root, { recursive: true, force: true });
+			await removeSessionWorkspace(root);
 		}
 	}
 );
@@ -826,7 +829,7 @@ test('a workspace coming back into focus reloads files changed by another progra
 		assert.deepEqual(await events(), ['FocusLost', 'FocusGained']);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -880,7 +883,7 @@ test('files whose names hold $, #, % or spaces open and save under their own nam
 	} finally {
 		delete process.env.NIDO_TEST_EXPANDED;
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -1154,7 +1157,7 @@ test(
 			);
 		} finally {
 			await session.stop();
-			await rm(root, { recursive: true, force: true });
+			await removeSessionWorkspace(root);
 		}
 	}
 );
@@ -1193,7 +1196,7 @@ test('a Lua error raised on purpose reaches the user without its location or sta
 		});
 	} finally {
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 

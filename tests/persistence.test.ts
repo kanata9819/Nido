@@ -1,3 +1,4 @@
+import { removeSessionWorkspace } from './helpers/files';
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
@@ -34,7 +35,7 @@ test('Explorer resolves workspace files across Windows separators and WSL aliase
 
 async function temporaryRoot(context: TestContext): Promise<string> {
 	const root = await mkdtemp(join(tmpdir(), 'nido-checkpoints-'));
-	context.after(() => rm(root, { recursive: true, force: true }));
+	context.after(() => removeSessionWorkspace(root));
 	return root;
 }
 

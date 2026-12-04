@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -19,6 +19,12 @@ const script = `
 local root, server = _G.arg[1], _G.arg[2]
 dofile('${watchfiles}')
 vim.lsp.config('ts', { cmd = { 'node', server, '--lsp', '--stdio' }, filetypes = { 'typescript' }, root_dir = root })
+local changes = {}
+vim.api.nvim_create_autocmd('LspNotify', {callback=function(event)
+  if event.data.method == 'workspace/didChangeWatchedFiles' then
+    vim.list_extend(changes, event.data.params.changes)
+  end
+end})
 vim.lsp.enable('ts')
 vim.cmd.edit(root .. '/src/b.ts')
 local function count() return #vim.diagnostic.get(0) end
@@ -29,6 +35,7 @@ local file = assert(io.open(root .. '/src/a.ts', 'w'))
 file:write('export const a = 1;\\nexport const b = 2;\\n')
 file:close()
 vim.wait(20000, function() return count() == 0 end, 100)
+if count() > 0 then io.stdout:write(vim.inspect({diagnostics=vim.diagnostic.get(0), watched_changes=changes}) .. '\\n') end
 io.stdout:write('after=' .. count() .. '\\n')
 vim.cmd('qa!')
 `;
@@ -37,7 +44,9 @@ test(
 	'a file changed on disk refreshes the TypeScript 7 diagnostics of other open files',
 	{ skip: !existsSync(nvim) || !existsSync(nativePackage), timeout: 90000 },
 	async () => {
-		const root = await mkdtemp(join(tmpdir(), 'nido-watch-'));
+		// Use the same canonical workspace path as Session.create, including on Windows
+		// where TEMP can contain the 8.3 alias RUNNER~1.
+		const root = await realpath(await mkdtemp(join(tmpdir(), 'nido-watch-')));
 		try {
 			await mkdir(join(root, 'src'));
 			await writeFile(

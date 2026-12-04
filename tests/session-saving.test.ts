@@ -1,3 +1,4 @@
+import { removeSessionWorkspace } from './helpers/files';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
@@ -55,7 +56,7 @@ test('saving keeps the grid cursor still and viewport progress updates without V
 		assert.equal(session.state.scrollPercent, 100);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -122,7 +123,7 @@ end`,
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -160,7 +161,7 @@ end`,
 		assert.equal(await readFile(path, 'utf8'), 'no formatter\n');
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -198,7 +199,7 @@ vim.g.format_other = other`,
 		assert.equal(await readFile(join(root, 'other.txt'), 'utf8'), 'other file\n');
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -230,7 +231,7 @@ test('EditorConfig reads CRLF files cleanly when the project requests LF', async
 		assert.equal(await readFile(join(root, 'dos.txt'), 'utf8'), 'first\nsecond\n');
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -256,7 +257,7 @@ test('disabling EditorConfig keeps a manual line ending conversion when it only 
 		assert.equal(await readFile(path, 'utf8'), 'one\r\ntwo\r\n');
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -300,7 +301,7 @@ test('EditorConfig keeps newly detected encoding and line endings after reloadin
 		assert.deepEqual(await readFile(path), replacements[1]);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -357,7 +358,7 @@ test('indentation is published and converts only leading whitespace', async () =
 		await assert.rejects(session.setIndentation({ spaces: true, size: 0 }));
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -385,7 +386,7 @@ test('converting indentation preserves the cursor on the same text and inside in
 		assert.equal(await column(), 0, 'The cursor should land on the tab covering its column.');
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -411,7 +412,7 @@ test('converting indentation preserves the displayed width of variable-width tab
 		assert.equal(await readFile(path, 'utf8'), '  first\n\t\tsecond\n');
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -468,7 +469,7 @@ test('EditorConfig toggles existing buffers, indentation guides and save rules',
 		);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -500,7 +501,7 @@ test('EditorConfig preserves the detected line ending until save', async () => {
 		}
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -560,7 +561,7 @@ vim.g.eol_test_mark = vim.api.nvim_buf_set_extmark(0, vim.g.eol_test_ns, 2, 2, {
 		await assert.rejects(session.setLineEnding('invalid' as 'LF'));
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -601,7 +602,7 @@ test('undo and redo a mixed-to-CRLF conversion without adding extra CR bytes', a
 		assert.equal(await readFile(path, 'utf8'), original);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -625,7 +626,7 @@ test('undo and redo LF then CRLF conversion without duplicating carriage returns
 		assert.equal(await readFile(path, 'utf8'), 'one\r\ntwo\r\nlast');
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -651,7 +652,7 @@ test("the current file's encoding is published, with its byte order mark", async
 		}
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -696,7 +697,7 @@ test('save and save all wait for pending committed input', async () => {
 			}
 		}
 	} finally {
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -727,7 +728,7 @@ test(
 			clearTimeout(timer);
 			await session?.client.request('nvim_input', ['<Esc>']).catch(() => {});
 			await session?.stop();
-			await rm(root, { recursive: true, force: true });
+			await removeSessionWorkspace(root);
 		}
 	}
 );

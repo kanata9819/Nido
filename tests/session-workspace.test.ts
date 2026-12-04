@@ -1,3 +1,4 @@
+import { removeSessionWorkspace } from './helpers/files';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
@@ -74,7 +75,7 @@ test('workspace grep finds saved text beyond filename limits, respects ignores a
 		assert.equal(capped.truncated, true);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await removeSessionWorkspace(root);
 		await rm(outside, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
 });
@@ -114,7 +115,7 @@ test('favorite storage preserves entries independently and sets damaged data asi
 		await writeFavorites(path, favorites);
 		assert.deepEqual(await readFavorites(path), favorites);
 	} finally {
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -204,7 +205,7 @@ test('explorer file actions preserve buffers, reject overwrites and protect work
 	} finally {
 		await session?.stop();
 		await rm(join(root, 'link'), { force: true, recursive: true });
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 		await rm(outside, { recursive: true, force: true });
 	}
 });
@@ -271,7 +272,7 @@ test('file mutations serialize and retain edits arriving during OS operations', 
 		await assert.rejects(readFile(join(root, 'moved.txt')), /ENOENT/);
 	} finally {
 		await session.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -336,7 +337,7 @@ test('an open file renames back to an earlier name, and only a real tab blocks a
 		assert.equal(await readFile(join(root, 'unopened/child.txt'), 'utf8'), 'child\n');
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -382,7 +383,7 @@ test('GUI file opens and workspace restoration do not inherit binary mode', asyn
 		assert.equal(await readFile(path, 'utf8'), samples[0].text);
 	} finally {
 		await session?.stop();
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });
 
@@ -468,6 +469,6 @@ test('workspace snapshot restores each cursor and tolerates missing files', asyn
 		await assert.rejects(readLayout(path), /Invalid/);
 	} finally {
 		await Promise.all(sessions.map((s) => s.stop()));
-		await rm(root, { recursive: true, force: true });
+		await removeSessionWorkspace(root);
 	}
 });

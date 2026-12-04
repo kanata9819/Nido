@@ -140,7 +140,9 @@ test('a packaged update downloads and verifies an installer, permits cancellatio
 		page.on('pageerror', (error) => errors.push(error.message));
 		const input = page.getByRole('textbox', { name: 'Neovim input' });
 		await expect(input).toBeFocused();
-		await page.getByRole('button', { name: 'Check for updates', exact: true }).click();
+		// The automatic startup check can finish while the workspace is restoring.
+		// Both manual and automatic checks use this local update feed.
+		await page.evaluate(() => window.nido.updateAction('check'));
 		const download = page.getByRole('button', { name: 'Download update', exact: true });
 		await expect(download).toHaveAttribute(
 			'title',

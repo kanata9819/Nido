@@ -2,44 +2,15 @@
 -- formatter or another tool), so their diagnostics do not keep reporting errors that no
 -- longer exist.
 
---- Pull diagnostics again for every buffer the client is attached to.
-local function pull_diagnostics(client)
-  if not client:supports_method('textDocument/diagnostic') then
-    return
-  end
-  for buffer in pairs(client.attached_buffers) do
-    if vim.api.nvim_buf_is_loaded(buffer) then
-      client:request('textDocument/diagnostic', {
-        textDocument = vim.lsp.util.make_text_document_params(buffer),
-      }, nil, buffer)
-    end
-  end
-end
-
--- Neovim pulls a buffer's diagnostics only when that buffer changes. After a file changed on
--- disk, the other open files can have new errors or lose old ones, so pull theirs too. The
--- TypeScript 7 server does not ask for this itself.
+-- Refresh through Neovim's built-in handler. It includes each registered provider's
+-- identifier so the response replaces diagnostics in the same namespace.
 vim.api.nvim_create_autocmd('LspNotify', {
   callback = function(event)
     if event.data.method == 'workspace/didChangeWatchedFiles' then
-      local client = vim.lsp.get_client_by_id(event.data.client_id)
-      if client then
-        pull_diagnostics(client)
-      end
+      vim.lsp.handlers['workspace/diagnostic/refresh'](nil, nil, {client_id=event.data.client_id})
     end
   end,
 })
-
--- A server can also ask for diagnostics to be pulled again. Neovim 0.11 has no handler for
--- that request yet.
-vim.lsp.handlers['workspace/diagnostic/refresh'] = vim.lsp.handlers['workspace/diagnostic/refresh']
-  or function(_, _, ctx)
-    local client = vim.lsp.get_client_by_id(ctx.client_id)
-    if client then
-      pull_diagnostics(client)
-    end
-    return vim.NIL
-  end
 
 -- On Linux, which is where Neovim runs for a WSL workspace, Neovim does not offer to watch
 -- files at all: its backends there either need inotifywait or walk the whole tree at once,

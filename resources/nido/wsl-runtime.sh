@@ -7,30 +7,29 @@ case "$(uname -m)" in
     x86_64)
         nvim_arch=x86_64
         node_arch=x64
-        nvim_sha=38a7c6317f94503841096c00e8fde05ef04b9472fc9d7d62b6e033cecd6f7991
+        nvim_sha=bb488a65a18b75c4bf35f128ac91b962eab845ba0e89685f33609b70f6090a12
         node_sha=28ea0a438de9a13bd7891fd758eee6c7819ee8af5442dfd8d45bd65e56d4228c
         ;;
     aarch64|arm64)
         nvim_arch=arm64
         node_arch=arm64
-        nvim_sha=99bb3c53604e83ce18fc0b459e34cf1a5e212f4e5fbe2eb136b3c18092ae9905
+        nvim_sha=30a7b798b35426f6d3197c6b780f6f3860125c14f8cc12d10df1d43e60aee4eb
         node_sha=b7e7991d5407815adfa74a2a9cd4db683552c8ce32ff4a295c22e972849c3f5d
         ;;
     *) echo 'Nido supports WSL on x64 and ARM64 Linux.' >&2; exit 1 ;;
 esac
 
 nvim_bin="$(command -v nvim || true)"
-# Nido's external highlight-state UI is validated against 0.11.x. System 0.12
-# can crash during UI attachment; use the private pinned runtime in that case.
+# Use a system Neovim within the tested patch range, otherwise use the pinned runtime.
 if [ -n "$nvim_bin" ] && ! "$nvim_bin" --clean --headless -u NONE -i NONE \
-    -c "lua if vim.fn.has('nvim-0.11.5') == 0 or vim.fn.has('nvim-0.12') == 1 then vim.cmd('cquit') end" -c qa >/dev/null 2>&1; then
+    -c "lua if vim.fn.has('nvim-0.12.7') == 0 or vim.fn.has('nvim-0.13') == 1 then vim.cmd('cquit') end" -c qa >/dev/null 2>&1; then
     nvim_bin=
 fi
 node_bin="$(command -v node || true)"
 if [ -n "$node_bin" ] && ! "$node_bin" -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)' >/dev/null 2>&1; then
     node_bin=
 fi
-if [ -z "$nvim_bin" ]; then nvim_bin="$cache/nvim-0.11.7/bin/nvim"; fi
+if [ -z "$nvim_bin" ]; then nvim_bin="$cache/nvim-0.12.7/bin/nvim"; fi
 if [ -z "$node_bin" ]; then node_bin="$cache/node-24.22.0/bin/node"; fi
 
 if [ ! -x "$nvim_bin" ] || [ ! -x "$node_bin" ]; then
@@ -42,12 +41,12 @@ if [ ! -x "$nvim_bin" ] || [ ! -x "$node_bin" ]; then
     trap 'rm -rf -- "$stage"' EXIT HUP INT TERM
     if [ ! -x "$nvim_bin" ]; then
         curl --fail --location --retry 2 --connect-timeout 15 --max-time 180 \
-            "https://github.com/neovim/neovim/releases/download/v0.11.7/nvim-linux-$nvim_arch.tar.gz" \
+            "https://github.com/neovim/neovim/releases/download/v0.12.7/nvim-linux-$nvim_arch.tar.gz" \
             -o "$stage/nvim.tar.gz"
         printf '%s  %s\n' "$nvim_sha" "$stage/nvim.tar.gz" | sha256sum -c - >&2
         tar -xzf "$stage/nvim.tar.gz" -C "$stage"
         "$stage/nvim-linux-$nvim_arch/bin/nvim" --version >/dev/null
-        mv -T -- "$stage/nvim-linux-$nvim_arch" "$cache/nvim-0.11.7" || test -x "$nvim_bin"
+        mv -T -- "$stage/nvim-linux-$nvim_arch" "$cache/nvim-0.12.7" || test -x "$nvim_bin"
     fi
     if [ ! -x "$node_bin" ]; then
         curl --fail --location --retry 2 --connect-timeout 15 --max-time 180 \

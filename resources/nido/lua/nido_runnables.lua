@@ -14,6 +14,7 @@ local function request(buffer, callback, attempt)
   client:request('experimental/runnables', {
     textDocument={uri=vim.uri_from_bufnr(buffer)}, position=vim.NIL,
   }, function(err, result)
+    if result == vim.NIL then result = nil end
     -- Cargo reloads can temporarily return no targets without an error.
     if ((err and (err.code == -32801 or err.code == -32802 or err.code == -32800))
         or (not err and #(result or {}) == 0)) and (attempt or 0) < 3 then

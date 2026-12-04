@@ -284,7 +284,7 @@ local function refresh(buffer)
       local ok, id = client:request('textDocument/documentSymbol', {textDocument={uri=vim.uri_from_bufnr(buffer)}}, function(err, result)
         if outlines[buffer] ~= request then return end
         outlines[buffer] = nil
-        if err or not result or entries[buffer] ~= entry or not api.nvim_buf_is_valid(buffer)
+        if err or type(result) ~= 'table' or entries[buffer] ~= entry or not api.nvim_buf_is_valid(buffer)
             or api.nvim_buf_get_changedtick(buffer) ~= tick then return end
         local outline, methods, seen = {}, {}, {}
         local function visit(items)

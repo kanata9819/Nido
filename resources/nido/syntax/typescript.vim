@@ -1,6 +1,10 @@
+" Let ordinary bindings inherit the value color and keep import keywords and strings.
+syntax region typescriptImportBlock matchgroup=typescriptBraces start=/{/ end=/}/ contained contains=typescriptImport,typescriptImportType,typescriptString fold
+highlight default link typescriptImportBlock typescriptDefaultImportName
+
 " Continue type-only imports into their named bindings, including multiline imports.
 syntax keyword typescriptImportType type contained nextgroup=nidoTypeImportBlock,typescriptDefaultImportName skipwhite skipnl
-syntax region nidoTypeImportBlock matchgroup=typescriptBraces start=/{/ end=/}/ contained contains=typescriptIdentifierName,typescriptImport fold
+syntax region nidoTypeImportBlock matchgroup=typescriptBraces start=/{/ end=/}/ contained contains=typescriptImport fold
 
 " Color unclassified properties while preserving built-in member syntax.
 syntax match typescriptProp contained /\K\k*!\?/ contains=@props nextgroup=@afterIdentifier skipwhite skipempty

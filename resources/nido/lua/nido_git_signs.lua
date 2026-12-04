@@ -264,6 +264,13 @@ api.nvim_create_autocmd('VimLeavePre', { callback = function()
   timer:stop()
   timer:close()
   for buffer in pairs(pending) do cancel_pending(buffer) end
+  -- Let in-flight Git commands release their working directories on Windows.
+  -- A completion callback sees stopped and cannot start another command.
+  local processes = {}
+  for _, job in pairs(active) do
+    if job.process and job.process.handle then table.insert(processes, job.process.handle) end
+  end
+  for _, process in ipairs(processes) do process:wait(250) end
   for buffer in pairs(active) do forget(buffer) end
 end })
 

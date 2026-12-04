@@ -251,9 +251,9 @@ export class Session {
 	/**
 	 * Start the workspace's Neovim and wait until it is ready:
 	 * 1. check the folder and the bundled resources
-	 * 2. start Neovim and run session.lua
+	 * 2. start Neovim and obtain the RPC channel ID
 	 * 3. attach an 80×24 UI and wait for init.lua to finish
-	 * 4. apply the language packs
+	 * 4. install session.lua and apply the language packs
 	 * Neovim is stopped if this does not finish within 12 seconds.
 	 */
 	static async create(
@@ -307,14 +307,14 @@ export class Session {
 						number,
 						unknown
 					];
-					await session.client.request('nvim_exec_lua', [setup, [api[0]]]);
-					// Embedded Neovim loads init.lua only after a UI attaches. Finish startup
-					// before restoring buffers so startup cannot reset their cursor positions.
+					// Neovim 0.12 initializes windows during UI attachment. Install session.lua
+					// and its redraw handlers after VimEnter, before restoring any buffers.
 					await session.attach(80, 24);
 					await session.client.request('nvim_exec_lua', [
 						'assert(vim.wait(10000, function() return vim.v.vim_did_enter == 1 end), "Neovim startup timed out")',
 						[]
 					]);
+					await session.client.request('nvim_exec_lua', [setup, [api[0]]]);
 					await session.reloadLanguagePacks(packs);
 					await session.applyPalette(editorPalette());
 				})(),
