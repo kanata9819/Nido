@@ -49,34 +49,40 @@ function M.find()
   end
   local uri = vim.uri_from_bufnr(buffer)
   local remaining, seen = #clients, {}
+  local symbol_kinds = vim.lsp.protocol.SymbolKind
   --- Add symbols (and their children, named container.child) to the state, validating them.
-  local function collect(symbols, container, encoding)
+  local function collect(symbols, container, encoding, buf_lines)
     assert(type(symbols) == 'table', 'Invalid symbol list')
+    local line_count = #buf_lines
+    local enc = encoding or 'utf-16'
     for _, symbol in ipairs(symbols) do
       assert(type(symbol) == 'table' and type(symbol.name) == 'string'
         and (symbol.containerName == nil or type(symbol.containerName) == 'string')
         and type(symbol.kind) == 'number' and symbol.kind == math.floor(symbol.kind), 'Invalid symbol fields')
       if not symbol.location or symbol.location.uri == uri then
-        local item = vim.lsp.util.symbols_to_items({{
-          name=symbol.name, kind=symbol.kind, selectionRange=symbol.selectionRange, location=symbol.location,
-        }}, buffer, encoding)[1]
-        if item then
-          local lines = vim.api.nvim_buf_line_count(buffer)
-          assert(type(item.lnum) == 'number' and item.lnum == math.floor(item.lnum)
-            and item.lnum >= 1 and item.lnum <= lines, 'Invalid symbol line')
-          local text = vim.api.nvim_buf_get_lines(buffer, item.lnum - 1, item.lnum, false)[1]
-          assert(type(item.col) == 'number' and item.col == math.floor(item.col)
-            and item.col >= 1 and item.col <= #text + 1, 'Invalid symbol column')
-          local key = symbol.name .. ':' .. item.lnum .. ':' .. item.col
+        local range = symbol.selectionRange or (symbol.location and symbol.location.range)
+        if range then
+          assert(type(range) == 'table' and type(range.start) == 'table', 'Invalid symbol range')
+          local start_line = range.start.line
+          local start_char = range.start.character
+          assert(type(start_line) == 'number' and start_line == math.floor(start_line), 'Invalid symbol line')
+          assert(type(start_char) == 'number' and start_char == math.floor(start_char) and start_char >= 0, 'Invalid symbol column')
+          local lnum = start_line + 1
+          assert(lnum >= 1 and lnum <= line_count, 'Invalid symbol line')
+          local text = buf_lines[lnum]
+          local col = vim.str_byteindex(text, enc, start_char, false) + 1
+          assert(col >= 1 and col <= #text + 1, 'Invalid symbol column')
+          local kind = symbol_kinds[symbol.kind] or 'Unknown'
+          local key = symbol.name .. ':' .. lnum .. ':' .. col
           if not seen[key] then
             seen[key] = true
-            table.insert(state.items, {name=symbol.name, kind=item.kind,
+            table.insert(state.items, {name=symbol.name, kind=kind,
               container=container ~= '' and container or symbol.containerName or '',
-              line=item.lnum, column=item.col})
+              line=lnum, column=col})
           end
         end
         if symbol.children then
-          collect(symbol.children, container == '' and symbol.name or container .. '.' .. symbol.name, encoding)
+          collect(symbol.children, container == '' and symbol.name or container .. '.' .. symbol.name, encoding, buf_lines)
         end
       end
     end
@@ -104,8 +110,9 @@ function M.find()
       elseif err then
         state.error = type(err) == 'table' and type(err.message) == 'string' and err.message or tostring(err)
       else
+        local buf_lines = vim.api.nvim_buf_get_lines(buffer, 0, -1, false)
         local ok, message = pcall(collect, require('nido_lsp_result').without_null(symbols) or {},
-          '', client.offset_encoding)
+          '', client.offset_encoding, buf_lines)
         if not ok then state.error = 'Invalid symbols returned by the language server: ' .. tostring(message) end
       end
       remaining = remaining - 1
