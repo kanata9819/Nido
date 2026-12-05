@@ -61,6 +61,9 @@ function CopyText({
 			}}
 			onPointerDown={() => (selecting.current = false)}
 			onKeyDown={(event) => {
+				if (event.key === 'Tab') {
+					return;
+				}
 				event.stopPropagation();
 				if (event.key === 'Escape') {
 					event.preventDefault();
@@ -173,7 +176,10 @@ function hoverKeyDown(
 	} else if (event.key === 'Tab') {
 		event.preventDefault();
 		cycleFocus(
-			[body, ...card.querySelectorAll<HTMLElement>('button, a[href]')],
+			[
+				body.querySelector<HTMLElement>('[contenteditable]') ?? body,
+				...card.querySelectorAll<HTMLElement>('button, a[href]')
+			],
 			event.shiftKey
 		);
 	} else if (!event.ctrlKey && !event.altKey && lineKeys.includes(event.key)) {
