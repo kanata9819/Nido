@@ -1,11 +1,12 @@
 import { useI18n } from '../i18n';
-import { memo, useRef, type CSSProperties } from 'react';
+import { memo, useCallback, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { ChevronDown, ChevronRight, RefreshCw, Command } from 'lucide-react';
 import ExplorerCommands from './ExplorerCommands';
 import FileIcon from '../ui/FileIcon';
 import FolderIcon from '../ui/FolderIcon';
 import DiagnosticBadges from '../ui/DiagnosticBadges';
 import type { Workspace } from '../../../shared/types';
+import { parseWslPath } from '../../../shared/wsl';
 import { useExplorer } from './useExplorer';
 import { explorerRowHeight as rowHeight, useExplorerViewport } from './useExplorerViewport';
 import { toggle } from './sidebarToggle';
@@ -154,7 +155,35 @@ function Sidebar({
 		})(event);
 	};
 	// The marks of the workspace folder itself, shown on its header.
-	const rootDecoration = gitFiles[gitFileKey(workspace.root).replace(/\/$/, '')];
+	const rootKey = gitFileKey(workspace.root).replace(/\/$/, '');
+	const rootDecoration = gitFiles[rootKey];
+	const currentFileKey = gitFileKey(currentFile);
+	const isWslRoot = !!parseWslPath(workspace.root);
+	const isWindowsRoot = !isWslRoot && /^[a-z]:|^[\\/]{2}/i.test(workspace.root);
+	const expandedRef = useRef(expanded);
+	useLayoutEffect(() => {
+		expandedRef.current = expanded;
+	}, [expanded]);
+	const handleRowContextMenu = useCallback(
+		(entryPath: string): void => {
+			setSelected(entryPath);
+			setOperation({});
+		},
+		[setSelected, setOperation]
+	);
+	const handleRowClick = useCallback(
+		(entry: VisibleEntry): void => {
+			toggle({
+				entry,
+				expanded: expandedRef.current,
+				setExpanded,
+				setSelected,
+				onOpen,
+				load
+			});
+		},
+		[setExpanded, setSelected, onOpen, load]
+	);
 
 	return (
 		<aside
@@ -228,34 +257,26 @@ function Sidebar({
 				<div style={{ height: visible.length * rowHeight, position: 'relative' }}>
 					{indices.map((index) => {
 						const entry = visible[index];
+						const entryKey = `${rootKey}/${
+							isWindowsRoot
+								? entry.path.replaceAll('\\', '/').toLowerCase()
+								: isWslRoot
+									? entry.path.replaceAll('\\', '/')
+									: entry.path
+						}`;
 						return (
 							<TreeRow
 								key={entry.path}
 								entry={entry}
 								top={index * rowHeight}
-								workspace={workspace}
+								workspaceId={workspace.id}
 								selected={selected === entry.path}
 								dropTarget={insideDropDirectory(entry.path, dropTarget)}
-								expanded={expanded}
-								current={
-									gitFileKey(currentFile) ===
-									gitFileKey(`${workspace.root}/${entry.path}`)
-								}
-								decoration={gitFiles[gitFileKey(`${workspace.root}/${entry.path}`)]}
-								onContextMenu={() => {
-									setSelected(entry.path);
-									setOperation({});
-								}}
-								onClick={() =>
-									toggle({
-										entry,
-										expanded,
-										setExpanded,
-										setSelected,
-										onOpen,
-										load
-									})
-								}
+								open={entry.directory && expanded.has(entry.path)}
+								current={currentFileKey === entryKey}
+								decoration={gitFiles[entryKey]}
+								onContextMenu={handleRowContextMenu}
+								onClick={handleRowClick}
 							/>
 						);
 					})}
@@ -369,13 +390,13 @@ function ResizeHandle({
 }
 
 /** One file or folder of the tree, with its Git and diagnostic marks. */
-function TreeRow({
+const TreeRow = memo(function TreeRow({
 	entry,
 	top,
-	workspace,
+	workspaceId,
 	selected,
 	dropTarget,
-	expanded,
+	open,
 	current,
 	decoration,
 	onContextMenu,
@@ -383,22 +404,21 @@ function TreeRow({
 }: {
 	entry: VisibleEntry;
 	top: number;
-	workspace: Workspace;
+	workspaceId: string;
 	selected: boolean;
 	/** Whether files dragged from the computer would be copied into this row's folder. */
 	dropTarget: boolean;
-	expanded: Set<string>;
+	open: boolean;
 	/** Whether this is the file open in the editor. */
 	current: boolean;
 	decoration: Decoration | undefined;
-	onContextMenu: () => void;
-	onClick: () => void;
+	onContextMenu: (path: string) => void;
+	onClick: (entry: VisibleEntry) => void;
 }): React.JSX.Element {
 	const t = useI18n();
-	const open = entry.directory && expanded.has(entry.path);
 	return (
 		<div
-			id={`file-${workspace.id}-${entry.path}`}
+			id={`file-${workspaceId}-${entry.path}`}
 			role="treeitem"
 			aria-level={entry.depth + 1}
 			aria-posinset={entry.position}
@@ -419,9 +439,9 @@ function TreeRow({
 			}
 			onContextMenu={(event) => {
 				event.preventDefault();
-				onContextMenu();
+				onContextMenu(entry.path);
 			}}
-			onClick={onClick}
+			onClick={() => onClick(entry)}
 		>
 			{entry.directory ? (
 				open ? (
@@ -457,4 +477,4 @@ function TreeRow({
 			)}
 		</div>
 	);
-}
+});

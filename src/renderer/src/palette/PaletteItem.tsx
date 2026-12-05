@@ -62,13 +62,9 @@ export default memo(function PaletteItem({
 			tabIndex={-1}
 			data-severity={item.severity}
 			className={selected ? styles.selectedItem : ''}
+			data-palette-selected={selected || undefined}
 			data-workspace-status={item.status}
 			title={item.status === 'current' ? t('Current workspace · Cannot sleep') : undefined}
-			ref={(node) => {
-				if (node && selected) {
-					node.scrollIntoView({ block: 'nearest' });
-				}
-			}}
 			onClick={item.run}
 		>
 			<span className={styles.itemIcon}>
