@@ -8,7 +8,7 @@ type CellStyle = ReturnType<CellStyles>;
 export interface RowDamage {
 	start: number;
 	end: number;
-	glyphs: Map<number, readonly string[]>;
+	glyphs: Map<number, readonly string[] | Set<string>>;
 }
 
 export type InkBounds = { left: number; right: number };
@@ -102,7 +102,11 @@ export class RowPainter {
 		let right = damage.end * cellWidth + 0.5;
 		for (const [id, text] of damage.glyphs) {
 			const font = this.row.cellStyle(id).font;
-			const key = `${font}\n${text === digitGlyphs ? '0123456789' : JSON.stringify(text)}`;
+			const key = `${font}\n${
+				text === digitGlyphs
+					? '0123456789'
+					: JSON.stringify(text instanceof Set ? [...text] : text)
+			}`;
 			let ink = inkBounds.get(key);
 			if (ink === undefined) {
 				ctx.font = font;
@@ -253,13 +257,35 @@ export class RowPainter {
 			if (style.background === this.row.background) {
 				continue;
 			}
-			this.setFill(style.background);
-			ctx.fillRect(
-				col * cellWidth,
-				h.wordHighlight ? this.highlightTop / dpr : 0,
-				cellWidth + 0.5,
-				h.wordHighlight ? this.highlightHeight / dpr : imageHeight / dpr
-			);
+			const bg = style.background;
+			const wordHighlight = !!h.wordHighlight;
+			const y = wordHighlight ? this.highlightTop / dpr : 0;
+			const height = wordHighlight ? this.highlightHeight / dpr : imageHeight / dpr;
+			this.setFill(bg);
+			// Coalesce consecutive cells with the same opaque background. Translucent colors
+			// keep per-cell fills so their 0.5px overlap matches the original rasterization.
+			if (bg.length <= 7) {
+				let end = col + 1;
+				while (end < to) {
+					const nextHighlight = cells[end]?.highlight || 0;
+					if (nextHighlight !== previousHighlight) {
+						const nextStyle = this.row.cellStyle(nextHighlight);
+						const nh = nextStyle.highlight;
+						if (
+							(nh.diagnostic && !nh.reverse) ||
+							nextStyle.background !== bg ||
+							!!nh.wordHighlight !== wordHighlight
+						) {
+							break;
+						}
+					}
+					end++;
+				}
+				ctx.fillRect(col * cellWidth, y, (end - col) * cellWidth + 0.5, height);
+				col = end - 1;
+			} else {
+				ctx.fillRect(col * cellWidth, y, cellWidth + 0.5, height);
+			}
 		}
 	}
 

@@ -49,11 +49,14 @@ ${Array.from({ length: batchSize - 1 }, (_, i) => `        case ${i}: return tex
         default: return texelFetch(sources[${batchSize - 1}], pixel, 0).rgb;
     }
 }
+vec3 decode(vec3 value) {
+    return mix(value / 12.92, pow((value + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), value));
+}
 void main() {
     ivec2 pixel = ivec2(gl_FragCoord.x, viewport.y - gl_FragCoord.y - row.x);
-    // sRGB textures decode before interpolation, preserving actual light.
-    vec3 current = samplePixel(pixel);
-    vec3 previous = samplePixel(pixel - ivec2(0, 1));
+    // Decode sRGB in the shader so Chromium uploads canvases GPU to GPU into plain RGBA8 textures.
+    vec3 current = decode(samplePixel(pixel));
+    vec3 previous = decode(samplePixel(pixel - ivec2(0, 1)));
     vec3 light = mix(current, previous, row.w);
     vec3 encoded = mix(12.92 * light, 1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055,
                        step(vec3(0.0031308), light));
@@ -163,7 +166,7 @@ export class LinearRowImages {
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
 			texture = { image, pixels: source.width * source.height };
 			this.cachedPixels += texture.pixels;
 		} else if (texture.dirty) {

@@ -1,4 +1,4 @@
-import type { Cell } from './gridTypes';
+import { blankCell, type Cell } from './gridTypes';
 import { gridWasmBuffer, loadGridWasm } from './gridWasm';
 import { firstGridGrapheme, GridTextIds, gridTextMask } from '../../../shared/gridTextIds';
 import type { GridLine, PackedGridLine } from '../../../shared/gridLineTransport';
@@ -17,6 +17,7 @@ export class DenseGridLines {
 	private readonly rows = new WeakMap<Cell[], Uint32Array>();
 	private readonly textIds = new GridTextIds();
 	private readonly graphemeIds = new WeakMap<readonly string[], Uint32Array>();
+	private readonly cellCache = new Map<number, Cell>();
 
 	forget(row: Cell[]): void {
 		this.rows.delete(row);
@@ -115,7 +116,18 @@ export class DenseGridLines {
 		this.rows.set(row, next);
 	}
 	cell(word: number): Cell {
-		return { text: this.textIds.text(word & gridTextMask), highlight: word >>> 17 };
+		if (word === 34) {
+			return blankCell;
+		}
+		let cell = this.cellCache.get(word);
+		if (!cell) {
+			if (this.cellCache.size >= 8192) {
+				this.cellCache.clear();
+			}
+			cell = { text: this.textIds.text(word & gridTextMask), highlight: word >>> 17 };
+			this.cellCache.set(word, cell);
+		}
+		return cell;
 	}
 
 	private writeTupleRuns(line: GridLine, target: Uint32Array): number {
