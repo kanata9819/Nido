@@ -70,7 +70,9 @@ export function trapTabFocus(container: HTMLElement, event: KeyboardEvent): bool
 	if (event.key !== 'Tab') {
 		return false;
 	}
-	const nodes = [...container.querySelectorAll<HTMLElement>(focusable)];
+	const nodes = [...container.querySelectorAll<HTMLElement>(focusable)].filter(
+		(node) => node.tabIndex >= 0
+	);
 	const first = nodes[0];
 	const last = nodes[nodes.length - 1];
 	if (event.shiftKey && document.activeElement === first) {
