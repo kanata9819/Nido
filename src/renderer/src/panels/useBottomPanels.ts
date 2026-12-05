@@ -48,10 +48,10 @@ export interface BottomPanels {
 	toggleTerminalMaximized: () => void;
 	/** Return a maximized terminal to its height without moving focus. */
 	restoreTerminalSize: () => void;
-	/** Start another shell in a terminal, show one by its 1-based position, or stop one. */
+	/** Start another shell in a terminal, or identify the shell to show or stop by its job ID. */
 	addShell: (id: string) => void;
-	selectShell: (id: string, position: number) => void;
-	closeShell: (id: string, position: number) => void;
+	selectShell: (id: string, job: number) => void;
+	closeShell: (id: string, job: number) => void;
 	openDebugger: () => void;
 	showDebugger: () => void;
 	toggleDebugger: () => void;
@@ -230,13 +230,11 @@ export function useBottomPanels({
 		[shellAction, terminalShell]
 	);
 	const selectShell = useCallback(
-		(id: string, position: number): void =>
-			shellAction(window.nido.selectTerminalShell(id, position)),
+		(id: string, job: number): void => shellAction(window.nido.selectTerminalShell(id, job)),
 		[shellAction]
 	);
 	const closeShell = useCallback(
-		(id: string, position: number): void =>
-			shellAction(window.nido.closeTerminalShell(id, position)),
+		(id: string, job: number): void => shellAction(window.nido.closeTerminalShell(id, job)),
 		[shellAction]
 	);
 	/** Show the terminal panel and focus it. */

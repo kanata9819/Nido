@@ -69,11 +69,11 @@ function registerGridHandlers({ handle, session, syncFocus }: EditorHandlerDeps)
 		return s.startTerminal(shellChoice(shell));
 	});
 	handle('addTerminalShell', (id, shell) => session(id).addTerminalShell(shellChoice(shell)));
-	handle('selectTerminalShell', (id, position) =>
-		session(id).selectTerminalShell(integer(position, 100))
+	handle('selectTerminalShell', (id, job) =>
+		session(id).selectTerminalShell(integer(job, Number.MAX_SAFE_INTEGER))
 	);
-	handle('closeTerminalShell', (id, position) =>
-		session(id).closeTerminalShell(integer(position, 100))
+	handle('closeTerminalShell', (id, job) =>
+		session(id).closeTerminalShell(integer(job, Number.MAX_SAFE_INTEGER))
 	);
 	handle('terminalCopyMode', (id) => session(id).enterCopyMode());
 }

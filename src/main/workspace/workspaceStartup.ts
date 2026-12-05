@@ -62,7 +62,7 @@ export class WorkspaceStartup {
 	) {
 		this.prestart = this.startEarly();
 		this.prestart.catch(() => {});
-		context.window.once('closed', () => this.stopUnclaimed());
+		context.window.once('closed', () => void this.stopUnclaimed());
 	}
 
 	/**
@@ -100,17 +100,16 @@ export class WorkspaceStartup {
 	}
 
 	/** Stop processes the renderer never claimed, such as when it failed to load. */
-	private stopUnclaimed(): void {
+	private async stopUnclaimed(): Promise<void> {
 		const unclaimed = this.prestart;
 		this.prestart = undefined;
-		void unclaimed?.then(({ starts }) =>
-			starts.forEach(
-				(start) =>
-					void start?.created.then(
-						(s) => s.stop(),
-						() => {}
-					)
-			)
+		// The window is gone. Earlier startup errors and failed stops have nowhere to report.
+		const early = await unclaimed?.catch(() => undefined);
+		await Promise.allSettled(
+			early?.starts.map(async (start) => {
+				const session = await start?.created;
+				await session?.stop();
+			}) ?? []
 		);
 	}
 

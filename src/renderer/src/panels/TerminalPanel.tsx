@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { useI18n } from '../i18n';
 import Editor from '../editor/Editor';
+import type { SessionState } from '../../../shared/types';
 import {
 	defaultFontFamily,
 	terminalFont,
@@ -41,15 +42,14 @@ export default function TerminalPanel({
 	focusTick: number;
 	/** Whether the terminal is in copy mode (Ctrl+Shift+C). */
 	copyMode?: boolean;
-	/** The running shells by name, and the 1-based position of the shown one. */
-	shells?: { names: string[]; current: number };
+	shells?: SessionState['terminalShells'];
 	height: number;
 	maximized: boolean;
 	settings: EditorSettings;
 	restartShell: (id: string) => void;
 	addShell: (id: string) => void;
-	selectShell: (id: string, position: number) => void;
-	closeShell: (id: string, position: number) => void;
+	selectShell: (id: string, job: number) => void;
+	closeShell: (id: string, job: number) => void;
 	resize: (height: number) => void;
 	toggleMaximized: () => void;
 	/** Leave the maximized size without moving focus. */
@@ -60,7 +60,7 @@ export default function TerminalPanel({
 	const t = useI18n();
 	const { fontWeight, fontFamily, smoothCursor, smoothBlink } = settings;
 	const { fontSize, lineHeight } = terminalFont(settings);
-	const names = shells?.names ?? [];
+	const { names, jobs, current } = shells ?? { names: [], jobs: [], current: 0 };
 	return (
 		<section
 			className={styles.terminalPanel}
@@ -89,14 +89,15 @@ export default function TerminalPanel({
 				<div className={styles.tabs} role="tablist" aria-label={t('Shells')}>
 					{names.map((name, index) => {
 						const position = index + 1;
-						const selected = position === shells?.current;
+						const selected = position === current;
+						const job = jobs[index];
 						return (
-							<div key={position} className={styles.tab} data-selected={selected}>
+							<div key={job} className={styles.tab} data-selected={selected}>
 								<button
 									role="tab"
 									aria-selected={selected}
 									title={t('Ctrl+Shift+PageUp / PageDown: switch shells')}
-									onClick={() => selectShell(id, position)}
+									onClick={() => selectShell(id, job)}
 								>
 									{names.length > 1 && <small>{position}</small>}
 									{name}
@@ -105,7 +106,7 @@ export default function TerminalPanel({
 									className={styles.closeShell}
 									aria-label={t('Close shell {name}', { name })}
 									title={t('Close shell (Ctrl+Shift+W)')}
-									onClick={() => closeShell(id, position)}
+									onClick={() => closeShell(id, job)}
 								>
 									×
 								</button>

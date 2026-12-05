@@ -161,7 +161,9 @@ end`,
 			throw new Error('Choose a folder inside this workspace.');
 		}
 		const buffers = await this.buffers();
-		const copied: string[] = [];
+		// Validate the whole selection before copying any files. Reserve each destination while
+		// planning so files from different folders with the same name still get separate copies.
+		const planned: { source: string; destination: string }[] = [];
 		for (const source of sources) {
 			if (!isAbsolute(source)) {
 				throw new Error('Expected an absolute path.');
@@ -170,6 +172,7 @@ end`,
 			const name = basename(source);
 			const taken = async (candidate: string): Promise<boolean> => {
 				if (
+					planned.some(({ destination }) => relative(destination, candidate) === '') ||
 					buffers.some(
 						(buf) => (buf.listed || buf.modified) && isWithin(candidate, buf.name)
 					)
@@ -194,8 +197,22 @@ end`,
 			if (isWithin(source, result)) {
 				throw new Error('Cannot place a folder inside itself.');
 			}
-			await cp(source, result, copyOptions);
-			copied.push(relative(this.root, result));
+			planned.push({ source, destination: result });
+		}
+		const copied: string[] = [];
+		for (const { source, destination } of planned) {
+			try {
+				await cp(source, destination, copyOptions);
+			} catch (error) {
+				if (!copied.length) {
+					throw error;
+				}
+				const message = error instanceof Error ? error.message : String(error);
+				throw new Error(`${message}\nAlready copied: ${copied.join(', ')}`, {
+					cause: error
+				});
+			}
+			copied.push(relative(this.root, destination));
 		}
 		return copied;
 	}
@@ -369,7 +386,7 @@ return result`,
 
 	/**
 	 * Move a file or folder on disk, then point its open buffers at the new location. If a buffer
-	 * was edited in the meantime, the move is undone.
+	 * was edited in the meantime or Neovim rejects the new name, undo the move.
 	 */
 	private async move(source: string, result: string, affected: OpenBuffer[]): Promise<void> {
 		const renamed = affected.map((buf) => ({
@@ -377,7 +394,7 @@ return result`,
 			name: resolve(result, relative(source, buf.name))
 		}));
 		await rename(source, result);
-		const edited = await this.client.request('nvim_exec_lua', [
+		const failure = await this.client.request('nvim_exec_lua', [
 			`local renamed = ...
 for _, item in ipairs(renamed) do
   if vim.api.nvim_buf_is_valid(item.id) and vim.bo[item.id].modified then
@@ -395,32 +412,62 @@ for _, item in ipairs(renamed) do
     return true
   end
 end
--- Check every buffer and update names in one RPC, without yielding to editor input.
-for _, item in ipairs(renamed) do
-  if vim.api.nvim_buf_is_valid(item.id) then
-    local previous = vim.api.nvim_buf_get_name(item.id)
-    local taken = hidden(item.name, item.id)
-    if taken then vim.api.nvim_buf_delete(taken, {force=true}) end
-    vim.api.nvim_buf_set_name(item.id, item.name)
-    -- Neovim keeps the old name as a hidden buffer, which would block renaming back to it.
-    local stale = hidden(previous, item.id)
-    if stale and not vim.api.nvim_buf_is_loaded(stale) and not vim.bo[stale].buflisted then
-      vim.api.nvim_buf_delete(stale, {force=true})
-    end
-    if vim.api.nvim_buf_is_loaded(item.id) then
-      vim.api.nvim_buf_call(item.id, function() vim.cmd.edit() end)
-    end
+local function set_name(id, name, previous)
+  local taken = hidden(name, id)
+  if taken then
+    assert(not vim.bo[taken].buflisted and not vim.bo[taken].modified, 'File tab is already open: ' .. name)
+    vim.api.nvim_buf_delete(taken, {force=true})
+  end
+  vim.api.nvim_buf_set_name(id, name)
+  -- Neovim keeps the old name as a hidden buffer, which would block renaming back to it.
+  local stale = hidden(previous, id)
+  if stale and not vim.api.nvim_buf_is_loaded(stale) and not vim.bo[stale].buflisted then
+    vim.api.nvim_buf_delete(stale, {force=true})
   end
 end
-return false`,
+-- Check and rename buffers in one RPC, without yielding to editor input.
+local originals = {}
+local ok, err = pcall(function()
+  for _, item in ipairs(renamed) do
+    if vim.api.nvim_buf_is_valid(item.id) then
+      local previous = vim.api.nvim_buf_get_name(item.id)
+      table.insert(originals, {id=item.id, name=previous})
+      set_name(item.id, item.name, previous)
+      if vim.api.nvim_buf_is_loaded(item.id) then
+        vim.api.nvim_buf_call(item.id, function() vim.cmd.edit() end)
+      end
+    end
+  end
+end)
+if ok then return false end
+-- A file autocommand may have rejected the rename after another buffer changed names.
+-- Restore those names without rerunning the hooks or discarding any buffer contents.
+local eventignore = vim.o.eventignore
+vim.o.eventignore = 'all'
+local restored, rollback_error = pcall(function()
+  for i = #originals, 1, -1 do
+    local item = originals[i]
+    if vim.api.nvim_buf_is_valid(item.id) then
+      local current = vim.api.nvim_buf_get_name(item.id)
+      if current ~= item.name then set_name(item.id, item.name, current) end
+    end
+  end
+end)
+vim.o.eventignore = eventignore
+if not restored then
+  error(tostring(err) .. '\\nCould not restore the buffer paths. Files remain at the new path: ' .. tostring(rollback_error))
+end
+return tostring(err)`,
 			[renamed.map((item) => ({ ...item, name: editorPath(this.root, item.name) }))]
 		]);
-		if (edited) {
-			// Undo the disk move before touching buffer names; never overwrite a new source.
+		if (failure) {
+			// The buffer paths are unchanged or restored. Never overwrite a new source.
 			await this.destination(relative(this.root, source), false, result);
 			await rename(result, source);
 			throw new Error(
-				'File changed during the move. The move was cancelled; save and try again.'
+				typeof failure === 'string'
+					? `The move was cancelled because the editor could not update the file tabs. ${failure}`
+					: 'File changed during the move. The move was cancelled; save and try again.'
 			);
 		}
 	}

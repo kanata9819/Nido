@@ -117,7 +117,7 @@ export class LayoutCheckpoints {
 		const ids = registry.orderedIds();
 		const active = state.active;
 		const replace = this.replaceBackup;
-		const workspaces = await this.snapshots(ids, replace !== undefined);
+		const workspaces = await this.snapshots(ids);
 		// The layout may have changed while the snapshots were taken; the next save sees it.
 		if (
 			!workspaces ||
@@ -132,11 +132,8 @@ export class LayoutCheckpoints {
 		return this.layout(ids, state.active, workspaces);
 	}
 
-	/** A close can reuse the last snapshot of a workspace waiting for Neovim input. */
-	private async snapshots(
-		ids: string[],
-		closingTab: boolean
-	): Promise<SavedWorkspace[] | undefined> {
+	/** Reuse the last snapshot only for workspaces waiting for Neovim input. */
+	private async snapshots(ids: string[]): Promise<SavedWorkspace[] | undefined> {
 		const { registry, state } = this;
 		const running = ids.filter((id) => registry.sessions.has(id));
 		const current = running.map((id) => registry.sessions.get(id)!);
@@ -148,9 +145,6 @@ export class LayoutCheckpoints {
 			const blocked = new Set(
 				running.filter((_, index) => (modes[index] as { blocking: boolean }).blocking)
 			);
-			if (blocked.size && !closingTab) {
-				return;
-			}
 			return await Promise.all(
 				ids.map((id) => {
 					if (blocked.has(id)) {

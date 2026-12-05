@@ -346,7 +346,7 @@ test('state patches skip unchanged small values and unchanged large collections'
 		mode: 'n',
 		indentation: { spaces: true, size: 2 },
 		search: { pattern: 'x', current: 1, total: 2, incomplete: 0 },
-		terminalShells: { names: ['pwsh'], current: 1 }
+		terminalShells: { names: ['pwsh'], jobs: [7], current: 1 }
 	});
 	events.receiveNotification('nido:state', [{ ...cursor(1), problems, buffers: [] }]);
 	assert.equal(sent.at(-1)?.type, 'state');

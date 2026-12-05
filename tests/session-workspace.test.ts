@@ -276,6 +276,56 @@ test('file mutations serialize and retain edits arriving during OS operations', 
 	}
 });
 
+test('a buffer rename error rolls back the disk move and earlier buffer renames', async () => {
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'nido-rename-error-')));
+	let session: Session | undefined;
+	try {
+		await mkdir(join(root, 'before'));
+		await writeFile(join(root, 'before/first.txt'), 'first\n');
+		await writeFile(join(root, 'before/second.txt'), 'second\n');
+		session = await Session.create(root, () => {});
+		await session.openFile('before/first.txt');
+		await session.client.request('nvim_exec_lua', [
+			`vim.api.nvim_create_autocmd('BufFilePost', {
+				buffer = 0,
+				callback = function() vim.g.nido_test_first_renamed = true end,
+			})`,
+			[]
+		]);
+		await session.openFile('before/second.txt');
+		await session.client.request('nvim_exec_lua', [
+			`vim.api.nvim_create_autocmd('BufFilePre', {
+				buffer = 0,
+				callback = function() error('test buffer rename rejected') end,
+			})`,
+			[]
+		]);
+		await assert.rejects(
+			session.fileAction('rename', 'before', 'after', async () => {}),
+			/test buffer rename rejected/
+		);
+		assert.equal(
+			await session.client.request('nvim_get_var', ['nido_test_first_renamed']),
+			true
+		);
+		assert.equal(await readFile(join(root, 'before/first.txt'), 'utf8'), 'first\n');
+		assert.equal(await readFile(join(root, 'before/second.txt'), 'utf8'), 'second\n');
+		await assert.rejects(realpath(join(root, 'after')), /ENOENT/);
+		const names = (await session.client.request('nvim_exec_lua', [
+			`return vim.tbl_map(vim.api.nvim_buf_get_name,
+				vim.tbl_filter(function(buf) return vim.bo[buf].buflisted end, vim.api.nvim_list_bufs()))`,
+			[]
+		])) as string[];
+		assert.deepEqual(names.sort(), [
+			await realpath(join(root, 'before/first.txt')),
+			await realpath(join(root, 'before/second.txt'))
+		]);
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});
+
 test('an open file renames back to an earlier name, and only a real tab blocks a rename', async () => {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'nido-rename-back-')));
 	let session: Session | undefined;

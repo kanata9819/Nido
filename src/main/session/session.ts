@@ -170,8 +170,9 @@ export class Session {
 			}
 			// The shells of a terminal workspace and the shown one (nido_terminal.lua).
 			if (method === 'nido:terminal_shells') {
-				const { names, current, resumed } = (args[0] ?? {}) as {
+				const { names, jobs, current, resumed } = (args[0] ?? {}) as {
 					names?: unknown;
+					jobs?: unknown;
 					current?: unknown;
 					resumed?: unknown;
 				};
@@ -181,6 +182,7 @@ export class Session {
 				this.events.updateState({
 					terminalShells: {
 						names: Array.isArray(names) ? names.map(String) : [],
+						jobs: Array.isArray(jobs) ? jobs.map(Number) : [],
 						current: typeof current === 'number' ? current : 1
 					}
 				});
@@ -391,29 +393,27 @@ export class Session {
 		return this.runTerminalShell('add', shell);
 	}
 
-	/** Show the shell at `position` (1-based) of a terminal workspace. */
-	async selectTerminalShell(position: number): Promise<void> {
-		return this.terminalShellCall('select', position);
+	/** Show the shell identified by its job in a terminal workspace. */
+	async selectTerminalShell(job: number): Promise<void> {
+		return this.terminalShellCall('select', job);
 	}
 
-	/** Stop the shell at `position` (1-based); the last one closes the terminal. */
-	async closeTerminalShell(position: number): Promise<void> {
-		return this.terminalShellCall('close', position);
+	/** Stop the shell identified by its job; the last one closes the terminal. */
+	async closeTerminalShell(job: number): Promise<void> {
+		return this.terminalShellCall('close', job);
 	}
 
-	private async terminalShellCall(action: 'select' | 'close', position: number): Promise<void> {
+	private async terminalShellCall(action: 'select' | 'close', job: number): Promise<void> {
 		if (this.workspace.kind !== 'terminal') {
 			throw new Error('Not a terminal session.');
 		}
 		return this.interaction.enqueue(async () => {
-			if (action === 'select') {
-				this.interaction.forgetCopyMode();
-			}
-			await this.client.request('nvim_exec_lua', [
+			const selected = await this.client.request('nvim_exec_lua', [
 				`require('nido_terminal').${action}(...)`,
-				[position]
+				[job]
 			]);
-			if (action === 'select') {
+			if (action === 'select' && selected === true) {
+				this.interaction.forgetCopyMode();
 				await this.waitForTerminalInput();
 			}
 		});
@@ -426,10 +426,18 @@ export class Session {
 				throw new Error('Invalid terminal shell.');
 			}
 			const command = this.workspace.wsl ? [] : await resolveTerminalShell(shell);
-			await this.client.request('nvim_exec_lua', [
-				`require('nido_terminal').${action}(...)`,
-				[shell, command, this.workspace.wsl ? [] : addedVariables]
-			]);
+			try {
+				await this.client.request('nvim_exec_lua', [
+					`require('nido_terminal').${action}(...)`,
+					[shell, command, this.workspace.wsl ? [] : addedVariables]
+				]);
+			} catch (error) {
+				if (this.state.terminalShells?.names.length) {
+					// A failed launch may have switched buffers before restoring the original shell.
+					await this.waitForTerminalInput().catch(() => {});
+				}
+				throw error;
+			}
 			this.workspace.kind = 'terminal';
 			this.workspace.name = `Terminal · ${basename(this.workspace.root)}`;
 			await this.waitForTerminalInput();
