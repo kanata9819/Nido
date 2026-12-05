@@ -1,7 +1,7 @@
 import { realpath, readdir, stat, lstat, mkdir, writeFile, rename, cp } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, resolve, sep } from 'node:path';
 import { workspaceRelative as relative } from '../workspace/workspacePaths';
-import { editorPath, hostPath } from '../../shared/wsl';
+import { editorPath, hostPath, parseWslPath } from '../../shared/wsl';
 import { copyName } from '../../shared/copyNames';
 import { type NeovimClient } from 'neovim';
 import { gitIgnored } from '../git/git';
@@ -164,6 +164,10 @@ end`,
 		// Validate the whole selection before copying any files. Reserve each destination while
 		// planning so files from different folders with the same name still get separate copies.
 		const planned: { source: string; destination: string }[] = [];
+		const caseInsensitive = process.platform === 'win32' && !parseWslPath(folder);
+		const plannedKeys = new Set<string>();
+		const keyOf = (candidate: string): string =>
+			caseInsensitive ? candidate.toLowerCase() : candidate;
 		for (const source of sources) {
 			if (!isAbsolute(source)) {
 				throw new Error('Expected an absolute path.');
@@ -172,7 +176,7 @@ end`,
 			const name = basename(source);
 			const taken = async (candidate: string): Promise<boolean> => {
 				if (
-					planned.some(({ destination }) => relative(destination, candidate) === '') ||
+					plannedKeys.has(keyOf(candidate)) ||
 					buffers.some(
 						(buf) => (buf.listed || buf.modified) && isWithin(candidate, buf.name)
 					)
@@ -197,6 +201,7 @@ end`,
 			if (isWithin(source, result)) {
 				throw new Error('Cannot place a folder inside itself.');
 			}
+			plannedKeys.add(keyOf(result));
 			planned.push({ source, destination: result });
 		}
 		const copied: string[] = [];

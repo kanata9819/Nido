@@ -35,17 +35,18 @@ interface EncodedHistory {
 	encodings: CachedHistory['encoded'];
 }
 
-/** The line count of text that Time Machine can record; throws for larger or binary text. */
-function checkedLineCount(content: HistoryContent): number {
+/** The line and byte counts of text that Time Machine can record; throws for larger or binary text. */
+function checkedContentMetrics(content: HistoryContent): { lines: number; bytes: number } {
 	const lines = lineCount(content.text);
+	const bytes = Buffer.byteLength(content.text);
 	if (
-		Buffer.byteLength(content.text) > historyLimits.fileBytes ||
+		bytes > historyLimits.fileBytes ||
 		lines > historyLimits.lines + 1 ||
 		content.text.includes('\0')
 	) {
 		throw new Error('Time Machine supports text files up to 4 MiB and 100,000 lines.');
 	}
-	return lines;
+	return { lines, bytes };
 }
 
 // Number of parsed history files kept in memory.
@@ -249,7 +250,7 @@ export class LocalHistory {
 		result: (revision: Revision, revisions: Revision[]) => T
 	): Promise<T> {
 		const writing = this.pending.then(async () => {
-			const lines = checkedLineCount(content);
+			const { lines, bytes } = checkedContentMetrics(content);
 			const data = await this.read(path);
 			const previous = data.revisions[0];
 			if (
@@ -267,7 +268,7 @@ export class LocalHistory {
 				id: randomUUID(),
 				timestamp: Date.now(),
 				kind,
-				bytes: Buffer.byteLength(content.text),
+				bytes,
 				lines: Math.max(1, lines - Number(content.endOfLine))
 			};
 			data.revisions.unshift(revision);
@@ -340,7 +341,13 @@ export class LocalHistory {
 
 	/** Delete the least recently written files, other than `kept`, until within the limits. */
 	private async prune(kept: string): Promise<void> {
-		let total = [...this.entries.values()].reduce((sum, entry) => sum + entry.bytes, 0);
+		let total = 0;
+		for (const entry of this.entries.values()) {
+			total += entry.bytes;
+		}
+		if (total <= this.limits.totalBytes && this.entries.size <= this.limits.files) {
+			return;
+		}
 		const oldest = [...this.entries]
 			.filter(([file]) => file !== kept)
 			.sort((a, b) => a[1].time - b[1].time);

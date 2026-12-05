@@ -4,6 +4,9 @@ import { readdir, realpath, stat } from 'node:fs/promises';
 import { parseWslPath } from '../../shared/wsl';
 import { resolveWslFolder, wslDistributions } from '../platform/wsl';
 
+// Reused across folder listings so sorting does not construct a new collator per comparison.
+const compareFolderNames = new Intl.Collator(undefined, { numeric: true }).compare;
+
 /** Whether a drive root can be listed. A disconnected network drive can take long to fail. */
 async function readableDrive(root: string): Promise<boolean> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -69,7 +72,7 @@ export function registerFolderBrowserHandlers({
 					path: join(path, entry.name),
 					directory: true
 				}))
-				.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+				.sort((a, b) => compareFolderNames(a.name, b.name))
 		};
 	});
 }

@@ -58,7 +58,8 @@ export class WorkspaceStartup {
 
 	constructor(
 		private readonly context: WorkspaceContext,
-		private readonly layoutPath: string
+		private readonly layoutPath: string,
+		private initialLayout?: Promise<SavedLayout>
 	) {
 		this.prestart = this.startEarly();
 		this.prestart.catch(() => {});
@@ -83,7 +84,9 @@ export class WorkspaceStartup {
 
 	private async startEarly(): Promise<PrestartedLayout> {
 		const { context } = this;
-		const saved = await readLayout(this.layoutPath);
+		const layoutPromise = this.initialLayout;
+		this.initialLayout = undefined;
+		const saved = await (layoutPromise ?? readLayout(this.layoutPath));
 		return {
 			saved,
 			starts: saved.workspaces.map((workspace, index) => {
@@ -138,7 +141,9 @@ export class WorkspaceStartup {
 				const packs = await this.context.loadLanguagePacks();
 				await Promise.all(
 					restored.map((id) =>
-						id ? registry.sessions.get(id)?.reloadLanguagePacks(packs) : undefined
+						id
+							? registry.sessions.get(id)?.reloadLanguagePacks(packs, false)
+							: undefined
 					)
 				);
 			}

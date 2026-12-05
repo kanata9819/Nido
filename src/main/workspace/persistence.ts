@@ -122,9 +122,8 @@ function validWorkspace(w: SavedWorkspace): boolean {
 	);
 }
 
-/** Parse and validate a layout file; throws on anything malformed. */
-function parseLayout(content: string): SavedLayout {
-	const data: SavedLayout = JSON.parse(content);
+/** Validate a layout object; throws on anything malformed. */
+function validateLayout(data: SavedLayout): SavedLayout {
 	if (
 		!data ||
 		data.version !== 1 ||
@@ -137,6 +136,11 @@ function parseLayout(content: string): SavedLayout {
 	return data;
 }
 
+/** Parse and validate a layout file; throws on anything malformed. */
+function parseLayout(content: string): SavedLayout {
+	return validateLayout(JSON.parse(content) as SavedLayout);
+}
+
 /**
  * Write the layout. The previous valid layout is kept as a backup first, so a crash during the
  * write can still restore it. `replaceBackup` writes the new layout to both files instead.
@@ -146,26 +150,35 @@ export async function writeLayout(
 	data: SavedLayout,
 	options: { replaceBackup?: boolean } = {}
 ): Promise<void> {
+	validateLayout(data);
 	const serialized = JSON.stringify(data);
-	const current = parseLayout(serialized);
-	let previous: SavedLayout | undefined;
-	try {
-		const existing = await readFile(path, 'utf8');
-		if (!options.replaceBackup && existing !== serialized) {
-			previous = parseLayout(existing);
+	if (!options.replaceBackup) {
+		let previous: SavedLayout | undefined;
+		try {
+			const existing = await readFile(path, 'utf8');
+			if (existing !== serialized) {
+				previous = parseLayout(existing);
+			}
+		} catch (error) {
+			if (
+				(error as NodeJS.ErrnoException).code !== 'ENOENT' &&
+				!(error instanceof SyntaxError) &&
+				!(error instanceof Error && error.message === 'Invalid saved workspace data.')
+			) {
+				throw error;
+			}
 		}
-	} catch (error) {
-		if (
-			(error as NodeJS.ErrnoException).code !== 'ENOENT' &&
-			!(error instanceof SyntaxError) &&
-			!(error instanceof Error && error.message === 'Invalid saved workspace data.')
-		) {
-			throw error;
+		// A damaged primary file must never replace a valid backup.
+		if (previous) {
+			const previousSerialized = JSON.stringify(previous);
+			if (previousSerialized !== serialized) {
+				const retained = retainExistingDrafts(previous, data);
+				await writeJson(
+					`${path}.bak`,
+					retained === previous ? previousSerialized : JSON.stringify(retained)
+				);
+			}
 		}
-	}
-	// A damaged primary file must never replace a valid backup.
-	if (previous && JSON.stringify(previous) !== serialized) {
-		await writeJson(`${path}.bak`, JSON.stringify(retainExistingDrafts(previous, current)));
 	}
 	await writeJson(path, serialized);
 	if (options.replaceBackup) {
@@ -175,52 +188,66 @@ export async function writeLayout(
 
 /** A backup must not resurrect drafts that have since been saved or discarded. */
 function retainExistingDrafts(previous: SavedLayout, current: SavedLayout): SavedLayout {
-	const ids = new Set(
-		current.workspaces.flatMap((workspace) =>
-			(workspace.untitled || []).flatMap((draft) => (draft.id ? [draft.id] : []))
-		)
-	);
-	return {
-		...previous,
-		workspaces: previous.workspaces.map((workspace) => {
-			if (!workspace.untitled) {
-				return workspace;
+	const ids = new Set<string>();
+	for (const workspace of current.workspaces) {
+		if (!workspace.untitled) {
+			continue;
+		}
+		for (const draft of workspace.untitled) {
+			if (draft.id) {
+				ids.add(draft.id);
 			}
-			const retained = workspace.untitled.filter((draft) => draft.id && ids.has(draft.id));
-			const active =
-				workspace.currentUntitled === undefined
-					? undefined
-					: workspace.untitled[workspace.currentUntitled];
-			const currentUntitled = active ? retained.indexOf(active) : -1;
-			const removedPositions = workspace.untitled.flatMap((draft) =>
-				!retained.includes(draft) && draft.index !== undefined ? [draft.index] : []
-			);
-			const rest = { ...workspace };
-			delete rest.untitled;
-			delete rest.currentUntitled;
-			return {
-				...rest,
-				...(retained.length
-					? {
-							untitled: retained.map((draft) => {
-								const index = draft.index;
-								return index === undefined
-									? draft
-									: {
-											...draft,
-											index:
-												index -
-												removedPositions.filter(
-													(position) => position < index
-												).length
-										};
-							})
-						}
-					: {}),
-				...(currentUntitled >= 0 ? { currentUntitled } : {})
-			};
-		})
-	};
+		}
+	}
+	let changed = false;
+	const workspaces = previous.workspaces.map((workspace) => {
+		if (!workspace.untitled) {
+			return workspace;
+		}
+		const retained: SavedDraft[] = [];
+		const removedPositions: number[] = [];
+		for (const draft of workspace.untitled) {
+			if (draft.id && ids.has(draft.id)) {
+				retained.push(draft);
+			} else if (draft.index !== undefined) {
+				removedPositions.push(draft.index);
+			}
+		}
+		if (retained.length === workspace.untitled.length && retained.length > 0) {
+			return workspace;
+		}
+		changed = true;
+		const active =
+			workspace.currentUntitled === undefined
+				? undefined
+				: workspace.untitled[workspace.currentUntitled];
+		const currentUntitled = active ? retained.indexOf(active) : -1;
+		const rest = { ...workspace };
+		delete rest.untitled;
+		delete rest.currentUntitled;
+		return {
+			...rest,
+			...(retained.length
+				? {
+						untitled: retained.map((draft) => {
+							const index = draft.index;
+							if (index === undefined || !removedPositions.length) {
+								return draft;
+							}
+							let shift = 0;
+							for (const position of removedPositions) {
+								if (position < index) {
+									shift++;
+								}
+							}
+							return shift ? { ...draft, index: index - shift } : draft;
+						})
+					}
+				: {}),
+			...(currentUntitled >= 0 ? { currentUntitled } : {})
+		};
+	});
+	return changed ? { ...previous, workspaces } : previous;
 }
 
 /**

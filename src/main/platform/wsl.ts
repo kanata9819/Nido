@@ -127,29 +127,31 @@ export async function prepareWsl(distribution: string, resources: string): Promi
 	let pending = preparing.get(key);
 	if (!pending) {
 		pending = (async () => {
-			const script = await readFile(resolve(resources, 'nido/wsl-runtime.sh'), 'utf8');
-			const output = await run(
-				distribution,
-				'~',
-				['sh', '-s'],
-				script.replaceAll('\r\n', '\n')
-			);
-			const fields = new Map(
-				output.split(/\r?\n/).map((line) => {
-					const separator = line.indexOf('=');
-					return [line.slice(0, separator), line.slice(separator + 1)];
-				})
-			);
-			const nvim = fields.get('NIDO_NVIM');
-			const node = fields.get('NIDO_NODE');
-			if (!nvim?.startsWith('/') || !node?.startsWith('/')) {
-				throw new Error('WSL editor setup did not return its runtime paths.');
-			}
-			const mountedResources = await run(distribution, '~', [
-				'wslpath',
-				'-a',
-				'-u',
-				resources
+			const runtimePromise = (async () => {
+				const script = await readFile(resolve(resources, 'nido/wsl-runtime.sh'), 'utf8');
+				const output = await run(
+					distribution,
+					'~',
+					['sh', '-s'],
+					script.replaceAll('\r\n', '\n')
+				);
+				const fields = new Map(
+					output.split(/\r?\n/).map((line) => {
+						const separator = line.indexOf('=');
+						return [line.slice(0, separator), line.slice(separator + 1)];
+					})
+				);
+				const nvim = fields.get('NIDO_NVIM');
+				const node = fields.get('NIDO_NODE');
+				if (!nvim?.startsWith('/') || !node?.startsWith('/')) {
+					throw new Error('WSL editor setup did not return its runtime paths.');
+				}
+				return { nvim, node };
+			})();
+			const mountedPromise = run(distribution, '~', ['wslpath', '-a', '-u', resources]);
+			const [{ nvim, node }, mountedResources] = await Promise.all([
+				runtimePromise,
+				mountedPromise
 			]);
 			return { nvim, node, resources: mountedResources };
 		})();

@@ -163,8 +163,13 @@ test('a packaged update downloads and verifies an installer, permits cancellatio
 		await page.reload();
 		await expect(restart).toBeVisible();
 		await input.focus();
-		await page.keyboard.type('iUnsaved ');
+		await page.keyboard.press('i');
+		const insertMode = page.getByText('INSERT', { exact: true });
+		await expect(insertMode).toBeVisible();
+		// Insert the fixture text without queueing Space behind a shortcut mode check.
+		await page.keyboard.insertText('Unsaved ');
 		await page.keyboard.press('Escape');
+		await expect(insertMode).toHaveCount(0);
 		await restart.click();
 		await expect(restart).toBeVisible();
 		expect(await readFile(file, 'utf8')).toBe('Original text\n');
