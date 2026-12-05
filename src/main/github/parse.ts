@@ -235,7 +235,8 @@ export function splitPullRequestDiff(diff: string): Map<string, string> {
 	const parts = diff.split(/^(?=diff --git )/m).filter((part) => part.startsWith('diff --git '));
 	for (const part of parts) {
 		// Only the header, before the first hunk, names the file; added lines can look alike.
-		const header = part.split(/^@@ /m)[0];
+		const hunk = part.search(/^@@ /m);
+		const header = hunk === -1 ? part : part.slice(0, hunk);
 		const newPath = header.match(/^\+\+\+ ("?b\/.*)$/m)?.[1];
 		const oldPath = header.match(/^--- ("?a\/.*)$/m)?.[1];
 		const renamed = header.match(/^rename to (.*)$/m)?.[1];

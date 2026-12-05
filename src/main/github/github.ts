@@ -13,7 +13,12 @@ import type {
 	PullRequestSummary,
 	ReviewEvent
 } from '../../shared/github';
-import { gitDeleteBranchAtHead, gitPushBranch, gitPushRemoteUrl, gitStatus } from '../git/git';
+import {
+	gitCurrentBranch,
+	gitDeleteBranchAtHead,
+	gitPushBranch,
+	gitPushRemoteUrl
+} from '../git/git';
 import { gh, GhError, ghGraphql, ghJson } from './gh';
 import {
 	parseIssueDetails,
@@ -90,15 +95,13 @@ export async function githubStatus(cwd: string): Promise<GitHubStatus> {
 		};
 	}
 	try {
+		const branchRequest = gitCurrentBranch(cwd).catch(() => undefined);
 		const repository = await ghJson<{
 			nameWithOwner?: string;
 			url?: string;
 			defaultBranchRef?: { name?: string };
 		}>(cwd, ['repo', 'view', '--json', 'nameWithOwner,url,defaultBranchRef']);
-		const branch = await gitStatus(cwd).then(
-			(status) => status.branch,
-			() => undefined
-		);
+		const branch = await branchRequest;
 		return {
 			installed: true,
 			authenticated: true,

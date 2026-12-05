@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { stat } from 'node:fs/promises';
+import { lstat, stat } from 'node:fs/promises';
 import { delimiter, isAbsolute, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { terminalShells, type TerminalShell } from '../../shared/types';
@@ -71,7 +71,6 @@ async function installedShell(shell: InstalledShell): Promise<string[] | undefin
 		process.platform === 'win32' &&
 		process.env.LOCALAPPDATA &&
 		resolve(process.env.LOCALAPPDATA, 'Microsoft/WindowsApps').toLowerCase();
-	let storeAliasOnPath = false;
 	if (shell === 'pwsh') {
 		for (const programFiles of [
 			process.env.ProgramFiles,
@@ -90,9 +89,10 @@ async function installedShell(shell: InstalledShell): Promise<string[] | undefin
 			)
 		);
 	}
+	let storeAliasPath: string | undefined;
 	for (const directory of new Set(directories)) {
 		if (storeAliases && resolve(directory).toLowerCase() === storeAliases) {
-			storeAliasOnPath = true;
+			storeAliasPath = resolve(directory, 'pwsh.exe');
 			continue;
 		}
 		const executable = resolve(directory, shell === 'pwsh' ? 'pwsh.exe' : shell);
@@ -111,7 +111,16 @@ async function installedShell(shell: InstalledShell): Promise<string[] | undefin
 			// Missing executables and an unavailable WSL installation are not choices.
 		}
 	}
-	return storeAliasOnPath && windows ? storePowerShell(windows) : undefined;
+	if (!storeAliasPath || !windows) {
+		return undefined;
+	}
+	// App Execution Aliases fail stat() with EACCES, but lstat() detects a missing alias
+	// (ENOENT) without spawning powershell.exe Get-AppxPackage.
+	const hasStoreAlias = await lstat(storeAliasPath).then(
+		() => true,
+		(error: NodeJS.ErrnoException) => error.code !== 'ENOENT'
+	);
+	return hasStoreAlias ? storePowerShell(windows) : undefined;
 }
 
 /** The shells the terminal settings can offer, always including `auto`. */
