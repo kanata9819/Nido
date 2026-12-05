@@ -3,7 +3,7 @@ import { defaultSearchOptions } from '../../../shared/search';
 import { useI18n } from '../i18n';
 import styles from './WorkspaceSearch.module.css';
 import { useFocusGuard } from '../app/useFocusGuard';
-import { useWorkspaceSearch } from './useWorkspaceSearch';
+import { useWorkspaceSearch, type SavedSearchSelection } from './useWorkspaceSearch';
 import { isLeaveTypingKey, navigateSearchList as navigate } from './workspaceSearchNavigation';
 import ReplacementPreviewPanel from './ReplacementPreviewPanel';
 import WorkspaceSearchResults from './WorkspaceSearchResults';
@@ -20,7 +20,7 @@ const lastSearches = new Map<
 		options: typeof defaultSearchOptions;
 		replacement: string;
 		replace: boolean;
-		selection: number;
+		selection: SavedSearchSelection;
 	}
 >();
 
@@ -90,8 +90,19 @@ export default function WorkspaceSearch({
 		restoreSelection: last?.selection
 	});
 	useEffect(() => {
-		lastSearches.set(workspaceId, { query, options, replacement, replace, selection });
-	}, [workspaceId, query, options, replacement, replace, selection]);
+		const previous = lastSearches.get(workspaceId);
+		const savedSelection =
+			loading && previous?.query === query && previous.options === options
+				? previous.selection
+				: { index: selection, match: result.matches[selection] };
+		lastSearches.set(workspaceId, {
+			query,
+			options,
+			replacement,
+			replace,
+			selection: savedSelection
+		});
+	}, [workspaceId, query, options, replacement, replace, selection, result.matches, loading]);
 	// Move focus to the requested element after each render.
 	useLayoutEffect(() => {
 		const target = focusTarget.current;
@@ -120,7 +131,7 @@ export default function WorkspaceSearch({
 					const saved = lastSearches.get(workspaceId);
 					if (saved?.query === query && saved.options === options) {
 						// Closing can unmount before a selection state update is committed.
-						lastSearches.set(workspaceId, { ...saved, selection: index });
+						lastSearches.set(workspaceId, { ...saved, selection: { index, match } });
 					}
 					onClose();
 				}
