@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { stat } from 'node:fs/promises';
+import { lstat, stat } from 'node:fs/promises';
 import { delimiter, isAbsolute, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { terminalShells, type TerminalShell } from '../../shared/types';
@@ -71,7 +71,6 @@ async function installedShell(shell: InstalledShell): Promise<string[] | undefin
 		process.platform === 'win32' &&
 		process.env.LOCALAPPDATA &&
 		resolve(process.env.LOCALAPPDATA, 'Microsoft/WindowsApps').toLowerCase();
-	let storeAliasOnPath = false;
 	if (shell === 'pwsh') {
 		for (const programFiles of [
 			process.env.ProgramFiles,
@@ -90,16 +89,38 @@ async function installedShell(shell: InstalledShell): Promise<string[] | undefin
 			)
 		);
 	}
-	for (const directory of new Set(directories)) {
+	const uniqueDirectories = [...new Set(directories)];
+	const candidates: string[] = [];
+	const aliasChecks: Promise<boolean>[] = [];
+	for (const directory of uniqueDirectories) {
 		if (storeAliases && resolve(directory).toLowerCase() === storeAliases) {
-			storeAliasOnPath = true;
+			// App Execution Aliases fail stat() with EACCES, but lstat() distinguishes a real
+			// alias from a missing file (ENOENT) without spawning powershell.exe Get-AppxPackage.
+			const aliasPath = resolve(directory, 'pwsh.exe');
+			aliasChecks.push(
+				lstat(aliasPath).then(
+					() => true,
+					(error: NodeJS.ErrnoException) => error.code !== 'ENOENT'
+				)
+			);
 			continue;
 		}
-		const executable = resolve(directory, shell === 'pwsh' ? 'pwsh.exe' : shell);
+		candidates.push(resolve(directory, shell === 'pwsh' ? 'pwsh.exe' : shell));
+	}
+	const exists = await Promise.all(
+		candidates.map((executable) =>
+			stat(executable).then(
+				(info) => info.isFile(),
+				() => false
+			)
+		)
+	);
+	for (let i = 0; i < candidates.length; i++) {
+		if (!exists[i]) {
+			continue;
+		}
+		const executable = candidates[i];
 		try {
-			if (!(await stat(executable)).isFile()) {
-				continue;
-			}
 			if (shell === 'wsl.exe' && !(await wslDistributions(executable)).length) {
 				continue;
 			}
@@ -108,10 +129,11 @@ async function installedShell(shell: InstalledShell): Promise<string[] | undefin
 				...(shell === 'pwsh' || shell === 'powershell.exe' ? powerShellArguments : [])
 			];
 		} catch {
-			// Missing executables and an unavailable WSL installation are not choices.
+			// An unavailable WSL installation is not a choice.
 		}
 	}
-	return storeAliasOnPath && windows ? storePowerShell(windows) : undefined;
+	const hasStoreAlias = aliasChecks.length > 0 && (await Promise.all(aliasChecks)).some(Boolean);
+	return hasStoreAlias && windows ? storePowerShell(windows) : undefined;
 }
 
 /** The shells the terminal settings can offer, always including `auto`. */

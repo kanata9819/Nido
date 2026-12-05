@@ -13,9 +13,8 @@ import {
 	gitCommitDiff,
 	gitBranches,
 	gitSwitch,
-	gitRemoteInfo,
 	gitRemoteAction,
-	gitSyncState,
+	gitRemoteAndSync,
 	gitRoot
 } from '../git/git';
 
@@ -68,19 +67,22 @@ export function registerGitHandlers({
 	// After Git changes files or the index, refresh the change marks in the editor and the
 	// explorer of each session.
 	async function refreshGitState(selected: Iterable<Session> = sessions.values()): Promise<void> {
-		for (const open of selected) {
-			statusRequests.delete(open.workspace.root);
-			try {
-				await open.refreshGitSigns();
-			} catch (error) {
-				send({
-					type: 'error',
-					id: open.workspace.id,
-					message: `Git updated, but editor marks could not refresh: ${String(error)}`
-				});
-			}
-			send({ type: 'filesChanged', id: open.workspace.id });
-		}
+		const list = [...selected];
+		await Promise.all(
+			list.map(async (open) => {
+				statusRequests.delete(open.workspace.root);
+				try {
+					await open.refreshGitSigns();
+				} catch (error) {
+					send({
+						type: 'error',
+						id: open.workspace.id,
+						message: `Git updated, but editor marks could not refresh: ${String(error)}`
+					});
+				}
+				send({ type: 'filesChanged', id: open.workspace.id });
+			})
+		);
 	}
 	handle('gitStatus', (id, includeRemote) => {
 		const current = session(id);
@@ -99,13 +101,11 @@ export function registerGitHandlers({
 			() => {}
 		);
 		return includeRemote === true
-			? Promise.all([
-					pending,
-					gitRemoteInfo(root).then(async (remote) => ({
-						remote,
-						sync: await gitSyncState(root, remote)
-					}))
-				]).then(([status, { remote, sync }]) => ({ ...status, remote, sync }))
+			? Promise.all([pending, gitRemoteAndSync(root)]).then(([status, { remote, sync }]) => ({
+					...status,
+					remote,
+					sync
+				}))
 			: pending;
 	});
 	handle('gitHistory', (id, skip, anchor) => {
@@ -137,23 +137,31 @@ export function registerGitHandlers({
 	): Promise<T> {
 		const root = await gitRoot(current.workspace.root);
 		const affected: Session[] = [];
+		const resolvedRoots = new Map<string, Promise<string | undefined>>();
+		const resolveRoot = (directory: string): Promise<string | undefined> => {
+			let lookup = resolvedRoots.get(directory);
+			if (!lookup) {
+				lookup = gitRoot(directory).catch(() => undefined);
+				resolvedRoots.set(directory, lookup);
+			}
+			return lookup;
+		};
 		for (const open of sessions.values()) {
-			// Navigation can open a file from this repository in another project's session.
-			const directories = new Set([
-				open.workspace.root,
-				...open.state.buffers
-					// Git resolves Windows short paths and junctions to the repository root.
-					// A lexical containment check here would discard those aliases first.
-					.filter(({ name }) => isAbsolute(name))
-					.map(({ name }) => dirname(name))
-			]);
 			let sameRepository = open === current;
-			for (const directory of directories) {
-				if (sameRepository) {
-					break;
-				}
-				const openRoot = await gitRoot(directory).catch(() => undefined);
-				sameRepository = openRoot !== undefined && relative(root, openRoot) === '';
+			if (!sameRepository) {
+				// Navigation can open a file from this repository in another project's session.
+				const directories = new Set([
+					open.workspace.root,
+					...open.state.buffers
+						// Git resolves Windows short paths and junctions to the repository root.
+						// A lexical containment check here would discard those aliases first.
+						.filter(({ name }) => isAbsolute(name))
+						.map(({ name }) => dirname(name))
+				]);
+				const roots = await Promise.all([...directories].map(resolveRoot));
+				sameRepository = roots.some(
+					(openRoot) => openRoot !== undefined && relative(root, openRoot) === ''
+				);
 			}
 			if (!sameRepository) {
 				continue;
@@ -164,9 +172,7 @@ export function registerGitHandlers({
 			}
 		}
 		const result = await change();
-		for (const open of affected) {
-			await open.refreshFiles();
-		}
+		await Promise.all(affected.map((open) => open.refreshFiles()));
 		await refreshGitState(affected);
 		return result;
 	}

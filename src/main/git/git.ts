@@ -75,6 +75,13 @@ export async function gitHistory(
 		throw new Error('Invalid history offset.');
 	}
 	// An unborn repository has no commits, but other Git errors must still be reported.
+	const headRequest =
+		anchor === undefined
+			? git(cwd, ['rev-parse', '--verify', 'HEAD']).then(
+					(value) => value.trim(),
+					() => undefined
+				)
+			: undefined;
 	const refs = await git(cwd, ['rev-parse', '--is-inside-work-tree']);
 	if (refs.trim() !== 'true') {
 		throw new Error('Open a Git working tree.');
@@ -83,11 +90,11 @@ export async function gitHistory(
 	if (anchor !== undefined) {
 		head = commitHash(anchor);
 	} else {
-		try {
-			head = (await git(cwd, ['rev-parse', '--verify', 'HEAD'])).trim();
-		} catch {
+		const resolved = await headRequest;
+		if (!resolved) {
 			return { commits: [], total: 0 };
 		}
+		head = resolved;
 	}
 	const [output, count] = await Promise.all([
 		git(cwd, [
@@ -122,9 +129,7 @@ function commitHash(hash: string): string {
 	return hash;
 }
 
-/** Paths of the files a commit changed. */
-export async function gitCommitFiles(cwd: string, hash: string): Promise<string[]> {
-	const root = await gitRoot(cwd);
+async function commitFilesInRoot(root: string, hash: string): Promise<string[]> {
 	return (
 		await git(root, [
 			'show',
@@ -141,12 +146,17 @@ export async function gitCommitFiles(cwd: string, hash: string): Promise<string[
 		.filter(Boolean);
 }
 
+/** Paths of the files a commit changed. */
+export async function gitCommitFiles(cwd: string, hash: string): Promise<string[]> {
+	return commitFilesInRoot(await gitWorkTreeRoot(cwd), hash);
+}
+
 /** The diff of one file in a commit, with the whole file as context for the preview. */
 export async function gitCommitDiff(cwd: string, hash: string, path: string): Promise<string> {
-	if (!(await gitCommitFiles(cwd, hash)).includes(path)) {
+	const root = await gitWorkTreeRoot(cwd);
+	if (!(await commitFilesInRoot(root, hash)).includes(path)) {
 		throw new Error('File is not part of this commit.');
 	}
-	const root = await gitRoot(cwd);
 	return git(root, [
 		...diffConfig,
 		'show',
@@ -246,9 +256,11 @@ export async function gitPushBranch(
 	if (!branch) {
 		throw new Error('Check out a branch first.');
 	}
-	const configuredRemote =
-		(await git(cwd, ['config', '--get', `branch.${branch}.pushRemote`], true)).trim() ||
-		(await git(cwd, ['config', '--get', 'remote.pushDefault'], true)).trim();
+	const [branchPushRemote, defaultPushRemote] = await Promise.all([
+		git(cwd, ['config', '--get', `branch.${branch}.pushRemote`], true),
+		git(cwd, ['config', '--get', 'remote.pushDefault'], true)
+	]);
+	const configuredRemote = branchPushRemote.trim() || defaultPushRemote.trim();
 	const pushRemote = configuredRemote || remote || 'origin';
 	const ref = `refs/heads/${branch}`;
 	const target = {
@@ -287,20 +299,20 @@ export async function gitDeleteBranchAtHead(
 	]);
 }
 
-async function branchDestination(cwd: string): Promise<GitRemoteInfo> {
+async function branchDestination(cwd: string): Promise<GitRemoteInfo & { tracking: string }> {
 	const branch = (await git(cwd, ['branch', '--show-current'])).replace(/\r?\n$/, '');
 	if (!branch) {
-		return { branch: '', remote: '', upstream: '' };
+		return { branch: '', remote: '', upstream: '', tracking: '' };
 	}
 	const record = (
 		await git(cwd, [
 			'for-each-ref',
-			'--format=%(upstream:remotename)%00%(upstream:remoteref)',
+			'--format=%(upstream:remotename)%00%(upstream:remoteref)%00%(upstream)',
 			`refs/heads/${branch}`
 		])
 	).replace(/\r?\n$/, '');
-	const [remote = '', upstream = ''] = record.split('\0');
-	return { branch: record ? branch : '', remote, upstream };
+	const [remote = '', upstream = '', tracking = ''] = record.split('\0');
+	return { branch: record ? branch : '', remote, upstream, tracking };
 }
 
 async function pushBranch(cwd: string, { branch, remote, upstream }: GitRemoteInfo): Promise<void> {
@@ -314,13 +326,9 @@ async function pushBranch(cwd: string, { branch, remote, upstream }: GitRemoteIn
 	await git(cwd, ['push', '--no-follow-tags', ...destination]);
 }
 
-/**
- * The remote controls for this working tree. An ambiguous publishing destination stays unset.
- * A branch that tracks a remote branch of another name (such as one made from origin/main)
- * counts as unpublished: like Git's default push, Push must not update that other branch, so
- * it publishes the branch under its own name instead.
- */
-export async function gitRemoteInfo(cwd: string): Promise<GitRemoteInfo | undefined> {
+async function readRemoteInfo(
+	cwd: string
+): Promise<{ info: GitRemoteInfo; tracking: string } | undefined> {
 	// Both are independent reads; run their Git processes together.
 	const destination = branchDestination(cwd);
 	destination.catch(() => {});
@@ -328,7 +336,7 @@ export async function gitRemoteInfo(cwd: string): Promise<GitRemoteInfo | undefi
 	if (!remotes.length) {
 		return undefined;
 	}
-	const target = await destination;
+	const { tracking, ...target } = await destination;
 	if (target.upstream && target.upstream !== `refs/heads/${target.branch}`) {
 		target.upstream = '';
 	}
@@ -336,7 +344,20 @@ export async function gitRemoteInfo(cwd: string): Promise<GitRemoteInfo | undefi
 		target.remote ||
 		(remotes.includes('origin') ? 'origin' : remotes.length === 1 ? remotes[0] : '');
 	const usable = !target.upstream || (target.remote && target.upstream.startsWith('refs/heads/'));
-	return { ...target, remote: usable && remotes.includes(remote) ? remote : '' };
+	return {
+		info: { ...target, remote: usable && remotes.includes(remote) ? remote : '' },
+		tracking
+	};
+}
+
+/**
+ * The remote controls for this working tree. An ambiguous publishing destination stays unset.
+ * A branch that tracks a remote branch of another name (such as one made from origin/main)
+ * counts as unpublished: like Git's default push, Push must not update that other branch, so
+ * it publishes the branch under its own name instead.
+ */
+export async function gitRemoteInfo(cwd: string): Promise<GitRemoteInfo | undefined> {
+	return (await readRemoteInfo(cwd))?.info;
 }
 
 /**
@@ -345,16 +366,16 @@ export async function gitRemoteInfo(cwd: string): Promise<GitRemoteInfo | undefi
  */
 export async function gitSyncState(
 	cwd: string,
-	info: GitRemoteInfo | undefined
+	info: GitRemoteInfo | undefined,
+	knownTracking?: string
 ): Promise<GitSyncState | undefined> {
 	if (!info?.branch || !info.remote || !info.upstream) {
 		return undefined;
 	}
 	const local = `refs/heads/${info.branch}`;
-	const tracking = (await git(cwd, ['for-each-ref', '--format=%(upstream)', local])).replace(
-		/\r?\n$/,
-		''
-	);
+	const tracking =
+		knownTracking ??
+		(await git(cwd, ['for-each-ref', '--format=%(upstream)', local])).replace(/\r?\n$/, '');
 	if (!tracking.startsWith('refs/remotes/')) {
 		return undefined;
 	}
@@ -377,6 +398,20 @@ export async function gitSyncState(
 		ahead,
 		behind,
 		outgoing: outgoing.split(/\s+/).filter(Boolean)
+	};
+}
+
+/** Remote controls and sync state together, reusing the single upstream lookup. */
+export async function gitRemoteAndSync(
+	cwd: string
+): Promise<{ remote: GitRemoteInfo | undefined; sync: GitSyncState | undefined }> {
+	const result = await readRemoteInfo(cwd);
+	if (!result) {
+		return { remote: undefined, sync: undefined };
+	}
+	return {
+		remote: result.info,
+		sync: await gitSyncState(cwd, result.info, result.tracking)
 	};
 }
 
@@ -585,8 +620,30 @@ async function readStatus(root: string, paths?: string[]): Promise<GitStatus> {
 	return { root, branch, changes };
 }
 
+/** The checked-out branch name (or "<short-sha> (detached)"), without scanning the working tree. */
+export async function gitCurrentBranch(cwd: string): Promise<string> {
+	return git(cwd, ['symbolic-ref', '--short', 'HEAD']).then(
+		(value) => value.trim(),
+		async () => `${(await git(cwd, ['rev-parse', '--short', 'HEAD'])).trim()} (detached)`
+	);
+}
+
 /** Whether a merge waits for its commit: MERGE_HEAD names the commit being merged. */
 async function mergeInProgress(root: string): Promise<boolean> {
+	if (!parseWslPath(root) && !process.env.GIT_DIR && !process.env.GIT_COMMON_DIR) {
+		const dotGit = join(root, '.git');
+		const dotGitInfo = await stat(dotGit).catch(() => undefined);
+		if (dotGitInfo?.isDirectory()) {
+			const mergeHead = await stat(join(dotGit, 'MERGE_HEAD')).then(
+				() => 'exists' as const,
+				(error: NodeJS.ErrnoException) =>
+					error.code === 'ENOENT' ? ('missing' as const) : ('unknown' as const)
+			);
+			if (mergeHead === 'missing') {
+				return false;
+			}
+		}
+	}
 	return !!(await git(root, ['rev-parse', '--quiet', '--verify', 'MERGE_HEAD'], true)).trim();
 }
 
