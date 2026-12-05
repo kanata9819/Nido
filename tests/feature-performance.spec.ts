@@ -407,6 +407,42 @@ test('Explorer waits for restored folders before restoring scroll and skips dele
 	).toBe(780);
 });
 
+test('Explorer restores readable listings when another expanded folder cannot be read', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		localStorage.setItem(
+			'nido.explorer./alpha',
+			JSON.stringify({ version: 1, expanded: ['denied', 'replaced', 'src'] })
+		);
+	});
+	await open(page, 'app', 'files');
+	const tree = page.getByRole('tree', { name: 'Project files' });
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => window.rendererTest.pending.filter(({ method }) => method === 'files').length
+			)
+		)
+		.toBe(4);
+	await page.evaluate(() => {
+		window.rendererTest.settle('files', 0, [
+			{ name: 'denied', path: 'denied', directory: true },
+			{ name: 'replaced', path: 'replaced', directory: false },
+			{ name: 'src', path: 'src', directory: true }
+		]);
+		window.rendererTest.settle('files', 0, 'EACCES: denied directory', true);
+		window.rendererTest.settle('files', 0, 'ENOTDIR: no longer a directory', true);
+		window.rendererTest.settle('files', 0, [
+			{ name: 'nested.txt', path: 'src/nested.txt', directory: false }
+		]);
+	});
+	await expect(tree).toHaveAttribute('aria-busy', 'false');
+	await expect(tree.getByRole('treeitem', { name: 'nested.txt', exact: true })).toBeVisible();
+	await expect(tree.getByRole('treeitem', { name: 'replaced', exact: true })).toBeVisible();
+	await expect(page.getByRole('alert')).toContainText('EACCES');
+});
+
 for (const saved of [
 	'{',
 	JSON.stringify({
