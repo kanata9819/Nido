@@ -55,9 +55,9 @@ parentPort.on('message', ({ id, source, flags, text, ending, replacement, select
             } else {
               edits.push([byte, end, value]);
             }
+            count++;
           }
           byte = end;
-          count++;
         }
         lines[index] = parts.join('');
         offset = byte + Buffer.byteLength(parts[part]) + ending.length;

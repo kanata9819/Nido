@@ -382,6 +382,28 @@ test('replacement preserves mixed/CR-only endings, empty files and Unicode zero-
 		assert.equal(await readFile(join(root, '3.txt'), 'utf8'), 'x🐈猫🐈猫');
 	}));
 
+test('replacement reports only occurrences whose text changes', () =>
+	fixture(async (session, root) => {
+		await writeFile(join(root, 'mixed.txt'), 'foo bar\n');
+		await writeFile(join(root, 'unchanged.txt'), 'bar\n');
+		const result = await session.searchText('foo|bar', {
+			...defaultSearchOptions,
+			regex: true
+		});
+		assert.equal(result.matches.length, 2);
+		const preview = await session.previewReplacement(result.token!, 'bar', [0, 1]);
+		assert.equal(preview.count, 1);
+		assert.deepEqual(
+			preview.files.map(({ path, count }) => [path, count]),
+			[['mixed.txt', 1]]
+		);
+		assert.deepEqual(await session.applyReplacement(preview.token), { files: 1, count: 1 });
+		await session.openFile('mixed.txt', 1);
+		assert.deepEqual(await session.client.request('nvim_buf_get_lines', [0, 0, -1, false]), [
+			'bar bar'
+		]);
+	}));
+
 test('an empty replacement deletes matches without changing final newline or BOM', () =>
 	fixture(async (session, root) => {
 		const originals = ['needle', 'needle\n', '\uFEFFneedle\r\n'];
