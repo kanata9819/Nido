@@ -19,6 +19,22 @@ import { GridAtlasRows } from './gridAtlasRows';
 type GridGuides = ReturnType<typeof createGridGuides>;
 const graphemes = new Intl.Segmenter();
 
+function isDigitOrSpace(text: string): boolean {
+	if (text.length !== 1) {
+		return false;
+	}
+	const code = text.charCodeAt(0);
+	return code === 32 || (code >= 48 && code <= 57);
+}
+
+function isPrintableAscii(text: string): boolean {
+	if (text.length !== 1) {
+		return false;
+	}
+	const code = text.charCodeAt(0);
+	return code >= 32 && code <= 126;
+}
+
 /** A grid cell can also contain a multi-grapheme string supplied by a decoration. */
 function isGrapheme(text: string): boolean {
 	if (text.length <= 1) {
@@ -72,7 +88,37 @@ export class GridCanvas implements GlyphMeasure {
 	private dirtyImages = new WeakSet<HTMLCanvasElement>();
 	private dirtyRanges = new WeakMap<HTMLCanvasElement, RowDamage>();
 	private linearRows?: LinearRowImages;
-	private imageStyle = '';
+	private cellMeasure?: {
+		canvas: HTMLCanvasElement;
+		dpr: number;
+		fontSize: number;
+		fontFamily: string;
+		fontWeight: number;
+		cellWidth: number;
+	};
+	private imageStyleKey?: {
+		width: number;
+		dpr: number;
+		fontSize: number;
+		fontFamily: string;
+		fontWeight: number;
+		cellWidth: number;
+		lineHeight: number;
+		foreground: string;
+		background: string;
+		backgroundOpacity: number;
+	};
+	private atlasStyleCache?: {
+		dpr: number;
+		fontSize: number;
+		fontFamily: string;
+		fontWeight: number;
+		cellWidth: number;
+		lineHeight: number;
+		foreground: string;
+		background: string;
+		style: string;
+	};
 	private cellStyle?: Frame['cellStyle'];
 	private paintDirty = true;
 	private surface?: HTMLCanvasElement;
@@ -104,7 +150,10 @@ export class GridCanvas implements GlyphMeasure {
 				let damage = this.dirtyRanges.get(image);
 				const highlight = this.grid.highlights.get(after?.highlight ?? 0);
 				const digits =
-					before && after && /^[\d ]$/.test(before.text) && /^[\d ]$/.test(after.text);
+					!!before &&
+					!!after &&
+					isDigitOrSpace(before.text) &&
+					isDigitOrSpace(after.text);
 				if (
 					(!this.dirtyImages.has(image) || damage) &&
 					column !== undefined &&
@@ -113,9 +162,7 @@ export class GridCanvas implements GlyphMeasure {
 					(digits ||
 						((column < this.grid.columns / 2 ||
 							this.rowInk.get(image)?.right !== undefined) &&
-							((before.text.length === 1 &&
-								after.text.length === 1 &&
-								/^[ -~]{2}$/.test(before.text + after.text)) ||
+							((isPrintableAscii(before.text) && isPrintableAscii(after.text)) ||
 								(stableViewport &&
 									isGrapheme(before.text) &&
 									isGrapheme(after.text))))) &&
@@ -132,14 +179,28 @@ export class GridCanvas implements GlyphMeasure {
 					const previous = damage.glyphs.get(after.highlight);
 					// Line-number edits share one ink bound across the viewport.
 					// The grid already supplies complete graphemes, including empty wide continuations.
-					const glyphs = digits ? digitGlyphs : [before.text, after.text];
 					if (!previous) {
-						damage.glyphs.set(after.highlight, glyphs);
-					} else if (previous !== glyphs) {
-						const added = glyphs.filter((glyph) => !previous.includes(glyph));
-						if (added.length) {
-							damage.glyphs.set(after.highlight, [...previous, ...added]);
+						damage.glyphs.set(
+							after.highlight,
+							digits ? digitGlyphs : new Set([before.text, after.text])
+						);
+					} else if (digits) {
+						if (previous !== digitGlyphs) {
+							const set =
+								previous instanceof Set ? previous : new Set<string>(previous);
+							for (const glyph of digitGlyphs) {
+								set.add(glyph);
+							}
+							damage.glyphs.set(after.highlight, set);
 						}
+					} else if (previous instanceof Set) {
+						previous.add(before.text);
+						previous.add(after.text);
+					} else {
+						const set = new Set<string>(previous);
+						set.add(before.text);
+						set.add(after.text);
+						damage.glyphs.set(after.highlight, set);
 					}
 					this.dirtyRanges.set(image, damage);
 					rangeCanGrow = true;
@@ -341,23 +402,35 @@ export class GridCanvas implements GlyphMeasure {
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		// Keep the native glyph raster; interpolate its final translation only once.
 		ctx.imageSmoothingEnabled = true;
-		ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
-		// A fixed physical-pixel pitch keeps glyph spacing unchanged across horizontal rebases.
-		const cellWidth = Math.round(ctx.measureText('M').width * dpr) / dpr;
+		let cellWidth: number;
+		const measured = this.cellMeasure;
+		if (
+			measured &&
+			measured.canvas === canvas &&
+			measured.dpr === dpr &&
+			measured.fontSize === fontSize &&
+			measured.fontFamily === fontFamily &&
+			measured.fontWeight === fontWeight
+		) {
+			cellWidth = measured.cellWidth;
+		} else {
+			ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+			// A fixed physical-pixel pitch keeps glyph spacing unchanged across horizontal rebases.
+			cellWidth = Math.round(ctx.measureText('M').width * dpr) / dpr;
+			this.cellMeasure = { canvas, dpr, fontSize, fontFamily, fontWeight, cellWidth };
+		}
 		const cellHeight = lineHeight;
 		this.updateImageStyle(
-			JSON.stringify([
-				width,
-				dpr,
-				fontSize,
-				fontFamily,
-				fontWeight,
-				cellWidth,
-				lineHeight,
-				this.grid.foreground,
-				this.grid.background,
-				this.grid.backgroundOpacity
-			])
+			width,
+			dpr,
+			fontSize,
+			fontFamily,
+			fontWeight,
+			cellWidth,
+			lineHeight,
+			this.grid.foreground,
+			this.grid.background,
+			this.grid.backgroundOpacity
 		);
 		this.updateLayout(canvas, height, cellWidth, cellHeight);
 		const target = this.grid.scrollCursor ?? this.grid.cursor;
@@ -395,16 +468,14 @@ export class GridCanvas implements GlyphMeasure {
 					fontWeight
 				)),
 				guides: this.gridGuides(cellWidth, dpr),
-				atlasStyle: JSON.stringify([
+				atlasStyle: this.atlasStyle(
 					dpr,
 					fontSize,
 					fontFamily,
 					fontWeight,
 					cellWidth,
-					lineHeight,
-					this.grid.foreground,
-					this.grid.background
-				])
+					lineHeight
+				)
 			};
 			// Separate rectangular clips retain native GPU antialiasing at fractional positions.
 			for (const { top, bottom } of bands) {
@@ -466,9 +537,44 @@ export class GridCanvas implements GlyphMeasure {
 	}
 
 	/** Drop every row image when anything that changes their pixels changes, such as the font. */
-	private updateImageStyle(imageStyle: string): void {
-		if (imageStyle !== this.imageStyle) {
-			this.imageStyle = imageStyle;
+	private updateImageStyle(
+		width: number,
+		dpr: number,
+		fontSize: number,
+		fontFamily: string,
+		fontWeight: number,
+		cellWidth: number,
+		lineHeight: number,
+		foreground: string,
+		background: string,
+		backgroundOpacity: number
+	): void {
+		const prev = this.imageStyleKey;
+		if (
+			!prev ||
+			prev.width !== width ||
+			prev.dpr !== dpr ||
+			prev.fontSize !== fontSize ||
+			prev.fontFamily !== fontFamily ||
+			prev.fontWeight !== fontWeight ||
+			prev.cellWidth !== cellWidth ||
+			prev.lineHeight !== lineHeight ||
+			prev.foreground !== foreground ||
+			prev.background !== background ||
+			prev.backgroundOpacity !== backgroundOpacity
+		) {
+			this.imageStyleKey = {
+				width,
+				dpr,
+				fontSize,
+				fontFamily,
+				fontWeight,
+				cellWidth,
+				lineHeight,
+				foreground,
+				background,
+				backgroundOpacity
+			};
 			this.rowImages = new WeakMap();
 			this.cellStyle = undefined;
 			this.glyphMetrics.clear();
@@ -476,6 +582,55 @@ export class GridCanvas implements GlyphMeasure {
 			this.glyphMetricCount = 0;
 			this.invalidatePaint();
 		}
+	}
+
+	/** Reuse the atlas page key string while font, size and theme are unchanged. */
+	private atlasStyle(
+		dpr: number,
+		fontSize: number,
+		fontFamily: string,
+		fontWeight: number,
+		cellWidth: number,
+		lineHeight: number
+	): string {
+		const foreground = this.grid.foreground;
+		const background = this.grid.background;
+		const cached = this.atlasStyleCache;
+		if (
+			cached &&
+			cached.dpr === dpr &&
+			cached.fontSize === fontSize &&
+			cached.fontFamily === fontFamily &&
+			cached.fontWeight === fontWeight &&
+			cached.cellWidth === cellWidth &&
+			cached.lineHeight === lineHeight &&
+			cached.foreground === foreground &&
+			cached.background === background
+		) {
+			return cached.style;
+		}
+		const style = JSON.stringify([
+			dpr,
+			fontSize,
+			fontFamily,
+			fontWeight,
+			cellWidth,
+			lineHeight,
+			foreground,
+			background
+		]);
+		this.atlasStyleCache = {
+			dpr,
+			fontSize,
+			fontFamily,
+			fontWeight,
+			cellWidth,
+			lineHeight,
+			foreground,
+			background,
+			style
+		};
+		return style;
 	}
 
 	/** Lay out rows and repaint everything if the viewport, surface or scroll mode changed. */
@@ -524,11 +679,7 @@ export class GridCanvas implements GlyphMeasure {
 		const translatedPixels = (this.grid.scrollOffset + this.grid.scrollOrigin) * dpr;
 		const needsCorrection =
 			!translucent && this.grid.pixelScrollEnabled && !Number.isInteger(translatedPixels);
-		if (needsCorrection) {
-			this.linearRows ??= LinearRowImages.forDocument(canvas.ownerDocument);
-		}
-		const correctLight =
-			needsCorrection && !!this.linearRows?.begin(canvas.width, canvas.height);
+		const linearState = { active: false, unavailable: false };
 		// Opaque rows can come from the glyph atlas; the rest keep their row images.
 		const atlas =
 			!translucent &&
@@ -562,12 +713,21 @@ export class GridCanvas implements GlyphMeasure {
 				row = commandRow - 1;
 				continue;
 			}
-			this.paintRow(frame, row, paintTop, paintBottom, guides, correctLight, atlas);
+			this.paintRow(
+				frame,
+				row,
+				paintTop,
+				paintBottom,
+				guides,
+				needsCorrection,
+				linearState,
+				atlas
+			);
 		}
 		if (atlas) {
 			this.atlasRows.finish(this.grid.contentHeight, width, paintTop, paintBottom);
 		}
-		if (correctLight) {
+		if (linearState.active) {
 			this.linearRows!.finish(ctx, dpr, this.grid.contentHeight);
 		}
 		this.paintOverlays(frame, paintTop, paintBottom);
@@ -585,7 +745,8 @@ export class GridCanvas implements GlyphMeasure {
 		paintTop: number,
 		paintBottom: number,
 		guides: GridGuides,
-		correctLight: boolean,
+		needsCorrection: boolean,
+		linearState: { active: boolean; unavailable: boolean },
 		atlas: boolean
 	): void {
 		const { ctx, canvas, width, height, dpr, cellHeight } = frame;
@@ -670,8 +831,18 @@ export class GridCanvas implements GlyphMeasure {
 		if (clipDocument) {
 			ctx.restore();
 		}
-		if (correctLight && !commandLine) {
-			this.linearRows!.paint(image, top);
+		if (needsCorrection && !commandLine && !linearState.unavailable) {
+			if (!linearState.active) {
+				this.linearRows ??= LinearRowImages.forDocument(canvas.ownerDocument);
+				if (this.linearRows.begin(canvas.width, canvas.height)) {
+					linearState.active = true;
+				} else {
+					linearState.unavailable = true;
+				}
+			}
+			if (linearState.active) {
+				this.linearRows!.paint(image, top);
+			}
 		}
 	}
 

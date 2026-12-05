@@ -1,4 +1,4 @@
-import type { Cell } from './gridTypes';
+import { blankCell, type Cell } from './gridTypes';
 import type { gridCellStyles } from './gridCellStyles';
 import type { createGridGuides } from './gridGuides';
 import { GlyphAtlas, type Page } from './glyphAtlas';
@@ -47,6 +47,12 @@ const fringe = 2;
 export class GridAtlasRows {
 	private rows = new WeakMap<Cell[], RowTiles | typeof unsupported>();
 	private frame?: AtlasFrame & { page: Page; atlas: GlyphAtlas; ids: Map<number, number> };
+	private cachedIds?: {
+		page: Page;
+		generation: number;
+		cellStyle: CellStyles;
+		ids: Map<number, number>;
+	};
 	private previous?: { slots: Uint32Array; top: number };
 	private queued = 0;
 	/**
@@ -56,6 +62,12 @@ export class GridAtlasRows {
 	private owned: [number, number][] = [];
 	/** Measures glyph ink without touching the canvases being painted. */
 	private measureCanvas?: CanvasRenderingContext2D;
+	private leftBuf = new Float64Array(0);
+	private rightBuf = new Float64Array(0);
+	private looksBuf = new Int32Array(0);
+	private filledBuf = new Uint8Array(0);
+	private markedBuf = new Uint8Array(0);
+	private readonly windowBuf: Cell[] = [];
 
 	constructor(private readonly glyphs: GlyphMeasure) {}
 
@@ -87,10 +99,27 @@ export class GridAtlasRows {
 			return false;
 		}
 		atlas.begin(frame.canvas.width, frame.canvas.height);
-		this.frame = { ...frame, page, atlas, ids: new Map() };
+		let ids: Map<number, number>;
+		if (
+			this.cachedIds &&
+			this.cachedIds.page === page &&
+			this.cachedIds.generation === page.generation &&
+			this.cachedIds.cellStyle === frame.cellStyle
+		) {
+			ids = this.cachedIds.ids;
+		} else {
+			ids = new Map();
+			this.cachedIds = {
+				page,
+				generation: page.generation,
+				cellStyle: frame.cellStyle,
+				ids
+			};
+		}
+		this.frame = { ...frame, page, atlas, ids };
 		this.previous = undefined;
 		this.queued = 0;
-		this.owned = [];
+		this.owned.length = 0;
 		return true;
 	}
 
@@ -117,35 +146,50 @@ export class GridAtlasRows {
 			return false;
 		}
 		const { page, atlas } = frame;
+		// This row now covers any row image lines it overlaps.
+		let overlappedOwned = false;
+		if (this.owned.length) {
+			const start = Math.floor(top);
+			const end = start + imageHeight;
+			const nextOwned: [number, number][] = [];
+			for (let i = 0; i < this.owned.length; i++) {
+				const range = this.owned[i];
+				const from = range[0];
+				const to = range[1];
+				if (to <= start || from >= end) {
+					nextOwned.push(range);
+				} else {
+					overlappedOwned = true;
+					if (start > from) {
+						nextOwned.push([from, start]);
+					}
+					if (to > end) {
+						nextOwned.push([end, to]);
+					}
+				}
+			}
+			this.owned = nextOwned;
+		}
 		// Row images of fractional height overlap by a pixel; the later row covers the
-		// earlier one, as with row images, so every cell is drawn, including blank ones.
+		// earlier one, as with row images. Blank cells only need to be drawn when an earlier
+		// row image overlapped these lines or the cell above is non-blank.
 		const gap = this.previous ? top - this.previous.top : 0;
 		const above = gap > 0 && gap <= imageHeight + 1 ? this.previous!.slots : undefined;
 		const line = Math.min(imageHeight - 1, Math.max(0, Math.floor(gap - 1e-6)));
 		const { slots } = tiles;
+		const pitch = page.pitch;
+		let pushed = 0;
 		for (let column = 0; column < slots.length; column++) {
-			atlas.push(
-				column * page.pitch,
-				top,
-				slots[column],
-				above ? above[column] * 256 + line : 0
-			);
+			const slot = slots[column];
+			const aboveSlot = above ? above[column] : 0;
+			if (slot === 0 && aboveSlot === 0 && !overlappedOwned) {
+				continue;
+			}
+			atlas.push(column * pitch, top, slot, above ? aboveSlot * 256 + line : 0);
+			pushed++;
 		}
-		this.queued += slots.length;
+		this.queued += pushed;
 		this.previous = { slots, top };
-		// This row now covers any row image lines it overlaps.
-		const start = Math.floor(top);
-		const end = start + imageHeight;
-		this.owned = this.owned.flatMap(([from, to]): [number, number][] =>
-			to <= start || from >= end
-				? [[from, to]]
-				: (
-						[
-							[from, start],
-							[end, to]
-						] as [number, number][]
-					).filter(([a, b]) => b > a)
-		);
 		return true;
 	}
 
@@ -259,36 +303,61 @@ export class GridAtlasRows {
 		const measure = this.measureContext();
 		// Setting a canvas font parses it, even when it is unchanged.
 		let font = measure.font;
+		if (this.leftBuf.length < columns) {
+			this.leftBuf = new Float64Array(columns);
+			this.rightBuf = new Float64Array(columns);
+			this.looksBuf = new Int32Array(columns);
+			this.filledBuf = new Uint8Array(columns);
+			this.markedBuf = new Uint8Array(columns);
+		}
 		// Ink extents of each cell's content relative to its left edge, in device pixels.
-		const left = new Float64Array(columns);
-		const right = new Float64Array(columns);
+		const left = this.leftBuf;
+		const right = this.rightBuf;
 		// Each cell's text and highlight as a small id, and what it paints besides text.
-		const looks = new Int32Array(columns);
-		const filled = new Uint8Array(columns);
-		const marked = new Uint8Array(columns);
+		const looks = this.looksBuf;
+		const filled = this.filledBuf;
+		const marked = this.markedBuf;
 		const indentColumns: number[] = [];
+		let lastHighlight = -1;
+		let lastStyle: ReturnType<CellStyles> | undefined;
+		let lastSignature = 0;
+		let lastFilled = 0;
+		let lastMarked = 0;
+		let lastUnsupported = false;
 		for (let column = 0; column < columns; column++) {
 			const cell = cells[column];
 			left[column] = right[column] = NaN;
 			if (!cell) {
+				looks[column] = 0;
+				filled[column] = 0;
+				marked[column] = 0;
 				continue;
 			}
-			const style = cellStyle(cell.highlight);
+			if (cell.highlight !== lastHighlight || !lastStyle) {
+				lastHighlight = cell.highlight;
+				lastStyle = cellStyle(lastHighlight);
+				lastSignature = this.signature(lastHighlight);
+				const h = lastStyle.highlight;
+				lastFilled = Number(lastStyle.background !== background);
+				lastMarked = Number(!!(h.underline || h.strikethrough));
+				// CodeLens text and diagnostic badges span several cells. Undercurls are curves, whose
+				// GPU antialiasing changes slightly with their position on the canvas.
+				lastUnsupported = !!(h.codeLens || (h.diagnostic && !h.reverse) || h.undercurl);
+			}
+			if (lastUnsupported) {
+				return unsupported;
+			}
+			const style = lastStyle;
 			const h = style.highlight;
-			const look = `${this.signature(cell.highlight)}:${cell.text === ' ' ? '' : cell.text}`;
+			const look = `${lastSignature}:${cell.text === ' ' ? '' : cell.text}`;
 			let id = page.cellIds.get(look);
 			if (id === undefined) {
 				id = page.cellIds.size;
 				page.cellIds.set(look, id);
 			}
 			looks[column] = id;
-			filled[column] = Number(style.background !== background);
-			marked[column] = Number(!!(h.underline || h.strikethrough));
-			// CodeLens text and diagnostic badges span several cells. Undercurls are curves, whose
-			// GPU antialiasing changes slightly with their position on the canvas.
-			if (h.codeLens || (h.diagnostic && !h.reverse) || h.undercurl) {
-				return unsupported;
-			}
+			filled[column] = lastFilled;
+			marked[column] = lastMarked;
 			if (!cell.text || cell.text === ' ') {
 				continue;
 			}
@@ -319,18 +388,17 @@ export class GridAtlasRows {
 			}
 		}
 		const slots = new Uint32Array(columns);
-		const window: Cell[] = [];
-		const blank: Cell = { text: ' ', highlight: 0 };
+		const window = this.windowBuf;
 		for (let column = 0; column < columns; column++) {
 			const own = cells[column];
-			let key = own ? `${looks[column]}` : '';
 			let plain = !own || (Number.isNaN(left[column]) && !filled[column] && !marked[column]);
+			let suffix = '';
 			window.length = 0;
 			for (let offset = -reach; offset <= reach; offset++) {
 				const index = column + offset;
 				const cell = cells[index];
 				if (offset === 0) {
-					window.push(cell ?? blank);
+					window.push(cell ?? blankCell);
 					continue;
 				}
 				const x = offset * pitch;
@@ -342,15 +410,16 @@ export class GridAtlasRows {
 						(offset === -1 && filled[index]))
 				) {
 					plain = false;
-					key += `,${offset}:${looks[index]}`;
+					suffix += `,${offset}:${looks[index]}`;
 					window.push(cell);
 				} else {
-					window.push(blank);
+					window.push(blankCell);
 				}
 			}
 			if (plain) {
 				continue;
 			}
+			const key = (own ? `${looks[column]}` : '') + suffix;
 			const slot =
 				page.tiles.get(key) ??
 				atlas.slot(
