@@ -1,5 +1,5 @@
 import { useI18n } from '../../i18n';
-import { useRef, useState, type RefObject } from 'react';
+import { memo, useCallback, useRef, useState, type RefObject } from 'react';
 import { Braces, Text } from 'lucide-react';
 import type { Grid } from '../../grid/grid';
 import styles from './CompletionMenu.module.css';
@@ -38,6 +38,18 @@ export default function CompletionMenu({
 	const card = useRef<HTMLDivElement>(null);
 	const menu = useCompletionMenu(id, input);
 	const listId = `completion-${id}`;
+	const pending = menu?.pending ?? false;
+	const selectItem = useCallback(
+		(index: number) => {
+			if (pending) {
+				return;
+			}
+			const keys = `<Cmd>lua vim.api.nvim_select_popupmenu_item(${index}, false, false, {})<CR>`;
+			void window.nido.input(id, keys).catch((error) => onError(String(error)));
+			input.current?.focus();
+		},
+		[id, input, onError, pending]
+	);
 	// Rows are drawn virtually: only the visible rows and `overscan` rows around them exist.
 	const indices = virtualRows(viewport, menu?.items.length ?? 0, rowHeight, overscan, {
 		selected: menu?.selected
@@ -77,7 +89,13 @@ export default function CompletionMenu({
 					data-row-count={menu.items.length}
 					onScroll={(event) => {
 						const node = event.currentTarget;
-						setViewport({ top: node.scrollTop, height: node.clientHeight });
+						const top = Math.floor(node.scrollTop / rowHeight) * rowHeight;
+						const height = node.clientHeight + rowHeight;
+						setViewport((previous) =>
+							previous.top === top && previous.height === height
+								? previous
+								: { top, height }
+						);
 					}}
 				>
 					<div className={styles.items} style={{ height: menu.items.length * rowHeight }}>
@@ -89,17 +107,8 @@ export default function CompletionMenu({
 								item={menu.items[index]}
 								count={menu.items.length}
 								selected={menu.selected === index}
-								pending={menu.pending ?? false}
-								select={() => {
-									if (menu.pending) {
-										return;
-									}
-									const keys = `<Cmd>lua vim.api.nvim_select_popupmenu_item(${index}, false, false, {})<CR>`;
-									void window.nido
-										.input(id, keys)
-										.catch((error) => onError(String(error)));
-									input.current?.focus();
-								}}
+								pending={pending}
+								onSelect={selectItem}
 							/>
 						))}
 					</div>
@@ -121,14 +130,14 @@ export default function CompletionMenu({
 }
 
 /** One completion item: its kind's icon, the word and its detail. */
-function CompletionItem({
+const CompletionItem = memo(function CompletionItem({
 	listId,
 	index,
 	item: [word, kind, detail],
 	count,
 	selected,
 	pending,
-	select
+	onSelect
 }: {
 	listId: string;
 	index: number;
@@ -136,7 +145,7 @@ function CompletionItem({
 	count: number;
 	selected: boolean;
 	pending: boolean;
-	select: () => void;
+	onSelect: (index: number) => void;
 }): React.JSX.Element {
 	const t = useI18n();
 	const Icon = Object.hasOwn(kindIcons, kind) ? kindIcons[kind] : Text;
@@ -151,7 +160,7 @@ function CompletionItem({
 			aria-selected={selected}
 			aria-disabled={pending}
 			title={detail || word}
-			onClick={select}
+			onClick={() => onSelect(index)}
 		>
 			<span
 				className={styles.kind}
@@ -166,4 +175,4 @@ function CompletionItem({
 			<span className={styles.detail}>{detail}</span>
 		</div>
 	);
-}
+});
