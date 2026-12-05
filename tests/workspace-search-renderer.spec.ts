@@ -143,6 +143,25 @@ test('large search results mount a viewport and keep distant matches reachable',
 		.toEqual(['alpha', 'src/large.txt', 200, 1]);
 });
 
+test('Tab wraps within workspace search when replacement results have checkboxes', async ({
+	page
+}) => {
+	await open(page);
+	const query = page.getByRole('textbox', { name: 'Search in files', exact: true });
+	await query.fill('joke');
+	await matches(page, 'joke');
+	await page.getByRole('button', { name: 'Replace', exact: true }).click();
+	await query.press('Enter');
+	const list = page.getByRole('listbox', { name: 'Search results' });
+	await expect(list.getByRole('checkbox')).toHaveCount(2);
+	await expect(list).toBeFocused();
+	const close = page.getByRole('button', { name: 'Close palette' });
+	await page.keyboard.press('Tab');
+	await expect(close).toBeFocused();
+	await page.keyboard.press('Shift+Tab');
+	await expect(list).toBeFocused();
+});
+
 test('selecting another replacement file starts its preview at the top left', async ({ page }) => {
 	await open(page);
 	await page.getByRole('textbox', { name: 'Search in files', exact: true }).fill('joke');
