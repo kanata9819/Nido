@@ -377,9 +377,14 @@ for (const outcome of ['inserted', 'removed', 'failed'] as const) {
 		const selectedFile = list.getByRole('button', { name: /b\.rs/ });
 		await expect(selectedFile).toHaveClass(/selectedItem/);
 
-		await page.evaluate(() => window.rendererTest.emit({ type: 'filesChanged', id: 'alpha' }));
+		await list.evaluate((element) => {
+			window.rendererTest.emit({ type: 'filesChanged', id: 'alpha' });
+			// Press Enter before React has a chance to schedule a separate render.
+			element.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+			);
+		});
 		await expect.poll(() => pending('findFiles')).toEqual([['alpha', '']]);
-		await page.keyboard.press('Enter');
 		expect(await pending('openFile')).toEqual([]);
 		if (outcome === 'inserted') {
 			await showFiles(['0.rs', 'a.rs', 'b.rs', 'c.rs']);

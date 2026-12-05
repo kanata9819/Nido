@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import { flushSync } from 'react-dom';
 import type { FileEntry } from '../../../shared/types';
 import type { Panel } from '../types';
 import { onNidoEvent } from '../nidoEvents';
@@ -31,7 +32,11 @@ export function useFileSearch(
 		const refresh = (): void => {
 			window.clearTimeout(timer);
 			const current = ++generation;
-			setLoading(true);
+			// Enter must see that the visible results are stale as soon as the refresh begins.
+			flushSync(() => setLoading(true));
+			if (cancelled) {
+				return;
+			}
 			window.nido
 				.findFiles(active, query)
 				.then((files) => {
