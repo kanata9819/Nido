@@ -161,7 +161,9 @@ end`,
 			throw new Error('Choose a folder inside this workspace.');
 		}
 		const buffers = await this.buffers();
-		const copied: string[] = [];
+		// Validate the whole selection before copying any files. Reserve each destination while
+		// planning so files from different folders with the same name still get separate copies.
+		const planned: { source: string; destination: string }[] = [];
 		for (const source of sources) {
 			if (!isAbsolute(source)) {
 				throw new Error('Expected an absolute path.');
@@ -170,6 +172,7 @@ end`,
 			const name = basename(source);
 			const taken = async (candidate: string): Promise<boolean> => {
 				if (
+					planned.some(({ destination }) => relative(destination, candidate) === '') ||
 					buffers.some(
 						(buf) => (buf.listed || buf.modified) && isWithin(candidate, buf.name)
 					)
@@ -194,8 +197,22 @@ end`,
 			if (isWithin(source, result)) {
 				throw new Error('Cannot place a folder inside itself.');
 			}
-			await cp(source, result, copyOptions);
-			copied.push(relative(this.root, result));
+			planned.push({ source, destination: result });
+		}
+		const copied: string[] = [];
+		for (const { source, destination } of planned) {
+			try {
+				await cp(source, destination, copyOptions);
+			} catch (error) {
+				if (!copied.length) {
+					throw error;
+				}
+				const message = error instanceof Error ? error.message : String(error);
+				throw new Error(`${message}\nAlready copied: ${copied.join(', ')}`, {
+					cause: error
+				});
+			}
+			copied.push(relative(this.root, destination));
 		}
 		return copied;
 	}

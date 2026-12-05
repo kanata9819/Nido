@@ -162,6 +162,24 @@ test('a taken name gets the explorer copy name instead of being overwritten', as
 	}
 });
 
+test('an unavailable source prevents a partial import, and a retry keeps same-name files separate', async (context) => {
+	const { root, outside, done } = await folders();
+	context.after(done);
+	const first = join(outside, 'notes.txt');
+	const missing = join(outside, 'assets', 'notes.txt');
+	const files = new SessionFiles(root, client());
+	await assert.rejects(files.importFiles([first, missing], ''), /ENOENT/);
+	assert.deepEqual(await readdir(root), ['src']);
+
+	await writeFile(missing, 'second file');
+	assert.deepEqual(await files.importFiles([first, missing], ''), [
+		'notes.txt',
+		'notes copy.txt'
+	]);
+	assert.equal(await readFile(join(root, 'notes.txt'), 'utf8'), 'dropped\n');
+	assert.equal(await readFile(join(root, 'notes copy.txt'), 'utf8'), 'second file');
+});
+
 test('a name held by an open tab counts as taken, so saving the tab cannot replace the copy', async () => {
 	const { root, outside, done } = await folders();
 	try {
