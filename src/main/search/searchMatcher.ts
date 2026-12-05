@@ -22,9 +22,21 @@ export type SearchEdit = [start: number, end: number, text: string];
 // can be cancelled without blocking input, IPC, or other workspaces.
 const matcherWorker = String.raw`
 const { parentPort } = require('node:worker_threads');
+let cachedSource;
+let cachedFlags;
+let cachedPattern;
 parentPort.on('message', ({ id, source, flags, text, ending, replacement, selected, regex }) => {
   try {
-    const pattern = new RegExp(source, flags);
+    let pattern;
+    if (source === cachedSource && flags === cachedFlags) {
+      pattern = cachedPattern;
+      pattern.lastIndex = 0;
+    } else {
+      pattern = new RegExp(source, flags);
+      cachedSource = source;
+      cachedFlags = flags;
+      cachedPattern = pattern;
+    }
     if (selected) {
       const lines = text.split(ending);
       const edits = [];
@@ -64,6 +76,51 @@ parentPort.on('message', ({ id, source, flags, text, ending, replacement, select
         next = index + 1;
       }
       parentPort.postMessage({ id, value: { text: lines.join(ending), count, edits } });
+    } else if (!regex && source.length > 0 && !/[\r\n]/.test(source)) {
+      // Single-line non-regex patterns cannot cross line endings and line-break characters
+      // never count as word characters, so scanning the whole text avoids slicing non-matches.
+      const matches = [];
+      pattern.lastIndex = 0;
+      let match = pattern.exec(text);
+      if (match) {
+        let start = 0;
+        let line = 1;
+        while (match && matches.length < 201) {
+          let boundary = text.indexOf(ending, start);
+          let end = boundary === -1 ? text.length : boundary;
+          while (match.index >= end && boundary !== -1) {
+            start = end + ending.length;
+            line++;
+            if (start === text.length) {
+              match = null;
+              break;
+            }
+            boundary = text.indexOf(ending, start);
+            end = boundary === -1 ? text.length : boundary;
+          }
+          if (!match) break;
+          let from = Math.max(start, match.index - 80);
+          let to = Math.min(end, match.index + 220);
+          const first = text.charCodeAt(from);
+          if (first >= 0xdc00 && first <= 0xdfff) from++;
+          const last = text.charCodeAt(to - 1);
+          if (last >= 0xd800 && last <= 0xdbff) to--;
+          matches.push({
+            line,
+            index: match.index - start,
+            column: Buffer.byteLength(text.slice(start, match.index)) + 1,
+            text: text.slice(from, to).trim()
+          });
+          if (boundary === -1 || end + ending.length === text.length || matches.length === 201) {
+            break;
+          }
+          start = end + ending.length;
+          line++;
+          pattern.lastIndex = start;
+          match = pattern.exec(text);
+        }
+      }
+      parentPort.postMessage({ id, value: matches });
     } else {
       const matches = [];
       for (let start = 0, number = 1; ; number++) {

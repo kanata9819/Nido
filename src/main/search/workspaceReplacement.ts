@@ -126,10 +126,17 @@ export class WorkspaceReplacement {
 	}
 
 	/** Read a file (up to 1 MiB of UTF-8 text) and hash its bytes; throws for other files. */
-	private async read(path: string): Promise<{ text: string; hash: string }> {
+	private async read(
+		path: string,
+		scratch?: Buffer
+	): Promise<{ text: string; hash: string; textHash: string }> {
 		const file = await open(await this.path(path), 'r');
 		try {
-			const bytes = Buffer.alloc(1024 * 1024 + 1);
+			const info = await file.stat();
+			if (info.size > 1024 * 1024) {
+				throw new Error(stale);
+			}
+			const bytes = scratch ?? Buffer.allocUnsafe(1024 * 1024 + 1);
 			let size = 0;
 			while (size < bytes.length) {
 				const { bytesRead } = await file.read(bytes, size, bytes.length - size, null);
@@ -142,7 +149,14 @@ export class WorkspaceReplacement {
 			if (size === bytes.length || data.includes(0) || !isUtf8(data)) {
 				throw new Error(stale);
 			}
-			return { text: data.toString('utf8').replace(/^\uFEFF/, ''), hash: digest(data) };
+			const hasBom = size >= 3 && data[0] === 0xef && data[1] === 0xbb && data[2] === 0xbf;
+			const hash = digest(data);
+			const textHash = hasBom ? digest(data.subarray(3)) : hash;
+			return {
+				text: (hasBom ? data.subarray(3) : data).toString('utf8'),
+				hash,
+				textHash
+			};
 		} finally {
 			await file.close();
 		}
@@ -208,10 +222,11 @@ export class WorkspaceReplacement {
 	): Promise<{ files: ReplacementFile[]; previews: ReplacementPreview['files'] }> {
 		const files: ReplacementFile[] = [];
 		const previews: ReplacementPreview['files'] = [];
+		const scratch = Buffer.allocUnsafe(1024 * 1024 + 1);
 		let bytes = 0;
 		for (const [path, lines] of groups) {
-			const original = await this.read(path);
-			if (digest(original.text) !== hashes.get(path)) {
+			const original = await this.read(path, scratch);
+			if (original.textHash !== hashes.get(path)) {
 				throw new Error(stale);
 			}
 			const changed = await matcher.replace(original.text, lines, replacement);
@@ -249,11 +264,26 @@ export class WorkspaceReplacement {
 		// Consume once, before yielding: duplicate key presses cannot apply twice.
 		this.preview = undefined;
 		const generation = this.generation;
-		for (const file of preview.files) {
-			if ((await this.read(file.path)).hash !== file.hash) {
-				throw new Error(stale);
-			}
-		}
+		const concurrency = Math.min(4, preview.files.length);
+		let nextIndex = 0;
+		let failed = false;
+		await Promise.all(
+			Array.from({ length: concurrency }, async () => {
+				const scratch = Buffer.allocUnsafe(1024 * 1024 + 1);
+				while (!failed && nextIndex < preview.files.length) {
+					const file = preview.files[nextIndex++];
+					try {
+						if ((await this.read(file.path, scratch)).hash !== file.hash) {
+							failed = true;
+							throw new Error(stale);
+						}
+					} catch (error) {
+						failed = true;
+						throw error;
+					}
+				}
+			})
+		);
 		if (generation !== this.generation) {
 			throw new Error(stale);
 		}
@@ -337,7 +367,7 @@ end`,
 						path: editorPath(this.root, this.root + '/' + file.path),
 						ending: searchLineEnding(file.original),
 						original: file.original,
-						changed: file.changed,
+						changed: apply ? file.changed : '',
 						edits: apply ? file.edits : []
 					})),
 					apply
