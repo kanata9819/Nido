@@ -208,7 +208,8 @@ export function useShownDirectories({
 		const started = generation();
 		const current = (): boolean => !cancelled && started === generation();
 		const paths = directories;
-		const loaded: [string, FileEntry[], DirectoryRequest][] = [];
+		const loaded: [string, FileEntry[] | undefined, DirectoryRequest][] = [];
+		let folderError: string | undefined;
 		let nextPath = 0;
 		const worker = async (): Promise<void> => {
 			while (current() && nextPath < paths.length) {
@@ -220,11 +221,19 @@ export function useShownDirectories({
 					if (!current() || !isCurrent(path, listing)) {
 						continue;
 					}
-					if (!path || !String(error).includes('ENOENT')) {
+					if (!path) {
 						forget(path, listing);
 						throw error;
 					}
-					loaded.push([path, [], listing]);
+					const message = String(error);
+					if (/\b(?:ENOENT|ENOTDIR)\b/.test(message)) {
+						loaded.push([path, [], listing]);
+					} else {
+						// Preserve the previous listing and allow the next refresh to retry it.
+						forget(path, listing);
+						loaded.push([path, undefined, listing]);
+						folderError ??= message;
+					}
 				}
 			}
 		};
@@ -238,12 +247,15 @@ export function useShownDirectories({
 							old,
 							loaded.map(([path, entries, listing]) => ({
 								path,
-								entries,
-								current: isCurrent(path, listing)
+								entries: entries ?? [],
+								current: entries !== undefined && isCurrent(path, listing)
 							}))
 						)
 					);
 					setReady(true);
+					if (folderError !== undefined) {
+						onError(folderError);
+					}
 				}
 			})
 			.catch((error) => {
