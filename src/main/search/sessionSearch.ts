@@ -211,7 +211,9 @@ export class SessionSearch {
 		if (generation !== this.searchGeneration) {
 			return { matches: [], truncated: false };
 		}
-		const matcher = options ? new SearchMatcher(query, settings) : undefined;
+		const useWorker =
+			!!options && (settings.regex || settings.wholeWord || !settings.caseSensitive);
+		const matcher = useWorker ? new SearchMatcher(query, settings) : undefined;
 		this.searchMatcher = matcher;
 		const ignores = new GitIgnoreReader(this.root);
 		this.ignoreReader = ignores;
@@ -223,7 +225,8 @@ export class SessionSearch {
 				matcher,
 				hashes,
 				generation,
-				ignores
+				ignores,
+				!!options
 			);
 			if (generation !== this.searchGeneration) {
 				return { matches: [], truncated: false };
@@ -258,7 +261,8 @@ export class SessionSearch {
 		matcher: SearchMatcher | undefined,
 		hashes: Map<string, string>,
 		generation: number,
-		ignores: GitIgnoreReader
+		ignores: GitIgnoreReader,
+		recordHashes: boolean
 	): Promise<SearchResults> {
 		const result: SearchResults = { matches: [], truncated: false };
 		const cancelled = (): boolean => generation !== this.searchGeneration;
@@ -332,7 +336,8 @@ export class SessionSearch {
 								options,
 								matcher,
 								hashes,
-								cancelled
+								cancelled,
+								recordHashes
 							)
 						)
 				);
@@ -402,20 +407,25 @@ export class SessionSearch {
 		options: SearchOptions,
 		matcher: SearchMatcher | undefined,
 		hashes: Map<string, string>,
-		cancelled: () => boolean
+		cancelled: () => boolean,
+		recordHashes: boolean
 	): Promise<SearchResults['matches']> {
 		const text = await readTextFile(() => this.path(entry.path), buffer);
 		if (text === undefined || cancelled()) {
 			return [];
 		}
 		if (!matcher) {
-			return literalMatches(entry.path, text, query);
+			const found = literalMatches(entry.path, text, query);
+			if (recordHashes && found.length) {
+				hashes.set(entry.path, WorkspaceReplacement.hash(text));
+			}
+			return found;
 		}
 		if (!options.regex && options.caseSensitive && !text.includes(query)) {
 			return [];
 		}
 		const found = await matcher.find(text);
-		if (found.length) {
+		if (recordHashes && found.length) {
 			hashes.set(entry.path, WorkspaceReplacement.hash(text));
 		}
 		return found.map((match) => ({

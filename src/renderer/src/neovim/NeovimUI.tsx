@@ -94,18 +94,19 @@ export default function NeovimUI({
 		void window.nido.input(id, keys).catch((error) => onError(String(error)));
 		input.current?.focus();
 	};
+	const messageVersion = state.messageVersion;
+	const historyVersion = state.historyVersion;
 	/** Close the message dialog, answering a waiting prompt with Esc. */
 	const closeMessages = (): void => {
 		if (prompt) {
 			send('<Esc>');
 		}
-		setDismissed({ messages: state.messageVersion, history: state.historyVersion });
+		setDismissed({ messages: messageVersion, history: historyVersion });
 		input.current?.focus();
 	};
 
 	// Esc in the editor also closes the messages, unless Neovim waits at a prompt (answered
 	// through the dialog). The key still reaches Neovim, as it does without messages.
-	const closedVersions = { messages: state.messageVersion, history: state.historyVersion };
 	const closeable = showMessages && !prompt;
 	useEffect(() => {
 		const node = input.current;
@@ -114,12 +115,12 @@ export default function NeovimUI({
 		}
 		const keydown = (event: KeyboardEvent): void => {
 			if (event.key === 'Escape' && !event.isComposing) {
-				setDismissed(closedVersions);
+				setDismissed({ messages: messageVersion, history: historyVersion });
 			}
 		};
 		node.addEventListener('keydown', keydown);
 		return () => node.removeEventListener('keydown', keydown);
-	});
+	}, [input, closeable, messageVersion, historyVersion]);
 
 	// The layout effects run in this order: the completion viewport, the input at the command
 	// cursor, the newest messages scrolled into view, and the completion for assistive technology.

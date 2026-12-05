@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
 	Folder,
 	FolderArchive,
@@ -24,8 +25,24 @@ const folderKinds: [RegExp, LucideIcon, string][] = [
 	[/^(const|consts|constants)$/, FolderLock, '#80b9d9']
 ];
 
+const folderCache = new Map<string, [LucideIcon, string] | null>();
+
+function resolveFolderKind(name: string): [LucideIcon, string] | null {
+	const cached = folderCache.get(name);
+	if (cached !== undefined) {
+		return cached;
+	}
+	const kind = folderKinds.find(([pattern]) => pattern.test(name));
+	const resolved: [LucideIcon, string] | null = kind ? [kind[1], kind[2]] : null;
+	if (folderCache.size >= 1000) {
+		folderCache.clear();
+	}
+	folderCache.set(name, resolved);
+	return resolved;
+}
+
 /** The icon of a folder in the explorer, chosen by its name. */
-export default function FolderIcon({
+export default memo(function FolderIcon({
 	path,
 	expanded
 }: {
@@ -33,13 +50,13 @@ export default function FolderIcon({
 	expanded: boolean;
 }): React.JSX.Element {
 	const name = path.split(/[\\/]/).pop()?.toLowerCase() || '';
-	const kind = folderKinds.find(([pattern]) => pattern.test(name));
-	const Icon = kind?.[1] || (expanded ? FolderOpen : Folder);
+	const kind = resolveFolderKind(name);
+	const Icon = kind?.[0] || (expanded ? FolderOpen : Folder);
 	return (
 		<Icon
 			size={15}
 			aria-hidden="true"
-			style={{ color: kind?.[2] || '#8fa6af', flexShrink: 0 }}
+			style={{ color: kind?.[1] || '#8fa6af', flexShrink: 0 }}
 		/>
 	);
-}
+});

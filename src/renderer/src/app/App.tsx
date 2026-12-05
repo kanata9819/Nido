@@ -3,7 +3,7 @@
 // such as workspace/useWorkspaceSessions and keyboard/useKeyboardShortcuts; the editor area
 // is drawn by EditorArea.tsx.
 import { LanguageContext, useI18n } from '../i18n';
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import Notification from './Notification';
 import NavigationRail from '../layout/NavigationRail';
 import { useSessionSettings } from '../settings/useSessionSettings';
@@ -55,7 +55,8 @@ export default function App(): React.JSX.Element {
 /** The app's layout and the state that ties its parts together. */
 function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Element {
 	const t = useI18n();
-	const pointerHidden = usePointerVisibility();
+	const appRef = useRef<HTMLDivElement>(null);
+	usePointerVisibility(appRef);
 	const overlays = useOverlayState();
 	const { leader, setLeader, dismissLeader, focusTick, requestEditorFocus } = overlays;
 	const { notice: errorNotice, error, dismissError, report } = useErrorNotice();
@@ -171,7 +172,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 	const openFiles = useCallback((): void => showPanel('files'), [showPanel]);
 
 	/** Show the explorer and focus it. */
-	const showExplorer = (): void => {
+	const showExplorer = useCallback((): void => {
 		if (workspace?.kind === 'terminal') {
 			focusEditor();
 			return;
@@ -182,20 +183,27 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		requestAnimationFrame(() =>
 			document.querySelector<HTMLElement>('aside:not([hidden]) [role="tree"]')?.focus()
 		);
-	};
+	}, [workspace?.kind, focusEditor, setLeader, closePanel, setSidebar]);
 
 	/** Save the current file, formatting it first when format on save is on. */
-	const save = (): void =>
-		run(afterEditorClick(active, () => window.nido.save(active, formatOnSave)));
-	const { commands, filtered } = useAppCommands({
-		active,
-		panel,
-		workspaces,
-		fileList: palette.fileList,
-		state,
-		query,
-		runThenFocus,
-		callbacks: {
+	const save = useCallback(
+		(): void => run(afterEditorClick(active, () => window.nido.save(active, formatOnSave))),
+		[active, formatOnSave, run]
+	);
+	const toggleFavorite = useCallback((): void => {
+		if (workspace) {
+			favorites.toggleFavorite(workspace);
+		}
+	}, [workspace, favorites]);
+	const isFavorite = useMemo(
+		() =>
+			favorites.favorites.some(
+				(f) => f.root === workspace?.root && f.kind === (workspace?.kind || 'editor')
+			),
+		[favorites.favorites, workspace?.root, workspace?.kind]
+	);
+	const commandCallbacks = useMemo(
+		() => ({
 			create: actions.create,
 			createTerminal: actions.createTerminal,
 			showFavorites: actions.showFavorites,
@@ -211,17 +219,43 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			showExplorer,
 			openDebugger: panels.openDebugger,
 			openFile,
-			toggleFavorite: () => {
-				if (workspace) {
-					favorites.toggleFavorite(workspace);
-				}
-			},
+			toggleFavorite,
 			sleepWorkspace: requestSleep,
-			isFavorite: favorites.favorites.some(
-				(f) => f.root === workspace?.root && f.kind === (workspace?.kind || 'editor')
-			),
+			isFavorite,
 			githubEnabled: settings.githubEnabled
-		}
+		}),
+		[
+			actions.create,
+			actions.createTerminal,
+			actions.showFavorites,
+			actions.activate,
+			actions.moveWorkspace,
+			actions.reorderWorkspace,
+			actions.closeWorkspace,
+			save,
+			showPanel,
+			run,
+			focusEditor,
+			captureFocus,
+			showExplorer,
+			panels.openDebugger,
+			openFile,
+			toggleFavorite,
+			requestSleep,
+			isFavorite,
+			settings.githubEnabled
+		]
+	);
+	const { commands, filtered } = useAppCommands({
+		active,
+		panel,
+		leader,
+		workspaces,
+		fileList: palette.fileList,
+		state,
+		query,
+		runThenFocus,
+		callbacks: commandCallbacks
 	});
 
 	// The terminal of the selected workspace: itself for a shell, else the one it opened.
@@ -281,21 +315,27 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		activate: actions.activate
 	});
 
-	// Handle shortcuts before any element sees the key (capture phase). Rebinding on every
-	// render keeps the handler's view of the state current.
+	// Handle shortcuts before any element sees the key (capture phase). Keep one listener
+	// attached on document and update the handler ref synchronously on commit.
+	const keydownRef = useRef(keydown);
 	useLayoutEffect(() => {
-		document.addEventListener('keydown', keydown, true);
-		return () => document.removeEventListener('keydown', keydown, true);
+		keydownRef.current = keydown;
 	});
+	useEffect(() => {
+		const onKeyDown = (event: KeyboardEvent): void => keydownRef.current(event);
+		document.addEventListener('keydown', onKeyDown, true);
+		return () => document.removeEventListener('keydown', onKeyDown, true);
+	}, []);
 
 	const blocked = !!panel || leader;
 	return (
 		<div
+			ref={appRef}
 			// nido-app and nido-body let other components' styles depend on these elements'
 			// attributes, such as compact mode, from their own CSS modules.
 			className={`${styles.app} nido-app`}
 			data-animations={settings.animations}
-			data-pointer-hidden={pointerHidden}
+			data-pointer-hidden="false"
 			data-compact={settings.compactMode}
 		>
 			<TitleBar

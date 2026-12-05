@@ -1,11 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, type RefObject } from 'react';
 
-/** Whether to hide the mouse pointer: after typing, until the mouse moves or clicks. */
-export function usePointerVisibility(): boolean {
-	const [pointerHidden, setPointerHidden] = useState(false);
+/** Hide the mouse pointer after typing until the mouse moves or clicks, without root re-renders. */
+export function usePointerVisibility(target: RefObject<HTMLElement | null>): void {
 	useEffect(() => {
-		const hide = (): void => setPointerHidden(true);
-		const show = (): void => setPointerHidden(false);
+		let hidden = false;
+		const setHidden = (next: boolean): void => {
+			if (hidden === next) {
+				return;
+			}
+			hidden = next;
+			const node = target.current;
+			if (node) {
+				node.dataset.pointerHidden = next ? 'true' : 'false';
+			}
+		};
+		const hide = (): void => setHidden(true);
+		const show = (): void => setHidden(false);
 		const move = (event: PointerEvent): void => {
 			if (event.movementX || event.movementY) {
 				show();
@@ -21,6 +31,5 @@ export function usePointerVisibility(): boolean {
 			window.removeEventListener('pointerdown', show, true);
 			window.removeEventListener('blur', show);
 		};
-	}, []);
-	return pointerHidden;
+	}, [target]);
 }

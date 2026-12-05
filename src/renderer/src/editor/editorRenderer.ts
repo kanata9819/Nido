@@ -76,6 +76,7 @@ export class EditorRenderer {
 	/** The latest viewport move came from Nido's own scroll request rather than Neovim. */
 	private directScroll = false;
 	private describedVersion = -1;
+	private lastDescription?: string;
 	private hasFrame: boolean;
 	private ready = false;
 	private preparingMotion = false;
@@ -174,6 +175,10 @@ export class EditorRenderer {
 		window.removeEventListener('resize', this.stopMotion);
 		this.unsubscribe();
 		cancelAnimationFrame(this.frame);
+		this.previousFrame.width = 0;
+		this.previousFrame.height = 0;
+		this.targetFrame.width = 0;
+		this.targetFrame.height = 0;
 	}
 
 	/** Paint in the next animation frame, unless one is already scheduled. */
@@ -474,8 +479,11 @@ export class EditorRenderer {
 			return;
 		}
 		const description = grid.description;
-		if (surface.getAttribute('aria-description') !== description) {
-			surface.setAttribute('aria-description', description);
+		if (this.lastDescription !== description) {
+			this.lastDescription = description;
+			if (surface.getAttribute('aria-description') !== description) {
+				surface.setAttribute('aria-description', description);
+			}
 		}
 		this.describedVersion = grid.descriptionVersion;
 	}

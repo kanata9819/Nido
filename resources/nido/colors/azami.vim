@@ -1,8 +1,3 @@
-hi clear
-if exists('syntax_on')
-  syntax reset
-endif
-
 set background=dark
 
 lua << EOF
@@ -53,9 +48,7 @@ vscode.setup({
   },
 })
 
-vscode.load('dark')
-
-local c = require('vscode.colors').get_colors()
+local c = vscode.load('dark')
 local hl = vim.api.nvim_set_hl
 
 hl(0, 'Normal', { fg = '#CCCCCC', bg = '#1E1E1E' })

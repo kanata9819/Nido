@@ -149,9 +149,10 @@ export function useWorkspaceSessions(report: (message: string) => void): Workspa
 					break;
 				}
 				case 'redraw': {
-					for (const [name, ...calls] of event.events) {
-						if (name === 'mode_change') {
-							mode.current[event.id] = String(calls.at(-1)?.[0]);
+					for (const entry of event.events) {
+						if (entry[0] === 'mode_change' && entry.length > 1) {
+							const last = entry[entry.length - 1] as unknown[];
+							mode.current[event.id] = String(last[0]);
 						}
 					}
 					break;
@@ -237,8 +238,11 @@ export function useWorkspaceSessions(report: (message: string) => void): Workspa
 	}, [report]);
 
 	// Tell the main process the tab order and the selected workspace, to save them.
+	const layoutKey = `${workspaces.map((w) => w.id).join('\0')}\0${active}`;
+	const lastLayoutKey = useRef<string | undefined>(undefined);
 	useEffect(() => {
-		if (!restoring) {
+		if (!restoring && lastLayoutKey.current !== layoutKey) {
+			lastLayoutKey.current = layoutKey;
 			void window.nido
 				.workspaceLayout(
 					workspaces.map((w) => w.id),
@@ -246,7 +250,7 @@ export function useWorkspaceSessions(report: (message: string) => void): Workspa
 				)
 				.catch((e) => report(String(e)));
 		}
-	}, [workspaces, active, restoring, report]);
+	}, [layoutKey, workspaces, active, restoring, report]);
 
 	return { workspaces, setWorkspaces, active, setActive, states, positions, mode, restoring };
 }

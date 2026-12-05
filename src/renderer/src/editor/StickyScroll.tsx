@@ -1,5 +1,12 @@
 import { useI18n } from '../i18n';
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import {
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+	type CSSProperties,
+	type RefObject
+} from 'react';
 import type { StickyScrollState } from '../../../shared/types';
 import type { StickyScrollCoverage } from '../../../shared/nidoApi';
 import type { Grid } from '../grid/grid';
@@ -7,7 +14,7 @@ import { stickyRows, type StickyRow } from './stickyHeaders';
 import styles from './StickyScroll.module.css';
 import { listIndex } from '../ui/listNavigation';
 
-/** What the sticky header draws, in pixels. */
+/** Structural state of the sticky header; per-frame animation offsets are applied via refs. */
 interface Model {
 	state: StickyScrollState;
 	rows: StickyRow[];
@@ -18,7 +25,13 @@ interface Model {
 	lineHeight: number;
 	cellWidth: number;
 	background: string;
-	horizontalOffset: number;
+	horizontalX: number;
+}
+
+interface MotionState {
+	height: number;
+	horizontalX: number;
+	offsets: number[];
 }
 
 interface LayoutInputs {
@@ -32,8 +45,8 @@ interface LayoutInputs {
 	horizontalOffset: number;
 }
 
-/** Whether two models draw the same thing. */
-function sameModel(previous: Model, next: Model): boolean {
+/** Whether two models share the same headers and layout, differing only in scroll offsets. */
+function sameStructure(previous: Model, next: Model): boolean {
 	return (
 		previous.state === next.state &&
 		previous.top === next.top &&
@@ -42,12 +55,8 @@ function sameModel(previous: Model, next: Model): boolean {
 		previous.cellWidth === next.cellWidth &&
 		previous.lineHeight === next.lineHeight &&
 		previous.background === next.background &&
-		previous.horizontalOffset === next.horizontalOffset &&
 		previous.rows.length === next.rows.length &&
-		previous.rows.every(
-			(row, index) =>
-				row.scope === next.rows[index].scope && row.offset === next.rows[index].offset
-		)
+		previous.rows.every((row, index) => row.scope === next.rows[index].scope)
 	);
 }
 
@@ -82,6 +91,10 @@ export default function StickyScroll({
 }): React.JSX.Element | null {
 	const t = useI18n();
 	const [model, setModel] = useState<Model>();
+	const modelRef = useRef<Model | undefined>(undefined);
+	const containerRef = useRef<HTMLDivElement>(null);
+	const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
+	const motionRef = useRef<MotionState>({ height: 0, horizontalX: 0, offsets: [] });
 	// The header whose end line is shown instead, while Shift is held over it.
 	const [peek, setPeek] = useState<number>();
 	const hovered = useRef<number>(undefined);
@@ -126,6 +139,7 @@ export default function StickyScroll({
 				coverageRef.current = undefined;
 				if (last !== null) {
 					last = null;
+					modelRef.current = undefined;
 					setModel(undefined);
 				}
 				return;
@@ -173,6 +187,7 @@ export default function StickyScroll({
 			coverageRef.current = coveredRows
 				? { window: state.window, buffer: state.buffer, rows: coveredRows }
 				: undefined;
+			const horizontalX = -state.leftcol * cellWidth + horizontalOffset;
 			const next: Model | undefined = rows.length
 				? {
 						state,
@@ -184,13 +199,44 @@ export default function StickyScroll({
 						lineHeight: cellHeight,
 						cellWidth,
 						background,
-						horizontalOffset
+						horizontalX
 					}
 				: undefined;
-			// Keep the previous model when nothing changed, so React skips the render.
-			setModel((previous) =>
-				previous && next && sameModel(previous, next) ? previous : next
-			);
+			const previous = modelRef.current;
+			const prevMotion = motionRef.current;
+			if (previous && next && sameStructure(previous, next)) {
+				const container = containerRef.current;
+				if (container) {
+					if (prevMotion.height !== coveredHeight) {
+						container.style.height = `${coveredHeight}px`;
+					}
+					if (prevMotion.horizontalX !== horizontalX) {
+						container.style.setProperty('--sticky-x', `${horizontalX}px`);
+					}
+				}
+				for (let index = 0; index < rows.length; index++) {
+					const offset = rows[index].offset;
+					if (prevMotion.offsets[index] !== offset) {
+						const button = buttonRefs.current[index];
+						if (button) {
+							button.style.transform = `translateY(${offset}px)`;
+						}
+					}
+				}
+				motionRef.current = {
+					height: coveredHeight,
+					horizontalX,
+					offsets: rows.map((row) => row.offset)
+				};
+				return;
+			}
+			motionRef.current = {
+				height: coveredHeight,
+				horizontalX,
+				offsets: rows.map((row) => row.offset)
+			};
+			modelRef.current = next;
+			setModel(next);
 		};
 		paintRef.current = update;
 		const frame = requestAnimationFrame(() => update(0));
@@ -200,6 +246,24 @@ export default function StickyScroll({
 			coverageRef.current = undefined;
 		};
 	}, [grid, paintRef, coverageRef, maxLines]);
+
+	// Re-apply latest imperative animation offsets after any structural or peek render.
+	useLayoutEffect(() => {
+		const container = containerRef.current;
+		if (!container || !model) {
+			return;
+		}
+		buttonRefs.current.length = model.rows.length;
+		const motion = motionRef.current;
+		container.style.height = `${motion.height}px`;
+		container.style.setProperty('--sticky-x', `${motion.horizontalX}px`);
+		for (let index = 0; index < model.rows.length; index++) {
+			const button = buttonRefs.current[index];
+			if (button) {
+				button.style.transform = `translateY(${motion.offsets[index] ?? 0}px)`;
+			}
+		}
+	}, [model, peek]);
 
 	if (!model) {
 		return null;
@@ -220,22 +284,26 @@ export default function StickyScroll({
 	};
 	return (
 		<div
+			ref={containerRef}
 			className={styles.sticky}
 			data-sticky-scroll={id}
 			role="navigation"
 			aria-label={t('Sticky Scroll')}
-			style={{
-				top: model.top,
-				left: model.left,
-				width: model.width,
-				height: model.height,
-				background: model.background,
-				fontSize,
-				fontWeight,
-				fontFamily,
-				lineHeight: `${model.lineHeight}px`,
-				tabSize: model.state.tabstop
-			}}
+			style={
+				{
+					top: model.top,
+					left: model.left,
+					width: model.width,
+					height: model.height,
+					background: model.background,
+					fontSize,
+					fontWeight,
+					fontFamily,
+					lineHeight: `${model.lineHeight}px`,
+					tabSize: model.state.tabstop,
+					'--sticky-x': `${model.horizontalX}px`
+				} as CSSProperties
+			}
 			// With focus in the headers (Alt+Shift+S), j/k move between them and Esc returns.
 			onKeyDown={(event) => {
 				const buttons = [
@@ -267,6 +335,9 @@ export default function StickyScroll({
 						style={{ top: index * model.lineHeight, height: model.lineHeight }}
 					>
 						<button
+							ref={(node) => {
+								buttonRefs.current[index] = node;
+							}}
 							type="button"
 							style={{
 								height: model.lineHeight,
@@ -306,7 +377,7 @@ export default function StickyScroll({
 							<span className={styles.code}>
 								<span
 									style={{
-										transform: `translateX(${-model.state.leftcol * model.cellWidth + model.horizontalOffset}px)`
+										transform: 'translateX(var(--sticky-x, 0px))'
 									}}
 								>
 									{spans.map((span, i) => {

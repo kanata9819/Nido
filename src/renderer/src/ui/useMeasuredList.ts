@@ -1,5 +1,4 @@
-import { useLayoutEffect, useMemo, useState, type RefObject } from 'react';
-import { useListViewport } from './useListViewport';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 
 interface Measurements<T> {
 	items: readonly T[];
@@ -36,7 +35,7 @@ export function useMeasuredList<T>(
 	enabled: boolean,
 	estimate: (item: T, index: number) => number
 ): MeasuredList {
-	const { viewport, scrolled } = useListViewport(listRef, enabled, 1, { top: 0, height: 300 });
+	const [viewport, setViewport] = useState({ top: 0, height: 300 });
 	const [measurements, setMeasurements] = useState<Measurements<T>>();
 	const offsets = useMemo(() => {
 		if (!enabled) {
@@ -56,6 +55,38 @@ export function useMeasuredList<T>(
 		selected >= 0 && selected < items.length && (selected < first || selected >= end)
 			? selected
 			: undefined;
+
+	const offsetsRef = useRef(offsets);
+	const rangeRef = useRef({ first, end });
+	useLayoutEffect(() => {
+		offsetsRef.current = offsets;
+		rangeRef.current = { first, end };
+	}, [offsets, first, end]);
+
+	// Re-render only when scrolling crosses a row boundary (or container resize changes the window).
+	const scrolled = useCallback((list: HTMLElement): void => {
+		const top = list.scrollTop;
+		const height = list.clientHeight || 300;
+		const currentOffsets = offsetsRef.current;
+		const count = Math.max(0, currentOffsets.length - 1);
+		const nextFirst = Math.max(0, rowAt(currentOffsets, top) - 6);
+		const nextEnd = Math.min(count, rowAt(currentOffsets, top + height) + 7);
+		if (nextFirst !== rangeRef.current.first || nextEnd !== rangeRef.current.end) {
+			setViewport({ top, height });
+		}
+	}, []);
+
+	useLayoutEffect(() => {
+		const list = listRef.current;
+		if (!enabled || !list) {
+			return;
+		}
+		scrolled(list);
+		const observer = new ResizeObserver(() => scrolled(list));
+		observer.observe(list);
+		return () => observer.disconnect();
+	}, [enabled, listRef, scrolled]);
+
 	useLayoutEffect(() => {
 		const list = listRef.current;
 		if (!enabled || !list) {

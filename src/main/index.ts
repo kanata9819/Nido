@@ -67,9 +67,8 @@ app.setName('Nido');
 app.whenReady()
 	.then(async () => {
 		Menu.setApplicationMenu(null);
-		const saved = await readLayout(join(app.getPath('userData'), 'workspaces.json'))
-			.then((layout) => layout.window)
-			.catch(() => undefined); // Workspace restoration reports invalid saved data to the user.
+		const initialLayout = readLayout(join(app.getPath('userData'), 'workspaces.json'));
+		const saved = await initialLayout.then((layout) => layout.window).catch(() => undefined); // Workspace restoration reports invalid saved data to the user.
 		// Reuse the saved window size within the work area, or default to 1440×940.
 		const area = screen.getPrimaryDisplay().workAreaSize;
 		const validSize =
@@ -163,7 +162,8 @@ app.whenReady()
 			state,
 			neovimResources,
 			send,
-			updates
+			updates,
+			initialLayout
 		});
 		window.webContents.once('did-finish-load', () => {
 			if (installed) {

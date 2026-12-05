@@ -6,11 +6,24 @@ const storageKey = 'nido.recentCommands';
 /** How many recent commands the palette lifts to the top. */
 const limit = 5;
 
+let cachedStorage: Storage | undefined;
+let cachedRaw: string | null | undefined;
+let cachedIds: string[] = [];
+
 /** The ids of the most recently run commands, newest first. */
 export function recentCommandIds(): string[] {
 	try {
-		const saved: unknown = JSON.parse(globalThis.localStorage?.getItem(storageKey) ?? '[]');
-		return Array.isArray(saved) ? saved.filter((id) => typeof id === 'string') : [];
+		const storage = globalThis.localStorage;
+		const raw = storage?.getItem(storageKey) ?? null;
+		if (storage === cachedStorage && raw === cachedRaw) {
+			return cachedIds;
+		}
+		const saved: unknown = JSON.parse(raw ?? '[]');
+		const parsed = Array.isArray(saved) ? saved.filter((id) => typeof id === 'string') : [];
+		cachedStorage = storage;
+		cachedRaw = raw;
+		cachedIds = parsed;
+		return parsed;
 	} catch {
 		return [];
 	}
@@ -19,8 +32,13 @@ export function recentCommandIds(): string[] {
 /** Remember that the command `id` ran. */
 export function rememberCommand(id: string): void {
 	try {
+		const storage = globalThis.localStorage;
 		const recent = [id, ...recentCommandIds().filter((other) => other !== id)].slice(0, limit);
-		globalThis.localStorage?.setItem(storageKey, JSON.stringify(recent));
+		const raw = JSON.stringify(recent);
+		storage?.setItem(storageKey, raw);
+		cachedStorage = storage;
+		cachedRaw = raw;
+		cachedIds = recent;
 	} catch {
 		// Ordering by recent use is a convenience; the command still runs.
 	}

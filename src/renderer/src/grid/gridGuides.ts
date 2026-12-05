@@ -13,6 +13,12 @@ interface GuideRect {
 }
 
 const noCuts: readonly number[] = [];
+const emptySpans: [number, number][] = [];
+const emptyGuides = {
+	guideRects: [] as GuideRect[],
+	indentCuts: (): [number, number][] => emptySpans,
+	rowCuts: (): readonly number[] => noCuts
+};
 
 /** Build bracket guide geometry and share indent cuts while the geometry stays current. */
 export function createGridGuides(
@@ -24,6 +30,9 @@ export function createGridGuides(
 	indentCuts: (column: number) => [number, number][];
 	rowCuts: (columns: number[], top: number, height: number) => readonly number[];
 } {
+	if (!grid.bracketGuides.length) {
+		return emptyGuides;
+	}
 	const commandRow = grid.rows - 1;
 	const origin = grid.scrollOrigin;
 	const documentY = (row: number): number =>

@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from 'react';
+import { useLayoutEffect, type ReactNode, type RefObject } from 'react';
 import { handleListKey } from '../git/listKeys';
 import gitStyles from '../git/Git.module.css';
 import styles from './GitHub.module.css';
@@ -36,6 +36,11 @@ export default function GitHubList({
 	open: () => void;
 	empty: string;
 }): React.JSX.Element {
+	useLayoutEffect(() => {
+		listRef.current
+			?.querySelector('[aria-selected="true"]')
+			?.scrollIntoView({ block: 'nearest' });
+	}, [index, rows, listRef]);
 	return (
 		<div
 			className={`${gitStyles.list} ${gitStyles.historyList} ${styles.list}`}
@@ -61,11 +66,6 @@ export default function GitHubList({
 					aria-label={row.label}
 					title={row.label}
 					className={`${gitStyles.change} ${gitStyles.historyEntry}`}
-					ref={(node) => {
-						if (node && index === position) {
-							node.scrollIntoView({ block: 'nearest' });
-						}
-					}}
 					onClick={() => {
 						setIndex(position);
 						listRef.current?.focus();

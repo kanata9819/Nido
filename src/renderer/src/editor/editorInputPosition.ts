@@ -1,6 +1,14 @@
 import type { CanvasSurface } from './canvasSurface';
 import type { Grid } from '../grid/grid';
 
+interface CachedPosition {
+	left: number;
+	top: number;
+	maxWidth: string;
+}
+
+const lastPositions = new WeakMap<HTMLTextAreaElement, CachedPosition>();
+
 /** Align the hidden editing input with the painted cursor without waking layout observers. */
 export function positionEditorInput(
 	input: HTMLTextAreaElement | null,
@@ -16,15 +24,32 @@ export function positionEditorInput(
 			(grid.cursor.column >= grid.horizontalGutter ? grid.horizontalOffset : 0);
 		const top = bounds.top + grid.rowY(grid.cursor.row);
 		const maxWidth = `${Math.max(2, bounds.left + bounds.width - left)}px`;
-		if (input.style.maxWidth !== maxWidth) {
+		const cached = lastPositions.get(input);
+		if (!cached) {
+			if (input.style.maxWidth !== maxWidth) {
+				input.style.maxWidth = maxWidth;
+			}
+			// Unchanged styles wake popup observers and force layout during cursor blinking.
+			if (!(Math.abs(parseFloat(input.style.left) - left) * dpr < 0.01)) {
+				input.style.left = `${left}px`;
+			}
+			if (!(Math.abs(parseFloat(input.style.top) - top) * dpr < 0.01)) {
+				input.style.top = `${top}px`;
+			}
+			lastPositions.set(input, { left, top, maxWidth });
+			return;
+		}
+		if (cached.maxWidth !== maxWidth) {
 			input.style.maxWidth = maxWidth;
+			cached.maxWidth = maxWidth;
 		}
-		// Unchanged styles wake popup observers and force layout during cursor blinking.
-		if (!(Math.abs(parseFloat(input.style.left) - left) * dpr < 0.01)) {
+		if (Math.abs(cached.left - left) * dpr >= 0.01) {
 			input.style.left = `${left}px`;
+			cached.left = left;
 		}
-		if (!(Math.abs(parseFloat(input.style.top) - top) * dpr < 0.01)) {
+		if (Math.abs(cached.top - top) * dpr >= 0.01) {
 			input.style.top = `${top}px`;
+			cached.top = top;
 		}
 	}
 }

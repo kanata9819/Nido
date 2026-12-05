@@ -19,17 +19,17 @@ vscode.load = function(style)
 
     vim.o.termguicolors = true
     vim.g.colors_name = 'vscode'
-    if config.opts.terminal_colors then
-        utils.terminal(require('vscode.colors').get_colors())
-    end
-
     local background = style or config.opts.style
     if background then
         vim.o.background = background
     end
 
+    local colors = require('vscode.colors').get_colors()
+    if config.opts.terminal_colors then
+        utils.terminal(colors)
+    end
 
-    theme.set_highlights(config.opts)
+    theme.set_highlights(config.opts, colors)
     theme.link_highlight()
 
     if config.opts.group_overrides then
@@ -37,6 +37,7 @@ vscode.load = function(style)
             vim.api.nvim_set_hl(0, group, val)
         end
     end
+    return colors
 end
 
 return vscode

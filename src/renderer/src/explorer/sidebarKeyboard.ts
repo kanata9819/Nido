@@ -51,11 +51,11 @@ export function createExplorerKeyHandler({
 		) {
 			event.preventDefault();
 			event.stopPropagation();
-			const tree = event.currentTarget;
-			const rowHeight =
-				tree.querySelector('[role="treeitem"]')?.getBoundingClientRect().height || 31;
 			let rowsToMove = 1;
 			if (isHalfPage || isFullPage) {
+				const tree = event.currentTarget;
+				const rowHeight =
+					tree.querySelector('[role="treeitem"]')?.getBoundingClientRect().height || 31;
 				const pageHeight = isHalfPage ? tree.clientHeight / 2 : tree.clientHeight;
 				rowsToMove = Math.max(1, Math.floor(pageHeight / rowHeight));
 			}

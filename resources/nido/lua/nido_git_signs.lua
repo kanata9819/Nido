@@ -1,6 +1,6 @@
 -- Git change marks in the sign column: added, changed and deleted lines compared with the
 -- committed version of the file (HEAD). Without Git the module does nothing.
-if vim.fn.executable('git') == 0 then
+if require('nido_language_packs').executable('git') == 0 then
   return {}
 end
 local api = vim.api

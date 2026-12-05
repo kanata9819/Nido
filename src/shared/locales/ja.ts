@@ -1109,6 +1109,9 @@ export const japanese: Record<string, string> = {
 		'言語サーバーが終了しました（{code}、{signal}）。',
 	'Invalid symbols returned by the language server: {reason}':
 		'言語サーバーが正しくないシンボルを返しました：{reason}',
+	'Invalid symbol range': 'シンボルの範囲が正しくありません',
+	'Invalid symbol line': 'シンボルの行番号が正しくありません',
+	'Invalid symbol column': 'シンボルの列番号が正しくありません',
 	'Deno language server is not running.': 'Denoの言語サーバーが動いていません。',
 	'TS7 LSP not found. Install TypeScript 7 in the project or set typescript.command in {path}':
 		'TypeScript 7の言語サーバーが見つかりません。プロジェクトにTypeScript 7をインストールするか、次のファイルでtypescript.commandを設定してください：{path}',

@@ -72,24 +72,45 @@ vim.api.nvim_set_decoration_provider(vim.api.nvim_create_namespace('nido_viewpor
     -- Opening or closing a fold, or toggling 'wrap', changes the rows around the viewport
     -- without an edit; rows the renderer cached beyond the viewport no longer match.
     -- An edit drops those caches itself, and a prefetch only visits other views.
+    local is_editor = vim.bo[buffer].buftype == '' and vim.api.nvim_win_get_config(win).relative == ''
+    local prefetching = require('nido_scroll').prefetching
     local measured = previous and previous.layout
-    if require('nido_scroll').prefetching then
+    local has_cache = previous and previous.has_cache or false
+    if not is_editor then
+      views[win].has_cache = false
+      views[win].layout = nil
+    elseif prefetching then
+      views[win].prefetching = true
+      views[win].has_cache = true
       views[win].layout = measured
-    elseif switched or not measured or previous.tick ~= tick or previous.height ~= info.height
-        or previous.width ~= info.width or measured.topline > last then
+    elseif switched or previous.tick ~= tick or previous.height ~= info.height
+        or previous.width ~= info.width then
+      views[win].has_cache = false
+      views[win].layout = nil
+    elseif previous.prefetching then
+      views[win].has_cache = true
       views[win].layout = layout(win, view.topline, info.height, last)
-    else
-      local again = layout(win, measured.topline, info.height, last)
-      if again.key ~= measured.key then
-        vim.rpcnotify(channel, 'nido:layout')
+    elseif has_cache then
+      if not measured or measured.topline > last then
+        views[win].has_cache = true
+        views[win].layout = layout(win, view.topline, info.height, last)
+      else
+        local again = layout(win, measured.topline, info.height, last)
+        if again.key ~= measured.key then
+          vim.rpcnotify(channel, 'nido:layout')
+          views[win].has_cache = false
+          views[win].layout = nil
+        else
+          views[win].has_cache = true
+          views[win].layout = measured.topline == view.topline and again
+            or layout(win, view.topline, info.height, last)
+        end
       end
-      views[win].layout = measured.topline == view.topline and again
-        or layout(win, view.topline, info.height, last)
     end
     if switched or previous.height ~= info.height
         or previous.width ~= info.width
         -- Deleting lines can remove the old viewport; it has no valid scroll distance.
-        or previous.topline > vim.api.nvim_buf_line_count(buffer) then
+        or previous.topline > last then
       return false
     end
     local columns = view.leftcol - previous.leftcol
@@ -98,6 +119,10 @@ vim.api.nvim_set_decoration_provider(vim.api.nvim_create_namespace('nido_viewpor
       return false
     end
     local rows = require('nido_scroll').view_distance(win, previous, view)
+    if rows ~= 0 and is_editor and not prefetching and not views[win].layout then
+      views[win].has_cache = true
+      views[win].layout = layout(win, view.topline, info.height, last)
+    end
     local top, left = info.winrow - 1, info.wincol - 1
     -- Horizontal scrolling leaves line numbers and signs fixed in place.
     vim.rpcnotify(channel, 'nido:scroll', {

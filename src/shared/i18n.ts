@@ -17,13 +17,12 @@ export function parseLanguage(value: unknown): Language {
 }
 
 /** Translate a message and fill in its placeholders; unknown messages stay in English. */
-export function translate(
-	language: Language,
-	message: string,
-	values: TranslationValues = {}
-): string {
+export function translate(language: Language, message: string, values?: TranslationValues): string {
 	const template =
 		language === 'ja' && Object.hasOwn(japanese, message) ? japanese[message] : message;
+	if (!values) {
+		return template;
+	}
 	return template.replace(/\{(\w+)\}/g, (placeholder, name: string) =>
 		Object.hasOwn(values, name) ? String(values[name]) : placeholder
 	);

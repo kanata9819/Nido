@@ -88,6 +88,8 @@ export class Session {
 	}
 	private processClosed = false;
 	private stopping?: Promise<void>;
+	private channelId = 0;
+	private appliedLanguagePacks?: string;
 	private readonly interaction: SessionInteraction;
 	private readonly persistence: SessionPersistence;
 	private readonly history: SessionHistory;
@@ -114,7 +116,8 @@ export class Session {
 		this.events = new SessionEvents(
 			this.workspace.id,
 			emit,
-			remote ? (path) => hostPath(root, path) : undefined
+			remote ? (path) => hostPath(root, path) : undefined,
+			() => this.interaction.cancelPrefetch()
 		);
 		this.process = spawnNeovim(root, resources, remote, runtime);
 		this.client = new SessionClient(this.process, (error) => {
@@ -199,15 +202,7 @@ export class Session {
 					);
 				return;
 			}
-			if (
-				method === 'nido:buffer' ||
-				method === 'nido:edit' ||
-				method === 'nido:layout' ||
-				(method === 'redraw' &&
-					(args as [string, ...unknown[][]][]).some(
-						([name]) => name === 'grid_clear' || name === 'grid_resize'
-					))
-			) {
+			if (method === 'nido:buffer' || method === 'nido:edit' || method === 'nido:layout') {
 				this.interaction.cancelPrefetch();
 			}
 			if (method === 'nido:scroll') {
@@ -268,38 +263,58 @@ export class Session {
 		id?: string
 	): Promise<Session> {
 		const remote = parseWslPath(root);
-		const actual = remote
-			? await resolveWslFolder(remote.distribution, remote.path)
-			: await realpath(root);
-		if (!(await stat(actual)).isDirectory()) {
-			throw new Error('Choose a project folder.');
-		}
-		const packs = languagePacks ?? (await discoverLanguagePacks(resources));
+		const actualPromise = (
+			remote ? resolveWslFolder(remote.distribution, remote.path) : realpath(root)
+		).then(async (resolved) => {
+			if (!(await stat(resolved)).isDirectory()) {
+				throw new Error('Choose a project folder.');
+			}
+			return resolved;
+		});
+		const [actual, packs] = await Promise.all([
+			actualPromise,
+			languagePacks ? Promise.resolve(languagePacks) : discoverLanguagePacks(resources)
+		]);
 		// The bundled TypeScript server belongs to the TypeScript pack; with the pack turned off,
 		// workspaces start without it.
 		const typescript = packs.packs.some(
 			(pack) => pack.adapter === 'typescript' && !packs.disabled.includes(pack.id)
 		);
-		for (const file of [
+		const setupFile = 'nido/session.lua';
+		const requiredFiles = [
 			...(!remote ? [neovimBundle().executable] : ['nido/wsl-runtime.sh']),
 			'nido/init.lua',
-			'nido/session.lua',
+			setupFile,
 			...(typescript
 				? [
 						'languages/node_modules/typescript-language-server/lib/cli.mjs',
 						'languages/node_modules/typescript/lib/tsserver.js'
 					]
 				: [])
-		]) {
-			try {
-				await stat(resolve(resources, file));
-			} catch {
-				throw new Error(
-					`Bundled editor resource is missing: ${file}. Reinstall Nido, or run pnpm prepare:neovim in development.`
-				);
-			}
+		];
+		const setupPromise = readFile(resolve(resources, setupFile), 'utf8').then(
+			(content) => ({ ok: true as const, content }),
+			() => ({ ok: false as const })
+		);
+		const checks = await Promise.all(
+			requiredFiles.map((file) =>
+				file === setupFile
+					? setupPromise.then((result) => result.ok)
+					: stat(resolve(resources, file)).then(
+							() => true,
+							() => false
+						)
+			)
+		);
+		const missingIndex = checks.indexOf(false);
+		const setupResult = await setupPromise;
+		if (missingIndex !== -1 || !setupResult.ok) {
+			const file = requiredFiles[missingIndex] ?? setupFile;
+			throw new Error(
+				`Bundled editor resource is missing: ${file}. Reinstall Nido, or run pnpm prepare:neovim in development.`
+			);
 		}
-		const setup = await readFile(resolve(resources, 'nido/session.lua'), 'utf8');
+		const setup = setupResult.content;
 		const runtime = remote ? await prepareWsl(remote.distribution, resources) : undefined;
 		const session = new Session(actual, emit, resources, runtime, id);
 		let timer: ReturnType<typeof setTimeout> | undefined;
@@ -310,6 +325,7 @@ export class Session {
 						number,
 						unknown
 					];
+					session.channelId = api[0];
 					// Neovim 0.12 initializes windows during UI attachment. Install session.lua
 					// and its redraw handlers after VimEnter, before restoring any buffers.
 					await session.attach(80, 24);
@@ -319,7 +335,10 @@ export class Session {
 					]);
 					await session.client.request('nvim_exec_lua', [setup, [api[0]]]);
 					await session.reloadLanguagePacks(packs);
-					await session.applyPalette(editorPalette());
+					const palette = editorPalette();
+					if (palette !== 'dark') {
+						await session.applyPalette(palette);
+					}
 				})(),
 				new Promise<never>((_, reject) => {
 					session.process.once('error', reject);
@@ -346,11 +365,16 @@ export class Session {
 	}
 
 	// Apply language packs with apply() in resources/nido/lua/nido_language_packs.lua.
-	async reloadLanguagePacks(config: LanguagePackConfiguration): Promise<void> {
+	async reloadLanguagePacks(config: LanguagePackConfiguration, force = true): Promise<void> {
+		const encoded = JSON.stringify(config);
+		if (!force && encoded === this.appliedLanguagePacks) {
+			return;
+		}
 		await this.client.request('nvim_exec_lua', [
 			"require('nido_language_packs').apply(vim.json.decode(...))",
-			[JSON.stringify(config)]
+			[encoded]
 		]);
+		this.appliedLanguagePacks = encoded;
 	}
 
 	/** Recolor the editor for a UI theme with apply() in resources/nido/lua/nido_palette.lua. */
@@ -583,10 +607,16 @@ export class Session {
 	/** Run a Run and Debug panel action; `target` selects a launch target or a variable. */
 	async debug(action: DebugAction, target?: number): Promise<void> {
 		await this.interaction.restoreScroll();
-		const [channel] = (await this.client.request('nvim_get_api_info', [])) as [number, unknown];
+		if (!this.channelId) {
+			const [channel] = (await this.client.request('nvim_get_api_info', [])) as [
+				number,
+				unknown
+			];
+			this.channelId = channel;
+		}
 		await this.client.request('nvim_exec_lua', [
 			"require('nido_debug').action(...)",
-			[action, channel, target ?? 0]
+			[action, this.channelId, target ?? 0]
 		]);
 	}
 

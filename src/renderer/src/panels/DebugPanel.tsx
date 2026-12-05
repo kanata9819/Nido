@@ -1,6 +1,15 @@
 import { useI18n } from '../i18n';
 import type { DebugAction, DebugState, DebugVariable } from '../../../shared/types';
-import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import {
+	memo,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+	type KeyboardEvent,
+	type RefObject
+} from 'react';
 import styles from './DebugPanel.module.css';
 
 /** Sends a Run and Debug action to the main process; `target` picks a launch target or variable. */
@@ -121,7 +130,28 @@ export default function DebugPanel({
 	const paused = state?.status === 'paused';
 	const [showPausedConsole, setShowPausedConsole] = useState(false);
 	const consoleExpanded = !paused || showPausedConsole;
-	const variables = state?.variables || [];
+	const variables = useMemo(() => state?.variables || [], [state?.variables]);
+	const variableScopes = useMemo(() => {
+		const groups = new Map<string, DebugVariable[]>();
+		for (const value of variables) {
+			let list = groups.get(value.scope);
+			if (!list) {
+				list = [];
+				groups.set(value.scope, list);
+			}
+			list.push(value);
+		}
+		return [...groups.entries()];
+	}, [variables]);
+	const handleVariableFocus = useCallback((id: number): void => setSelected(id), []);
+	const handleVariableClick = useCallback(
+		(value: DebugVariable): void => {
+			if (paused && value.expandable) {
+				action('variable', value.id);
+			}
+		},
+		[paused, action]
+	);
 	const selectedId = variables.some((value) => value.id === selected)
 		? selected
 		: variables[0]?.id;
@@ -238,25 +268,19 @@ export default function DebugPanel({
 							<span>{t('Type')}</span>
 						</div>
 						<div ref={variableList} className={styles.debugVariableScroll}>
-							{[...new Set(variables.map((value) => value.scope))].map((scope) => (
+							{variableScopes.map(([scope, items]) => (
 								<div key={scope}>
 									<div className={styles.debugScope}>{scope}</div>
 									<div role="tree" aria-label={scope}>
-										{variables
-											.filter((value) => value.scope === scope)
-											.map((value) => (
-												<VariableRow
-													key={value.id}
-													value={value}
-													selected={selectedId === value.id}
-													onFocus={() => setSelected(value.id)}
-													onClick={() => {
-														if (paused && value.expandable) {
-															action('variable', value.id);
-														}
-													}}
-												/>
-											))}
+										{items.map((value) => (
+											<VariableRow
+												key={value.id}
+												value={value}
+												selected={selectedId === value.id}
+												onFocus={handleVariableFocus}
+												onClick={handleVariableClick}
+											/>
+										))}
 									</div>
 								</div>
 							))}
@@ -392,7 +416,7 @@ function DebugToolbar({
 }
 
 /** One row of the variables tree; expandable rows expand on Enter or click. */
-function VariableRow({
+const VariableRow = memo(function VariableRow({
 	value,
 	selected,
 	onFocus,
@@ -400,8 +424,8 @@ function VariableRow({
 }: {
 	value: DebugVariable;
 	selected: boolean;
-	onFocus: () => void;
-	onClick: () => void;
+	onFocus: (id: number) => void;
+	onClick: (value: DebugVariable) => void;
 }): React.JSX.Element {
 	const t = useI18n();
 	return (
@@ -416,8 +440,8 @@ function VariableRow({
 			aria-busy={value.loading}
 			tabIndex={selected ? 0 : -1}
 			className={styles.debugVariable}
-			onFocus={onFocus}
-			onClick={onClick}
+			onFocus={() => onFocus(value.id)}
+			onClick={() => onClick(value)}
 		>
 			<span
 				className={styles.debugName}
@@ -442,4 +466,4 @@ function VariableRow({
 			</span>
 		</button>
 	);
-}
+});

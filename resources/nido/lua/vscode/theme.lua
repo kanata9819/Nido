@@ -1,8 +1,8 @@
 local hl = vim.api.nvim_set_hl
 local theme = {}
 
-theme.set_highlights = function(opts)
-    local c = require('vscode.colors').get_colors()
+theme.set_highlights = function(opts, colors)
+    local c = colors or require('vscode.colors').get_colors()
     local isDark = vim.o.background == 'dark'
 
     hl(0, 'Normal', { fg = c.vscFront, bg = c.vscBack })

@@ -772,7 +772,9 @@ export class Grid {
 			this.rowLayout.invalidate();
 			this.canvas.invalidate();
 		}
-		this.highlights.set(id, gridHighlight(args));
+		const highlight = gridHighlight(args);
+		this.highlights.set(id, highlight);
+		this.rowLayout.setHighlight(id, highlight);
 	}
 
 	/** Settle the caches and scroll position once every call of a batch has been applied. */

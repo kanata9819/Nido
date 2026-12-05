@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useErrorMessage, useI18n } from '../i18n';
 import { createPortal } from 'react-dom';
 import type { ReferenceList, ReferencePreview } from '../../../shared/types';
@@ -32,7 +32,7 @@ const rowHeight = 30;
 const overscan = 8;
 
 /** The highlighted source around a reference, shown in the editor area while the list has focus. */
-function ReferencePreviewContent({
+const ReferencePreviewContent = memo(function ReferencePreviewContent({
 	item,
 	data,
 	error
@@ -66,7 +66,7 @@ function ReferencePreviewContent({
 			</div>
 		</>
 	);
-}
+});
 
 /**
  * The references panel below the editor: every reference to the symbol under the cursor.
@@ -106,7 +106,12 @@ export default function ReferencesPanel({
 	const [panelHeight, setPanelHeight] = useState(0);
 	const top = viewport.key === selectionKey ? viewport.top : 0;
 	const first = Math.max(0, Math.floor(top / rowHeight) - overscan);
-	const last = Math.min(state.items.length, Math.ceil((top + height) / rowHeight) + overscan);
+	const last = Math.min(
+		state.items.length,
+		Math.ceil((top + height + rowHeight) / rowHeight) + overscan
+	);
+	const prefix = `${root.replaceAll('\\', '/').replace(/\/$/, '')}/`;
+	const prefixLower = prefix.toLowerCase();
 	const indices = Array.from({ length: last - first }, (_, index) => first + index);
 	// Keep the selected row rendered even when it scrolled out of the drawn range.
 	if (state.items[selected] && (selected < first || selected >= last)) {
@@ -309,9 +314,15 @@ export default function ReferencesPanel({
 				data-reference-version={state.version}
 				tabIndex={0}
 				aria-busy={state.loading}
-				onScroll={(event) =>
-					setViewport({ key: selectionKey, top: event.currentTarget.scrollTop })
-				}
+				onScroll={(event) => {
+					const nextTop =
+						Math.floor(event.currentTarget.scrollTop / rowHeight) * rowHeight;
+					setViewport((previous) =>
+						previous.key === selectionKey && previous.top === nextTop
+							? previous
+							: { key: selectionKey, top: nextTop }
+					);
+				}}
 				aria-activedescendant={state.items[selected] ? `reference-${selected}` : undefined}
 				onKeyDown={(event) => {
 					const key = event.key.toLowerCase();
@@ -363,8 +374,7 @@ export default function ReferencesPanel({
 					{indices.map((index) => {
 						const item = state.items[index];
 						const path = item.path.replaceAll('\\', '/');
-						const prefix = root.replaceAll('\\', '/').replace(/\/$/, '') + '/';
-						const relative = path.toLowerCase().startsWith(prefix.toLowerCase())
+						const relative = path.toLowerCase().startsWith(prefixLower)
 							? path.slice(prefix.length)
 							: path;
 						return (

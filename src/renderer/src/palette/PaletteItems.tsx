@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Panel, Item } from '../types';
 import styles from './Palette.module.css';
 import PaletteItem from './PaletteItem';
@@ -97,6 +97,12 @@ export default function PaletteItems({
 	useEffect(() => {
 		setFallbackSelection((index) => Math.max(0, Math.min(index, filtered.length - 1)));
 	}, [panel, filtered.length, setFallbackSelection]);
+	// Keep the selected item in view as selection or filtered results change.
+	useLayoutEffect(() => {
+		results.current
+			?.querySelector('[data-palette-selected="true"]')
+			?.scrollIntoView({ block: 'nearest' });
+	}, [selection, panel, filtered]);
 	// Keep the selected item in view while the list resizes.
 	useEffect(() => {
 		const node = results.current;
@@ -104,7 +110,9 @@ export default function PaletteItems({
 			return;
 		}
 		const observer = new ResizeObserver(() => {
-			node.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+			node.querySelector('[data-palette-selected="true"]')?.scrollIntoView({
+				block: 'nearest'
+			});
 		});
 		observer.observe(node);
 		return () => observer.disconnect();

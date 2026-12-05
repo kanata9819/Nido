@@ -4,6 +4,20 @@ import { LanguageContext, useI18n } from '../i18n';
 import type { CheckState, PullRequestSummary } from '../../../shared/github';
 import styles from './GitHub.module.css';
 
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatDateTime(value: string, locale: string): string {
+	let formatter = dateFormatters.get(locale);
+	if (!formatter) {
+		formatter = new Intl.DateTimeFormat(locale, {
+			dateStyle: 'medium',
+			timeStyle: 'short'
+		});
+		dateFormatters.set(locale, formatter);
+	}
+	return formatter.format(new Date(value));
+}
+
 /** A date as "Nov 16, 2026, 7:38 PM", or in Japanese for a Japanese UI. */
 export function FormattedDate({ value }: { value: string }): React.JSX.Element | null {
 	const language = useContext(LanguageContext);
@@ -11,12 +25,7 @@ export function FormattedDate({ value }: { value: string }): React.JSX.Element |
 		return null;
 	}
 	return (
-		<time dateTime={value}>
-			{new Date(value).toLocaleString(language === 'ja' ? 'ja-JP' : 'en-US', {
-				dateStyle: 'medium',
-				timeStyle: 'short'
-			})}
-		</time>
+		<time dateTime={value}>{formatDateTime(value, language === 'ja' ? 'ja-JP' : 'en-US')}</time>
 	);
 }
 

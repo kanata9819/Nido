@@ -181,6 +181,38 @@ function M.highlight_text(lines, language)
   return spans
 end
 
+local default_get_at_pos = vim.lsp.semantic_tokens.get_at_pos
+
+--- Collect semantic tokens overlapping 0-based `row` once per line via bisect.
+local function line_semantic_tokens(highlighter, row)
+  local found
+  for _, client in pairs(highlighter.client_state) do
+    local highlights = client.current_result and client.current_result.highlights
+    if highlights and #highlights > 0 then
+      local low, high = 1, #highlights + 1
+      while low < high do
+        local mid = math.floor((low + high) / 2)
+        if highlights[mid].end_line < row then
+          low = mid + 1
+        else
+          high = mid
+        end
+      end
+      for i = low, #highlights do
+        local token = highlights[i]
+        if token.line > row then
+          break
+        end
+        if token.end_line >= row then
+          found = found or {}
+          found[#found + 1] = token
+        end
+      end
+    end
+  end
+  return found
+end
+
 --- The colored spans of `lines` (starting at line `first` of `buffer`), from treesitter,
 --- semantic tokens and syntax highlighting; `syntax_only` uses only syntax highlighting.
 function M.highlight(buffer, first, lines, syntax_only)
@@ -196,6 +228,13 @@ function M.highlight(buffer, first, lines, syntax_only)
     return colors[group]
   end
   local normal = color('Normal') or '#d4d4d4'
+  local filetype = not syntax_only and vim.bo[buffer].filetype or ''
+  local brackets_ns = not syntax_only and vim.api.nvim_get_namespaces().nido_brackets or nil
+  local use_fast_st = not syntax_only
+    and vim.lsp.semantic_tokens.get_at_pos == default_get_at_pos
+    and vim.lsp.semantic_tokens.__STHighlighter ~= nil
+  local st_highlighter = use_fast_st and vim.lsp.semantic_tokens.__STHighlighter.active[buffer] or nil
+  local inspect_opts = { extmarks = false }
   local syntax_colors = {}
   local highlighted = {}
   for offset, text in ipairs(lines) do
@@ -203,10 +242,31 @@ function M.highlight(buffer, first, lines, syntax_only)
     -- Join each color run once instead of copying every growing prefix on long lines.
     local pieces = {}
     local column = 0
+    local row = first + offset - 2
+    local row_tokens = st_highlighter and line_semantic_tokens(st_highlighter, row) or nil
+    local row_brackets
+    if brackets_ns and text ~= '' then
+      local marks = vim.api.nvim_buf_get_extmarks(buffer, brackets_ns, { row, 0 }, { row, -1 }, { details = true })
+      if #marks > 0 then
+        row_brackets = {}
+        for _, mark in ipairs(marks) do
+          local col = mark[3]
+          local details = mark[4]
+          local end_col = details.end_col or (col + 1)
+          for c = col, math.max(col, end_col - 1) do
+            local list = row_brackets[c]
+            if not list then
+              list = {}
+              row_brackets[c] = list
+            end
+            list[#list + 1] = details
+          end
+        end
+      end
+    end
     -- Inspect byte positions, but never split a UTF-8 character in the response.
     for character in text:gmatch('[%z\1-\127\194-\244][\128-\191]*') do
       local foreground = normal
-      local row = first + offset - 2
       if syntax_only then
         local id = vim.fn.synID(row + 1, column + 1, true)
         local cached = syntax_colors[id]
@@ -216,7 +276,7 @@ function M.highlight(buffer, first, lines, syntax_only)
         end
         foreground = cached
       else
-        local groups = vim.inspect_pos(buffer, row, column)
+        local groups = vim.inspect_pos(buffer, row, column, inspect_opts)
         local priority = -1
         local function apply(group, rank)
           local value = color(group)
@@ -235,17 +295,40 @@ function M.highlight(buffer, first, lines, syntax_only)
           apply(group.opts.hl_group, group.opts.priority)
         end
         -- Offscreen rows have token data even when Neovim has not painted their extmarks.
-        local filetype = vim.bo[buffer].filetype
-        for _, token in ipairs(vim.lsp.semantic_tokens.get_at_pos(buffer, row, column) or {}) do
-          apply('@lsp.type.' .. token.type .. '.' .. filetype, vim.hl.priorities.semantic_tokens)
-          for modifier in pairs(token.modifiers) do
-            apply('@lsp.mod.' .. modifier .. '.' .. filetype, vim.hl.priorities.semantic_tokens + 1)
-            apply('@lsp.typemod.' .. token.type .. '.' .. modifier .. '.' .. filetype,
-              vim.hl.priorities.semantic_tokens + 2)
+        if use_fast_st then
+          if row_tokens then
+            for _, token in ipairs(row_tokens) do
+              if (token.line < row or column >= token.start_col)
+                  and (token.end_line > row or column < token.end_col) then
+                apply('@lsp.type.' .. token.type .. '.' .. filetype, vim.hl.priorities.semantic_tokens)
+                for modifier in pairs(token.modifiers) do
+                  apply('@lsp.mod.' .. modifier .. '.' .. filetype, vim.hl.priorities.semantic_tokens + 1)
+                  apply('@lsp.typemod.' .. token.type .. '.' .. modifier .. '.' .. filetype,
+                    vim.hl.priorities.semantic_tokens + 2)
+                end
+              end
+            end
+          end
+        else
+          for _, token in ipairs(vim.lsp.semantic_tokens.get_at_pos(buffer, row, column) or {}) do
+            apply('@lsp.type.' .. token.type .. '.' .. filetype, vim.hl.priorities.semantic_tokens)
+            for modifier in pairs(token.modifiers) do
+              apply('@lsp.mod.' .. modifier .. '.' .. filetype, vim.hl.priorities.semantic_tokens + 1)
+              apply('@lsp.typemod.' .. token.type .. '.' .. modifier .. '.' .. filetype,
+                vim.hl.priorities.semantic_tokens + 2)
+            end
           end
         end
         -- Bracket colors are persistent extmarks, including on offscreen sticky headers.
         -- Keep transient cursor, search and diagnostic decorations out of previews.
+        if row_brackets then
+          local list = row_brackets[column]
+          if list then
+            for _, details in ipairs(list) do
+              apply(details.hl_group, details.priority)
+            end
+          end
+        end
         for _, mark in ipairs(groups.extmarks) do
           if mark.ns == 'nido_brackets' then
             apply(mark.opts.hl_group, mark.opts.priority)

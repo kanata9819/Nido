@@ -19,6 +19,7 @@ import type { NidoEvent, Workspace } from '../../shared/types';
 import type { Updates } from '../platform/updater';
 import type { Language } from '../../shared/i18n';
 import { LanguagePacks } from '../languagePacks/languagePacks';
+import type { SavedLayout } from '../workspace/persistence';
 
 /** Application-wide state, created in index.ts and shared by every handler. */
 export interface AppState {
@@ -41,8 +42,10 @@ export interface HandlerDeps {
 }
 
 /** Register every IPC handler. Returns the sequence that saves everything before quitting. */
-export function registerHandlers(deps: HandlerDeps & { updates: Updates }): () => Promise<boolean> {
-	const { window, sessions, state, neovimResources, send, updates } = deps;
+export function registerHandlers(
+	deps: HandlerDeps & { updates: Updates; initialLayout?: Promise<SavedLayout> }
+): () => Promise<boolean> {
+	const { window, sessions, state, neovimResources, send, updates, initialLayout } = deps;
 	const handle = trustedHandle(window);
 	const session = sessionFinder(sessions);
 	const base = { window, sessions, state, neovimResources, send, handle };
@@ -57,7 +60,8 @@ export function registerHandlers(deps: HandlerDeps & { updates: Updates }): () =
 		session,
 		text,
 		shellChoice,
-		captureHistory
+		captureHistory,
+		initialLayout
 	});
 	registerEditorHandlers({ window, state, handle, session, syncFocus });
 	registerFileHandlers({

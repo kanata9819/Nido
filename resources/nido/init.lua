@@ -258,8 +258,10 @@ vim.api.nvim_create_autocmd({ 'TextChangedI', 'TextChangedP' }, {
   callback = function(event)
     local buffer = event.buf
     local tick = vim.api.nvim_buf_get_changedtick(buffer)
+    local line = vim.api.nvim_get_current_line()
+    local col = vim.fn.col('.')
     -- complete() changes changedtick too; compare the actual text/cursor to avoid a refresh loop.
-    local context = {buffer, vim.fn.line('.'), vim.fn.col('.'), vim.api.nvim_get_current_line()}
+    local context = {buffer, vim.fn.line('.'), col, line}
     if vim.deep_equal(completion_context, context) then
       return
     end
@@ -269,8 +271,9 @@ vim.api.nvim_create_autocmd({ 'TextChangedI', 'TextChangedP' }, {
     if #clients == 0 then
       return
     end
-    local prefix = vim.api.nvim_get_current_line():sub(1, vim.fn.col('.') - 1)
-    local character = vim.fn.matchstr(prefix, '.$')
+    local prefix = line:sub(1, col - 1)
+    local last_byte = #prefix > 0 and prefix:byte(#prefix) or nil
+    local character = last_byte and (last_byte < 128 and prefix:sub(#prefix) or vim.fn.matchstr(prefix, '.$')) or ''
     local trigger
     for _, client in ipairs(clients) do
       if vim.list_contains(vim.tbl_get(client.server_capabilities, 'completionProvider', 'triggerCharacters') or {}, character) then
@@ -489,8 +492,13 @@ vim.api.nvim_create_autocmd('LspAttach', {
                 or not vim.fn.mode():match('^i') or vim.api.nvim_get_current_line() ~= line
                 or not vim.deep_equal(vim.api.nvim_win_get_cursor(0), cursor)) then return end
             -- Neovim otherwise assumes textEdit candidates were already filtered by the server.
+            local prefix = line:sub(1, cursor[2]):match('[%w_\128-\255]+$') or ''
+            local needs_score = prefix ~= '' and not prefix:find('%w')
             for _, item in ipairs(type(result) == 'table' and (result.items or result) or {}) do
               item.filterText = item.filterText or item.label
+              if needs_score then
+                item._nido_score = vim.fn.matchfuzzypos({item.filterText}, prefix)[3][1] or 0
+              end
             end
             callback(err, result, request_id)
           end, ...)
@@ -500,15 +508,20 @@ vim.api.nvim_create_autocmd('LspAttach', {
       end
       vim.lsp.completion.enable(true, client.id, event.buf, {
         autotrigger = true,
-        convert = function(item)
-          local prefix = vim.api.nvim_get_current_line():sub(1, vim.fn.col('.') - 1):match('[%w_\128-\255]+$') or ''
-          if prefix ~= '' then
-            local score = vim.fn.matchfuzzypos({item.filterText or item.label}, prefix)[3][1] or 0
-            -- Negative fuzzy scores need a tenth digit; keep lexical sorting numeric.
-            -- Preserve the server's contextual order when matching scores are equal.
-            item.sortText = string.format('%010d:', 999999999 - score) .. (item.sortText or item.label)
+        -- Rank by Neovim's fuzzy score (falling back to _nido_score for non-%w prefixes),
+        -- preserving the server's contextual sortText/label order on ties and incomplete lists.
+        cmp = function(a, b)
+          local itema = a.user_data and a.user_data.nvim and a.user_data.nvim.lsp
+            and a.user_data.nvim.lsp.completion_item
+          local itemb = b.user_data and b.user_data.nvim and b.user_data.nvim.lsp
+            and b.user_data.nvim.lsp.completion_item
+          local score_a = a._fuzzy_score or (itema and itema._nido_score) or 0
+          local score_b = b._fuzzy_score or (itemb and itemb._nido_score) or 0
+          if score_a ~= score_b then
+            return score_a > score_b
           end
-          return {}
+          return ((itema and (itema.sortText or itema.label)) or a.word or '')
+            < ((itemb and (itemb.sortText or itemb.label)) or b.word or '')
         end,
       })
       vim.keymap.set('i', '<C-Space>', function()

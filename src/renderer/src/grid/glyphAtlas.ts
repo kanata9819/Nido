@@ -125,10 +125,16 @@ export class GlyphAtlas {
 	private readonly pages = new Map<string, Page>();
 	/** Tile windows painted since the last upload. */
 	private readonly batch: HTMLCanvasElement;
+	/** Contiguous strip of tiles copied from `batch` for a single GPU upload per atlas row. */
+	private readonly staging: HTMLCanvasElement;
 	private batched: { slot: number; left: number }[] = [];
 	private batchPage?: Page;
 	private program?: Program;
-	private buffer?: WebGLBuffer;
+	private bufferCapacity = 0;
+	private lastViewportWidth = -1;
+	private lastViewportHeight = -1;
+	private lastPage?: Page;
+	private lastBackground = '';
 	private instances = new Float32Array(4096 * instanceFloats);
 	private count = 0;
 	private unavailable = false;
@@ -138,6 +144,7 @@ export class GlyphAtlas {
 	private constructor(document: Document) {
 		this.canvas = document.createElement('canvas');
 		this.batch = document.createElement('canvas');
+		this.staging = document.createElement('canvas');
 		this.gl = this.canvas.getContext('webgl2', {
 			alpha: true,
 			premultipliedAlpha: true,
@@ -153,7 +160,11 @@ export class GlyphAtlas {
 			this.pages.clear();
 			this.batched = [];
 			this.program = undefined;
-			this.buffer = undefined;
+			this.bufferCapacity = 0;
+			this.lastViewportWidth = -1;
+			this.lastViewportHeight = -1;
+			this.lastPage = undefined;
+			this.lastBackground = '';
 		});
 	}
 
@@ -299,31 +310,40 @@ export class GlyphAtlas {
 			return false;
 		}
 		this.upload();
-		gl.bindTexture(gl.TEXTURE_2D, page.texture);
-		gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-		gl.disable(gl.DITHER);
-		gl.disable(gl.BLEND);
-		gl.useProgram(program.program);
-		gl.uniform2f(program.viewport, this.canvas.width, this.canvas.height);
-		gl.uniform3i(program.tile, page.pitch, page.height, page.across);
-		const value = Number.parseInt(background.slice(1, 7), 16);
-		gl.uniform3f(
-			program.background,
-			(value >> 16) / 255,
-			((value >> 8) & 255) / 255,
-			(value & 255) / 255
-		);
+		if (this.lastPage !== page) {
+			gl.bindTexture(gl.TEXTURE_2D, page.texture);
+			gl.uniform3i(program.tile, page.pitch, page.height, page.across);
+			this.lastPage = page;
+		}
+		if (
+			this.lastViewportWidth !== this.canvas.width ||
+			this.lastViewportHeight !== this.canvas.height
+		) {
+			gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+			gl.uniform2f(program.viewport, this.canvas.width, this.canvas.height);
+			this.lastViewportWidth = this.canvas.width;
+			this.lastViewportHeight = this.canvas.height;
+		}
+		if (this.lastBackground !== background) {
+			const value = Number.parseInt(background.slice(1, 7), 16);
+			gl.uniform3f(
+				program.background,
+				(value >> 16) / 255,
+				((value >> 8) & 255) / 255,
+				(value & 255) / 255
+			);
+			this.lastBackground = background;
+		}
 		// A cursor or a changed line repaints only its band, so leave the rest of the frame alone.
 		gl.enable(gl.SCISSOR_TEST);
 		gl.scissor(0, this.canvas.height - bottom, this.canvas.width, bottom - top);
-		gl.clearColor(0, 0, 0, 0);
 		gl.clear(gl.COLOR_BUFFER_BIT);
-		gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer!);
-		gl.bufferData(
-			gl.ARRAY_BUFFER,
-			this.instances.subarray(0, this.count * instanceFloats),
-			gl.STREAM_DRAW
-		);
+		const floats = this.count * instanceFloats;
+		if (floats > this.bufferCapacity) {
+			gl.bufferData(gl.ARRAY_BUFFER, this.instances.byteLength, gl.STREAM_DRAW);
+			this.bufferCapacity = this.instances.length;
+		}
+		gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.instances, 0, floats);
 		gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.count);
 		gl.disable(gl.SCISSOR_TEST);
 		return true;
@@ -338,23 +358,55 @@ export class GlyphAtlas {
 			return;
 		}
 		gl.bindTexture(gl.TEXTURE_2D, page.texture);
-		gl.pixelStorei(gl.UNPACK_ROW_LENGTH, this.batch.width);
-		for (const { slot, left } of this.batched) {
-			gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, left);
+		this.lastPage = page;
+		gl.uniform3i(this.program!.tile, page.pitch, page.height, page.across);
+		const pitch = page.pitch;
+		const height = page.height;
+		const across = page.across;
+		const staging = this.staging;
+		const neededWidth = Math.min(this.batched.length, across) * pitch;
+		if (staging.width < neededWidth || staging.height !== height) {
+			staging.width = Math.max(staging.width, neededWidth);
+			staging.height = height;
+		}
+		const stagingCtx = tileContext(staging);
+		let index = 0;
+		while (index < this.batched.length) {
+			const first = this.batched[index];
+			const row = Math.floor(first.slot / across);
+			const startColumn = first.slot % across;
+			let count = 0;
+			while (index + count < this.batched.length) {
+				const item = this.batched[index + count];
+				if (item.slot !== first.slot + count || Math.floor(item.slot / across) !== row) {
+					break;
+				}
+				stagingCtx.drawImage(
+					this.batch,
+					item.left,
+					0,
+					pitch,
+					height,
+					count * pitch,
+					0,
+					pitch,
+					height
+				);
+				count++;
+			}
 			gl.texSubImage2D(
 				gl.TEXTURE_2D,
 				0,
-				(slot % page.across) * page.pitch,
-				Math.floor(slot / page.across) * page.height,
-				page.pitch,
-				page.height,
+				startColumn * pitch,
+				row * height,
+				count * pitch,
+				height,
 				gl.RGBA,
 				gl.UNSIGNED_BYTE,
-				this.batch
+				staging
 			);
+			index += count;
 		}
-		gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
-		gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
 		this.batched = [];
 	}
 
@@ -374,6 +426,7 @@ export class GlyphAtlas {
 			return undefined;
 		}
 		gl.bindTexture(gl.TEXTURE_2D, texture);
+		this.lastPage = undefined;
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -399,6 +452,9 @@ export class GlyphAtlas {
 	private deletePage(style: string, page: Page): void {
 		if (this.batchPage === page) {
 			this.batched = [];
+		}
+		if (this.lastPage === page) {
+			this.lastPage = undefined;
 		}
 		this.gl?.deleteTexture(page.texture);
 		this.pages.delete(style);
@@ -432,6 +488,9 @@ export class GlyphAtlas {
 			return undefined;
 		}
 		gl.useProgram(program);
+		gl.disable(gl.DITHER);
+		gl.disable(gl.BLEND);
+		gl.clearColor(0, 0, 0, 0);
 		gl.uniform1i(gl.getUniformLocation(program, 'atlas'), 0);
 		gl.activeTexture(gl.TEXTURE0);
 		gl.bindVertexArray(vertexArray);
@@ -439,7 +498,11 @@ export class GlyphAtlas {
 		gl.enableVertexAttribArray(0);
 		gl.vertexAttribPointer(0, instanceFloats, gl.FLOAT, false, 0, 0);
 		gl.vertexAttribDivisor(0, 1);
-		this.buffer = buffer;
+		this.bufferCapacity = 0;
+		this.lastViewportWidth = -1;
+		this.lastViewportHeight = -1;
+		this.lastPage = undefined;
+		this.lastBackground = '';
 		return {
 			program,
 			viewport: gl.getUniformLocation(program, 'viewport'),

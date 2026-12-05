@@ -27,6 +27,27 @@ const rendererGridEvents = new Set([
 	'flush'
 ]);
 
+// External Neovim UI events handled by applyNeovimUI (src/shared/neovimUI.ts).
+const neovimUIEvents = new Set([
+	'popupmenu_show',
+	'popupmenu_select',
+	'popupmenu_hide',
+	'cmdline_show',
+	'cmdline_pos',
+	'cmdline_special_char',
+	'cmdline_hide',
+	'cmdline_block_show',
+	'cmdline_block_append',
+	'cmdline_block_hide',
+	'msg_show',
+	'msg_clear',
+	'msg_showmode',
+	'msg_showcmd',
+	'msg_ruler',
+	'msg_history_show',
+	'msg_history_clear'
+]);
+
 // State that can hold thousands of items. Each update replaces it, so it is compared by reference.
 const largeState = new Set<string>([
 	'buffers',
@@ -69,6 +90,7 @@ export class SessionEvents {
 	state: SessionState = { buffers: [], current: 0, mode: 'n', line: 1, column: 1, filetype: '' };
 	// Redraw events of the frame being received, sent at its flush.
 	private pendingRedraw: Redraw = [];
+	private pendingHasNonFlush = false;
 	// While true (during a scroll request) frames and state are held and sent together at the end.
 	private isBatchingScroll = false;
 	// While true, Neovim itself asked for its redraws to be sent as one frame (nido:frame).
@@ -84,7 +106,8 @@ export class SessionEvents {
 	constructor(
 		private workspaceId: string,
 		private sendToRenderer: (event: NidoEvent) => void,
-		private filePath?: (path: string) => string
+		private filePath?: (path: string) => string,
+		private onGridReset?: () => void
 	) {}
 
 	/** Change part of the state from the main process and publish it. */
@@ -139,8 +162,10 @@ export class SessionEvents {
 	/** Send the pending frame, then any Neovim UI change that came with it. */
 	private publishPendingRedraw(): void {
 		const completedFrame = this.pendingRedraw;
+		const hasNonFlush = this.pendingHasNonFlush;
 		this.pendingRedraw = [];
-		if (completedFrame.some(([name]) => name !== 'flush')) {
+		this.pendingHasNonFlush = false;
+		if (hasNonFlush) {
 			this.sendToRenderer({ type: 'redraw', id: this.workspaceId, events: completedFrame });
 		}
 		if (this.pendingUI) {
@@ -164,17 +189,21 @@ export class SessionEvents {
 			return;
 		}
 		this.publishedUI = current;
-		const patch: NeovimUIPatch = Object.fromEntries(
-			Object.entries(current).filter(
-				([key, value]) => value !== previous[key as keyof typeof current]
-			)
-		);
+		let patch: NeovimUIPatch | undefined;
+		for (const key of Object.keys(current) as (keyof typeof current)[]) {
+			const value = current[key];
+			if (value !== previous[key]) {
+				patch ??= {};
+				(patch as Record<string, unknown>)[key] = value;
+			}
+		}
+		if (!patch) {
+			return;
+		}
 		if (patch.completion && patch.completion.items === previous.completion?.items) {
 			patch.completion = { selected: patch.completion.selected };
 		}
-		if (Object.keys(patch).length) {
-			this.sendToRenderer({ type: 'neovimUIPatch', id: this.workspaceId, state: patch });
-		}
+		this.sendToRenderer({ type: 'neovimUIPatch', id: this.workspaceId, state: patch });
 	}
 
 	/** Whether Neovim waits for an answer in the command line or a confirm/hit-enter prompt. */
@@ -202,15 +231,25 @@ export class SessionEvents {
 		}
 		// A debug log or reference result must not resend thousands of unchanged problems,
 		// and an unchanged indentation must not re-render the app on every cursor move.
-		const patch = Object.fromEntries(
-			Object.entries(current).filter(([key, value]) => {
-				const old = previous[key as keyof SessionState];
-				return largeState.has(key) ? value !== old : !sameValue(value, old);
-			})
-		);
-		if (Object.keys(patch).length) {
+		let patch: Partial<SessionState> | undefined;
+		for (const key of Object.keys(current) as (keyof SessionState)[]) {
+			const value = current[key];
+			const old = previous[key];
+			const changed = largeState.has(key) ? value !== old : !sameValue(value, old);
+			if (changed) {
+				patch ??= {};
+				(patch as Record<string, unknown>)[key] = value;
+			}
+		}
+		if (patch) {
 			this.sendToRenderer({ type: 'statePatch', id: this.workspaceId, state: patch });
 		}
+	}
+
+	/** Queue a non-flush event on the pending frame. */
+	private queuePending(event: Redraw[number]): void {
+		this.pendingHasNonFlush = true;
+		this.pendingRedraw.push(event);
 	}
 
 	/**
@@ -221,12 +260,12 @@ export class SessionEvents {
 	receiveNotification(method: string, args: unknown[]): void {
 		switch (method) {
 			case 'nido:sticky_scroll': {
-				this.pendingRedraw.push(['nido_sticky_scroll', args]);
+				this.queuePending(['nido_sticky_scroll', args]);
 				break;
 			}
 			case 'nido:bracket_guides': {
 				// CursorMoved can see the next viewport before Neovim sends its grid rows.
-				this.pendingRedraw.push(['nido_bracket_guides', args]);
+				this.queuePending(['nido_bracket_guides', args]);
 				break;
 			}
 			case 'nido:hover': {
@@ -259,7 +298,7 @@ export class SessionEvents {
 				break;
 			}
 			case 'nido:scroll': {
-				this.pendingRedraw.push(['nido_scroll', args[0] as unknown[]]);
+				this.queuePending(['nido_scroll', args[0] as unknown[]]);
 				break;
 			}
 			case 'nido:frame': {
@@ -267,20 +306,20 @@ export class SessionEvents {
 				break;
 			}
 			case 'nido:scroll_cache': {
-				this.pendingRedraw.push(['nido_scroll_cache', args]);
+				this.queuePending(['nido_scroll_cache', args]);
 				break;
 			}
 			case 'nido:edit': {
-				this.pendingRedraw.push(['nido_edit', []]);
+				this.queuePending(['nido_edit', []]);
 				break;
 			}
 			case 'nido:buffer': {
-				this.pendingRedraw.push(['nido_buffer', args]);
+				this.queuePending(['nido_buffer', args]);
 				break;
 			}
 			case 'nido:layout': {
 				// Folds or wrapping changed the rows around the viewport.
-				this.pendingRedraw.push(['nido_layout', []]);
+				this.queuePending(['nido_layout', []]);
 				break;
 			}
 			case 'nido:completion_refresh': {
@@ -296,7 +335,7 @@ export class SessionEvents {
 			}
 			case 'nido:pixel_scroll': {
 				if (this.holding) {
-					this.pendingRedraw.push(['nido_pixel_scroll', args]);
+					this.queuePending(['nido_pixel_scroll', args]);
 					break;
 				}
 				this.sendToRenderer({
@@ -387,22 +426,31 @@ export class SessionEvents {
 	 */
 	private receiveRedraw(events: Redraw): void {
 		// Other events can contain Neovim Window handles, which cannot cross Electron IPC.
+		let resetGrid = false;
 		for (const event of events) {
-			if (/^(cmdline_|msg_|popupmenu_)/.test(event[0])) {
-				for (const args of event.slice(1) as unknown[][]) {
-					const next = applyNeovimUI(this.neovimUI, event[0], args);
+			const name = event[0];
+			if (neovimUIEvents.has(name)) {
+				for (let index = 1; index < event.length; index++) {
+					const next = applyNeovimUI(this.neovimUI, name, event[index] as unknown[]);
 					if (next !== this.neovimUI) {
 						this.neovimUI = next;
 						this.pendingUI = true;
 					}
 				}
 			}
-			if (!rendererGridEvents.has(event[0])) {
+			if (!rendererGridEvents.has(name)) {
 				continue;
+			}
+			if (!resetGrid && (name === 'grid_clear' || name === 'grid_resize')) {
+				resetGrid = true;
+				this.onGridReset?.();
+			}
+			if (name !== 'flush') {
+				this.pendingHasNonFlush = true;
 			}
 			this.pendingRedraw.push(event);
 			// A repaint can span several RPC notifications. Never expose a partial frame.
-			if (event[0] === 'flush' && !this.holding) {
+			if (name === 'flush' && !this.holding) {
 				this.publishPendingRedraw();
 			}
 		}

@@ -44,8 +44,18 @@ export function useCompletionMenu(
 				if (event.type !== 'redraw') {
 					return;
 				}
-				for (const [name, ...calls] of event.events) {
-					for (const args of calls) {
+				for (const entry of event.events) {
+					const name = entry[0];
+					if (
+						name !== 'nido_completion_refresh' &&
+						name !== 'popupmenu_show' &&
+						name !== 'popupmenu_select' &&
+						name !== 'popupmenu_hide'
+					) {
+						continue;
+					}
+					for (let i = 1; i < entry.length; i++) {
+						const args = entry[i] as unknown[];
 						if (name === 'nido_completion_refresh') {
 							const pending = args[0] === true;
 							refreshing.current = pending;
@@ -65,8 +75,7 @@ export function useCompletionMenu(
 									? { ...current, pending: false }
 									: undefined;
 							});
-						}
-						if (name === 'popupmenu_show') {
+						} else if (name === 'popupmenu_show') {
 							// Grid -1 is command-line completion, which NeovimUI draws.
 							if (Number(args[4]) === -1) {
 								setMenu(undefined);
@@ -79,13 +88,11 @@ export function useCompletionMenu(
 								column: Number(args[3]),
 								pending: refreshing.current
 							});
-						}
-						if (name === 'popupmenu_select') {
+						} else if (name === 'popupmenu_select') {
 							setMenu(
 								(current) => current && { ...current, selected: Number(args[0]) }
 							);
-						}
-						if (name === 'popupmenu_hide') {
+						} else {
 							const pending = refreshing.current;
 							setMenu((current) =>
 								pending && current

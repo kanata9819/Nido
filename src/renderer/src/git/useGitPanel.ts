@@ -66,8 +66,14 @@ export function useGitPanel({
 		() => [...(status?.changes || [])].sort((a, b) => Number(b.staged) - Number(a.staged)),
 		[status]
 	);
-	const current = changes.find((change) => key(change) === selected);
-	const stagedCount = changes.filter((change) => change.staged).length;
+	const current = useMemo(
+		() => changes.find((change) => key(change) === selected),
+		[changes, selected]
+	);
+	const stagedCount = useMemo(
+		() => changes.reduce((total, change) => total + (change.staged ? 1 : 0), 0),
+		[changes]
+	);
 	const unstagedCount = changes.length - stagedCount;
 	const canCommit = stagedCount > 0 || !!status?.merging;
 
