@@ -409,9 +409,9 @@ test('the terminal panel shows a tab per shell, switches them by key, resizes an
 	await page.keyboard.press('ArrowUp');
 	await page.keyboard.press('ArrowUp');
 	await expect.poll(async () => (await panel.boundingBox())!.height).toBe(before + 40);
-	expect(await page.evaluate(() => localStorage.getItem('nido.terminalHeight'))).toBe(
-		String(before + 40)
-	);
+	await expect
+		.poll(() => page.evaluate(() => localStorage.getItem('nido.terminalHeight')))
+		.toBe(String(before + 40));
 
 	// Maximized, the panel covers the editor; Ctrl+Shift+Enter in the shell toggles it.
 	const area = page.locator('main#editor-preview-host');

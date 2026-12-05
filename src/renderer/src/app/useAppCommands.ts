@@ -53,7 +53,7 @@ export function useAppCommands({
 		() => (panel === 'problems' ? filterItems(problemItems, query) : emptyItems),
 		[panel, problemItems, query]
 	);
-	const { buffers, current, filetype, indentation } = state;
+	const { buffers, current, filetype, indentation, lsp } = state;
 	return useMemo(() => {
 		if (!panel && !leader) {
 			return { commands: emptyItems, filtered: emptyItems };
@@ -63,7 +63,7 @@ export function useAppCommands({
 			panel,
 			workspaces,
 			fileList,
-			{ buffers, current, filetype, indentation } as WorkspaceState,
+			{ buffers, current, filetype, indentation, lsp } as WorkspaceState,
 			query,
 			callbacks,
 			t,
@@ -80,6 +80,7 @@ export function useAppCommands({
 		current,
 		filetype,
 		indentation,
+		lsp,
 		query,
 		callbacks,
 		t,

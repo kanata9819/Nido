@@ -50,7 +50,8 @@ function useStoredState<T>(
 	const lastWritten = useRef<string | null | undefined>(undefined);
 	const pending = useRef<string | undefined>(undefined);
 	useEffect(() => {
-		if (lastWritten.current === undefined) {
+		const initializing = lastWritten.current === undefined;
+		if (initializing) {
 			lastWritten.current = localStorage.getItem(key);
 		}
 		const serialized = write(value);
@@ -58,7 +59,8 @@ function useStoredState<T>(
 			pending.current = undefined;
 			return;
 		}
-		if (!debounceMs) {
+		// Debounce changes after initialization so a queued default cannot overwrite a newer setting.
+		if (!debounceMs || initializing) {
 			localStorage.setItem(key, serialized);
 			lastWritten.current = serialized;
 			return;
