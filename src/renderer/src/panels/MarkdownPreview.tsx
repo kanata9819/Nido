@@ -4,6 +4,7 @@ import {
 	Children,
 	isValidElement,
 	memo,
+	useCallback,
 	useEffect,
 	useLayoutEffect,
 	useRef,
@@ -12,6 +13,65 @@ import {
 } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+
+const remarkPlugins = [remarkGfm];
+
+const MarkdownBody = memo(function MarkdownBody({
+	source,
+	path,
+	root,
+	follow
+}: {
+	source: string;
+	path: string;
+	root: string;
+	follow: (href: string) => void;
+}): React.JSX.Element {
+	// Heading ids, numbered from the top for each render as GitHub does for repeated headings.
+	const headingIds = new Map<string, number>();
+	const headingId = (children: ReactNode): string => {
+		const slug = headingSlug(textOf(children));
+		let id = slug;
+		let suffix = headingIds.get(slug) ?? 0;
+		while (headingIds.has(id)) {
+			id = `${slug}-${++suffix}`;
+		}
+		headingIds.set(slug, suffix);
+		headingIds.set(id, 0);
+		return id;
+	};
+	return (
+		<Markdown
+			remarkPlugins={remarkPlugins}
+			skipHtml
+			components={{
+				img: ({ alt }) => <span>{alt}</span>,
+				h1: ({ children }) => <h1 id={headingId(children)}>{children}</h1>,
+				h2: ({ children }) => <h2 id={headingId(children)}>{children}</h2>,
+				h3: ({ children }) => <h3 id={headingId(children)}>{children}</h3>,
+				h4: ({ children }) => <h4 id={headingId(children)}>{children}</h4>,
+				h5: ({ children }) => <h5 id={headingId(children)}>{children}</h5>,
+				h6: ({ children }) => <h6 id={headingId(children)}>{children}</h6>,
+				a: ({ href, children }) =>
+					href && resolveMarkdownLink(href, path, root).kind !== 'none' ? (
+						<a
+							href={href}
+							onClick={(event) => {
+								event.preventDefault();
+								follow(href);
+							}}
+						>
+							{children}
+						</a>
+					) : (
+						<span>{children}</span>
+					)
+			}}
+		>
+			{source}
+		</Markdown>
+	);
+});
 import { useFocusGuard } from '../app/useFocusGuard';
 import prose from '../ui/Prose.module.css';
 import styles from './MarkdownPreview.module.css';
@@ -154,45 +214,36 @@ function MarkdownPreview({
 			unsubscribe();
 		};
 	}, [workspaceId]);
-	// Heading ids, numbered from the top for each render as GitHub does for repeated headings.
-	const headingIds = new Map<string, number>();
-	const headingId = (children: ReactNode): string => {
-		const slug = headingSlug(textOf(children));
-		let id = slug;
-		let suffix = headingIds.get(slug) ?? 0;
-		while (headingIds.has(id)) {
-			id = `${slug}-${++suffix}`;
-		}
-		headingIds.set(slug, suffix);
-		headingIds.set(id, 0);
-		return id;
-	};
 	/** Follow a link: a web page in the browser, a heading here, a workspace file in the editor. */
-	const follow = (href: string): void => {
-		const link = resolveMarkdownLink(href, path, root);
-		const request = ++linkRequest.current;
-		setLinkError('');
-		const fail = (reason: unknown): void => {
-			if (request === linkRequest.current) {
-				setLinkError(String(reason));
-			}
-		};
-		if (link.kind === 'web') {
-			void window.nido.openDocumentation(link.url).catch(fail);
-		} else if (link.kind === 'heading') {
-			const target = [...(body.current?.querySelectorAll('[id]') ?? [])].find(
-				(element) => element.id.toLowerCase() === link.id
-			);
-			target?.scrollIntoView({ block: 'start' });
-		} else if (link.kind === 'file') {
-			const canFocus = captureFocus();
-			void window.nido.openFile(workspaceId, link.path, link.line).then(() => {
-				if (canFocus()) {
-					focusEditor();
+	const follow = useCallback(
+		(href: string): void => {
+			const link = resolveMarkdownLink(href, path, root);
+			const request = ++linkRequest.current;
+			setLinkError('');
+			const fail = (reason: unknown): void => {
+				if (request === linkRequest.current) {
+					setLinkError(String(reason));
 				}
-			}, fail);
-		}
-	};
+			};
+			if (link.kind === 'web') {
+				void window.nido.openDocumentation(link.url).catch(fail);
+			} else if (link.kind === 'heading') {
+				const target = [...(body.current?.querySelectorAll('[id]') ?? [])].find(
+					(element) => element.id.toLowerCase() === link.id
+				);
+				target?.scrollIntoView({ block: 'start' });
+			} else if (link.kind === 'file') {
+				const canFocus = captureFocus();
+				void window.nido.openFile(workspaceId, link.path, link.line).then(() => {
+					if (canFocus()) {
+						focusEditor();
+					}
+				}, fail);
+			}
+		},
+		[workspaceId, path, root, captureFocus, focusEditor]
+	);
+
 	return (
 		<section className={styles.pane} aria-label={t('Markdown preview')}>
 			<header>
@@ -254,36 +305,7 @@ function MarkdownPreview({
 					) : source === undefined ? (
 						<p>{t('Loading…')}</p>
 					) : (
-						<Markdown
-							remarkPlugins={[remarkGfm]}
-							skipHtml
-							components={{
-								img: ({ alt }) => <span>{alt}</span>,
-								h1: ({ children }) => <h1 id={headingId(children)}>{children}</h1>,
-								h2: ({ children }) => <h2 id={headingId(children)}>{children}</h2>,
-								h3: ({ children }) => <h3 id={headingId(children)}>{children}</h3>,
-								h4: ({ children }) => <h4 id={headingId(children)}>{children}</h4>,
-								h5: ({ children }) => <h5 id={headingId(children)}>{children}</h5>,
-								h6: ({ children }) => <h6 id={headingId(children)}>{children}</h6>,
-								a: ({ href, children }) =>
-									href &&
-									resolveMarkdownLink(href, path, root).kind !== 'none' ? (
-										<a
-											href={href}
-											onClick={(event) => {
-												event.preventDefault();
-												follow(href);
-											}}
-										>
-											{children}
-										</a>
-									) : (
-										<span>{children}</span>
-									)
-							}}
-						>
-							{source}
-						</Markdown>
+						<MarkdownBody source={source} path={path} root={root} follow={follow} />
 					)}
 				</article>
 			</div>

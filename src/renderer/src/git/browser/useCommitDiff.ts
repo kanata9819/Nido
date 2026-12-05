@@ -19,21 +19,22 @@ export function useCommitDiff(
 		path: string;
 		value: string;
 		failed?: boolean;
+		empty?: boolean;
 	}>();
 	useEffect(() => {
 		let cancelled = false;
 		if (!commit || !path) {
 			return;
 		}
-		const show = (value: string, failed?: boolean): void => {
+		const show = (value: string, flags?: { failed?: boolean; empty?: boolean }): void => {
 			if (!cancelled) {
-				setResult({ workspaceId, commit, path, value, ...(failed ? { failed } : {}) });
+				setResult({ workspaceId, commit, path, value, ...flags });
 			}
 		};
 		window.nido
 			.gitCommitDiff(workspaceId, commit.hash, path)
-			.then((value) => show(value || 'No textual changes.'))
-			.catch((failure) => show(String(failure), true));
+			.then((value) => show(value || '', value ? undefined : { empty: true }))
+			.catch((failure) => show(String(failure), { failed: true }));
 		return () => {
 			cancelled = true;
 		};
@@ -46,5 +47,8 @@ export function useCommitDiff(
 	if (!loaded) {
 		return t('Loading diff…');
 	}
-	return result.failed ? errorMessage(result.value) : result.value;
+	if (result.failed) {
+		return errorMessage(result.value);
+	}
+	return result.empty ? t('No textual changes.') : result.value;
 }

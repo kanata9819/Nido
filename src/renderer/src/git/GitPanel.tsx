@@ -1,5 +1,13 @@
 import { useErrorMessage, useI18n } from '../i18n';
-import { useEffect, useId, useLayoutEffect, useRef, type RefObject } from 'react';
+import {
+	memo,
+	useCallback,
+	useEffect,
+	useId,
+	useLayoutEffect,
+	useRef,
+	type RefObject
+} from 'react';
 import type { GitChange } from '../../../shared/types';
 import {
 	ArrowDown,
@@ -151,21 +159,28 @@ export default function GitPanel({
 		}
 	};
 
+	const selectChange = useCallback(
+		(changeKey: string): void => {
+			setSelected(changeKey);
+			list.current?.focus();
+		},
+		[setSelected]
+	);
+
 	function changeRow(index: number): React.JSX.Element {
 		const change = changes[index];
+		const changeKey = key(change);
 		return (
 			<ChangeRow
-				key={key(change)}
+				key={changeKey}
 				change={change}
+				changeKey={changeKey}
 				index={index}
 				total={changes.length}
 				heading={index === 0 || changes[index - 1].staged !== change.staged}
 				count={change.staged ? stagedCount : unstagedCount}
 				selected={index === selectedIndex}
-				onSelect={() => {
-					setSelected(key(change));
-					list.current?.focus();
-				}}
+				onSelect={selectChange}
 			/>
 		);
 	}
@@ -372,7 +387,7 @@ export default function GitPanel({
 						key={selected}
 						workspaceId={workspaceId}
 						path={current?.path || ''}
-						diff={t(diff)}
+						diff={diff}
 						label={t('Git diff')}
 						beforeLabel={current?.staged ? 'HEAD' : t('Index')}
 						afterLabel={current?.staged ? t('Index · Staged') : t('Working tree')}
@@ -509,8 +524,9 @@ function CommitComposer({
 }
 
 /** A changed file, after the heading of its group (staged or not) when it starts one. */
-function ChangeRow({
+const ChangeRow = memo(function ChangeRow({
 	change,
+	changeKey,
 	index,
 	total,
 	heading,
@@ -519,13 +535,14 @@ function ChangeRow({
 	onSelect
 }: {
 	change: GitChange;
+	changeKey: string;
 	index: number;
 	total: number;
 	heading: boolean;
 	/** The number of changes in the group. */
 	count: number;
 	selected: boolean;
-	onSelect: () => void;
+	onSelect: (changeKey: string) => void;
 }): React.JSX.Element {
 	const t = useI18n();
 	return (
@@ -547,7 +564,7 @@ function ChangeRow({
 				className={`${styles.change} ${styles.fileEntry}`}
 				aria-label={change.path}
 				title={change.original ? `${change.original} → ${change.path}` : change.path}
-				onClick={onSelect}
+				onClick={() => onSelect(changeKey)}
 			>
 				<FileIcon path={change.path} />
 				<span className={styles.fileName}>
@@ -560,7 +577,7 @@ function ChangeRow({
 			</div>
 		</div>
 	);
-}
+});
 
 /** What the panel covers, and its keys behind a disclosure. */
 function ShortcutsFooter(): React.JSX.Element {

@@ -50,7 +50,9 @@ export default function LanguagePacksPanel({
 		try {
 			const next = await window.nido.languagePacks(workspaceId);
 			if (alive.current && request === sequence.current.value && next) {
-				setSnapshot(next);
+				setSnapshot((previous) =>
+					JSON.stringify(previous) === JSON.stringify(next) ? previous : next
+				);
 				setError('');
 			}
 		} catch (error) {

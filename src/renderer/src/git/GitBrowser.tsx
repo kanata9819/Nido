@@ -1,6 +1,6 @@
 import { useErrorMessage, useI18n } from '../i18n';
 import type { GitView } from '../types';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GitBranch, GitCommitHorizontal } from 'lucide-react';
 import { PanelHeadingSlot } from '../ui/panelHeading';
@@ -117,8 +117,11 @@ export default function GitBrowser({
 			await window.nido.gitSwitch(workspaceId, branch, create);
 			setCreating(false);
 			setNewBranchName('');
-			lists.setBranches(await window.nido.gitBranches(workspaceId));
-			lists.setBranchName((await window.nido.gitStatus(workspaceId)).branch);
+			const branchesRequest = window.nido.gitBranches(workspaceId);
+			const statusRequest = window.nido.gitStatus(workspaceId);
+			statusRequest.catch(() => {});
+			lists.setBranches(await branchesRequest);
+			lists.setBranchName((await statusRequest).branch);
 			list.current?.focus();
 		});
 	}
@@ -143,7 +146,10 @@ export default function GitBrowser({
 		}
 	}
 
-	const labels = listLabels(view, commit, files, history, branches);
+	const labels = useMemo(
+		() => listLabels(view, commit, files, history, branches),
+		[view, commit, files, history, branches]
+	);
 	const listLabel =
 		view === 'branches' ? t('Branches') : commit ? t('Commit files') : t('Commit history');
 
@@ -215,7 +221,7 @@ export default function GitBrowser({
 									key={`${commit.hash}:${path}`}
 									workspaceId={workspaceId}
 									path={path}
-									diff={t(diff)}
+									diff={diff}
 									label={t('Commit diff')}
 									beforeLabel={t('First parent')}
 									afterLabel={commit.hash.slice(0, 8)}
