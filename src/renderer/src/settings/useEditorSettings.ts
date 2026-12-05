@@ -1,5 +1,12 @@
 import { terminalShells, uiThemes, type TerminalShell, type UITheme } from '../../../shared/types';
-import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import {
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+	type Dispatch,
+	type SetStateAction
+} from 'react';
 import { parseLanguage, type Language } from '../../../shared/i18n';
 
 // Settings of the editor and the UI, saved in the renderer's localStorage.
@@ -36,12 +43,53 @@ export type ActivityBarPosition = 'left' | 'top';
 function useStoredState<T>(
 	key: string,
 	read: (saved: string | null) => T,
-	write: (value: T) => string = String
+	write: (value: T) => string = String,
+	debounceMs = 0
 ): [T, Dispatch<SetStateAction<T>>] {
 	const [value, setValue] = useState(() => read(localStorage.getItem(key)));
+	const lastWritten = useRef<string | null | undefined>(undefined);
+	const pending = useRef<string | undefined>(undefined);
 	useEffect(() => {
-		localStorage.setItem(key, write(value));
-	}, [key, value, write]);
+		if (lastWritten.current === undefined) {
+			lastWritten.current = localStorage.getItem(key);
+		}
+		const serialized = write(value);
+		if (serialized === lastWritten.current) {
+			pending.current = undefined;
+			return;
+		}
+		if (!debounceMs) {
+			localStorage.setItem(key, serialized);
+			lastWritten.current = serialized;
+			return;
+		}
+		pending.current = serialized;
+		const flush = (): void => {
+			if (pending.current !== undefined && pending.current !== lastWritten.current) {
+				localStorage.setItem(key, pending.current);
+				lastWritten.current = pending.current;
+			}
+			pending.current = undefined;
+		};
+		const timer = window.setTimeout(flush, debounceMs);
+		window.addEventListener('pagehide', flush);
+		window.addEventListener('beforeunload', flush);
+		return () => {
+			window.clearTimeout(timer);
+			window.removeEventListener('pagehide', flush);
+			window.removeEventListener('beforeunload', flush);
+		};
+	}, [key, value, write, debounceMs]);
+	useEffect(
+		() => () => {
+			if (pending.current !== undefined && pending.current !== lastWritten.current) {
+				localStorage.setItem(key, pending.current);
+				lastWritten.current = pending.current;
+				pending.current = undefined;
+			}
+		},
+		[key]
+	);
 	return [value, setValue];
 }
 
@@ -124,17 +172,23 @@ export function useEditorSettings(): EditorSettings {
 			: saved;
 	});
 	useEffect(() => {
-		localStorage.setItem('nido.fontFamily.meiryoMigration', 'true');
+		if (localStorage.getItem('nido.fontFamily.meiryoMigration') !== 'true') {
+			localStorage.setItem('nido.fontFamily.meiryoMigration', 'true');
+		}
 	}, [fontFamily]);
 	const [fontWeight, setFontWeight] = useStoredNumber(
 		'nido.fontWeight',
 		defaultFontWeight,
 		(value) => Number.isInteger(value) && value >= 100 && value <= 900
 	);
-	const [sidebarWidth, setSidebarWidth] = useStoredNumber(
+	const [sidebarWidth, setSidebarWidth] = useStoredState(
 		'nido.sidebarWidth',
-		243,
-		(value) => Number.isFinite(value) && value >= 160 && value <= 480
+		(saved) => {
+			const value = Number(saved);
+			return Number.isFinite(value) && value >= 160 && value <= 480 ? value : 243;
+		},
+		String,
+		150
 	);
 	const resizeSidebar = useCallback(
 		(width: number): void => {

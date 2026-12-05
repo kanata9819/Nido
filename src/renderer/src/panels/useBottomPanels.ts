@@ -196,15 +196,45 @@ export function useBottomPanels({
 		setTerminalMaximized(false);
 		focusEditor();
 	};
-	const resizeTerminal = useCallback((height: number): void => {
-		const next = clampTerminalHeight(height);
-		setTerminalHeight(next);
+	const terminalHeightTimer = useRef<number | undefined>(undefined);
+	const pendingTerminalHeight = useRef<number | undefined>(undefined);
+	const flushTerminalHeight = useCallback((): void => {
+		if (terminalHeightTimer.current !== undefined) {
+			window.clearTimeout(terminalHeightTimer.current);
+			terminalHeightTimer.current = undefined;
+		}
+		if (pendingTerminalHeight.current === undefined) {
+			return;
+		}
+		const next = pendingTerminalHeight.current;
+		pendingTerminalHeight.current = undefined;
 		try {
 			localStorage.setItem(terminalHeightKey, String(next));
 		} catch {
 			// Without storage the height lasts until Nido closes.
 		}
 	}, []);
+	useEffect(() => {
+		window.addEventListener('pagehide', flushTerminalHeight);
+		window.addEventListener('beforeunload', flushTerminalHeight);
+		return () => {
+			window.removeEventListener('pagehide', flushTerminalHeight);
+			window.removeEventListener('beforeunload', flushTerminalHeight);
+			flushTerminalHeight();
+		};
+	}, [flushTerminalHeight]);
+	const resizeTerminal = useCallback(
+		(height: number): void => {
+			const next = clampTerminalHeight(height);
+			setTerminalHeight(next);
+			pendingTerminalHeight.current = next;
+			if (terminalHeightTimer.current !== undefined) {
+				window.clearTimeout(terminalHeightTimer.current);
+			}
+			terminalHeightTimer.current = window.setTimeout(flushTerminalHeight, 150);
+		},
+		[flushTerminalHeight]
+	);
 	const toggleTerminalMaximized = (): void => {
 		if (terminalVisible && bottomPanel === 'terminal') {
 			setTerminalMaximized((value) => !value);

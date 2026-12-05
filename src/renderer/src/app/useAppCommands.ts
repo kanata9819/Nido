@@ -7,13 +7,17 @@ import type { Item, Panel, WorkspaceState } from '../types';
 
 type Callbacks = CommandsCallbacks & { reorderWorkspace: (id: string, target: string) => void };
 
+const emptyItems: Item[] = [];
+
 /**
- * Every command, and the items of the open palette filtered by its query. The Problems list
- * is built only while its palette is open.
+ * Every command, and the items of the open palette filtered by its query. Commands and palette
+ * items are memoized on their data inputs and skipped while neither a palette nor the leader
+ * menu is open.
  */
 export function useAppCommands({
 	active,
 	panel,
+	leader,
 	workspaces,
 	fileList,
 	state,
@@ -23,6 +27,7 @@ export function useAppCommands({
 }: {
 	active: string;
 	panel: Panel;
+	leader: boolean;
 	workspaces: Workspace[];
 	fileList: FileEntry[];
 	state: WorkspaceState;
@@ -40,20 +45,45 @@ export function useAppCommands({
 		[active, state.diagnosticsVersion, runThenFocus]
 	);
 	const problemItems = useMemo(
-		() => (panel === 'problems' ? buildProblemItems(state.problems, openProblem, t) : []),
+		() =>
+			panel === 'problems' ? buildProblemItems(state.problems, openProblem, t) : emptyItems,
 		[panel, state.problems, openProblem, t]
 	);
-	const filteredProblems = useMemo(() => filterItems(problemItems, query), [problemItems, query]);
-	const { commands, filtered } = buildItems(
+	const filteredProblems = useMemo(
+		() => (panel === 'problems' ? filterItems(problemItems, query) : emptyItems),
+		[panel, problemItems, query]
+	);
+	const { buffers, current, filetype, indentation } = state;
+	return useMemo(() => {
+		if (!panel && !leader) {
+			return { commands: emptyItems, filtered: emptyItems };
+		}
+		const { commands, filtered } = buildItems(
+			active,
+			panel,
+			workspaces,
+			fileList,
+			{ buffers, current, filetype, indentation } as WorkspaceState,
+			query,
+			callbacks,
+			t,
+			{ items: problemItems, filtered: filteredProblems }
+		);
+		return { commands, filtered };
+	}, [
 		active,
 		panel,
+		leader,
 		workspaces,
 		fileList,
-		state,
+		buffers,
+		current,
+		filetype,
+		indentation,
 		query,
 		callbacks,
 		t,
-		{ items: problemItems, filtered: filteredProblems }
-	);
-	return { commands, filtered };
+		problemItems,
+		filteredProblems
+	]);
 }

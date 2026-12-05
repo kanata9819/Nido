@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
 	BookOpen,
 	Braces,
@@ -96,8 +97,34 @@ const fileKinds: [RegExp, LucideIcon, string][] = [
 	[/\.(pdf|docx?|odt)$/, FileType, '#e59b96']
 ];
 
+type ResolvedFileIcon = { src: string } | { Icon: LucideIcon; color: string };
+
+const iconCache = new Map<string, ResolvedFileIcon>();
+
+function resolveFileIcon(name: string): ResolvedFileIcon {
+	const cached = iconCache.get(name);
+	if (cached) {
+		return cached;
+	}
+	const kind = fileKinds.find(([pattern]) => pattern.test(name));
+	let resolved: ResolvedFileIcon;
+	if (kind) {
+		resolved = { Icon: kind[1], color: kind[2] };
+	} else {
+		const dot = name.lastIndexOf('.');
+		const ext = dot >= 0 ? name.slice(dot + 1) : name;
+		const src = icons[ext];
+		resolved = src ? { src } : { Icon: FileCode2, color: '#83b7d2' };
+	}
+	if (iconCache.size >= 1000) {
+		iconCache.clear();
+	}
+	iconCache.set(name, resolved);
+	return resolved;
+}
+
 /** The icon of a file: a well-known kind, a language logo, or a generic code file icon. */
-export default function FileIcon({
+export default memo(function FileIcon({
 	path,
 	className
 }: {
@@ -105,12 +132,11 @@ export default function FileIcon({
 	className?: string;
 }): React.JSX.Element {
 	const name = path.split(/[\\/]/).pop()?.toLowerCase() || '';
-	const kind = fileKinds.find(([pattern]) => pattern.test(name));
-	const src = !kind && icons[name.split('.').pop() || ''];
-	if (src) {
+	const resolved = resolveFileIcon(name);
+	if ('src' in resolved) {
 		return (
 			<img
-				src={src}
+				src={resolved.src}
 				alt=""
 				aria-hidden="true"
 				width={16}
@@ -120,13 +146,13 @@ export default function FileIcon({
 			/>
 		);
 	}
-	const Icon = kind?.[1] || FileCode2;
+	const Icon = resolved.Icon;
 	return (
 		<Icon
 			size={16}
 			aria-hidden="true"
 			className={className}
-			style={{ color: kind?.[2] || '#83b7d2', flexShrink: 0 }}
+			style={{ color: resolved.color, flexShrink: 0 }}
 		/>
 	);
-}
+});
