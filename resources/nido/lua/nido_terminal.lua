@@ -169,24 +169,45 @@ local function spawn(shell, command, unset)
   vim.cmd('startinsert')
 end
 
+--- Try a new shell before changing the tab list or stopping the one being replaced.
+local function launch(command, unset)
+  local previous_buffer = vim.api.nvim_get_current_buf()
+  local shell = {}
+  local ok, err = pcall(spawn, shell, command, unset)
+  if not ok then
+    local job = shell.job
+    shell.job = nil
+    if job then vim.fn.jobstop(job) end
+    if shells[current] then
+      show(current)
+    elseif vim.api.nvim_buf_is_valid(previous_buffer) then
+      vim.api.nvim_set_current_buf(previous_buffer)
+    end
+    if shell.buffer and vim.api.nvim_buf_is_valid(shell.buffer) then
+      vim.api.nvim_buf_delete(shell.buffer, { force = true })
+    end
+    error(err, 0)
+  end
+  return shell
+end
+
 --- Start the first shell, or restart the shown one. Its environment leaves out the variables
 --- named in `unset`.
 function M.start(choice, command, unset)
   command = resolve(choice, command)
-  local shell = shells[current]
-  if not shell then
-    shell = {}
-    shells = { shell }
-    current = 1
-  end
-  local previous_job, previous_buffer = shell.job, shell.buffer
-  shell.job = nil
-  if previous_job and vim.fn.jobwait({ previous_job }, 0)[1] == -1 then
-    vim.fn.jobstop(previous_job)
-  end
-  spawn(shell, command, unset)
-  if previous_buffer and vim.api.nvim_buf_is_valid(previous_buffer) then
-    vim.api.nvim_buf_delete(previous_buffer, { force = true })
+  local previous = shells[current]
+  local shell = launch(command, unset)
+  current = math.max(1, current)
+  shells[current] = shell
+  if previous then
+    local job = previous.job
+    previous.job = nil
+    if job and vim.fn.jobwait({ job }, 0)[1] == -1 then
+      vim.fn.jobstop(job)
+    end
+    if vim.api.nvim_buf_is_valid(previous.buffer) then
+      vim.api.nvim_buf_delete(previous.buffer, { force = true })
+    end
   end
   publish()
 end
@@ -194,22 +215,8 @@ end
 --- Start another shell after the others and show it, like M.start.
 function M.add(choice, command, unset)
   command = resolve(choice, command)
-  local shell = {}
-  local previous = current
-  table.insert(shells, shell)
+  table.insert(shells, launch(command, unset))
   current = #shells
-  local ok, err = pcall(spawn, shell, command, unset)
-  if not ok then
-    -- A shell that did not start leaves no tab; the previous one is shown again.
-    table.remove(shells)
-    if shell.buffer and vim.api.nvim_buf_is_valid(shell.buffer) then
-      vim.api.nvim_buf_delete(shell.buffer, { force = true })
-    end
-    if shells[previous] then
-      show(previous)
-    end
-    error(err, 0)
-  end
   publish()
 end
 

@@ -426,10 +426,18 @@ export class Session {
 				throw new Error('Invalid terminal shell.');
 			}
 			const command = this.workspace.wsl ? [] : await resolveTerminalShell(shell);
-			await this.client.request('nvim_exec_lua', [
-				`require('nido_terminal').${action}(...)`,
-				[shell, command, this.workspace.wsl ? [] : addedVariables]
-			]);
+			try {
+				await this.client.request('nvim_exec_lua', [
+					`require('nido_terminal').${action}(...)`,
+					[shell, command, this.workspace.wsl ? [] : addedVariables]
+				]);
+			} catch (error) {
+				if (this.state.terminalShells?.names.length) {
+					// A failed launch may have switched buffers before restoring the original shell.
+					await this.waitForTerminalInput().catch(() => {});
+				}
+				throw error;
+			}
 			this.workspace.kind = 'terminal';
 			this.workspace.name = `Terminal · ${basename(this.workspace.root)}`;
 			await this.waitForTerminalInput();

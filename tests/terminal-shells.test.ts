@@ -139,6 +139,15 @@ test(
 				await session.input('Set-Content second.txt $nidoValue<CR>');
 				assert.match(await waitFor('second.txt'), /fallback-alive/);
 				assert.equal(await session.inputMode(), 't');
+
+				// An installed file can pass discovery and still fail when Neovim starts it.
+				await executable(join(root, 'pwsh.exe'));
+				process.env.PATH = root;
+				await assert.rejects(session.startTerminal('pwsh'), /pwsh/);
+				await assert.rejects(session.addTerminalShell('pwsh'), /pwsh/);
+				await session.input('Set-Content third.txt $nidoValue<CR>');
+				assert.match(await waitFor('third.txt'), /fallback-alive/);
+				assert.deepEqual(session.state.terminalShells?.names, ['powershell']);
 			} finally {
 				await session?.stop();
 			}
