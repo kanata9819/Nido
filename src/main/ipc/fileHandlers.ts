@@ -34,18 +34,24 @@ export function registerFileHandlers({
 		}
 	};
 	/** Whether another running or sleeping workspace holds this path or a child of it. */
-	const openInOtherWorkspace = (current: Session, path: string): boolean => {
+	const openInOtherWorkspace = (
+		current: Session,
+		path: string,
+		asleepFiles: readonly string[] = sleepingFiles()
+	): boolean => {
 		const inside = (file: string): boolean => {
 			const child = relative(path, file);
 			return child !== '..' && !child.startsWith(`..${sep}`) && !isAbsolute(child);
 		};
-		return (
-			[...sessions.values()].some(
-				(open) =>
-					open !== current &&
-					open.state.buffers.some((buffer) => !!buffer.name && inside(buffer.name))
-			) || sleepingFiles().some(inside)
-		);
+		for (const open of sessions.values()) {
+			if (
+				open !== current &&
+				open.state.buffers.some((buffer) => !!buffer.name && inside(buffer.name))
+			) {
+				return true;
+			}
+		}
+		return asleepFiles.some(inside);
 	};
 	// List one folder of the explorer.
 	handle('files', (id, path) => session(id).files(text(path)));
@@ -131,9 +137,10 @@ export function registerFileHandlers({
 		}
 		const current = session(id);
 		const folder = text(directory);
+		const asleepFiles = sleepingFiles();
 		try {
 			return await current.importFiles(sources as string[], folder, (path) =>
-				openInOtherWorkspace(current, path)
+				openInOtherWorkspace(current, path, asleepFiles)
 			);
 		} finally {
 			// Some items may have been copied before an error, so refresh either way.

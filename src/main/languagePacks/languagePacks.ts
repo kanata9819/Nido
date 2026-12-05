@@ -160,37 +160,57 @@ export async function discoverLanguagePacks(
 ): Promise<LanguagePackConfiguration> {
 	const packs: LanguagePackDefinition[] = [];
 	const errors: string[] = [];
-	for (const [folder, bundled] of [
-		[join(resources, 'nido/language-packs'), true],
-		[directory, false]
-	] as const) {
-		if (!folder) {
-			continue;
-		}
-		let entries;
-		try {
-			entries = await readdir(folder, { withFileTypes: true });
-		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-				errors.push(String(error));
-			}
-			continue;
-		}
-		for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-			if (!entry.isDirectory() && !entry.name.endsWith('.json')) {
-				continue;
-			}
-			const path = entry.isDirectory()
-				? join(folder, entry.name, 'pack.json')
-				: join(folder, entry.name);
+	const folders: [string, boolean][] = [[join(resources, 'nido/language-packs'), true]];
+	if (directory) {
+		folders.push([directory, false]);
+	}
+	const loadedFolders = await Promise.all(
+		folders.map(async ([folder, bundled]) => {
+			let entries;
 			try {
-				if ((await stat(path)).size > 128_000) {
-					throw new Error('Language pack exceeds 128 KB.');
+				entries = await readdir(folder, { withFileTypes: true });
+			} catch (error) {
+				return {
+					bundled,
+					folderError:
+						(error as NodeJS.ErrnoException).code !== 'ENOENT'
+							? String(error)
+							: undefined,
+					items: [] as { name: string; content?: string; error?: unknown }[]
+				};
+			}
+			const candidates = entries
+				.filter((entry) => entry.isDirectory() || entry.name.endsWith('.json'))
+				.sort((a, b) => a.name.localeCompare(b.name));
+			const items = await Promise.all(
+				candidates.map(async (entry) => {
+					const path = entry.isDirectory()
+						? join(folder, entry.name, 'pack.json')
+						: join(folder, entry.name);
+					try {
+						if ((await stat(path)).size > 128_000) {
+							throw new Error('Language pack exceeds 128 KB.');
+						}
+						return { name: entry.name, content: await readFile(path, 'utf8') };
+					} catch (error) {
+						return { name: entry.name, error };
+					}
+				})
+			);
+			return { bundled, folderError: undefined, items };
+		})
+	);
+	for (const { bundled, folderError, items } of loadedFolders) {
+		if (folderError) {
+			errors.push(folderError);
+			continue;
+		}
+		for (const item of items) {
+			try {
+				if (item.error !== undefined) {
+					throw item.error;
 				}
-				const pack = validateLanguagePack(
-					JSON.parse(await readFile(path, 'utf8')),
-					bundled
-				);
+				const pack = validateLanguagePack(JSON.parse(item.content!), bundled);
 				if (
 					packs.some(
 						(other) => other.id === pack.id || other.serverName === pack.serverName
@@ -200,7 +220,7 @@ export async function discoverLanguagePacks(
 				}
 				packs.push({ ...pack, bundled });
 			} catch (error) {
-				errors.push(`${entry.name}: ${String(error)}`);
+				errors.push(`${item.name}: ${String(error)}`);
 			}
 		}
 	}
@@ -229,9 +249,18 @@ export class LanguagePacks {
 	}
 
 	private async read(): Promise<LanguagePackConfiguration> {
-		const config = await discoverLanguagePacks(this.resources, this.directory);
+		const [config, settingsResult] = await Promise.all([
+			discoverLanguagePacks(this.resources, this.directory),
+			readFile(this.settingsPath, 'utf8').then(
+				(content) => ({ content }),
+				(error: unknown) => ({ error })
+			)
+		]);
 		try {
-			const saved: unknown = JSON.parse(await readFile(this.settingsPath, 'utf8'));
+			if ('error' in settingsResult) {
+				throw settingsResult.error;
+			}
+			const saved: unknown = JSON.parse(settingsResult.content);
 			if (
 				!object(saved) ||
 				!Array.isArray(saved.disabled) ||

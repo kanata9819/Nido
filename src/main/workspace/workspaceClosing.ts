@@ -115,7 +115,17 @@ export async function prepareToQuit(context: WorkspaceContext): Promise<boolean>
 				return false;
 			}
 		}
-		await Promise.all([...sessions.values()].map(context.captureHistory));
+		// Capture history with bounded concurrency so shutdown stays fast without saturating I/O.
+		const queue = [...sessions.values()];
+		let cursor = 0;
+		const workerCount = Math.min(2, queue.length);
+		await Promise.all(
+			Array.from({ length: workerCount }, async () => {
+				while (cursor < queue.length) {
+					await context.captureHistory(queue[cursor++]);
+				}
+			})
+		);
 		// A background write must finish before the final shutdown snapshot replaces it.
 		await layout.saveFinal();
 		await Promise.all([...sessions.values()].map((s) => s.stop()));

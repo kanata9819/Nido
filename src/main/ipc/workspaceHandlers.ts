@@ -8,6 +8,7 @@ import { registerFolderBrowserHandlers } from './folderBrowserHandlers';
 import type { TerminalShell } from '../../shared/types';
 import type { HandlerDeps } from './handlers';
 import type { LanguagePacks } from '../languagePacks/languagePacks';
+import type { SavedLayout } from '../workspace/persistence';
 import { LayoutCheckpoints } from '../workspace/layoutCheckpoints';
 import { WorkspaceRegistry } from '../workspace/workspaceRegistry';
 import type { WorkspaceContext } from '../workspace/workspaceContext';
@@ -27,7 +28,8 @@ export function registerWorkspaceHandlers({
 	session,
 	text,
 	shellChoice,
-	captureHistory
+	captureHistory,
+	initialLayout
 }: HandlerDeps & {
 	languagePacks: Pick<LanguagePacks, 'load'>;
 	handle: (name: string, action: (...args: unknown[]) => unknown) => void;
@@ -35,6 +37,7 @@ export function registerWorkspaceHandlers({
 	text: (value: unknown) => string;
 	shellChoice: (value?: unknown) => TerminalShell;
 	captureHistory: (session: Session) => Promise<void>;
+	initialLayout?: Promise<SavedLayout>;
 }): {
 	prepareToQuit: () => Promise<boolean>;
 	/** Files that sleeping workspaces had open, which they reopen when they wake. */
@@ -57,7 +60,7 @@ export function registerWorkspaceHandlers({
 	};
 	const quit = (): Promise<boolean> => prepareToQuit(context);
 	quitOnWindowClose(context, quit);
-	const startup = new WorkspaceStartup(context, layoutPath);
+	const startup = new WorkspaceStartup(context, layoutPath, initialLayout);
 
 	registerFavoriteHandlers({ handle, text });
 	registerFolderBrowserHandlers({ handle, text });
