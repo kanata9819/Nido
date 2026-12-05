@@ -89,38 +89,17 @@ async function installedShell(shell: InstalledShell): Promise<string[] | undefin
 			)
 		);
 	}
-	const uniqueDirectories = [...new Set(directories)];
-	const candidates: string[] = [];
-	const aliasChecks: Promise<boolean>[] = [];
-	for (const directory of uniqueDirectories) {
+	let storeAliasPath: string | undefined;
+	for (const directory of new Set(directories)) {
 		if (storeAliases && resolve(directory).toLowerCase() === storeAliases) {
-			// App Execution Aliases fail stat() with EACCES, but lstat() distinguishes a real
-			// alias from a missing file (ENOENT) without spawning powershell.exe Get-AppxPackage.
-			const aliasPath = resolve(directory, 'pwsh.exe');
-			aliasChecks.push(
-				lstat(aliasPath).then(
-					() => true,
-					(error: NodeJS.ErrnoException) => error.code !== 'ENOENT'
-				)
-			);
+			storeAliasPath = resolve(directory, 'pwsh.exe');
 			continue;
 		}
-		candidates.push(resolve(directory, shell === 'pwsh' ? 'pwsh.exe' : shell));
-	}
-	const exists = await Promise.all(
-		candidates.map((executable) =>
-			stat(executable).then(
-				(info) => info.isFile(),
-				() => false
-			)
-		)
-	);
-	for (let i = 0; i < candidates.length; i++) {
-		if (!exists[i]) {
-			continue;
-		}
-		const executable = candidates[i];
+		const executable = resolve(directory, shell === 'pwsh' ? 'pwsh.exe' : shell);
 		try {
+			if (!(await stat(executable)).isFile()) {
+				continue;
+			}
 			if (shell === 'wsl.exe' && !(await wslDistributions(executable)).length) {
 				continue;
 			}
@@ -129,11 +108,19 @@ async function installedShell(shell: InstalledShell): Promise<string[] | undefin
 				...(shell === 'pwsh' || shell === 'powershell.exe' ? powerShellArguments : [])
 			];
 		} catch {
-			// An unavailable WSL installation is not a choice.
+			// Missing executables and an unavailable WSL installation are not choices.
 		}
 	}
-	const hasStoreAlias = aliasChecks.length > 0 && (await Promise.all(aliasChecks)).some(Boolean);
-	return hasStoreAlias && windows ? storePowerShell(windows) : undefined;
+	if (!storeAliasPath || !windows) {
+		return undefined;
+	}
+	// App Execution Aliases fail stat() with EACCES, but lstat() detects a missing alias
+	// (ENOENT) without spawning powershell.exe Get-AppxPackage.
+	const hasStoreAlias = await lstat(storeAliasPath).then(
+		() => true,
+		(error: NodeJS.ErrnoException) => error.code !== 'ENOENT'
+	);
+	return hasStoreAlias ? storePowerShell(windows) : undefined;
 }
 
 /** The shells the terminal settings can offer, always including `auto`. */

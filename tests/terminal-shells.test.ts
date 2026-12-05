@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import fsp, { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { Session } from '../src/main/session/session';
 import {
@@ -88,6 +88,22 @@ test('uses absolute argv for PATH entries with spaces and refreshes changed inst
 		assert.deepEqual(await resolveTerminalShell('pwsh'), [cmd]);
 		await assert.rejects(resolveTerminalShell('pwsh -NoLogo'), /Invalid terminal shell\./);
 		await assert.rejects(resolveTerminalShell('unknown'), /Invalid terminal shell\./);
+	});
+});
+
+test('stops checking PATH at the first usable terminal shell', async (t) => {
+	await withShellEnvironment(async (root) => {
+		const missing = join(root, 'missing');
+		const preferred = await executable(join(root, 'preferred', 'pwsh.exe'));
+		const later = await executable(join(root, 'later', 'pwsh.exe'));
+		process.env.PATH = [missing, dirname(preferred), dirname(later)].join(delimiter);
+		const stat = t.mock.method(fsp, 'stat');
+
+		assert.deepEqual(await resolveTerminalShell('pwsh'), [preferred, ...powerShellArguments]);
+		assert.deepEqual(
+			stat.mock.calls.map(({ arguments: [path] }) => path),
+			[join(missing, 'pwsh.exe'), preferred]
+		);
 	});
 });
 
