@@ -366,7 +366,7 @@ test('the terminal panel shows a tab per shell, switches them by key, resizes an
 		window.rendererTest.emit({
 			type: 'statePatch',
 			id: 'alpha-shell',
-			state: { terminalShells: { names: ['pwsh', 'cmd'], current: 2 } }
+			state: { terminalShells: { names: ['pwsh', 'cmd'], jobs: [17, 23], current: 2 } }
 		})
 	);
 	const tabs = panel.getByRole('tab');
@@ -379,9 +379,9 @@ test('the terminal panel shows a tab per shell, switches them by key, resizes an
 	await page.keyboard.press('Control+Shift+w');
 	await expect.poll(shellCalls).toEqual([
 		['addTerminalShell', 'alpha-shell', 'auto'],
-		['selectTerminalShell', 'alpha-shell', 1],
-		['selectTerminalShell', 'alpha-shell', 1],
-		['closeTerminalShell', 'alpha-shell', 2]
+		['selectTerminalShell', 'alpha-shell', 17],
+		['selectTerminalShell', 'alpha-shell', 17],
+		['closeTerminalShell', 'alpha-shell', 23]
 	]);
 	await panel.getByRole('tab', { name: '1pwsh' }).click();
 	await panel.getByRole('button', { name: 'Close shell cmd' }).click();
@@ -389,8 +389,8 @@ test('the terminal panel shows a tab per shell, switches them by key, resizes an
 	await expect
 		.poll(async () => (await shellCalls()).slice(4))
 		.toEqual([
-			['selectTerminalShell', 'alpha-shell', 1],
-			['closeTerminalShell', 'alpha-shell', 2],
+			['selectTerminalShell', 'alpha-shell', 17],
+			['closeTerminalShell', 'alpha-shell', 23],
 			['addTerminalShell', 'alpha-shell', 'auto']
 		]);
 	// None of these keys reached the shell.

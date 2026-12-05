@@ -113,10 +113,10 @@ export interface WorkspaceAPI {
 	restartTerminal(id: string, shell?: TerminalShell): Promise<void>;
 	/** Start another shell in a terminal workspace and show it. */
 	addTerminalShell(id: string, shell?: TerminalShell): Promise<void>;
-	/** Show a terminal workspace's shell by its 1-based position. */
-	selectTerminalShell(id: string, position: number): Promise<void>;
-	/** Stop a terminal workspace's shell by its 1-based position. */
-	closeTerminalShell(id: string, position: number): Promise<void>;
+	/** Show a terminal workspace's shell by its job ID. */
+	selectTerminalShell(id: string, job: number): Promise<void>;
+	/** Stop a terminal workspace's shell by its job ID. */
+	closeTerminalShell(id: string, job: number): Promise<void>;
 	browseFolders(
 		path?: string,
 		distribution?: string

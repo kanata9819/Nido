@@ -24,12 +24,13 @@ local choices = {
 
 --- Tell Nido which shells run and which one is shown.
 local function publish(resumed)
-  local names = {}
+  local names, jobs = {}, {}
   for index, shell in ipairs(shells) do
     names[index] = shell.name
+    jobs[index] = shell.job
   end
   vim.rpcnotify(vim.g.nido_channel, 'nido:terminal_shells', {
-    names = names, current = current, resumed = resumed,
+    names = names, jobs = jobs, current = current, resumed = resumed,
   })
 end
 
@@ -213,21 +214,29 @@ function M.add(choice, command, unset)
   publish()
 end
 
---- Show the shell at `index` (1-based).
-function M.select(index)
-  assert(shells[index], 'No such shell.')
+--- Positions can change before an action from the renderer reaches Neovim.
+local function job_index(job)
+  for index, shell in ipairs(shells) do
+    if shell.job == job then return index end
+  end
+end
+
+--- Show the shell with the given job ID, if it has not already exited.
+function M.select(job)
+  local index = job_index(job)
+  if not index then return false end
   if index ~= current then
     show(index)
     publish()
   elseif vim.fn.mode() ~= 't' then
     vim.cmd('startinsert')
   end
+  return true
 end
 
---- Stop the shell at `index`; it is removed once its job exits.
-function M.close(index)
-  local shell = assert(shells[index], 'No such shell.')
-  vim.fn.jobstop(shell.job)
+--- Stop the requested job; its tab is removed once the job exits.
+function M.close(job)
+  if job_index(job) then vim.fn.jobstop(job) end
 end
 
 vim.api.nvim_create_autocmd('TermLeave', {

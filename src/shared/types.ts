@@ -139,7 +139,8 @@ export interface SessionState {
 	/** Whether a terminal is in copy mode, where keys move and select instead of typing. */
 	copyMode?: boolean;
 	/** The shells of a terminal workspace, by name, and the 1-based position of the shown one. */
-	terminalShells?: { names: string[]; current: number };
+	/** Shell names and job IDs in tab order, with the current tab position (1-based). */
+	terminalShells?: { names: string[]; jobs: number[]; current: number };
 	/** Whether no file is open, so the welcome screen is shown. */
 	empty?: boolean;
 	buffers: BufferInfo[];

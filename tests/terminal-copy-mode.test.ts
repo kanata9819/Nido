@@ -77,7 +77,7 @@ test(
 			await terminal.enterCopyMode();
 			assert.equal(await terminal.inputMode(), 'nt');
 
-			await terminal.closeTerminalShell(1);
+			await terminal.closeTerminalShell(terminal.state.terminalShells!.jobs[0]);
 			await waitFor(
 				() => terminal.state.terminalShells?.names.length === 1,
 				'background shell closed'
@@ -88,7 +88,7 @@ test(
 
 			await terminal.addTerminalShell(shell);
 			await terminal.enterCopyMode();
-			await terminal.closeTerminalShell(2);
+			await terminal.closeTerminalShell(terminal.state.terminalShells!.jobs[1]);
 			await waitFor(
 				() => terminal.state.terminalShells?.names.length === 1,
 				'displayed shell closed'
@@ -101,6 +101,50 @@ test(
 			);
 		} finally {
 			await owner?.stop();
+			await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+		}
+	}
+);
+
+test(
+	'shell actions still target the original tab after an earlier shell exits',
+	{ timeout: 30000 },
+	async () => {
+		const root = await mkdtemp(join(tmpdir(), 'nido-terminal-tab-target-'));
+		let terminal: Session | undefined;
+		try {
+			terminal = await Session.create(root, () => {});
+			await terminal.startTerminal(shell);
+			await terminal.addTerminalShell(shell);
+			await terminal.addTerminalShell(shell);
+			const [first, second, third] = terminal.state.terminalShells!.jobs;
+			assert.notEqual(second, third);
+			const instance = terminal;
+			await instance.closeTerminalShell(first);
+			await waitFor(
+				() => instance.state.terminalShells?.names.length === 2,
+				'first shell closed'
+			);
+
+			// Simulate receiving the action from a UI that still shows all three tabs.
+			await instance.selectTerminalShell(second);
+			assert.equal(await instance.client.request('nvim_eval', ['b:terminal_job_id']), second);
+			await instance.closeTerminalShell(second);
+			await waitFor(
+				() => instance.state.terminalShells?.names.length === 1,
+				'second shell closed'
+			);
+			assert.equal(await instance.client.request('nvim_eval', ['b:terminal_job_id']), third);
+			await instance.enterCopyMode();
+			await instance.selectTerminalShell(second);
+			await instance.closeTerminalShell(second);
+			assert.equal(
+				await instance.inputMode(),
+				'nt',
+				'actions for an exited shell are ignored'
+			);
+		} finally {
+			await terminal?.stop();
 			await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 		}
 	}
