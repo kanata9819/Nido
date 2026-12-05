@@ -281,22 +281,24 @@ local function refresh(buffer)
       requested = true
       local request = {client=client}
       outlines[buffer] = request
-      local ok, id = client:request('textDocument/documentSymbol', {textDocument={uri=vim.uri_from_bufnr(buffer)}}, function(err, result)
+      local uri = vim.uri_from_bufnr(buffer)
+      local ok, id = client:request('textDocument/documentSymbol', {textDocument={uri=uri}}, function(err, result)
         if outlines[buffer] ~= request then return end
         outlines[buffer] = nil
         if err or type(result) ~= 'table' or entries[buffer] ~= entry or not api.nvim_buf_is_valid(buffer)
             or api.nvim_buf_get_changedtick(buffer) ~= tick then return end
         local outline, methods, seen = {}, {}, {}
+        local is_script = script_filetypes[vim.bo[buffer].filetype]
         local function visit(items)
           for _, item in ipairs(items) do
             local range = item.range or (item.location and item.location.range)
-            if range and (not item.location or item.location.uri == vim.uri_from_bufnr(buffer)) then
+            if range and (not item.location or item.location.uri == uri) then
               local first = (item.selectionRange or range).start.line + 1
               local last = range['end'].line + (range['end'].character > 0 and 1 or 0)
               -- TS servers expose inline callbacks as synthetic "... callback" functions.
               -- Keep their sticky scopes without adding method separators.
               local callback = false
-              if script_filetypes[vim.bo[buffer].filetype] and item.kind == 12 then
+              if is_script and item.kind == 12 then
                 callback = (item.name or ''):match(' callback$')
                 if not callback then
                   local text = lines[range.start.line + 1] or ''
@@ -349,6 +351,46 @@ local function schedule(buffer)
   end, 120)
 end
 
+local default_get_at_pos = vim.lsp.semantic_tokens.get_at_pos
+
+--- Snapshot the active semantic-token result tables for `buffer` (nil when no highlighter is active).
+local function semantic_snapshot(buffer)
+  local st = vim.lsp.semantic_tokens.__STHighlighter
+  local highlighter = st and st.active and st.active[buffer]
+  if not highlighter then
+    return nil, 0
+  end
+  local results, count = {}, 0
+  for client_id, client in pairs(highlighter.client_state) do
+    local highlights = client.current_result and client.current_result.highlights
+    if highlights then
+      results[client_id] = highlights
+      count = count + 1
+    end
+  end
+  return results, count
+end
+
+--- Whether a buffer's semantic-token result tables match the snapshot stored on a cached line.
+local function same_semantic_snapshot(cached, results, count)
+  if cached.st_count ~= count then
+    return false
+  end
+  if count == 0 then
+    return true
+  end
+  local previous = cached.st_results
+  if not previous then
+    return false
+  end
+  for client_id, highlights in pairs(results) do
+    if previous[client_id] ~= highlights then
+      return false
+    end
+  end
+  return true
+end
+
 --- The colored text of a scope's header (or end) line, cached until the line changes.
 local function highlight(entry, buffer, line, scope, key)
   local text = api.nvim_buf_get_lines(buffer, line - 1, line, false)[1] or ''
@@ -356,47 +398,63 @@ local function highlight(entry, buffer, line, scope, key)
     scope.colors, scope.header_colors, scope.ending_colors = entry.highlights, nil, nil
   end
   local cached = scope[key] or entry.highlights[line]
-  local columns = cached and cached.text == text and cached.columns
-  if not columns then
-    columns = {}
-    local column = 0
-    for character in text:gmatch('[%z\1-\127\194-\244][\128-\191]*') do
-      columns[#columns + 1] = column
-      column = column + #character
-    end
-  end
-  local tokens, count, changed = {}, 0,
-    not cached or cached.text ~= text or cached.tabstop ~= vim.bo[buffer].tabstop
+  local tabstop = vim.bo[buffer].tabstop
+  local changed = not cached or cached.text ~= text or cached.tabstop ~= tabstop
+  local columns = cached and cached.text == text and cached.columns or nil
+  local tokens, count, st_results, st_count
   -- An unchanged header can move before the LSP replaces its old coordinates.
   -- Keep its colors until the response invalidates the cache for the new row.
-  if not cached or cached.line == line or changed then
-    for _, column in ipairs(columns) do
-      for _, token in ipairs(vim.lsp.semantic_tokens.get_at_pos(buffer, line - 1, column) or {}) do
-        if not tokens[token] then
-          tokens[token], count = true, count + 1
-          changed = changed or not cached.tokens[token]
-        end
+  if vim.lsp.semantic_tokens.get_at_pos == default_get_at_pos and vim.lsp.semantic_tokens.__STHighlighter then
+    st_results, st_count = semantic_snapshot(buffer)
+    if not changed and cached.line == line then
+      changed = not same_semantic_snapshot(cached, st_results, st_count)
+    end
+  else
+    if not columns then
+      columns = {}
+      local column = 0
+      for character in text:gmatch('[%z\1-\127\194-\244][\128-\191]*') do
+        columns[#columns + 1] = column
+        column = column + #character
       end
     end
-    changed = changed or count ~= cached.token_count
+    tokens, count = {}, 0
+    if not cached or cached.line == line or changed then
+      for _, column in ipairs(columns) do
+        for _, token in ipairs(vim.lsp.semantic_tokens.get_at_pos(buffer, line - 1, column) or {}) do
+          if not tokens[token] then
+            tokens[token], count = true, count + 1
+            changed = changed or not (cached and cached.tokens and cached.tokens[token])
+          end
+        end
+      end
+      changed = changed or not cached or count ~= cached.token_count
+    end
   end
   if changed then
     local spans, column = {}, 0
     for _, span in ipairs(require('nido_references').highlight(buffer, line, {text})[1]) do
+      local color = span.color
       for character in span.text:gmatch('[%z\1-\127\194-\244][\128-\191]*') do
-        local previous = spans[#spans]
-        if previous and vim.fn.strdisplaywidth(previous.text .. character,
-            column - previous.cells) == previous.cells then
-          previous.text = previous.text .. character
+        local byte = #character == 1 and character:byte() or 0
+        if byte >= 32 and byte <= 126 then
+          spans[#spans + 1] = {text=character, color=color, cells=1}
+          column = column + 1
         else
-          local cells = vim.fn.strdisplaywidth(character, column)
-          spans[#spans + 1] = {text=character, color=span.color, cells=cells}
-          column = column + cells
+          local previous = spans[#spans]
+          if previous and vim.fn.strdisplaywidth(previous.text .. character,
+              column - previous.cells) == previous.cells then
+            previous.text = previous.text .. character
+          else
+            local cells = vim.fn.strdisplaywidth(character, column)
+            spans[#spans + 1] = {text=character, color=color, cells=cells}
+            column = column + cells
+          end
         end
       end
     end
     cached = {text=text, line=line, columns=columns, tokens=tokens, token_count=count,
-      tabstop=vim.bo[buffer].tabstop, spans=spans}
+      st_results=st_results, st_count=st_count, tabstop=tabstop, spans=spans}
   end
   scope[key], entry.highlights[line] = cached, cached
   return cached.spans
