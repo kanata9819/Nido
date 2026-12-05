@@ -280,10 +280,11 @@ export class Session {
 		const typescript = packs.packs.some(
 			(pack) => pack.adapter === 'typescript' && !packs.disabled.includes(pack.id)
 		);
+		const setupFile = 'nido/session.lua';
 		const requiredFiles = [
 			...(!remote ? [neovimBundle().executable] : ['nido/wsl-runtime.sh']),
 			'nido/init.lua',
-			'nido/session.lua',
+			setupFile,
 			...(typescript
 				? [
 						'languages/node_modules/typescript-language-server/lib/cli.mjs',
@@ -291,13 +292,13 @@ export class Session {
 					]
 				: [])
 		];
-		const setupPromise = readFile(resolve(resources, 'nido/session.lua'), 'utf8').then(
+		const setupPromise = readFile(resolve(resources, setupFile), 'utf8').then(
 			(content) => ({ ok: true as const, content }),
 			() => ({ ok: false as const })
 		);
 		const checks = await Promise.all(
 			requiredFiles.map((file) =>
-				file === 'nido/session.lua'
+				file === setupFile
 					? setupPromise.then((result) => result.ok)
 					: stat(resolve(resources, file)).then(
 							() => true,
@@ -306,15 +307,11 @@ export class Session {
 			)
 		);
 		const missingIndex = checks.indexOf(false);
-		if (missingIndex !== -1) {
-			throw new Error(
-				`Bundled editor resource is missing: ${requiredFiles[missingIndex]}. Reinstall Nido, or run pnpm prepare:neovim in development.`
-			);
-		}
 		const setupResult = await setupPromise;
-		if (!setupResult.ok) {
+		if (missingIndex !== -1 || !setupResult.ok) {
+			const file = requiredFiles[missingIndex] ?? setupFile;
 			throw new Error(
-				'Bundled editor resource is missing: nido/session.lua. Reinstall Nido, or run pnpm prepare:neovim in development.'
+				`Bundled editor resource is missing: ${file}. Reinstall Nido, or run pnpm prepare:neovim in development.`
 			);
 		}
 		const setup = setupResult.content;
