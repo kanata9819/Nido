@@ -506,6 +506,15 @@ test('scroll keys move type information and any other key closes it and continue
 	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
 	await page.keyboard.press('Control+c');
 	await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('L');
+	const close = card.getByRole('button', { name: 'Close type information' });
+	await page.keyboard.press('Tab');
+	await expect(close).toBeFocused();
+	await page.keyboard.press('Tab');
+	await expect(selection).toBeFocused();
+	await page.keyboard.press('Shift+Tab');
+	await expect(close).toBeFocused();
+	await page.keyboard.press('Shift+Tab');
+	await expect(selection).toBeFocused();
 	await page.keyboard.press('Escape');
 	await expect(card).toHaveCount(0);
 	await expect(editor).toBeFocused();
