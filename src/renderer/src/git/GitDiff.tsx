@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { splitDiff } from './diff/splitDiff';
 import { diffViewRows, rowEmphasis, type DiffLayout } from './diff/diffView';
 import {
@@ -25,7 +25,7 @@ const overscan = 20;
  * panes scroll together. n/N jump between changes, and a separator marks the unchanged lines
  * between hunks.
  */
-export default function GitDiff({
+export default memo(function GitDiff({
 	workspaceId,
 	path,
 	diff,
@@ -220,4 +220,4 @@ export default function GitDiff({
 			))}
 		</div>
 	);
-}
+});

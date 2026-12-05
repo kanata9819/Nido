@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { memo, useRef } from 'react';
 import { Clock3, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react';
 import type { HistoryList } from '../../../shared/history';
 import { useI18n } from '../i18n';
@@ -7,15 +7,24 @@ import GitDiff from '../git/GitDiff';
 import { useTimeMachine } from './useTimeMachine';
 import styles from './TimeMachine.module.css';
 
+const versionFormatters = new Map<string, Intl.DateTimeFormat>();
+
 /** A version's time in the UI language, to the second. */
 function versionTime(timestamp: number): string {
-	return new Date(timestamp).toLocaleString(document.documentElement.lang, {
-		month: 'short',
-		day: 'numeric',
-		hour: '2-digit',
-		minute: '2-digit',
-		second: '2-digit'
-	});
+	const locale = document.documentElement.lang || undefined;
+	const key = locale ?? '';
+	let formatter = versionFormatters.get(key);
+	if (!formatter) {
+		formatter = new Intl.DateTimeFormat(locale, {
+			month: 'short',
+			day: 'numeric',
+			hour: '2-digit',
+			minute: '2-digit',
+			second: '2-digit'
+		});
+		versionFormatters.set(key, formatter);
+	}
+	return formatter.format(timestamp);
 }
 
 /** The focused diff pane's scroll keys: j/k by three lines, Ctrl+D/U by half a page. */
@@ -226,7 +235,7 @@ export default function TimeMachine({
 }
 
 /** The versions in the timeline, newest first. */
-function Versions({
+const Versions = memo(function Versions({
 	data,
 	selected,
 	onSelect
@@ -234,37 +243,42 @@ function Versions({
 	data: HistoryList;
 	selected: string;
 	onSelect: (id: string) => void;
-}): React.JSX.Element[] {
+}): React.JSX.Element {
 	const t = useI18n();
-	return data.versions.map((version, index) => (
-		<div
-			key={version.id}
-			id={`history-${version.id}`}
-			role="option"
-			aria-selected={version.id === selected}
-			data-history-version={version.id}
-			className={styles.version}
-			onClick={() => onSelect(version.id)}
-		>
-			<span className={styles.dot} />
-			<div>
-				<strong>
-					{t(
-						version.kind === 'draft'
-							? 'Unsaved draft'
-							: version.kind === 'restored'
-								? 'Restored edit'
-								: 'Saved content'
-					)}
-				</strong>
-				<time dateTime={new Date(version.timestamp).toISOString()}>
-					{versionTime(version.timestamp)}
-				</time>
-				<small>
-					#{data.versions.length - index} · {t('{count} lines', { count: version.lines })}{' '}
-					· {(version.bytes / 1024).toFixed(1)} KB
-				</small>
-			</div>
-		</div>
-	));
-}
+	return (
+		<>
+			{data.versions.map((version, index) => (
+				<div
+					key={version.id}
+					id={`history-${version.id}`}
+					role="option"
+					aria-selected={version.id === selected}
+					data-history-version={version.id}
+					className={styles.version}
+					onClick={() => onSelect(version.id)}
+				>
+					<span className={styles.dot} />
+					<div>
+						<strong>
+							{t(
+								version.kind === 'draft'
+									? 'Unsaved draft'
+									: version.kind === 'restored'
+										? 'Restored edit'
+										: 'Saved content'
+							)}
+						</strong>
+						<time dateTime={new Date(version.timestamp).toISOString()}>
+							{versionTime(version.timestamp)}
+						</time>
+						<small>
+							#{data.versions.length - index} ·{' '}
+							{t('{count} lines', { count: version.lines })} ·{' '}
+							{(version.bytes / 1024).toFixed(1)} KB
+						</small>
+					</div>
+				</div>
+			))}
+		</>
+	);
+});

@@ -5,6 +5,20 @@ import styles from './Git.module.css';
 
 // The summary cards the Git browser shows beside the list for the selected commit or branch.
 
+const commitDateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatCommitDate(value: string, locale: string): string {
+	let formatter = commitDateFormatters.get(locale);
+	if (!formatter) {
+		formatter = new Intl.DateTimeFormat(locale, {
+			dateStyle: 'medium',
+			timeStyle: 'short'
+		});
+		commitDateFormatters.set(locale, formatter);
+	}
+	return formatter.format(new Date(value));
+}
+
 /** The selected commit's subject, author, date and hash. */
 export function CommitDetails({
 	entry,
@@ -35,13 +49,7 @@ export function CommitDetails({
 					<dt>{t('Committed')}</dt>
 					<dd>
 						<time dateTime={entry.date}>
-							{new Date(entry.date).toLocaleString(
-								language === 'ja' ? 'ja-JP' : 'en-US',
-								{
-									dateStyle: 'medium',
-									timeStyle: 'short'
-								}
-							)}
+							{formatCommitDate(entry.date, language === 'ja' ? 'ja-JP' : 'en-US')}
 						</time>
 					</dd>
 				</div>

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { defaultSearchOptions } from '../../../shared/search';
 import { useI18n } from '../i18n';
+import { onNidoEvent } from '../nidoEvents';
 import styles from './WorkspaceSearch.module.css';
 import { useFocusGuard } from '../app/useFocusGuard';
 import { useWorkspaceSearch, type SavedSearchSelection } from './useWorkspaceSearch';
@@ -24,6 +25,20 @@ const lastSearches = new Map<
 	}
 >();
 
+let exitListenerRegistered = false;
+
+function ensureExitCleanup(): void {
+	if (exitListenerRegistered || typeof window === 'undefined' || !window.nido?.onEvent) {
+		return;
+	}
+	exitListenerRegistered = true;
+	onNidoEvent((event) => {
+		if (event.type === 'exit') {
+			lastSearches.delete(event.id);
+		}
+	});
+}
+
 /** Alt+C, Alt+W and Alt+R: the option each toggles. */
 const optionShortcuts = { c: 'caseSensitive', w: 'wholeWord', r: 'regex' } as const;
 
@@ -39,6 +54,9 @@ export default function WorkspaceSearch({
 	onClose: () => void;
 }): React.JSX.Element {
 	const t = useI18n();
+	useEffect(() => {
+		ensureExitCleanup();
+	}, []);
 	const captureFocus = useFocusGuard(workspaceId);
 	const [last] = useState(() => lastSearches.get(workspaceId));
 	const [query, setQuery] = useState(last?.query ?? '');

@@ -19,6 +19,7 @@ export function useGitDiff(
 		status: GitStatus | undefined;
 		value: string;
 		failed?: boolean;
+		empty?: boolean;
 	}>();
 	// A result only counts for the change and status it was loaded for; until the new one
 	// arrives, the preview says it is loading.
@@ -32,8 +33,12 @@ export function useGitDiff(
 		diff = t('Select a change to preview its diff.');
 	} else if (!loaded) {
 		diff = t('Loading diff…');
+	} else if (diffResult.failed) {
+		diff = errorMessage(diffResult.value);
+	} else if (diffResult.empty) {
+		diff = t('No textual diff (the file may have a mode change or be empty).');
 	} else {
-		diff = diffResult.failed ? errorMessage(diffResult.value) : diffResult.value;
+		diff = diffResult.value;
 	}
 	useEffect(() => {
 		let cancelled = false;
@@ -46,9 +51,8 @@ export function useGitDiff(
 							workspaceId,
 							change: current,
 							status,
-							value:
-								value ||
-								'No textual diff (the file may have a mode change or be empty).'
+							value: value || '',
+							empty: !value
 						});
 					}
 				})

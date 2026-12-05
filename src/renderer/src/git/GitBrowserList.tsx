@@ -1,6 +1,6 @@
 import { useI18n } from '../i18n';
 import type { GitView } from '../types';
-import type { RefObject } from 'react';
+import { useLayoutEffect, useMemo, type RefObject } from 'react';
 import type { GitBranchEntry, GitCommitEntry, GitSyncState } from '../../../shared/types';
 import { ArrowUp } from 'lucide-react';
 import { handleListKey } from './listKeys';
@@ -45,7 +45,12 @@ export default function GitBrowserList({
 	const t = useI18n();
 	// Commits and branches use two-line rows; a commit's files are plain one-line rows.
 	const entryRows = view === 'branches' || (view === 'history' && !commit);
-	const outgoing = new Set(sync?.outgoing);
+	const outgoing = useMemo(() => new Set(sync?.outgoing), [sync?.outgoing]);
+	useLayoutEffect(() => {
+		listRef.current
+			?.querySelector('[aria-selected="true"]')
+			?.scrollIntoView({ block: 'nearest' });
+	}, [index, labels, listRef]);
 	return (
 		<div
 			className={`${styles.list} ${entryRows ? styles.historyList : ''}`}
@@ -77,11 +82,6 @@ export default function GitBrowserList({
 					className={`${styles.change} ${entryRows ? styles.historyEntry : ''}`}
 					title={label}
 					aria-label={commit && view === 'history' ? label : undefined}
-					ref={(node) => {
-						if (node && index === position) {
-							node.scrollIntoView({ block: 'nearest' });
-						}
-					}}
 					onClick={() => {
 						if (!busy) {
 							setIndex(position);
