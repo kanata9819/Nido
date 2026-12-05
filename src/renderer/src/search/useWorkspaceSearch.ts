@@ -6,9 +6,14 @@ import {
 	type RefObject,
 	type SetStateAction
 } from 'react';
-import type { SearchResults } from '../../../shared/types';
+import type { SearchMatch, SearchResults } from '../../../shared/types';
 import type { ReplacementPreview, SearchOptions } from '../../../shared/search';
 import { remoteErrorText, useI18n } from '../i18n';
+
+export interface SavedSearchSelection {
+	index: number;
+	match?: SearchMatch;
+}
 
 /** Inputs of useWorkspaceSearch; `focus` asks the component to move focus after a render. */
 interface Options {
@@ -18,7 +23,7 @@ interface Options {
 	replacement: string;
 	focus: (target: 'results' | 'files') => void;
 	/** The result to select when the first search finishes. */
-	restoreSelection?: number;
+	restoreSelection?: SavedSearchSelection;
 }
 
 /** Search results, the replacement preview and the actions on them. */
@@ -45,6 +50,24 @@ interface WorkspaceSearch {
 	reset: () => void;
 	prepare: () => Promise<void>;
 	apply: () => Promise<void>;
+}
+
+/** Find the last match even if results were inserted, removed or moved since it was selected. */
+function restoredIndex(matches: SearchMatch[], saved?: SavedSearchSelection): number {
+	const previous = saved?.match;
+	if (previous) {
+		const candidates = matches.filter(
+			(match) => match.path === previous.path && match.text === previous.text
+		);
+		const exact = candidates.find(
+			(match) => match.line === previous.line && match.column === previous.column
+		);
+		const match = exact ?? (candidates.length === 1 ? candidates[0] : undefined);
+		if (match) {
+			return matches.indexOf(match);
+		}
+	}
+	return Math.max(0, Math.min(saved?.index ?? 0, matches.length - 1));
 }
 
 /**
@@ -98,9 +121,7 @@ export function useWorkspaceSearch({
 					if (!cancelled) {
 						setResult(result);
 						setExcluded(new Set());
-						setSelection(
-							Math.max(0, Math.min(restoring.current ?? 0, result.matches.length - 1))
-						);
+						setSelection(restoredIndex(result.matches, restoring.current));
 						restoring.current = undefined;
 					}
 				})

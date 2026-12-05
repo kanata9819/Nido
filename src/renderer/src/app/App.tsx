@@ -243,14 +243,17 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			if (!terminalId || !shells) {
 				return;
 			}
-			const count = shells.names.length;
+			const { jobs, current } = shells;
 			if (action === 'add') {
 				panels.addShell(terminalId);
-			} else if (action === 'close') {
-				panels.closeShell(terminalId, shells.current);
-			} else if (count > 1) {
+			} else if (action === 'close' && jobs[current - 1] !== undefined) {
+				panels.closeShell(terminalId, jobs[current - 1]);
+			} else if ((action === 'next' || action === 'previous') && jobs.length > 1) {
 				const offset = action === 'next' ? 1 : -1;
-				panels.selectShell(terminalId, ((shells.current - 1 + offset + count) % count) + 1);
+				panels.selectShell(
+					terminalId,
+					jobs[(current - 1 + offset + jobs.length) % jobs.length]
+				);
 			}
 		},
 		toggleTerminalMaximized: panels.toggleTerminalMaximized,

@@ -39,6 +39,58 @@ function gate(): { promise: Promise<void>; release: () => void } {
 	return { promise, release };
 }
 
+test('closing before restore handles a damaged layout', async (context) => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-damaged-startup-'));
+	context.after(() => rm(root, { recursive: true, force: true }));
+	const path = join(root, 'workspaces.json');
+	await writeFile(path, '{');
+	await writeFile(`${path}.bak`, '{');
+	const window = new EventEmitter();
+	new WorkspaceStartup({ window } as unknown as WorkspaceContext, path);
+	window.emit('closed');
+	// Node's test runner reports an unhandled rejection from cleanup of the failed read.
+	await new Promise((resolve) => setTimeout(resolve, 50));
+});
+
+test('closing before restore stops the other sessions even when one stop fails', async (context) => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-stop-unclaimed-'));
+	context.after(() => rm(root, { recursive: true, force: true }));
+	const path = join(root, 'workspaces.json');
+	const first = join(root, 'first');
+	const second = join(root, 'second');
+	await writeFile(
+		path,
+		JSON.stringify({
+			version: 1,
+			active: 0,
+			workspaces: [first, second].map((root) => ({
+				root,
+				terminal: true,
+				files: [],
+				current: ''
+			}))
+		})
+	);
+	const window = new EventEmitter();
+	const stopped = gate();
+	const stopFirst = context.mock.fn(async () => {
+		throw new Error('Could not stop the first test session');
+	});
+	new WorkspaceStartup(
+		{
+			window,
+			registry: { sessionSend: () => {} },
+			startSession: async (path: string) => ({
+				stop: path === first ? stopFirst : async () => stopped.release()
+			})
+		} as unknown as WorkspaceContext,
+		path
+	);
+	window.emit('closed');
+	await stopped.promise;
+	assert.equal(stopFirst.mock.callCount(), 1);
+});
+
 test('an empty startup does not wait for language packs', async (context) => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-empty-startup-'));
 	context.after(() => rm(root, { recursive: true, force: true }));

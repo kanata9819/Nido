@@ -139,6 +139,35 @@ test(
 				await session.input('Set-Content second.txt $nidoValue<CR>');
 				assert.match(await waitFor('second.txt'), /fallback-alive/);
 				assert.equal(await session.inputMode(), 't');
+
+				// Inject the launch failure at jobstart. An invalid executable can disconnect
+				// Neovim on Windows before the terminal module gets an error back.
+				process.env.SystemRoot = windows;
+				process.env.WINDIR = windows;
+				await session.client.request('nvim_exec_lua', [
+					`local jobstart = vim.fn.jobstart
+					local remaining = 2
+					vim.fn.jobstart = function(command, options)
+					  if options and options.term then
+					    remaining = remaining - 1
+					    if remaining == 0 then vim.fn.jobstart = jobstart end
+					    return -1
+					  end
+					  return jobstart(command, options)
+					end`,
+					[]
+				]);
+				await assert.rejects(
+					session.startTerminal('powershell.exe'),
+					/Could not start.*powershell\.exe/
+				);
+				await assert.rejects(
+					session.addTerminalShell('powershell.exe'),
+					/Could not start.*powershell\.exe/
+				);
+				await session.input('Set-Content third.txt $nidoValue<CR>');
+				assert.match(await waitFor('third.txt'), /fallback-alive/);
+				assert.deepEqual(session.state.terminalShells?.names, ['powershell']);
 			} finally {
 				await session?.stop();
 			}

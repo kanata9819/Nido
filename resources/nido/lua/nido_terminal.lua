@@ -24,12 +24,13 @@ local choices = {
 
 --- Tell Nido which shells run and which one is shown.
 local function publish(resumed)
-  local names = {}
+  local names, jobs = {}, {}
   for index, shell in ipairs(shells) do
     names[index] = shell.name
+    jobs[index] = shell.job
   end
   vim.rpcnotify(vim.g.nido_channel, 'nido:terminal_shells', {
-    names = names, current = current, resumed = resumed,
+    names = names, jobs = jobs, current = current, resumed = resumed,
   })
 end
 
@@ -169,24 +170,45 @@ local function spawn(shell, command, unset)
   vim.cmd('startinsert')
 end
 
+--- Try a new shell before changing the tab list or stopping the one being replaced.
+local function launch(command, unset)
+  local previous_buffer = vim.api.nvim_get_current_buf()
+  local shell = {}
+  local ok, err = pcall(spawn, shell, command, unset)
+  if not ok then
+    local job = shell.job
+    shell.job = nil
+    if job then vim.fn.jobstop(job) end
+    if shells[current] then
+      show(current)
+    elseif vim.api.nvim_buf_is_valid(previous_buffer) then
+      vim.api.nvim_set_current_buf(previous_buffer)
+    end
+    if shell.buffer and vim.api.nvim_buf_is_valid(shell.buffer) then
+      vim.api.nvim_buf_delete(shell.buffer, { force = true })
+    end
+    error(err, 0)
+  end
+  return shell
+end
+
 --- Start the first shell, or restart the shown one. Its environment leaves out the variables
 --- named in `unset`.
 function M.start(choice, command, unset)
   command = resolve(choice, command)
-  local shell = shells[current]
-  if not shell then
-    shell = {}
-    shells = { shell }
-    current = 1
-  end
-  local previous_job, previous_buffer = shell.job, shell.buffer
-  shell.job = nil
-  if previous_job and vim.fn.jobwait({ previous_job }, 0)[1] == -1 then
-    vim.fn.jobstop(previous_job)
-  end
-  spawn(shell, command, unset)
-  if previous_buffer and vim.api.nvim_buf_is_valid(previous_buffer) then
-    vim.api.nvim_buf_delete(previous_buffer, { force = true })
+  local previous = shells[current]
+  local shell = launch(command, unset)
+  current = math.max(1, current)
+  shells[current] = shell
+  if previous then
+    local job = previous.job
+    previous.job = nil
+    if job and vim.fn.jobwait({ job }, 0)[1] == -1 then
+      vim.fn.jobstop(job)
+    end
+    if vim.api.nvim_buf_is_valid(previous.buffer) then
+      vim.api.nvim_buf_delete(previous.buffer, { force = true })
+    end
   end
   publish()
 end
@@ -194,40 +216,34 @@ end
 --- Start another shell after the others and show it, like M.start.
 function M.add(choice, command, unset)
   command = resolve(choice, command)
-  local shell = {}
-  local previous = current
-  table.insert(shells, shell)
+  table.insert(shells, launch(command, unset))
   current = #shells
-  local ok, err = pcall(spawn, shell, command, unset)
-  if not ok then
-    -- A shell that did not start leaves no tab; the previous one is shown again.
-    table.remove(shells)
-    if shell.buffer and vim.api.nvim_buf_is_valid(shell.buffer) then
-      vim.api.nvim_buf_delete(shell.buffer, { force = true })
-    end
-    if shells[previous] then
-      show(previous)
-    end
-    error(err, 0)
-  end
   publish()
 end
 
---- Show the shell at `index` (1-based).
-function M.select(index)
-  assert(shells[index], 'No such shell.')
+--- Positions can change before an action from the renderer reaches Neovim.
+local function job_index(job)
+  for index, shell in ipairs(shells) do
+    if shell.job == job then return index end
+  end
+end
+
+--- Show the shell with the given job ID, if it has not already exited.
+function M.select(job)
+  local index = job_index(job)
+  if not index then return false end
   if index ~= current then
     show(index)
     publish()
   elseif vim.fn.mode() ~= 't' then
     vim.cmd('startinsert')
   end
+  return true
 end
 
---- Stop the shell at `index`; it is removed once its job exits.
-function M.close(index)
-  local shell = assert(shells[index], 'No such shell.')
-  vim.fn.jobstop(shell.job)
+--- Stop the requested job; its tab is removed once the job exits.
+function M.close(job)
+  if job_index(job) then vim.fn.jobstop(job) end
 end
 
 vim.api.nvim_create_autocmd('TermLeave', {

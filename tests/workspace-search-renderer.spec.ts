@@ -481,7 +481,9 @@ test('reopening the search continues it: the query, and j goes on from the resul
 	]);
 });
 
-test('reopening the search selects the result opened by mouse', async ({ page }) => {
+test('reopening the search restores the result opened by mouse after matches move', async ({
+	page
+}) => {
 	await open(page);
 	const results = page.getByRole('listbox', { name: 'Search results', exact: true });
 	await results.press('i');
@@ -493,8 +495,19 @@ test('reopening the search selects the result opened by mouse', async ({ page })
 	await expect(results).toHaveCount(0);
 	await page.keyboard.press('Control+Shift+f');
 	await expect(query).toHaveValue('joke');
-	await matches(page, 'joke');
-	await expect(results.getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true');
+	await expect.poll(() => page.evaluate(() => window.rendererTest.pending.length)).toBe(1);
+	await page.evaluate(() =>
+		window.rendererTest.settle('searchText', 0, {
+			token: 'search-2',
+			truncated: false,
+			matches: [
+				{ path: 'src/added.txt', line: 1, column: 1, text: 'joke added' },
+				{ path: 'src/first.txt', line: 1, column: 1, text: 'joke first' },
+				{ path: 'src/second.txt', line: 5, column: 1, text: 'joke second' }
+			]
+		})
+	);
+	await expect(results.locator('[aria-selected="true"]')).toContainText('src/second.txt:5:1');
 });
 
 test('Space s opens Search in files, and the Space menu lists it', async ({ page }) => {
