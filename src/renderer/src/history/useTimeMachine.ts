@@ -120,12 +120,15 @@ export function useTimeMachine({
 		void requestHistory(++request.current);
 	};
 
+	const restoring = useRef(false);
+
 	/** Restore the previewed version into the editor (unsaved). */
 	const restore = async (): Promise<void> => {
 		const value = current?.value;
-		if (busy || !value || value.identical) {
+		if (restoring.current || busy || !value || value.identical) {
 			return;
 		}
+		restoring.current = true;
 		setBusy('restore');
 		setError('');
 		try {
@@ -143,6 +146,7 @@ export function useTimeMachine({
 				setError(remoteErrorText(failure));
 			}
 		} finally {
+			restoring.current = false;
 			if (alive.current) {
 				setBusy(null);
 			}

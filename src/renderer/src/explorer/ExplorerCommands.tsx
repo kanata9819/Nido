@@ -68,11 +68,13 @@ export default function ExplorerCommands({
 		field.current?.focus();
 		field.current?.select();
 	}, [request, visible]);
+	const submitting = useRef(false);
 	// Run the requested operation, then report the path to select.
 	const submit = async (): Promise<void> => {
-		if (!request || busy) {
+		if (!request || busy || submitting.current) {
 			return;
 		}
+		submitting.current = true;
 		setBusy(true);
 		setError('');
 		try {
@@ -96,7 +98,9 @@ export default function ExplorerCommands({
 		} catch (e) {
 			setError(String(e));
 			setBusy(false);
-			field.current?.focus();
+			requestAnimationFrame(() => field.current?.focus());
+		} finally {
+			submitting.current = false;
 		}
 	};
 	// Move focus to the next (1) or previous (-1) enabled command, wrapping around.

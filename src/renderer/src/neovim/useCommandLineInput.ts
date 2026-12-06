@@ -71,13 +71,14 @@ export function useCommandInputAnchor({
 		observer.observe(card);
 		observer.observe(anchor.parentElement!);
 		body.addEventListener('scroll', position);
-		const repaint = paintRef.current;
 		return () => {
 			observer.disconnect();
 			body.removeEventListener('scroll', position);
 			anchor.removeAttribute('data-nvim-command-active');
 			anchor.removeAttribute('aria-describedby');
-			repaint();
+			// Intentionally invoke the latest renderer schedule callback on cleanup.
+			// eslint-disable-next-line react-hooks/exhaustive-deps
+			paintRef.current();
 		};
 	}, [commands, showCommand, current, inputRef, caretRef, cardRef, bodyRef, id, paintRef]);
 }
