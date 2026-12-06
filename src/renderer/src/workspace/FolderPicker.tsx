@@ -133,8 +133,8 @@ export default function FolderPicker({
 			event.key === 'Enter' &&
 			!busy &&
 			!loading &&
-			!showFavorites &&
-			!!path.trim()
+			!!path.trim() &&
+			(!showFavorites || document.activeElement === address.current)
 		) {
 			event.preventDefault();
 			openTypedPath();
