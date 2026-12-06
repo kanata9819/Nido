@@ -83,6 +83,7 @@ export function useMenuPlacement({
 		const element = cardRef.current;
 		const anchor = inputRef.current;
 		if (!open || !element || !anchor) {
+			placement.current = undefined;
 			return;
 		}
 		const host = element.parentElement!;
@@ -99,6 +100,11 @@ export function useMenuPlacement({
 			anchor.removeAttribute('aria-autocomplete');
 			anchor.removeAttribute('aria-controls');
 			anchor.removeAttribute('aria-activedescendant');
+			placement.current = undefined;
+			const list = element.querySelector<HTMLElement>('[role="listbox"]');
+			if (list) {
+				list.style.minHeight = '';
+			}
 		};
 	}, [open, listId, cardRef, inputRef, position]);
 

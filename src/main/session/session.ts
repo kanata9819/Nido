@@ -236,6 +236,7 @@ export class Session {
 				}
 			}
 			this.stopped = true;
+			this.events.dispose();
 			this.directoryWatcher.close();
 			this.fileService.cancelFindFiles();
 			void this.terminal?.stop();
@@ -746,6 +747,10 @@ end`,
 		return this.buffers.selectAdjacentBuffer(offset);
 	}
 
+	selectPreviousBuffer(): Promise<void> {
+		return this.buffers.selectPreviousBuffer();
+	}
+
 	closeBuffer(buffer: number, force = false): Promise<void> {
 		return this.buffers.closeBuffer(buffer, force);
 	}
@@ -809,8 +814,22 @@ end`,
 		return this.navigation.findSymbols();
 	}
 
+	findWorkspaceSymbols(
+		query: string
+	): Promise<import('../../shared/types').WorkspaceSymbolItem[]> {
+		return this.navigation.findWorkspaceSymbols(query);
+	}
+
+	cursorWord(): Promise<string> {
+		return this.navigation.cursorWord();
+	}
+
 	openSymbol(index: number, version: number): Promise<void> {
 		return this.navigation.openSymbol(index, version);
+	}
+
+	navigateWindow(direction: 'h' | 'j' | 'k' | 'l'): Promise<boolean> {
+		return this.navigation.navigateWindow(direction);
 	}
 
 	openProblem(index: number, version: number): Promise<void> {

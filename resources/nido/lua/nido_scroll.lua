@@ -131,16 +131,26 @@ function M.statuscolumn()
     .. string.format('%' .. math.max(1, width) .. 'd', number) .. '%* '
 end
 
+local function suppress_mouse_scrolloff(win)
+  if mouse_scrolloff and mouse_scrolloff.window ~= win then
+    if api.nvim_win_is_valid(mouse_scrolloff.window) then
+      vim.wo[mouse_scrolloff.window].scrolloff = mouse_scrolloff.value
+    end
+    mouse_scrolloff = nil
+  end
+  if not mouse_scrolloff then
+    mouse_scrolloff = {window=win, value=vim.wo[win].scrolloff}
+  end
+  vim.wo[win].scrolloff = 0
+end
+
 --- Return to the anchored editing position. With `keep_view` (a mouse click) the view stays
 --- where it is and only the anchor is dropped.
 function M.restore(keep_view, sticky)
   -- A mouse click changes the editing anchor, not the visible pixel offset.
   if keep_view then
-    if not mouse_scrolloff then
-      mouse_scrolloff = {window=api.nvim_get_current_win(), value=vim.wo.scrolloff}
-    end
     -- Keep a click near the viewport edge from applying the keyboard's cursor margin.
-    vim.wo.scrolloff = 0
+    suppress_mouse_scrolloff(api.nvim_get_current_win())
   elseif mouse_scrolloff then
     if api.nvim_win_is_valid(mouse_scrolloff.window) then
       vim.wo[mouse_scrolloff.window].scrolloff = mouse_scrolloff.value
@@ -363,10 +373,7 @@ local function place(window, view, left, lnum, virtcol, curswant)
     view.col = math.max(0, vim.fn.virtcol2col(window, lnum, character[2] + 1) - 1)
   end
   view.leftcol, view.curswant = left, curswant or column - 1
-  if not mouse_scrolloff then
-    mouse_scrolloff = {window=window, value=vim.wo.scrolloff}
-  end
-  vim.wo.scrolloff = 0
+  suppress_mouse_scrolloff(window)
   vim.fn.winrestview(view)
 end
 
@@ -601,8 +608,23 @@ function M.scroll(lines, follow, pixel, columns)
       fraction = 0
     end
   end
-  if vim.fn.line('w0') >= api.nvim_buf_line_count(0) then
-    fraction = 0
+  local last_line = api.nvim_buf_line_count(0)
+  if vim.fn.line('w0') >= last_line then
+    local at_end = not vim.wo.wrap
+    if not at_end then
+      local height = api.nvim_win_text_height(0, {start_row=last_line - 1, end_row=last_line - 1}).all
+      if height <= 1 then
+        at_end = true
+      else
+        local info = vim.fn.getwininfo(api.nvim_get_current_win())[1]
+        local text_width = math.max(1, vim.fn.winwidth(0) - (info and info.textoff or 0))
+        local wrapped_row = math.floor((vim.fn.winsaveview().skipcol or 0) / text_width) + 1
+        at_end = wrapped_row >= height
+      end
+    end
+    if at_end then
+      fraction = 0
+    end
   end
   -- Fractional movement only changes the renderer offset, not the editor state.
   local horizontal = columns ~= 0 and scroll_horizontal(columns)

@@ -93,6 +93,11 @@
 	margin-left: auto;
 	color: #7d8b97;
 }
+.matchHighlight {
+	background: transparent;
+	color: var(--ui-accent, #a8cf9e);
+	font-weight: 600;
+}
 /* Controls that a panel puts into its heading, such as the Git views. */
 .headingSlot {
 	display: flex;

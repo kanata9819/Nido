@@ -340,7 +340,7 @@ export class SessionInteraction {
 
 	/** Return a scrolled-away viewport to the cursor, so the next action applies there. */
 	async restoreScroll(sticky?: StickyScrollCoverage): Promise<void> {
-		if (!this.scrollDetached) {
+		if (!this.scrollDetached || (await this.awaitingKey())) {
 			return;
 		}
 		// Draw the returned view before the next key: a Ctrl+C interrupts as soon as it arrives,

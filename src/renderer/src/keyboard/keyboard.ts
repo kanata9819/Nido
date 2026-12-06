@@ -65,6 +65,8 @@ export function vimKey(
 	if (functionKey || special || ctrlKey || altKey || event.metaKey) {
 		if (key === ' ') {
 			key = 'Space';
+		} else if (key === '<') {
+			key = 'LT';
 		}
 		const modifiers =
 			(ctrlKey ? 'C-' : '') +

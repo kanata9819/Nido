@@ -1,6 +1,7 @@
-import type { ReferencePreview, Workspace } from '../../shared/types';
+import type { ReferencePreview, Workspace, WorkspaceSymbolItem } from '../../shared/types';
 import { maxDiffHighlightLength } from '../../shared/nidoApi';
-import { editorPath } from '../../shared/wsl';
+import { editorPath, hostPath } from '../../shared/wsl';
+import { workspaceRelative } from '../workspace/workspacePaths';
 import type { SessionClient } from './sessionClient';
 import type { SessionEvents } from './sessionEvents';
 import type { SessionInteraction } from './sessionInteraction';
@@ -31,6 +32,66 @@ export class SessionNavigation {
 		return this.client.request('nvim_exec_lua', ["return require('nido_symbols').find()", []]);
 	}
 
+	/** Request symbols across the workspace from attached LSP servers via workspace/symbol. */
+	async findWorkspaceSymbols(query: string): Promise<WorkspaceSymbolItem[]> {
+		const raw = (await this.client.request('nvim_exec_lua', [
+			`local query = ...
+local results = vim.lsp.buf_request_sync(0, 'workspace/symbol', { query = query }, 2500)
+if not results then return {} end
+local kinds = vim.lsp.protocol.SymbolKind
+local items = {}
+for _, response in pairs(results) do
+  for _, sym in ipairs(response.result or {}) do
+    local loc = sym.location
+    if loc and loc.uri then
+      local path = vim.uri_to_fname(loc.uri)
+      local range = loc.range and loc.range.start or { line = 0, character = 0 }
+      items[#items + 1] = {
+        name = sym.name or '',
+        kind = kinds[sym.kind] or 'Symbol',
+        container = sym.containerName or '',
+        path = path,
+        line = (range.line or 0) + 1,
+        column = (range.character or 0) + 1,
+      }
+      if #items >= 200 then break end
+    end
+  end
+  if #items >= 200 then break end
+end
+return items`,
+			[query]
+		])) as WorkspaceSymbolItem[];
+		return (raw || []).map((item) => {
+			const host = hostPath(this.workspace.root, item.path);
+			const rel = workspaceRelative(this.workspace.root, host).replaceAll('\\', '/');
+			return { ...item, path: rel && !rel.startsWith('..') ? rel : host };
+		});
+	}
+
+	/** Return the active single-line Visual selection, or the word under the cursor. */
+	async cursorWord(): Promise<string> {
+		const word = (await this.client.request('nvim_exec_lua', [
+			`local mode = vim.api.nvim_get_mode().mode
+if mode == 'v' or mode == 'V' or mode == '\\22' then
+  local a = vim.fn.getpos('v')
+  local b = vim.fn.getpos('.')
+  if a[2] == b[2] then
+    local line = vim.api.nvim_buf_get_lines(0, a[2] - 1, a[2], false)[1] or ''
+    local start_col = math.min(a[3], b[3])
+    local end_col = math.max(a[3], b[3])
+    local selected = line:sub(start_col, end_col)
+    if selected ~= '' then
+      return selected
+    end
+  end
+end
+return vim.fn.expand('<cword>')`,
+			[]
+		])) as string;
+		return typeof word === 'string' ? word.trim() : '';
+	}
+
 	async openSymbol(index: number, version: number): Promise<void> {
 		this.interaction.cancelPrefetch();
 		await this.interaction.command(() =>
@@ -39,6 +100,20 @@ export class SessionNavigation {
 				[index, version]
 			])
 		);
+	}
+
+	/** Move focus to an adjacent Neovim split window; returns true when the window changed. */
+	async navigateWindow(direction: 'h' | 'j' | 'k' | 'l'): Promise<boolean> {
+		this.interaction.cancelPrefetch();
+		return (await this.interaction.command(() =>
+			this.client.request('nvim_exec_lua', [
+				`local dir = ...
+local before = vim.api.nvim_get_current_win()
+vim.cmd('wincmd ' .. dir)
+return vim.api.nvim_get_current_win() ~= before`,
+				[direction]
+			])
+		)) as boolean;
 	}
 
 	/** Jump to a diagnostic from the Problems panel and center it in the window. */

@@ -38,7 +38,8 @@ import type {
 	UpdateAction,
 	UpdateState,
 	WindowState,
-	Workspace
+	Workspace,
+	WorkspaceSymbolItem
 } from './types';
 
 /** Language packs on the Extensions page (ipc/languagePackHandlers.ts). */
@@ -204,14 +205,20 @@ export interface BufferAPI {
 	openReference(id: string, index: number, version: number): Promise<void>;
 	openProblem(id: string, index: number, version: number): Promise<void>;
 	findSymbols(id: string): Promise<number>;
+	findWorkspaceSymbols(id: string, query: string): Promise<WorkspaceSymbolItem[]>;
+	cursorWord(id: string): Promise<string>;
 	openSymbol(id: string, index: number, version: number): Promise<void>;
+	/** Move focus between Neovim split windows; resolves false when already at the edge. */
+	navigateWindow(id: string, direction: 'h' | 'j' | 'k' | 'l'): Promise<boolean>;
 	previewReference(id: string, index: number, version: number): Promise<ReferencePreview>;
 	selectBuffer(id: string, buffer: number): Promise<void>;
 	selectAdjacentBuffer(id: string, offset: -1 | 1): Promise<void>;
+	selectPreviousBuffer(id: string): Promise<void>;
 	closeBuffer(id: string, buffer: number): Promise<boolean>;
 	moveBuffer(id: string, buffer: number, target: number): Promise<void>;
 	reopenBuffer(id: string): Promise<void>;
 	save(id: string, format?: boolean): Promise<void>;
+	saveAll(id: string): Promise<void>;
 	setLineEnding(id: string, format: 'LF' | 'CRLF'): Promise<void>;
 	/** Change the current file's indentation; `rewrite` also converts existing leading whitespace. */
 	setIndentation(id: string, indentation: Indentation, rewrite?: boolean): Promise<void>;

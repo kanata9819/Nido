@@ -41,6 +41,8 @@ export function terminalFont({
 }
 /** Where the activity bar sits: along the left edge or above the explorer. */
 export type ActivityBarPosition = 'left' | 'top';
+/** When Nido automatically saves modified named files. */
+export type AutoSaveMode = 'off' | 'onFocusChange' | 'afterDelay';
 
 /**
  * State saved in localStorage under `key`. `read` turns the saved text (null when nothing is
@@ -170,6 +172,9 @@ export function useEditorSettings(): EditorSettings {
 		true
 	);
 	const [formatOnSave, setFormatOnSave] = useStoredFlag('nido.formatOnSave', true);
+	const [autoSave, setAutoSave] = useStoredState<AutoSaveMode>('nido.autoSave', (saved) =>
+		saved === 'onFocusChange' || saved === 'afterDelay' ? saved : 'off'
+	);
 	const [clipboardSharing, setClipboardSharing] = useStoredFlag('nido.clipboardSharing', false);
 	const [leaderKey, setLeaderKey] = useStoredState<LeaderKey>('nido.leaderKey', parseLeaderKey);
 	const [customLeaderBindings, setCustomLeaderBindings] = useStoredState<CustomLeaderBindings>(
@@ -267,6 +272,8 @@ export function useEditorSettings(): EditorSettings {
 		setScrollFollowCursor,
 		formatOnSave,
 		setFormatOnSave,
+		autoSave,
+		setAutoSave,
 		clipboardSharing,
 		setClipboardSharing,
 		leaderKey,
@@ -329,6 +336,8 @@ export interface EditorSettings {
 	setScrollFollowCursor: Dispatch<SetStateAction<boolean>>;
 	formatOnSave: boolean;
 	setFormatOnSave: Dispatch<SetStateAction<boolean>>;
+	autoSave: AutoSaveMode;
+	setAutoSave: Dispatch<SetStateAction<AutoSaveMode>>;
 	clipboardSharing: boolean;
 	setClipboardSharing: Dispatch<SetStateAction<boolean>>;
 	leaderKey: LeaderKey;

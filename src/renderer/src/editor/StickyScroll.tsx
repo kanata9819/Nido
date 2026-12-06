@@ -110,7 +110,10 @@ export default function StickyScroll({
 				setPeek(undefined);
 			}
 		};
-		const blur = (): void => setPeek(undefined);
+		const blur = (): void => {
+			hovered.current = undefined;
+			setPeek(undefined);
+		};
 		window.addEventListener('keydown', keyDown);
 		window.addEventListener('keyup', keyUp);
 		window.addEventListener('blur', blur);
@@ -265,11 +268,23 @@ export default function StickyScroll({
 		}
 	}, [model, peek]);
 
+	// Clear stale hover state when a hovered header scrolls away or unmounts without pointerleave.
+	useEffect(() => {
+		if (
+			hovered.current !== undefined &&
+			!model?.rows.some((row) => row.scope.line === hovered.current)
+		) {
+			hovered.current = undefined;
+			setPeek(undefined);
+		}
+	}, [model]);
 	if (!model) {
 		return null;
 	}
 	// Jump to a header's line (or its end line), after any scroll in progress has finished.
 	const jump = (scope: StickyRow['scope'], ending: boolean): void => {
+		hovered.current = undefined;
+		setPeek(undefined);
 		const state = model.state;
 		void (async () => {
 			await scrollCompletion.current;

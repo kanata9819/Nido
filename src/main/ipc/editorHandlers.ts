@@ -149,6 +149,7 @@ function registerBufferHandlers({ window, state, handle, session }: EditorHandle
 		}
 		return session(id).selectAdjacentBuffer(offset);
 	});
+	handle('selectPreviousBuffer', (id) => session(id).selectPreviousBuffer());
 	handle('moveBuffer', (id, buffer, target) =>
 		session(id).moveBuffer(integer(buffer), integer(target))
 	);
@@ -166,6 +167,7 @@ function registerBufferHandlers({ window, state, handle, session }: EditorHandle
 		return true;
 	});
 	handle('save', (id, format) => session(id).save(format === true));
+	handle('saveAll', (id) => session(id).saveAll());
 }
 
 /** Ask whether to discard a file's unsaved changes. */
@@ -185,9 +187,19 @@ async function confirmDiscard(window: BrowserWindow, state: AppState): Promise<b
 /** Symbols, references and problems, by their index in the list the renderer shows. */
 function registerNavigationHandlers({ handle, session }: EditorHandlerDeps): void {
 	handle('findSymbols', (id) => session(id).findSymbols());
+	handle('findWorkspaceSymbols', (id, query) =>
+		session(id).findWorkspaceSymbols(query === undefined ? '' : text(query))
+	);
+	handle('cursorWord', (id) => session(id).cursorWord());
 	handle('openSymbol', (id, index, version) =>
 		session(id).openSymbol(integer(index), integer(version))
 	);
+	handle('navigateWindow', (id, direction) => {
+		if (direction !== 'h' && direction !== 'j' && direction !== 'k' && direction !== 'l') {
+			throw new Error('Invalid window direction.');
+		}
+		return session(id).navigateWindow(direction);
+	});
 	handle('openReference', (id, index, version) =>
 		session(id).openReference(integer(index), integer(version))
 	);

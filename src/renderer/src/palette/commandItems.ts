@@ -2,6 +2,12 @@ import type { Panel, Item, WorkspaceState } from '../types';
 import type { DebugAction, Indentation, Workspace } from '../../../shared/types';
 import type { Translator } from '../../../shared/i18n';
 import { rememberCommand } from './recentCommands';
+import {
+	otherBufferIds,
+	relativeFilePath,
+	rightBufferIds,
+	unmodifiedBufferIds
+} from '../layout/tabActions';
 
 // The command palette's commands (Ctrl+Shift+P). Titles are English and translated when shown.
 
@@ -27,6 +33,20 @@ export interface CommandsCallbacks {
 	isFavorite: boolean;
 	/** Whether the GitHub extension is on, which adds its command. */
 	githubEnabled: boolean;
+	/** Quick toggles for frequently adjusted editor settings. */
+	quickSettings?: {
+		toggleWordWrap: () => void;
+		toggleRelativeLineNumbers: () => void;
+		toggleCompactMode: () => void;
+		toggleFormatOnSave: () => void;
+		toggleStickyScroll: () => void;
+		toggleSidebar: () => void;
+		cycleTheme: () => void;
+	};
+	/** Open workspace search seeded with the word or selection under the cursor. */
+	searchWordUnderCursor?: () => void;
+	/** Step to the next or previous match from the last workspace search. */
+	stepSearchMatch?: (offset: 1 | -1) => void;
 }
 
 /** Status bar label for an indentation, e.g. "Spaces: 4". */
@@ -95,6 +115,9 @@ const unrepeatable = new Set([
 	'Quit Nido',
 	'Close workspace',
 	'Close file',
+	'Close other files',
+	'Close files to the right',
+	'Close unmodified files',
 	'Minimize window',
 	'Maximize or restore window'
 ]);
@@ -102,6 +125,7 @@ const unrepeatable = new Set([
 /** What the command groups below read and run. */
 interface CommandContext {
 	active: string;
+	workspaceRoot: string;
 	state: WorkspaceState;
 	callbacks: CommandsCallbacks;
 	/** The active workspace edits files, rather than being a standalone terminal. */
@@ -274,7 +298,43 @@ function editingCommands(context: CommandContext): Item[] {
 			title: 'Open debug panel',
 			detail: 'Focus debugger · Space then Shift+D',
 			run: callbacks.openDebugger
-		}
+		},
+		{
+			key: '|',
+			title: 'Split editor right',
+			detail: 'Open a vertical split · :vsplit',
+			run: () => {
+				run(window.nido.input(active, '<Esc><C-w>v'));
+				focusEditor();
+			}
+		},
+		{
+			key: '_',
+			title: 'Split editor down',
+			detail: 'Open a horizontal split · :split',
+			run: () => {
+				run(window.nido.input(active, '<Esc><C-w>s'));
+				focusEditor();
+			}
+		},
+		keysCommand(
+			context,
+			'Close editor split',
+			'Close the active split window · :close',
+			'<Esc><C-w>c'
+		),
+		keysCommand(
+			context,
+			'Close other editor splits',
+			'Keep only the active split window · :only',
+			'<Esc><C-w>o'
+		),
+		keysCommand(
+			context,
+			'Equalize editor splits',
+			'Resize all split windows equally · Ctrl+W =',
+			'<Esc><C-w>='
+		)
 	];
 }
 
@@ -361,8 +421,8 @@ function languageCommands(context: CommandContext): Item[] {
 }
 
 /** Finding files, symbols and text, and switching files. */
-function navigationCommands({ callbacks, editor }: CommandContext): Item[] {
-	const { showPanel } = callbacks;
+function navigationCommands({ active, callbacks, editor }: CommandContext): Item[] {
+	const { showPanel, run, focusEditor } = callbacks;
 	return [
 		{
 			key: 'f',
@@ -378,10 +438,43 @@ function navigationCommands({ callbacks, editor }: CommandContext): Item[] {
 				run: () => showPanel('symbols')
 			},
 			{
+				key: 't',
+				title: 'Go to symbol in workspace',
+				detail: 'Search symbols across the project · Ctrl+Shift+Y',
+				run: () => showPanel('workspaceSymbols')
+			},
+			{
 				key: 's',
 				title: 'Search in files',
 				detail: 'Search project text · Ctrl+Shift+F',
 				run: () => showPanel('search')
+			},
+			{
+				key: 'S',
+				title: 'Search word under cursor',
+				detail: 'Grep the current word or selection across the project',
+				run: () => callbacks.searchWordUnderCursor?.()
+			},
+			{
+				key: '',
+				title: 'Next search match',
+				detail: 'Jump to the next result from the last search · Alt+N',
+				run: () => callbacks.stepSearchMatch?.(1)
+			},
+			{
+				key: '',
+				title: 'Previous search match',
+				detail: 'Jump to the previous result from the last search · Alt+P',
+				run: () => callbacks.stepSearchMatch?.(-1)
+			},
+			{
+				key: 'Tab',
+				title: 'Switch to previous file',
+				detail: 'Toggle between the two most recently used files',
+				run: () => {
+					run(window.nido.selectPreviousBuffer(active));
+					focusEditor();
+				}
 			}
 		]),
 		{
@@ -400,8 +493,28 @@ function navigationCommands({ callbacks, editor }: CommandContext): Item[] {
 }
 
 /** Saving, reordering and closing. */
-function workspaceCommands({ active, state, callbacks }: CommandContext): Item[] {
+function workspaceCommands({
+	active,
+	workspaceRoot,
+	state,
+	callbacks,
+	editor
+}: CommandContext): Item[] {
 	const { run, focusEditor, moveWorkspace } = callbacks;
+	const currentBuffer = state.buffers.find((buffer) => buffer.id === state.current);
+	const closeMany = (ids: number[]): void => {
+		run(
+			(async () => {
+				for (const id of ids) {
+					const closed = await window.nido.closeBuffer(active, id);
+					if (!closed) {
+						break;
+					}
+				}
+			})()
+		);
+		focusEditor();
+	};
 	return [
 		{
 			// Space s searches in files; saving is Ctrl+S or :w.
@@ -413,6 +526,41 @@ function workspaceCommands({ active, state, callbacks }: CommandContext): Item[]
 				focusEditor();
 			}
 		},
+		...when(editor, () => [
+			{
+				key: '',
+				title: 'Save all files',
+				detail: 'Save every modified named file · Ctrl+Shift+S',
+				run: () => {
+					run(window.nido.saveAll(active));
+					focusEditor();
+				}
+			}
+		]),
+		...when(editor && currentBuffer?.name, () => [
+			{
+				key: '',
+				title: 'Copy relative file path',
+				detail: 'Copy the current file path relative to the workspace',
+				run: () => {
+					run(
+						window.nido.writeClipboard(
+							relativeFilePath(workspaceRoot, currentBuffer!.name)
+						)
+					);
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Copy full file path',
+				detail: 'Copy the full path of the current file',
+				run: () => {
+					run(window.nido.writeClipboard(currentBuffer!.name));
+					focusEditor();
+				}
+			}
+		]),
 		{
 			key: 'H',
 			title: 'Move workspace left',
@@ -442,7 +590,31 @@ function workspaceCommands({ active, state, callbacks }: CommandContext): Item[]
 				run(window.nido.closeBuffer(active, state.current));
 				focusEditor();
 			}
-		}
+		},
+		...when(editor && state.buffers.length > 1, () => [
+			{
+				key: '',
+				title: 'Close other files',
+				detail: 'Keep only the current tab open',
+				run: () => closeMany(otherBufferIds(state.buffers, state.current))
+			},
+			...when(rightBufferIds(state.buffers, state.current).length > 0, () => [
+				{
+					key: '',
+					title: 'Close files to the right',
+					detail: 'Close tabs after the current file',
+					run: () => closeMany(rightBufferIds(state.buffers, state.current))
+				}
+			]),
+			...when(unmodifiedBufferIds(state.buffers).length > 0, () => [
+				{
+					key: '',
+					title: 'Close unmodified files',
+					detail: 'Close every tab without unsaved changes',
+					run: () => closeMany(unmodifiedBufferIds(state.buffers))
+				}
+			])
+		])
 	];
 }
 
@@ -460,6 +632,77 @@ function windowCommands({ callbacks }: CommandContext): Item[] {
 			detail: 'Editor font size and sidebar',
 			run: () => callbacks.showPanel('settings')
 		},
+		{
+			key: '?',
+			title: 'Keyboard shortcuts',
+			detail: 'Browse and search all Nido shortcuts',
+			run: () => callbacks.showPanel('shortcuts')
+		},
+		...when(callbacks.quickSettings, () => [
+			{
+				key: '',
+				title: 'Toggle word wrap',
+				detail: 'Wrap or unwrap long lines in the editor',
+				run: () => {
+					callbacks.quickSettings!.toggleWordWrap();
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Toggle relative line numbers',
+				detail: 'Switch between relative and absolute line numbers',
+				run: () => {
+					callbacks.quickSettings!.toggleRelativeLineNumbers();
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Toggle compact mode',
+				detail: 'Reduce or restore tabs and status bar height',
+				run: () => {
+					callbacks.quickSettings!.toggleCompactMode();
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Toggle format on save',
+				detail: 'Enable or disable automatic formatting on save',
+				run: () => {
+					callbacks.quickSettings!.toggleFormatOnSave();
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Toggle Sticky Scroll',
+				detail: 'Show or hide enclosing scope headers',
+				run: () => {
+					callbacks.quickSettings!.toggleStickyScroll();
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Toggle file explorer',
+				detail: 'Show or hide the file explorer sidebar',
+				run: () => {
+					callbacks.quickSettings!.toggleSidebar();
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Cycle theme',
+				detail: 'Switch to the next UI and editor theme',
+				run: () => {
+					callbacks.quickSettings!.cycleTheme();
+					focusEditor();
+				}
+			}
+		]),
 		{
 			key: '-',
 			title: 'Minimize window',
@@ -492,11 +735,13 @@ export function buildCommands(
 	callbacks: CommandsCallbacks,
 	t: Translator
 ): Item[] {
+	const activeWorkspace = workspaces.find((workspace) => workspace.id === active);
 	const context: CommandContext = {
 		active,
+		workspaceRoot: activeWorkspace?.root ?? '',
 		state,
 		callbacks,
-		editor: workspaces.find((workspace) => workspace.id === active)?.kind !== 'terminal',
+		editor: activeWorkspace?.kind !== 'terminal',
 		t
 	};
 	return [

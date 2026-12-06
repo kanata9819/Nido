@@ -48,6 +48,7 @@ export interface UseKeyboardShortcutsParams {
 	run: (promise: Promise<unknown>) => void;
 	setLeader: (value: boolean) => void;
 	activate: (id: string) => void;
+	stepSearchMatch?: (offset: 1 | -1) => void;
 }
 
 /**

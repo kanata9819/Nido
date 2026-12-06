@@ -137,6 +137,13 @@ export function handlePanelToggles(context: ShortcutContext, shortcut: Shortcut)
 		}
 		return true;
 	}
+	if (active && !terminalFocused && editorWorkspace && isCtrlShift(event, 'y')) {
+		consume();
+		if (!event.repeat) {
+			showPanel('workspaceSymbols');
+		}
+		return true;
+	}
 	return false;
 }
 
@@ -196,7 +203,7 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 		context.toggleTerminal();
 		return true;
 	}
-	// Ctrl+H/J/K/L move between the Explorer, the debugger and the editor.
+	// Ctrl+H/J/K/L move between Neovim splits first, then between the Explorer, debugger and editor.
 	if (
 		active &&
 		editorWorkspace &&
@@ -205,15 +212,45 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 		!event.altKey &&
 		!event.metaKey &&
 		['h', 'j', 'k', 'l'].includes(key) &&
-		!(key === 'k' && focusedInput === 'editor')
+		!(key === 'k' && focusedInput === 'editor' && !shortcut.isNormalMode)
 	) {
 		consume();
-		if (key === 'h') {
+		const dir = key as 'h' | 'j' | 'k' | 'l';
+		if (focusedInput === 'editor') {
+			context.run(
+				window.nido.navigateWindow(active, dir).then((moved) => {
+					if (moved) {
+						return;
+					}
+					if (dir === 'h') {
+						context.showExplorer();
+					} else if (dir === 'j') {
+						context.showDebugger();
+					}
+				})
+			);
+		} else if (dir === 'h') {
 			context.showExplorer();
-		} else if (key === 'j') {
+		} else if (dir === 'j') {
 			context.showDebugger();
 		} else {
 			focusEditor();
+		}
+		return true;
+	}
+	if (
+		active &&
+		!terminalFocused &&
+		editorWorkspace &&
+		event.altKey &&
+		!event.ctrlKey &&
+		!event.shiftKey &&
+		!event.metaKey &&
+		(key === 'n' || key === 'p')
+	) {
+		consume();
+		if (!event.repeat) {
+			context.stepSearchMatch?.(key === 'n' ? 1 : -1);
 		}
 		return true;
 	}
@@ -245,16 +282,36 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 
 /** Shortcuts while an editor, not a terminal, has focus. */
 export function handleEditorShortcuts(context: ShortcutContext, shortcut: Shortcut): void {
-	const { event, key, consume, focusedInput, isNormalMode } = shortcut;
+	const { event, key, consume, focusedInput, isNormalMode, editorWorkspace } = shortcut;
 	const { active, leader, leaderKey, commands, state, showPanel } = context;
-	if (event.ctrlKey && key === 'p' && active && isNormalMode) {
+	if (
+		editorWorkspace &&
+		event.ctrlKey &&
+		!event.shiftKey &&
+		!event.altKey &&
+		!event.metaKey &&
+		key === 'p' &&
+		active &&
+		isNormalMode
+	) {
 		consume();
 		showPanel('files');
 		return;
 	}
-	if (event.ctrlKey && key === 's' && active) {
+	if (
+		editorWorkspace &&
+		event.ctrlKey &&
+		!event.altKey &&
+		!event.metaKey &&
+		key === 's' &&
+		active
+	) {
 		consume();
-		context.save();
+		if (event.shiftKey) {
+			context.run(window.nido.saveAll(active));
+		} else {
+			context.save();
+		}
 		return;
 	}
 	// After the leader key, the next key runs the command bound to it.

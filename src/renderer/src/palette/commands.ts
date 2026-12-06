@@ -1,5 +1,6 @@
 import type { Panel, Item, WorkspaceState } from '../types';
 import type { FileEntry, SessionState, Workspace } from '../../../shared/types';
+import { fuzzyMatch } from '../../../shared/fuzzy';
 import { createTranslator, type Translator } from '../../../shared/i18n';
 import { buildCommands, type CommandsCallbacks } from './commandItems';
 import { byRecentUse, recentCommandIds } from './recentCommands';
@@ -7,6 +8,7 @@ import {
 	applyCustomLeaderBindings,
 	type CustomLeaderBindings
 } from '../keyboard/customKeybindings';
+import { recentFilePaths, rememberFile } from './recentFiles';
 
 // Builds the items that each palette lists.
 
@@ -27,24 +29,44 @@ export function buildProblemItems(
 		.sort((a, b) => a.severity - b.severity || a.detail.localeCompare(b.detail));
 }
 
-/** Items whose title or detail contains `query`, ignoring case. */
+/** Fuzzy-filters `items` by `query` across title and detail, ranked by match score. */
 export function filterItems(items: Item[], query: string, limit = Infinity): Item[] {
-	if (!query) {
+	const trimmed = query.trim();
+	if (!trimmed) {
 		return items.length <= limit ? items : items.slice(0, limit);
 	}
-	// Windows paths use backslashes, but a query such as src/main is typed with slashes.
-	const comparable = (text: string): string => text.toLowerCase().replaceAll('\\', '/');
-	const needle = comparable(query);
-	const matches: Item[] = [];
-	for (const item of items) {
-		if (matches.length >= limit) {
-			break;
+	const scored: { item: Item; score: number; index: number }[] = [];
+	for (let index = 0; index < items.length; index++) {
+		const item = items[index];
+		const titleMatch = fuzzyMatch(item.title, trimmed);
+		const detailMatch = fuzzyMatch(item.detail, trimmed);
+		if (!titleMatch && !detailMatch) {
+			continue;
 		}
-		if (comparable(item.title).includes(needle) || comparable(item.detail).includes(needle)) {
-			matches.push(item);
+		// Prefer title matches over detail matches, and give recent items a gentle boost.
+		let score = Math.max(
+			titleMatch ? titleMatch.score + 20 : -Infinity,
+			detailMatch ? detailMatch.score : -Infinity
+		);
+		if (titleMatch && detailMatch) {
+			score += 4;
 		}
+		if (item.recent) {
+			score += 8;
+		}
+		scored.push({
+			item: {
+				...item,
+				titleMatches: titleMatch?.indices,
+				detailMatches: detailMatch?.indices
+			},
+			score,
+			index
+		});
 	}
-	return matches;
+	scored.sort((a, b) => b.score - a.score || a.index - b.index);
+	const capped = scored.length <= limit ? scored : scored.slice(0, limit);
+	return capped.map((entry) => entry.item);
 }
 
 /**
@@ -140,14 +162,49 @@ export function buildItems(
 				}
 			];
 			break;
-		case 'files':
-			items = fileList.map((f) => ({
-				key: '',
-				title: f.name,
-				detail: f.path,
-				run: () => openFile(f.path)
-			}));
+		case 'files': {
+			const workspaceRoot = workspaces.find((w) => w.id === active)?.root ?? '';
+			const recent = recentFilePaths(workspaceRoot);
+			const recentRank = new Map(
+				recent.map((path, idx) => [path.replaceAll('\\', '/'), idx])
+			);
+			const openAndRemember = (path: string): void => {
+				rememberFile(workspaceRoot, path);
+				openFile(path);
+			};
+			const mapped = fileList.map((f) => {
+				const rank = recentRank.get(f.path.replaceAll('\\', '/'));
+				return {
+					key: '',
+					title: f.name,
+					detail: f.path,
+					recent: rank !== undefined,
+					rank,
+					run: () => openAndRemember(f.path)
+				};
+			});
+			// When there is no query, lift recently opened files to the top in MRU order.
+			if (!query.trim() && recent.length > 0) {
+				const seen = new Set(mapped.map((m) => m.detail.replaceAll('\\', '/')));
+				const extraRecent: Item[] = recent
+					.filter((path) => !seen.has(path.replaceAll('\\', '/')))
+					.map((path) => ({
+						key: '',
+						title: filename(path),
+						detail: path,
+						recent: true,
+						run: () => openAndRemember(path)
+					}));
+				const recentInList = mapped
+					.filter((m) => m.rank !== undefined)
+					.sort((a, b) => a.rank! - b.rank!);
+				const others = mapped.filter((m) => m.rank === undefined);
+				items = [...recentInList, ...extraRecent, ...others];
+			} else {
+				items = mapped;
+			}
 			break;
+		}
 		case 'buffers':
 			items = state.buffers.map((b) => ({
 				key: b.modified ? '●' : '',

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import type { Panel } from '../types';
 import { resolvableSleepBlockers, type SleepBlocker, type Workspace } from '../../../shared/types';
@@ -54,12 +54,14 @@ export function useSleepConfirmation({
 		name: string;
 		blockers: SleepBlocker[];
 	}>();
+	const requestGeneration = useRef(0);
 	const requestSleep = (id: string, resolve = false): void => {
+		const generation = ++requestGeneration.current;
 		const name = workspaces.find((w) => w.id === id)?.name ?? '';
 		setPending(undefined);
 		run(
 			sleep(id, resolve).then((result) => {
-				if (!Array.isArray(result)) {
+				if (generation !== requestGeneration.current || !Array.isArray(result)) {
 					return;
 				}
 				const blocking = result.filter(
@@ -83,7 +85,10 @@ export function useSleepConfirmation({
 		confirmation: pending && {
 			message: t(sleepConfirmationMessage(pending.blockers), { name: pending.name }),
 			confirm: () => requestSleep(pending.id, true),
-			cancel: () => setPending(undefined)
+			cancel: () => {
+				requestGeneration.current++;
+				setPending(undefined);
+			}
 		}
 	};
 }

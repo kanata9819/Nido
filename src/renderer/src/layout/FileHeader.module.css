@@ -98,6 +98,34 @@
 	color: #5e6b77;
 	letter-spacing: 0.7px;
 }
+.breadcrumbPath {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 6px;
+	border-radius: 4px;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.breadcrumbPath:hover {
+	color: #d8e1e8;
+	background: rgba(255, 255, 255, 0.06);
+}
+.breadcrumbCopyIcon {
+	opacity: 0;
+	flex-shrink: 0;
+}
+.breadcrumbPath:hover .breadcrumbCopyIcon {
+	opacity: 0.75;
+}
+.breadcrumbCopied {
+	font-size: 11px;
+	color: var(--ui-accent, #a3cc94);
+}
 .restartShell {
 	font-size: 12px;
 }

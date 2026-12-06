@@ -152,8 +152,25 @@ export function useEditorRendering({
 		const remember = (): void => {
 			lastFocusedInput = input;
 		};
+		const forgetOnNonOverlayBlur = (event: FocusEvent): void => {
+			const next = event.relatedTarget as HTMLElement | null;
+			if (
+				lastFocusedInput === input &&
+				next &&
+				!next.closest('[role="dialog"], [data-panel]')
+			) {
+				lastFocusedInput = null;
+			}
+		};
 		input?.addEventListener('focus', remember);
-		return () => input?.removeEventListener('focus', remember);
+		input?.addEventListener('blur', forgetOnNonOverlayBlur);
+		return () => {
+			input?.removeEventListener('focus', remember);
+			input?.removeEventListener('blur', forgetOnNonOverlayBlur);
+			if (lastFocusedInput === input) {
+				lastFocusedInput = null;
+			}
+		};
 	}, [inputRef]);
 
 	// Focus the active editor when it becomes usable or is asked to take focus.
