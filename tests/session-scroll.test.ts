@@ -1569,7 +1569,11 @@ test('switching file tabs restores the scroll position, including a view scrolle
 		await session.scroll(200, false);
 		const scrolled = await view();
 		assert.ok(scrolled.topline > 250);
-		await away();
+		await session.selectBuffer(other);
+		// Typing in the other tab clears the input queue's pending scroll restore.
+		await session.input('j');
+		await session.inputMode();
+		await session.selectBuffer(long);
 		assert.equal((await view()).topline, scrolled.topline);
 		assert.deepEqual(
 			await session.client.request('nvim_exec_lua', [
@@ -1578,8 +1582,11 @@ test('switching file tabs restores the scroll position, including a view scrolle
 			]),
 			[before.lnum, 0]
 		);
-		await session.input('iX<Esc>');
-		await new Promise((done) => setTimeout(done, 50));
+		await session.input('<Esc>j');
+		await session.inputMode();
+		assert.equal(await session.client.request('nvim_eval', ["line('.')"]), before.lnum + 1);
+		await session.input('kiX<Esc>');
+		await session.inputMode();
 		assert.equal(
 			await session.client.request('nvim_eval', [`getline(${before.lnum})`]),
 			`Xline ${before.lnum}`

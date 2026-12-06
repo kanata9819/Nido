@@ -333,6 +333,11 @@ export class SessionInteraction {
 		});
 	}
 
+	/** Neovim can restore a detached viewport on a tab switch, without a new wheel request. */
+	observeScrollAnchor(): void {
+		this.scrollDetached = true;
+	}
+
 	/** Return a scrolled-away viewport to the cursor, so the next action applies there. */
 	async restoreScroll(sticky?: StickyScrollCoverage): Promise<void> {
 		if (!this.scrollDetached) {
