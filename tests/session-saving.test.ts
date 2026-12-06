@@ -235,6 +235,26 @@ test('EditorConfig reads CRLF files cleanly when the project requests LF', async
 	}
 });
 
+test('EditorConfig end_of_line still converts on save when trim_trailing_whitespace is false', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-editorconfig-eol-trim-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(
+			join(root, '.editorconfig'),
+			'root = true\n[*]\ncharset = utf-8\nend_of_line = lf\nindent_style = space\nindent_size = 2\ninsert_final_newline = true\ntrim_trailing_whitespace = true\n[*.md]\ntrim_trailing_whitespace = false\n'
+		);
+		await writeFile(join(root, 'notes.md'), 'first  \r\nsecond\r\n');
+		session = await Session.create(root, () => {});
+		await session.setEditorConfig(true);
+		await session.openFile('notes.md');
+		await session.save();
+		assert.equal(await readFile(join(root, 'notes.md'), 'utf8'), 'first  \nsecond\n');
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
+
 test('disabling EditorConfig keeps a manual line ending conversion when it only set indentation', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-editorconfig-manual-'));
 	const path = join(root, 'sample.txt');
