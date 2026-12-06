@@ -236,6 +236,7 @@ export class Session {
 				}
 			}
 			this.stopped = true;
+			this.events.dispose();
 			this.directoryWatcher.close();
 			this.fileService.cancelFindFiles();
 			void this.terminal?.stop();
