@@ -5,6 +5,7 @@ import { workspaceRelative as relative } from '../workspace/workspacePaths';
 import { gitIgnored, gitWorkTreeRoot } from '../git/git';
 import { GitIgnoreReader } from '../git/gitProcess';
 import type { FileEntry, SearchResults } from '../../shared/types';
+import { fuzzyMatchFile } from '../../shared/fuzzy';
 import { defaultSearchOptions, type SearchOptions } from '../../shared/search';
 import { SearchMatcher } from './searchMatcher';
 import { searchLineEnding } from './searchLines';
@@ -436,16 +437,15 @@ export class SessionSearch {
 		}));
 	}
 
-	/** Up to 100 files whose name or path contains `query`, ignoring case. */
+	/** Up to 100 files matching `query` (fuzzy, ranked by score when `query` is non-empty). */
 	async findFiles(query = ''): Promise<FileEntry[]> {
 		const generation = this.startSearch();
-		// Windows paths use backslashes, but a query such as src/main is typed with slashes.
-		const comparable = (text: string): string => text.toLowerCase().replaceAll('\\', '/');
-		const needle = comparable(query);
-		const result: FileEntry[] = [];
+		const needle = query.trim();
+		const maxCandidates = needle ? 500 : 100;
+		const scored: { entry: FileEntry; score: number }[] = [];
 		const directories = [''];
 		const pending = new Map<string, Promise<DirectoryRead>>();
-		while (directories.length && result.length < 100) {
+		while (directories.length && scored.length < maxCandidates) {
 			if (generation !== this.searchGeneration) {
 				return [];
 			}
@@ -479,10 +479,15 @@ export class SessionSearch {
 					}
 				}
 				if (!entry.directory) {
-					if (!needle || comparable(entry.path).includes(needle)) {
-						result.push(entry);
+					if (!needle) {
+						scored.push({ entry, score: 0 });
+					} else {
+						const match = fuzzyMatchFile(entry.name, entry.path, needle);
+						if (match) {
+							scored.push({ entry, score: match.score });
+						}
 					}
-					if (result.length >= 100) {
+					if (scored.length >= maxCandidates) {
 						break;
 					}
 				} else if (!skippedDirectories.includes(entry.name)) {
@@ -493,7 +498,15 @@ export class SessionSearch {
 				directories.push(children[index]);
 			}
 		}
-		return result;
+		if (needle) {
+			scored.sort(
+				(a, b) =>
+					b.score - a.score ||
+					a.entry.path.length - b.entry.path.length ||
+					a.entry.path.localeCompare(b.entry.path)
+			);
+		}
+		return scored.slice(0, 100).map((item) => item.entry);
 	}
 
 	/** Limit directory I/O even while reads from an obsolete query are finishing. */

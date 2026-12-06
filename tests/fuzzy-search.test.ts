@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { fuzzyMatch, fuzzyMatchFile } from '../src/shared/fuzzy';
+import { filterItems } from '../src/renderer/src/palette/commands';
+import { recentFilePaths, rememberFile } from '../src/renderer/src/palette/recentFiles';
+import type { Item } from '../src/renderer/src/types';
+
+function makeItem(title: string, detail = '', recent = false): Item {
+	return {
+		key: '',
+		title,
+		detail,
+		recent,
+		run: () => {}
+	};
+}
+
+test('fuzzyMatch supports subsequence, camelCase, path boundaries and space-separated tokens', () => {
+	const camel = fuzzyMatch('EditorArea.tsx', 'eat');
+	assert.ok(camel);
+	assert.deepEqual(camel.indices, [0, 6, 11]);
+
+	const slash = fuzzyMatch('src\\renderer\\src\\editor\\Editor.tsx', 'src/ed/editor');
+	assert.ok(slash);
+
+	const multi = fuzzyMatch('src/renderer/src/palette/PaletteItem.tsx', 'palette tsx');
+	assert.ok(multi);
+	assert.ok(multi.indices.length >= 10);
+
+	assert.equal(fuzzyMatch('Editor.tsx', 'xyz'), null);
+	assert.equal(fuzzyMatch('short', 'longerthan'), null);
+});
+
+test('fuzzyMatchFile ranks filename matches above deeper directory matches', () => {
+	const direct = fuzzyMatchFile('Editor.tsx', 'src/renderer/src/editor/Editor.tsx', 'editor');
+	const nested = fuzzyMatchFile('index.ts', 'src/renderer/src/editor/index.ts', 'editor');
+	assert.ok(direct && nested);
+	assert.ok(direct.score > nested.score);
+});
+
+test('filterItems ranks title matches and recent items first and attaches match indices', () => {
+	const items = [
+		makeItem('Other command', 'Contains editor in detail'),
+		makeItem('Editor settings', 'Configure editor'),
+		makeItem('Editor settings recent', 'Configure editor', true)
+	];
+	const results = filterItems(items, 'edset');
+	assert.equal(results.length, 2);
+	assert.equal(results[0].title, 'Editor settings recent');
+	assert.equal(results[1].title, 'Editor settings');
+	assert.ok(results[0].titleMatches && results[0].titleMatches.length === 5);
+});
+
+test('recentFiles remembers files in MRU order per workspace', () => {
+	const store = new Map<string, string>();
+	const previous = globalThis.localStorage;
+	Object.defineProperty(globalThis, 'localStorage', {
+		configurable: true,
+		value: {
+			getItem: (key: string) => store.get(key) ?? null,
+			setItem: (key: string, value: string) => store.set(key, value)
+		}
+	});
+	try {
+		rememberFile('C:\\Work\\Nido', 'src/a.ts');
+		rememberFile('C:\\Work\\Nido', 'src/b.ts');
+		rememberFile('C:\\Work\\Nido', 'src\\a.ts');
+		rememberFile('C:\\Work\\Other', 'README.md');
+
+		assert.deepEqual(recentFilePaths('c:/work/nido/'), ['src\\a.ts', 'src/b.ts']);
+		assert.deepEqual(recentFilePaths('C:\\Work\\Other'), ['README.md']);
+	} finally {
+		Object.defineProperty(globalThis, 'localStorage', {
+			configurable: true,
+			value: previous
+		});
+	}
+});
