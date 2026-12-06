@@ -178,7 +178,8 @@ end; ready()<CR>`.replaceAll('\n', ' ')
 	}
 });
 
-test('dismissing a notification or clicking a status label preserves editor input', async ({}, info) => {
+test('dismissing a notification or clicking a status label preserves editor input', async () => {
+	const info = test.info();
 	const workspace = info.outputPath('workspace');
 	await mkdir(workspace, { recursive: true });
 	await writeFile(join(workspace, 'notes.txt'), 'hello\nworld\n');
