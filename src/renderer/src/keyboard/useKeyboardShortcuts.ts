@@ -59,7 +59,14 @@ export function useKeyboardShortcuts(
 	params: UseKeyboardShortcutsParams
 ): (event: KeyboardEvent) => void {
 	const { active, panel, leader, mode, run, workspaces, modal } = params;
-	const { checkingMode, defer } = useKeyboardModeQueue({ active, panel, leader, mode, run });
+	const { checkingMode, defer } = useKeyboardModeQueue({
+		active,
+		panel,
+		leader,
+		markdown: params.state.filetype === 'markdown',
+		mode,
+		run
+	});
 	const workspace = workspaces.find((w) => w.id === active);
 	const context: ShortcutContext = { ...params, waking: !!workspace?.sleeping };
 

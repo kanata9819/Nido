@@ -80,7 +80,8 @@ export function handleEscape(context: ShortcutContext, shortcut: Shortcut): bool
 
 /** Panel toggles work even while another panel is open. Returns whether the key was handled. */
 export function handlePanelToggles(context: ShortcutContext, shortcut: Shortcut): boolean {
-	const { event, consume, terminalFocused, editorWorkspace } = shortcut;
+	const { event, consume, focusedInput, terminalFocused, isNormalMode, editorWorkspace } =
+		shortcut;
 	const { active, panel, state, focusEditor, showPanel } = context;
 	const togglePanel = (value: Exclude<Panel, null>): void => {
 		if (panel === value) {
@@ -99,6 +100,8 @@ export function handlePanelToggles(context: ShortcutContext, shortcut: Shortcut)
 		!terminalFocused &&
 		state.filetype === 'markdown' &&
 		isCtrlShift(event, 'v') &&
+		(!focusedInput ||
+			(isNormalMode && !document.activeElement?.hasAttribute('data-nvim-command-active'))) &&
 		(!panel || panel === 'markdown')
 	) {
 		consume();
@@ -195,6 +198,7 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 	// Ctrl+H/J/K/L move between the Explorer, the debugger and the editor.
 	if (
 		active &&
+		editorWorkspace &&
 		event.ctrlKey &&
 		!event.shiftKey &&
 		!event.altKey &&
