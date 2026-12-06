@@ -71,13 +71,12 @@ export function useCommandInputAnchor({
 		observer.observe(card);
 		observer.observe(anchor.parentElement!);
 		body.addEventListener('scroll', position);
-		const repaint = paintRef.current;
 		return () => {
 			observer.disconnect();
 			body.removeEventListener('scroll', position);
 			anchor.removeAttribute('data-nvim-command-active');
 			anchor.removeAttribute('aria-describedby');
-			repaint();
+			paintRef.current();
 		};
 	}, [commands, showCommand, current, inputRef, caretRef, cardRef, bodyRef, id, paintRef]);
 }
