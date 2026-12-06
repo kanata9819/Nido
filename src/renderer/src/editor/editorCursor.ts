@@ -78,6 +78,10 @@ export class EditorCursor {
 		}
 		if (
 			!this.position ||
+			this.position.row < 0 ||
+			this.position.column < 0 ||
+			target.row < 0 ||
+			target.column < 0 ||
 			!smooth ||
 			interrupted ||
 			this.reducedMotion.matches ||

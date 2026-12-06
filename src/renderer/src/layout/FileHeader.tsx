@@ -213,10 +213,9 @@ function FileHeader({
 						onClick={copyCurrentPath}
 					>
 						<span>
-							{current.name
-								.replace(workspace.root, '')
-								.replace(/^[\\/]/, '')
-								.replaceAll('\\', ' / ')}
+							{relativeFilePath(workspace.root, current.name)
+								.replace(/^\/+/, '')
+								.replaceAll('/', ' / ')}
 						</span>
 						<Copy size={11} className={styles.breadcrumbCopyIcon} />
 						{copied && <span className={styles.breadcrumbCopied}>{t('Copied')}</span>}

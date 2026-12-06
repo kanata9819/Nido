@@ -38,6 +38,7 @@ import { useAppCommands } from './useAppCommands';
 import { useSleepConfirmation } from './useSleepConfirmation';
 import { useOverlayState } from './useOverlayState';
 import { useRequests } from './useRequests';
+import { seedWorkspaceSearch, stepLastSearchMatch } from '../search/lastSearchState';
 
 // Provide the language and animation settings to every component.
 export default function App(): React.JSX.Element {
@@ -220,6 +221,34 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		}, 1500);
 		return () => window.clearTimeout(timer);
 	}, [settings.autoSave, active, workspace?.kind, workspace?.sleeping, hasModifiedNamedBuffers]);
+	const searchWordUnderCursor = useCallback((): void => {
+		if (!active) {
+			return;
+		}
+		run(
+			window.nido.cursorWord(active).then((word) => {
+				if (word) {
+					seedWorkspaceSearch(active, word);
+				}
+				showPanel('search');
+			})
+		);
+	}, [active, run, showPanel]);
+	const stepSearchMatch = useCallback(
+		(offset: 1 | -1): void => {
+			if (!active) {
+				return;
+			}
+			run(
+				stepLastSearchMatch(active, offset).then((jumped) => {
+					if (jumped) {
+						focusEditor();
+					}
+				})
+			);
+		},
+		[active, run, focusEditor]
+	);
 	const toggleFavorite = useCallback((): void => {
 		if (workspace) {
 			favorites.toggleFavorite(workspace);
@@ -252,7 +281,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			toggleFavorite,
 			sleepWorkspace: requestSleep,
 			isFavorite,
-			githubEnabled: settings.githubEnabled
+			githubEnabled: settings.githubEnabled,
+			searchWordUnderCursor,
+			stepSearchMatch
 		}),
 		[
 			actions.create,
@@ -273,7 +304,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			toggleFavorite,
 			requestSleep,
 			isFavorite,
-			settings.githubEnabled
+			settings.githubEnabled,
+			searchWordUnderCursor,
+			stepSearchMatch
 		]
 	);
 	const { commands, filtered } = useAppCommands({
@@ -342,7 +375,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		state: { buffers: state.buffers, current: state.current, filetype: state.filetype },
 		run,
 		setLeader,
-		activate: actions.activate
+		activate: actions.activate,
+		stepSearchMatch
 	});
 
 	// Handle shortcuts before any element sees the key (capture phase). Keep one listener

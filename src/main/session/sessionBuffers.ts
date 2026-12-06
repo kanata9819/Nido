@@ -77,6 +77,20 @@ return false`,
 		);
 	}
 
+	/** Switch to the previously active listed buffer (like Vim's Ctrl+^ / :b#). */
+	async selectPreviousBuffer(): Promise<void> {
+		this.interaction.cancelPrefetch();
+		await this.interaction.command(() =>
+			this.client.request('nvim_exec_lua', [
+				`local alt = vim.fn.bufnr('#')
+if alt > 0 and vim.api.nvim_buf_is_valid(alt) and vim.bo[alt].buflisted and alt ~= vim.api.nvim_get_current_buf() then
+  vim.api.nvim_set_current_buf(alt)
+end`,
+				[]
+			])
+		);
+	}
+
 	/** Close a tab; `force` discards unsaved changes. */
 	async closeBuffer(buffer: number, force = false): Promise<void> {
 		this.interaction.cancelPrefetch();

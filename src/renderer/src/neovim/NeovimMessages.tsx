@@ -156,5 +156,6 @@ export default memo(
 		previous.showHistory === next.showHistory &&
 		previous.messages === next.messages &&
 		previous.prompt === next.prompt &&
-		previous.fontFamily === next.fontFamily
+		previous.fontFamily === next.fontFamily &&
+		previous.closeMessages === next.closeMessages
 );

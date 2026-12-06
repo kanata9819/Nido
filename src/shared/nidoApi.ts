@@ -38,7 +38,8 @@ import type {
 	UpdateAction,
 	UpdateState,
 	WindowState,
-	Workspace
+	Workspace,
+	WorkspaceSymbolItem
 } from './types';
 
 /** Language packs on the Extensions page (ipc/languagePackHandlers.ts). */
@@ -204,10 +205,13 @@ export interface BufferAPI {
 	openReference(id: string, index: number, version: number): Promise<void>;
 	openProblem(id: string, index: number, version: number): Promise<void>;
 	findSymbols(id: string): Promise<number>;
+	findWorkspaceSymbols(id: string, query: string): Promise<WorkspaceSymbolItem[]>;
+	cursorWord(id: string): Promise<string>;
 	openSymbol(id: string, index: number, version: number): Promise<void>;
 	previewReference(id: string, index: number, version: number): Promise<ReferencePreview>;
 	selectBuffer(id: string, buffer: number): Promise<void>;
 	selectAdjacentBuffer(id: string, offset: -1 | 1): Promise<void>;
+	selectPreviousBuffer(id: string): Promise<void>;
 	closeBuffer(id: string, buffer: number): Promise<boolean>;
 	moveBuffer(id: string, buffer: number, target: number): Promise<void>;
 	reopenBuffer(id: string): Promise<void>;

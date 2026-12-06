@@ -149,6 +149,7 @@ function registerBufferHandlers({ window, state, handle, session }: EditorHandle
 		}
 		return session(id).selectAdjacentBuffer(offset);
 	});
+	handle('selectPreviousBuffer', (id) => session(id).selectPreviousBuffer());
 	handle('moveBuffer', (id, buffer, target) =>
 		session(id).moveBuffer(integer(buffer), integer(target))
 	);
@@ -186,6 +187,10 @@ async function confirmDiscard(window: BrowserWindow, state: AppState): Promise<b
 /** Symbols, references and problems, by their index in the list the renderer shows. */
 function registerNavigationHandlers({ handle, session }: EditorHandlerDeps): void {
 	handle('findSymbols', (id) => session(id).findSymbols());
+	handle('findWorkspaceSymbols', (id, query) =>
+		session(id).findWorkspaceSymbols(query === undefined ? '' : text(query))
+	);
+	handle('cursorWord', (id) => session(id).cursorWord());
 	handle('openSymbol', (id, index, version) =>
 		session(id).openSymbol(integer(index), integer(version))
 	);

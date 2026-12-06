@@ -66,21 +66,29 @@ export function registerGitHandlers({
 	}
 	// After Git changes files or the index, refresh the change marks in the editor and the
 	// explorer of each session.
+	const isActive = (open: Session): boolean =>
+		sessions.get(open.workspace.id) === open && open.running !== false;
+
 	async function refreshGitState(selected: Iterable<Session> = sessions.values()): Promise<void> {
-		const list = [...selected];
+		const list = [...selected].filter(isActive);
 		await Promise.all(
 			list.map(async (open) => {
 				statusRequests.delete(open.workspace.root);
 				try {
 					await open.refreshGitSigns();
 				} catch (error) {
+					if (!isActive(open)) {
+						return;
+					}
 					send({
 						type: 'error',
 						id: open.workspace.id,
 						message: `Git updated, but editor marks could not refresh: ${String(error)}`
 					});
 				}
-				send({ type: 'filesChanged', id: open.workspace.id });
+				if (isActive(open)) {
+					send({ type: 'filesChanged', id: open.workspace.id });
+				}
 			})
 		);
 	}
@@ -172,8 +180,19 @@ export function registerGitHandlers({
 			}
 		}
 		const result = await change();
-		await Promise.all(affected.map((open) => open.refreshFiles()));
-		await refreshGitState(affected);
+		const running = affected.filter(isActive);
+		await Promise.all(
+			running.map(async (open) => {
+				try {
+					await open.refreshFiles();
+				} catch (error) {
+					if (isActive(open)) {
+						throw error;
+					}
+				}
+			})
+		);
+		await refreshGitState(running);
 		return result;
 	}
 	// Switch (or create and switch to) a branch.

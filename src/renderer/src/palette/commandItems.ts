@@ -33,6 +33,10 @@ export interface CommandsCallbacks {
 	isFavorite: boolean;
 	/** Whether the GitHub extension is on, which adds its command. */
 	githubEnabled: boolean;
+	/** Open workspace search seeded with the word or selection under the cursor. */
+	searchWordUnderCursor?: () => void;
+	/** Step to the next or previous match from the last workspace search. */
+	stepSearchMatch?: (offset: 1 | -1) => void;
 }
 
 /** Status bar label for an indentation, e.g. "Spaces: 4". */
@@ -371,8 +375,8 @@ function languageCommands(context: CommandContext): Item[] {
 }
 
 /** Finding files, symbols and text, and switching files. */
-function navigationCommands({ callbacks, editor }: CommandContext): Item[] {
-	const { showPanel } = callbacks;
+function navigationCommands({ active, callbacks, editor }: CommandContext): Item[] {
+	const { showPanel, run, focusEditor } = callbacks;
 	return [
 		{
 			key: 'f',
@@ -388,10 +392,43 @@ function navigationCommands({ callbacks, editor }: CommandContext): Item[] {
 				run: () => showPanel('symbols')
 			},
 			{
+				key: 't',
+				title: 'Go to symbol in workspace',
+				detail: 'Search symbols across the project · Ctrl+Shift+Y',
+				run: () => showPanel('workspaceSymbols')
+			},
+			{
 				key: 's',
 				title: 'Search in files',
 				detail: 'Search project text · Ctrl+Shift+F',
 				run: () => showPanel('search')
+			},
+			{
+				key: 'S',
+				title: 'Search word under cursor',
+				detail: 'Grep the current word or selection across the project',
+				run: () => callbacks.searchWordUnderCursor?.()
+			},
+			{
+				key: '',
+				title: 'Next search match',
+				detail: 'Jump to the next result from the last search · Alt+N',
+				run: () => callbacks.stepSearchMatch?.(1)
+			},
+			{
+				key: '',
+				title: 'Previous search match',
+				detail: 'Jump to the previous result from the last search · Alt+P',
+				run: () => callbacks.stepSearchMatch?.(-1)
+			},
+			{
+				key: 'Tab',
+				title: 'Switch to previous file',
+				detail: 'Toggle between the two most recently used files',
+				run: () => {
+					run(window.nido.selectPreviousBuffer(active));
+					focusEditor();
+				}
 			}
 		]),
 		{

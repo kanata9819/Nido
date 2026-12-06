@@ -25,11 +25,15 @@ export function positionEditorInput(
 	dpr: number
 ): void {
 	if (input && !input.hasAttribute('data-nvim-command-active')) {
+		const cursor =
+			grid.scrollCursor && grid.scrollCursor.row >= 0 && grid.scrollCursor.column >= 0
+				? grid.scrollCursor
+				: grid.cursor;
 		const left =
 			bounds.left +
-			grid.cursor.column * cellWidth +
-			(grid.cursor.column >= grid.horizontalGutter ? grid.horizontalOffset : 0);
-		const top = bounds.top + grid.rowY(grid.cursor.row);
+			cursor.column * cellWidth +
+			(cursor.column >= grid.horizontalGutter ? grid.horizontalOffset : 0);
+		const top = bounds.top + grid.rowY(cursor.row);
 		const maxWidth = `${Math.max(2, bounds.left + bounds.width - left)}px`;
 		const cached = lastPositions.get(input);
 		if (!cached) {

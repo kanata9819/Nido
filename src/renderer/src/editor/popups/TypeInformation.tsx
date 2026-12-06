@@ -182,7 +182,7 @@ function hoverKeyDown(
 			],
 			event.shiftKey
 		);
-	} else if (!event.ctrlKey && !event.altKey && lineKeys.includes(event.key)) {
+	} else if (!event.ctrlKey && !event.altKey && !event.metaKey && lineKeys.includes(event.key)) {
 		event.preventDefault();
 		scrollLines(body, key);
 	} else if (
@@ -290,6 +290,8 @@ export default function TypeInformation({
 		const observer = new ResizeObserver(position);
 		observer.observe(host);
 		observer.observe(element);
+		const cursorObserver = new MutationObserver(position);
+		cursorObserver.observe(anchor, { attributes: true, attributeFilter: ['style'] });
 		const outside = (event: PointerEvent): void => {
 			if (!element.contains(event.target as Node)) {
 				linkRequest.current.generation++;
@@ -299,6 +301,7 @@ export default function TypeInformation({
 		document.addEventListener('pointerdown', outside, true);
 		return () => {
 			observer.disconnect();
+			cursorObserver.disconnect();
 			document.removeEventListener('pointerdown', outside, true);
 		};
 	}, [info, input, hidden]);
