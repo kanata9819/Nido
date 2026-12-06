@@ -1,9 +1,10 @@
 import { useI18n } from '../i18n';
 import { memo, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronRight, X } from 'lucide-react';
+import { ChevronRight, Copy, X } from 'lucide-react';
 import type { Workspace, SessionState } from '../../../shared/types';
 import { gitFileKey, type Decoration } from '../explorer/fileDecorations';
 import { filename } from '../palette/commands';
+import { relativeFilePath } from './tabActions';
 import FileIcon from '../ui/FileIcon';
 import DiagnosticBadges from '../ui/DiagnosticBadges';
 import styles from './FileHeader.module.css';
@@ -58,6 +59,17 @@ function FileHeader({
 	// The tab being dragged; a tab can only be dropped within its own workspace.
 	const draggedTab = useRef<{ workspace: string; buffer: number } | null>(null);
 	const [dropTarget, setDropTarget] = useState<number | null>(null);
+	const [copied, setCopied] = useState(false);
+	const copyCurrentPath = (): void => {
+		if (!current?.name || workspace.kind === 'terminal') {
+			return;
+		}
+		const rel = relativeFilePath(workspace.root, current.name);
+		run(window.nido.writeClipboard(rel));
+		setCopied(true);
+		window.setTimeout(() => setCopied(false), 1200);
+		focusEditor();
+	};
 	// Keep the selected tab scrolled into view.
 	useLayoutEffect(() => {
 		selectedTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -191,16 +203,26 @@ function FileHeader({
 			<div className={styles.breadcrumb}>
 				<span>{workspace.name}</span>
 				<ChevronRight size={13} />
-				<span>
-					{workspace.kind === 'terminal'
-						? workspace.root
-						: current?.name
-							? current.name
-									.replace(workspace.root, '')
-									.replace(/^[\\/]/, '')
-									.replaceAll('\\', ' / ')
-							: t('Untitled')}
-				</span>
+				{workspace.kind === 'terminal' ? (
+					<span>{workspace.root}</span>
+				) : current?.name ? (
+					<button
+						type="button"
+						className={styles.breadcrumbPath}
+						title={t('Click to copy relative file path')}
+						onClick={copyCurrentPath}
+					>
+						<span>
+							{relativeFilePath(workspace.root, current.name)
+								.replace(/^\/+/, '')
+								.replaceAll('/', ' / ')}
+						</span>
+						<Copy size={11} className={styles.breadcrumbCopyIcon} />
+						{copied && <span className={styles.breadcrumbCopied}>{t('Copied')}</span>}
+					</button>
+				) : (
+					<span>{t('Untitled')}</span>
+				)}
 				{workspace.kind === 'terminal' ? (
 					<button
 						className={styles.restartShell}

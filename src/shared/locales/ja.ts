@@ -1342,5 +1342,42 @@ export const japanese: Record<string, string> = {
 	'Maximize / restore terminal': 'ターミナルの最大化・復元',
 	'New / close terminal shell': 'ターミナルシェルの追加・終了',
 	'Start / stop debugging': 'デバッグを開始・停止',
-	'Step over / into / out': 'ステップオーバー／イン／アウト'
+	'Step over / into / out': 'ステップオーバー／イン／アウト',
+	'Auto save': '自動保存',
+	Off: 'オフ',
+	'On focus change': 'フォーカス喪失時',
+	'After delay': '一定時間後',
+	'Automatically save modified named files when the window loses focus or after a short pause.':
+		'ウィンドウからフォーカスが外れたとき、または入力が止まったあとに変更済みの名前付きファイルを自動保存します。',
+	'Click to copy relative file path': 'クリックして相対パスをコピー',
+	'Save all files': 'すべてのファイルを保存',
+	'Save every modified named file · Ctrl+Shift+S':
+		'変更のある名前付きファイルをすべて保存 · Ctrl+Shift+S',
+	'Copy relative file path': '相対ファイルパスをコピー',
+	'Copy the current file path relative to the workspace':
+		'現在のファイルのワークスペース相対パスをコピー',
+	'Copy full file path': 'フルファイルパスをコピー',
+	'Copy the full path of the current file': '現在のファイルの絶対パスをコピー',
+	'Close other files': '他のファイルをすべて閉じる',
+	'Keep only the current tab open': '現在のタブだけを残して閉じる',
+	'Close files to the right': '右側のファイルをすべて閉じる',
+	'Close tabs after the current file': '現在のタブより右にあるタブを閉じる',
+	'Close unmodified files': '未変更のファイルをすべて閉じる',
+	'Close every tab without unsaved changes': '未保存の変更がないタブをすべて閉じる',
+	'Workspace symbols': 'ワークスペースのシンボル',
+	'workspaceSymbols palette': 'ワークスペースシンボルパレット',
+	'No matching workspace symbols.': '一致するワークスペースシンボルがありません。',
+	'Type to search workspace symbols.': 'ワークスペース全体のシンボルを検索します。',
+	'Files to include or exclude': '対象・除外ファイル',
+	'Files (for example: *.ts, !*.test.ts)': 'ファイル指定（例：*.ts, !*.test.ts）',
+	'Go to symbol in workspace': 'ワークスペースのシンボルへ移動',
+	'Search symbols across the project · Ctrl+Shift+Y':
+		'プロジェクト全体のシンボルを検索 · Ctrl+Shift+Y',
+	'Search word under cursor': 'カーソル下の単語を検索',
+	'Grep the current word or selection across the project':
+		'カーソル下の単語または選択テキストをプロジェクト検索',
+	'Jump to the next result from the last search · Alt+N': '前回の検索結果の次へ移動 · Alt+N',
+	'Jump to the previous result from the last search · Alt+P': '前回の検索結果の前へ移動 · Alt+P',
+	'Switch to previous file': '直前のファイルに切り替え',
+	'Toggle between the two most recently used files': '直近に使った2つのファイルを交互に切り替え'
 };

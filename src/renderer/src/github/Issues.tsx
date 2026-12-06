@@ -171,7 +171,7 @@ export default function Issues({
 		});
 	};
 	const comment = (): void => {
-		if (selected) {
+		if (!busy && selected) {
 			void (shown ? Promise.resolve(true) : open()).then(
 				(loaded) => loaded && setCommenting(true)
 			);
@@ -180,10 +180,18 @@ export default function Issues({
 
 	useLayoutEffect(() => {
 		keysRef.current = {
-			f: () => setFilter(filters[(filters.indexOf(filter) + 1) % filters.length]),
+			f: () => {
+				if (!busy) {
+					setFilter(filters[(filters.indexOf(filter) + 1) % filters.length]);
+				}
+			},
 			c: comment,
 			x: toggleOpen,
-			b: () => selected && void window.nido.openDocumentation(selected.url),
+			b: () => {
+				if (!busy && selected) {
+					void window.nido.openDocumentation(selected.url);
+				}
+			},
 			r: refresh
 		};
 	});

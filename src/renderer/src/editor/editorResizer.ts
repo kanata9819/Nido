@@ -33,11 +33,20 @@ export function createEditorResizer(
 				attached.current = true;
 				lastColumns = columns;
 				lastRows = rows;
-				void window.nido.attach(id, columns, rows).catch((error) => {
-					if (!disposed()) {
-						onError.current(String(error));
-					}
-				});
+				resizePending = true;
+				void window.nido
+					.attach(id, columns, rows)
+					.catch((error) => {
+						if (!disposed()) {
+							onError.current(String(error));
+						}
+					})
+					.finally(() => {
+						resizePending = false;
+						if (!disposed() && (columns !== lastColumns || rows !== lastRows)) {
+							resize(lastColumns, lastRows);
+						}
+					});
 			} else if (columns !== lastColumns || rows !== lastRows) {
 				lastColumns = columns;
 				lastRows = rows;

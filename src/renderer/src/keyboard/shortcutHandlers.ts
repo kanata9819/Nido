@@ -136,6 +136,13 @@ export function handlePanelToggles(context: ShortcutContext, shortcut: Shortcut)
 		}
 		return true;
 	}
+	if (active && !terminalFocused && editorWorkspace && isCtrlShift(event, 'y')) {
+		consume();
+		if (!event.repeat) {
+			showPanel('workspaceSymbols');
+		}
+		return true;
+	}
 	return false;
 }
 
@@ -216,6 +223,22 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 		}
 		return true;
 	}
+	if (
+		active &&
+		!terminalFocused &&
+		editorWorkspace &&
+		event.altKey &&
+		!event.ctrlKey &&
+		!event.shiftKey &&
+		!event.metaKey &&
+		(key === 'n' || key === 'p')
+	) {
+		consume();
+		if (!event.repeat) {
+			context.stepSearchMatch?.(key === 'n' ? 1 : -1);
+		}
+		return true;
+	}
 	if (event.altKey && /^[1-9]$/.test(event.key)) {
 		consume();
 		const w = workspaces[Number(event.key) - 1];
@@ -244,16 +267,36 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 
 /** Shortcuts while an editor, not a terminal, has focus. */
 export function handleEditorShortcuts(context: ShortcutContext, shortcut: Shortcut): void {
-	const { event, key, consume, focusedInput, isNormalMode } = shortcut;
+	const { event, key, consume, focusedInput, isNormalMode, editorWorkspace } = shortcut;
 	const { active, leader, commands, state, showPanel } = context;
-	if (event.ctrlKey && key === 'p' && active && isNormalMode) {
+	if (
+		editorWorkspace &&
+		event.ctrlKey &&
+		!event.shiftKey &&
+		!event.altKey &&
+		!event.metaKey &&
+		key === 'p' &&
+		active &&
+		isNormalMode
+	) {
 		consume();
 		showPanel('files');
 		return;
 	}
-	if (event.ctrlKey && key === 's' && active) {
+	if (
+		editorWorkspace &&
+		event.ctrlKey &&
+		!event.altKey &&
+		!event.metaKey &&
+		key === 's' &&
+		active
+	) {
 		consume();
-		context.save();
+		if (event.shiftKey) {
+			context.run(window.nido.saveAll(active));
+		} else {
+			context.save();
+		}
 		return;
 	}
 	// After Space, the next key runs the command bound to it.

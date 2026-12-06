@@ -443,6 +443,24 @@ function SavingSettings(s: SectionProps): React.JSX.Element | null {
 					)
 				},
 				{
+					keywords: ['Auto save', 'On focus change', 'After delay'],
+					node: (
+						<>
+							<Choice
+								label="Auto save"
+								value={s.autoSave}
+								options={[
+									['off', 'Off'],
+									['onFocusChange', 'On focus change'],
+									['afterDelay', 'After delay']
+								]}
+								onChange={s.setAutoSave}
+							/>
+							<Hint text="Automatically save modified named files when the window loses focus or after a short pause." />
+						</>
+					)
+				},
+				{
 					keywords: ['Use EditorConfig'],
 					node: (
 						<>

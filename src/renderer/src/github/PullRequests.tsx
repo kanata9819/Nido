@@ -270,9 +270,21 @@ export default function PullRequests({
 				r: () => void open(opened, true)
 			}
 		: {
-				f: () => setFilter(filters[(filters.indexOf(filter) + 1) % filters.length]),
-				b: openInBrowser,
-				r: () => setRevision((value) => value + 1)
+				f: () => {
+					if (!busy) {
+						setFilter(filters[(filters.indexOf(filter) + 1) % filters.length]);
+					}
+				},
+				b: () => {
+					if (!busy) {
+						openInBrowser();
+					}
+				},
+				r: () => {
+					if (!busy) {
+						setRevision((value) => value + 1);
+					}
+				}
 			};
 	useLayoutEffect(() => {
 		keysRef.current = keys;

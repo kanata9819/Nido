@@ -137,6 +137,8 @@ const api: NidoAPI = {
 	openFile: (id, path, line, column) =>
 		ipcRenderer.invoke('nido:openFile', id, path, line, column),
 	findSymbols: (id) => ipcRenderer.invoke('nido:findSymbols', id),
+	findWorkspaceSymbols: (id, query) => ipcRenderer.invoke('nido:findWorkspaceSymbols', id, query),
+	cursorWord: (id) => ipcRenderer.invoke('nido:cursorWord', id),
 	openSymbol: (id, index, version) => ipcRenderer.invoke('nido:openSymbol', id, index, version),
 	openReference: (id, index, version) =>
 		ipcRenderer.invoke('nido:openReference', id, index, version),
@@ -146,10 +148,12 @@ const api: NidoAPI = {
 	selectBuffer: (id, buffer) => ipcRenderer.invoke('nido:selectBuffer', id, buffer),
 	selectAdjacentBuffer: (id, offset) =>
 		ipcRenderer.invoke('nido:selectAdjacentBuffer', id, offset),
+	selectPreviousBuffer: (id) => ipcRenderer.invoke('nido:selectPreviousBuffer', id),
 	closeBuffer: (id, buffer) => ipcRenderer.invoke('nido:closeBuffer', id, buffer),
 	moveBuffer: (id, buffer, target) => ipcRenderer.invoke('nido:moveBuffer', id, buffer, target),
 	reopenBuffer: (id) => ipcRenderer.invoke('nido:reopenBuffer', id),
 	save: (id, format) => ipcRenderer.invoke('nido:save', id, format),
+	saveAll: (id) => ipcRenderer.invoke('nido:saveAll', id),
 	debug: (id, action, target) => ipcRenderer.invoke('nido:debug', id, action, target),
 	setLineEnding: (id, format) => ipcRenderer.invoke('nido:setLineEnding', id, format),
 	setIndentation: (id, indentation, rewrite) =>

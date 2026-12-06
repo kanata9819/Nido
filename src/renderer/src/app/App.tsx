@@ -38,6 +38,7 @@ import { useAppCommands } from './useAppCommands';
 import { useSleepConfirmation } from './useSleepConfirmation';
 import { useOverlayState } from './useOverlayState';
 import { useRequests } from './useRequests';
+import { seedWorkspaceSearch, stepLastSearchMatch } from '../search/lastSearchState';
 
 // Provide the language and animation settings to every component.
 export default function App(): React.JSX.Element {
@@ -190,6 +191,64 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		(): void => run(afterEditorClick(active, () => window.nido.save(active, formatOnSave))),
 		[active, formatOnSave, run]
 	);
+	const hasModifiedNamedBuffers = useMemo(
+		() => state.buffers.some((buffer) => buffer.modified && !!buffer.name),
+		[state.buffers]
+	);
+	useEffect(() => {
+		if (
+			settings.autoSave === 'off' ||
+			!active ||
+			workspace?.kind === 'terminal' ||
+			workspace?.sleeping
+		) {
+			return;
+		}
+		if (settings.autoSave === 'onFocusChange') {
+			const onBlur = (): void => {
+				if (hasModifiedNamedBuffers) {
+					void window.nido.saveAll(active).catch(() => undefined);
+				}
+			};
+			window.addEventListener('blur', onBlur);
+			return () => window.removeEventListener('blur', onBlur);
+		}
+		if (!hasModifiedNamedBuffers) {
+			return;
+		}
+		const timer = window.setTimeout(() => {
+			void window.nido.saveAll(active).catch(() => undefined);
+		}, 1500);
+		return () => window.clearTimeout(timer);
+	}, [settings.autoSave, active, workspace?.kind, workspace?.sleeping, hasModifiedNamedBuffers]);
+	const searchWordUnderCursor = useCallback((): void => {
+		if (!active) {
+			return;
+		}
+		run(
+			window.nido.cursorWord(active).then((word) => {
+				if (word) {
+					seedWorkspaceSearch(active, word);
+				}
+				showPanel('search');
+			})
+		);
+	}, [active, run, showPanel]);
+	const stepSearchMatch = useCallback(
+		(offset: 1 | -1): void => {
+			if (!active) {
+				return;
+			}
+			run(
+				stepLastSearchMatch(active, offset).then((jumped) => {
+					if (jumped) {
+						focusEditor();
+					}
+				})
+			);
+		},
+		[active, run, focusEditor]
+	);
 	const toggleFavorite = useCallback((): void => {
 		if (workspace) {
 			favorites.toggleFavorite(workspace);
@@ -255,7 +314,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			sleepWorkspace: requestSleep,
 			isFavorite,
 			githubEnabled: settings.githubEnabled,
-			quickSettings
+			quickSettings,
+			searchWordUnderCursor,
+			stepSearchMatch
 		}),
 		[
 			actions.create,
@@ -277,7 +338,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			requestSleep,
 			isFavorite,
 			settings.githubEnabled,
-			quickSettings
+			quickSettings,
+			searchWordUnderCursor,
+			stepSearchMatch
 		]
 	);
 	const { commands, filtered } = useAppCommands({
@@ -346,7 +409,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		state: { buffers: state.buffers, current: state.current, filetype: state.filetype },
 		run,
 		setLeader,
-		activate: actions.activate
+		activate: actions.activate,
+		stepSearchMatch
 	});
 
 	// Handle shortcuts before any element sees the key (capture phase). Keep one listener

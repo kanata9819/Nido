@@ -132,6 +132,15 @@ export class SessionEvents {
 		return this.isBatchingScroll || this.isHoldingFrame;
 	}
 
+	/** Stop any pending frame-hold timer and discard held events when the session exits. */
+	dispose(): void {
+		clearTimeout(this.holdTimer);
+		this.holdTimer = undefined;
+		this.isHoldingFrame = false;
+		this.pendingRedraw = [];
+		this.pendingState = false;
+	}
+
 	/** Neovim brackets work that redraws in several steps, such as a jump and its centering. */
 	private holdFrame(hold: boolean): void {
 		clearTimeout(this.holdTimer);
@@ -139,6 +148,7 @@ export class SessionEvents {
 		if (hold) {
 			// A frame Neovim never ends must not freeze the editor.
 			this.holdTimer = setTimeout(() => this.holdFrame(false), 1000);
+			this.holdTimer.unref();
 		} else {
 			this.releaseHeld();
 		}

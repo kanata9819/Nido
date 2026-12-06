@@ -145,13 +145,21 @@ function Editor({
 
 	/** A click moves Neovim's cursor to the clicked cell. */
 	const pointerDown = (event: React.PointerEvent<HTMLDivElement>): void => {
-		if (
-			event.button !== 0 ||
-			blocked ||
-			!active ||
-			composing.current ||
-			event.target !== canvas.current
-		) {
+		if (blocked || !active || event.target !== canvas.current) {
+			return;
+		}
+		if (event.button !== 0) {
+			event.preventDefault();
+			input.current?.focus();
+			return;
+		}
+		if (composing.current) {
+			// Let the browser finish composition, then keep editor focus off document.body.
+			requestAnimationFrame(() => {
+				if (active && !blocked) {
+					input.current?.focus();
+				}
+			});
 			return;
 		}
 		event.preventDefault();
