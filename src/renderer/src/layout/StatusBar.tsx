@@ -82,7 +82,20 @@ export default function StatusBar({
 	// A terminal in copy mode is in Normal mode, but the user should see that keys select.
 	const displayMode = state.copyMode ? 'COPY' : modeLabel(state.mode);
 	return (
-		<footer className={styles.statusbar}>
+		<footer
+			className={styles.statusbar}
+			onMouseDown={(event) => {
+				// Informational labels should leave Neovim input focused.
+				if (
+					event.button === 0 &&
+					document.activeElement?.hasAttribute('data-editor-input') &&
+					event.target instanceof Element &&
+					!event.target.closest('button, select')
+				) {
+					event.preventDefault();
+				}
+			}}
+		>
 			<button
 				className={styles.connection}
 				aria-label={t('Open a local or WSL workspace')}
