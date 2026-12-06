@@ -22,6 +22,11 @@ test('external command cards preserve native input focus, UTF-8 cursor, nested p
 	await page.goto(`${origin}?view=app`);
 	const input = page.getByRole('textbox', { name: 'Neovim input', exact: true });
 	await expect(input).toBeFocused();
+	const editorStyle = await input.evaluate((node) => ({
+		left: node.style.left,
+		top: node.style.top,
+		maxWidth: node.style.maxWidth
+	}));
 	let state = applyNeovimUI(emptyNeovimUI(), 'cmdline_show', [
 		[[0, 'echo "日本😀"']],
 		15,
@@ -103,6 +108,16 @@ test('external command cards preserve native input focus, UTF-8 cursor, nested p
 	await emit();
 	await expect(command).toHaveCount(0);
 	await expect(input).not.toHaveAttribute('data-nvim-command-active');
+	// Closing the command line must restore the editor cursor anchor even when the cursor did not move.
+	await expect
+		.poll(() =>
+			input.evaluate((node) => ({
+				left: node.style.left,
+				top: node.style.top,
+				maxWidth: node.style.maxWidth
+			}))
+		)
+		.toEqual(editorStyle);
 });
 
 test('command completion bounds large lists while preserving selection and manual scrolling', async ({
