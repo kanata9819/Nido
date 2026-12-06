@@ -433,7 +433,7 @@ export class Session {
 		}
 		return this.interaction.enqueue(async () => {
 			const selected = await this.client.request('nvim_exec_lua', [
-				`require('nido_terminal').${action}(...)`,
+				`return require('nido_terminal').${action}(...)`,
 				[job]
 			]);
 			if (action === 'select' && selected === true) {

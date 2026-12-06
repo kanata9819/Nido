@@ -5,6 +5,6 @@
 export const clipboardWriter = {
 	async write(text: string): Promise<void> {
 		const { clipboard } = await import('electron');
-		clipboard.writeText(text);
+		await clipboard.writeText(text);
 	}
 };

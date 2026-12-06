@@ -324,7 +324,7 @@ export class SessionInteraction {
 				throw new Error('Finish the current Neovim command before pasting.');
 			}
 			await this.restoreScroll();
-			if (this.workspace.kind === 'terminal') {
+			if (this.workspace.kind === 'terminal' && !this.events.hasInputPrompt) {
 				// Pasting goes to the shell, so it ends copy mode.
 				await this.client.request('nvim_command', ['startinsert']);
 				this.setCopyMode(false);
