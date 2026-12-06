@@ -33,6 +33,16 @@ export interface CommandsCallbacks {
 	isFavorite: boolean;
 	/** Whether the GitHub extension is on, which adds its command. */
 	githubEnabled: boolean;
+	/** Quick toggles for frequently adjusted editor settings. */
+	quickSettings?: {
+		toggleWordWrap: () => void;
+		toggleRelativeLineNumbers: () => void;
+		toggleCompactMode: () => void;
+		toggleFormatOnSave: () => void;
+		toggleStickyScroll: () => void;
+		toggleSidebar: () => void;
+		cycleTheme: () => void;
+	};
 	/** Open workspace search seeded with the word or selection under the cursor. */
 	searchWordUnderCursor?: () => void;
 	/** Step to the next or previous match from the last workspace search. */
@@ -586,6 +596,77 @@ function windowCommands({ callbacks }: CommandContext): Item[] {
 			detail: 'Editor font size and sidebar',
 			run: () => callbacks.showPanel('settings')
 		},
+		{
+			key: '?',
+			title: 'Keyboard shortcuts',
+			detail: 'Browse and search all Nido shortcuts',
+			run: () => callbacks.showPanel('shortcuts')
+		},
+		...when(callbacks.quickSettings, () => [
+			{
+				key: '',
+				title: 'Toggle word wrap',
+				detail: 'Wrap or unwrap long lines in the editor',
+				run: () => {
+					callbacks.quickSettings!.toggleWordWrap();
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Toggle relative line numbers',
+				detail: 'Switch between relative and absolute line numbers',
+				run: () => {
+					callbacks.quickSettings!.toggleRelativeLineNumbers();
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Toggle compact mode',
+				detail: 'Reduce or restore tabs and status bar height',
+				run: () => {
+					callbacks.quickSettings!.toggleCompactMode();
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Toggle format on save',
+				detail: 'Enable or disable automatic formatting on save',
+				run: () => {
+					callbacks.quickSettings!.toggleFormatOnSave();
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Toggle Sticky Scroll',
+				detail: 'Show or hide enclosing scope headers',
+				run: () => {
+					callbacks.quickSettings!.toggleStickyScroll();
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Toggle file explorer',
+				detail: 'Show or hide the file explorer sidebar',
+				run: () => {
+					callbacks.quickSettings!.toggleSidebar();
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Cycle theme',
+				detail: 'Switch to the next UI and editor theme',
+				run: () => {
+					callbacks.quickSettings!.cycleTheme();
+					focusEditor();
+				}
+			}
+		]),
 		{
 			key: '-',
 			title: 'Minimize window',

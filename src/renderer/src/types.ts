@@ -18,6 +18,7 @@ export type Panel =
 	| 'search'
 	| 'buffers'
 	| 'settings'
+	| 'shortcuts'
 	| 'folders'
 	| 'git'
 	| 'github'
