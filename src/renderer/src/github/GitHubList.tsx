@@ -67,10 +67,17 @@ export default function GitHubList({
 					title={row.label}
 					className={`${gitStyles.change} ${gitStyles.historyEntry}`}
 					onClick={() => {
+						if (busy) {
+							return;
+						}
 						setIndex(position);
 						listRef.current?.focus();
 					}}
-					onDoubleClick={open}
+					onDoubleClick={() => {
+						if (!busy) {
+							open();
+						}
+					}}
 				>
 					<strong className={gitStyles.commitSubject}>{row.title}</strong>
 					{row.meta && <div className={gitStyles.commitMeta}>{row.meta}</div>}

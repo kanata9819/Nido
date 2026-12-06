@@ -1299,3 +1299,63 @@ test('a GitHub that cannot be reached is not reported as signed out', async ({ p
 	await expect(page.getByText('error connecting to api.github.com')).toBeVisible();
 	await expect(page.getByText('gh auth login', { exact: true })).toHaveCount(0);
 });
+
+test('PR v/m shortcuts open forms on overview, composer Esc works on buttons, and busy lists ignore clicks', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=github`);
+	const prList = page.getByRole('listbox', { name: 'Pull requests' });
+	await expect(prList).toBeFocused();
+	await page.keyboard.press('Enter');
+	const files = page.getByRole('listbox', { name: 'Pull request files' });
+	await expect(files).toBeFocused();
+
+	// Select the changed file (entry 1), then press v (Review): must switch to overview and show the form.
+	await page.keyboard.press('j');
+	await expect(page.getByRole('button', { name: 'Reply', exact: true })).toBeVisible();
+	await page.keyboard.press('v');
+	await expect(page.getByRole('form', { name: 'Review summary' })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('form', { name: 'Review summary' })).toHaveCount(0);
+
+	// Open a thread reply composer, focus its Cancel button, and press Esc: only the reply closes, not the PR.
+	await files.focus();
+	await page.keyboard.press('j');
+	await page.getByRole('button', { name: 'Reply', exact: true }).click();
+	const replyForm = page.getByRole('form', { name: 'Reply to the thread' });
+	await expect(replyForm).toBeVisible();
+	await replyForm.getByRole('button', { name: 'Cancel (Esc)' }).focus();
+	await page.keyboard.press('Escape');
+	await expect(replyForm).toHaveCount(0);
+	await expect(files).toBeVisible();
+});
+
+test('GitHubList ignores mouse double-clicks while busy loading a new filter', async ({ page }) => {
+	await page.goto(`${origin}?view=github&defer=githubPullRequests`);
+	await expect.poll(() => calls(page, 'githubPullRequests')).toHaveLength(1);
+	await page.evaluate(() =>
+		window.rendererTest.settle('githubPullRequests', 0, [
+			{
+				number: 7,
+				title: 'Add sign-in',
+				author: 'dev',
+				state: 'OPEN',
+				isDraft: false,
+				headRefName: 'feature',
+				baseRefName: 'main',
+				reviewDecision: '',
+				checks: 'none',
+				updatedAt: '',
+				url: 'https://github.com/octo/alpha/pull/7',
+				labels: []
+			}
+		])
+	);
+	const row = page.getByRole('option', { name: '#7 Add sign-in' });
+	await expect(row).toBeVisible();
+	// Switch filter so the list becomes busy while the previous row is still visible.
+	await page.keyboard.press('f');
+	await expect.poll(() => calls(page, 'githubPullRequests')).toHaveLength(2);
+	await row.dblclick();
+	expect(await calls(page, 'githubPullRequest')).toEqual([]);
+});

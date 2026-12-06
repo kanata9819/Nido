@@ -46,6 +46,22 @@ export function Composer({
 				event.preventDefault();
 				send();
 			}}
+			onKeyDown={(event) => {
+				if (event.nativeEvent.isComposing) {
+					return;
+				}
+				if (event.key === 'Enter' && event.ctrlKey) {
+					event.preventDefault();
+					send();
+				} else if (event.key === 'Escape') {
+					// Esc cancels this form only, not the view behind it.
+					event.preventDefault();
+					event.stopPropagation();
+					if (!busy) {
+						onCancel();
+					}
+				}
+			}}
 		>
 			<textarea
 				ref={area}
@@ -54,22 +70,6 @@ export function Composer({
 				value={body}
 				readOnly={busy}
 				onChange={(event) => setBody(event.target.value)}
-				onKeyDown={(event) => {
-					if (event.nativeEvent.isComposing) {
-						return;
-					}
-					if (event.key === 'Enter' && event.ctrlKey) {
-						event.preventDefault();
-						send();
-					} else if (event.key === 'Escape') {
-						// Esc cancels this form only, not the view behind it.
-						event.preventDefault();
-						event.stopPropagation();
-						if (!busy) {
-							onCancel();
-						}
-					}
-				}}
 			/>
 			<div className={styles.composerControls}>
 				{controls}
