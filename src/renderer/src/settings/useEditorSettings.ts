@@ -8,6 +8,12 @@ import {
 	type SetStateAction
 } from 'react';
 import { parseLanguage, type Language } from '../../../shared/i18n';
+import {
+	parseCustomLeaderBindings,
+	parseLeaderKey,
+	type CustomLeaderBindings,
+	type LeaderKey
+} from '../keyboard/customKeybindings';
 
 // Settings of the editor and the UI, saved in the renderer's localStorage.
 
@@ -165,6 +171,12 @@ export function useEditorSettings(): EditorSettings {
 	);
 	const [formatOnSave, setFormatOnSave] = useStoredFlag('nido.formatOnSave', true);
 	const [clipboardSharing, setClipboardSharing] = useStoredFlag('nido.clipboardSharing', false);
+	const [leaderKey, setLeaderKey] = useStoredState<LeaderKey>('nido.leaderKey', parseLeaderKey);
+	const [customLeaderBindings, setCustomLeaderBindings] = useStoredState<CustomLeaderBindings>(
+		'nido.customLeaderBindings',
+		parseCustomLeaderBindings,
+		(value) => JSON.stringify(value)
+	);
 	// The default font gained Meiryo. A font saved before that change that is still the old
 	// default moves to the new one once; the migration flag keeps a later choice of it.
 	const [fontFamily, setFontFamily] = useStoredState('nido.fontFamily', (saved) => {
@@ -257,6 +269,10 @@ export function useEditorSettings(): EditorSettings {
 		setFormatOnSave,
 		clipboardSharing,
 		setClipboardSharing,
+		leaderKey,
+		setLeaderKey,
+		customLeaderBindings,
+		setCustomLeaderBindings,
 		fontFamily,
 		setFontFamily,
 		fontWeight,
@@ -315,6 +331,10 @@ export interface EditorSettings {
 	setFormatOnSave: Dispatch<SetStateAction<boolean>>;
 	clipboardSharing: boolean;
 	setClipboardSharing: Dispatch<SetStateAction<boolean>>;
+	leaderKey: LeaderKey;
+	setLeaderKey: Dispatch<SetStateAction<LeaderKey>>;
+	customLeaderBindings: CustomLeaderBindings;
+	setCustomLeaderBindings: Dispatch<SetStateAction<CustomLeaderBindings>>;
 	fontFamily: string;
 	setFontFamily: Dispatch<SetStateAction<string>>;
 	fontWeight: number;

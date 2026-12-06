@@ -105,6 +105,22 @@
 .fontFamilyField input::placeholder {
 	color: #8999a4;
 }
+.validationError {
+	color: #ef9a9a !important;
+}
+.resetButton {
+	margin-top: 8px;
+	padding: 7px 12px;
+	border: 1px solid var(--ui-border-strong, #3f5145);
+	border-radius: 6px;
+	color: #e0e7eb;
+	font: inherit;
+	font-size: 12px;
+	cursor: pointer;
+}
+.resetButton:hover {
+	border-color: var(--ui-accent, #a3cc94);
+}
 .settings input[type='checkbox'] {
 	margin-left: auto;
 	accent-color: var(--ui-accent, #a3cc94);

@@ -5,6 +5,11 @@ import styles from './SettingsPanel.module.css';
 import { settingsKeyDown } from './settingsKeyboard';
 import TerminalSettings from './TerminalSettings';
 import { Choice, Hint, NumberField, Toggle } from './fields/SettingFields';
+import {
+	defaultLeaderKey,
+	parseCustomLeaderBindings,
+	validateCustomLeaderBindings
+} from '../keyboard/customKeybindings';
 
 /** Every editor setting with its setter, except the sidebar width, which is set by dragging. */
 export type SettingsPanelProps = Omit<EditorSettings, 'sidebarWidth' | 'resizeSidebar'>;
@@ -18,6 +23,7 @@ export default function SettingsPanel(settings: SettingsPanelProps): React.JSX.E
 			<GeneralSettings {...settings} />
 			<AppearanceSettings {...settings} />
 			<InteractionSettings {...settings} />
+			<KeyboardSettings {...settings} />
 			<SavingSettings {...settings} />
 			<TerminalSettings
 				terminalShell={settings.terminalShell}
@@ -213,6 +219,69 @@ function InteractionSettings(s: SettingsPanelProps): React.JSX.Element {
 				onChange={s.setClipboardSharing}
 			/>
 			<Hint text="Sync Vim copy, cut and paste (yy / dd / p) with the system clipboard." />
+		</section>
+	);
+}
+
+function KeyboardSettings(s: SettingsPanelProps): React.JSX.Element {
+	const t = useI18n();
+	const serialized = Object.keys(s.customLeaderBindings).length
+		? JSON.stringify(s.customLeaderBindings)
+		: '';
+	const [draft, setDraft] = useState(serialized);
+	const error = validateCustomLeaderBindings(draft);
+	return (
+		<section aria-labelledby="settings-keyboard">
+			<h3 id="settings-keyboard">{t('Keyboard')}</h3>
+			<Choice
+				label="Leader key"
+				value={s.leaderKey}
+				options={[
+					[' ', 'Space'],
+					[',', 'Comma (,)'],
+					['\\', 'Backslash (\\)']
+				]}
+				onChange={s.setLeaderKey}
+			/>
+			<Hint text="Key pressed in Normal mode to open the leader menu. Press twice to open all commands." />
+			<label className={styles.fontFamilyField}>
+				{t('Custom leader bindings (JSON)')}
+				<input
+					type="text"
+					value={draft}
+					placeholder='{"Find file": "p"}'
+					spellCheck={false}
+					autoComplete="off"
+					onChange={(event) => {
+						const next = event.target.value;
+						setDraft(next);
+						if (!validateCustomLeaderBindings(next)) {
+							s.setCustomLeaderBindings(parseCustomLeaderBindings(next));
+						}
+					}}
+				/>
+			</label>
+			{error ? (
+				<small role="alert" className={styles.validationError}>
+					{t(error)}
+				</small>
+			) : (
+				<Hint text="Map English command titles to a single leader key, or an empty string to unbind." />
+			)}
+			{(s.leaderKey !== defaultLeaderKey ||
+				Object.keys(s.customLeaderBindings).length > 0) && (
+				<button
+					type="button"
+					className={styles.resetButton}
+					onClick={() => {
+						s.setLeaderKey(defaultLeaderKey);
+						s.setCustomLeaderBindings({});
+						setDraft('');
+					}}
+				>
+					{t('Reset keybindings')}
+				</button>
+			)}
 		</section>
 	);
 }

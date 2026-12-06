@@ -255,7 +255,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		state,
 		query,
 		runThenFocus,
-		callbacks: commandCallbacks
+		callbacks: commandCallbacks,
+		customLeaderBindings: settings.customLeaderBindings
 	});
 
 	// The terminal of the selected workspace: itself for a shell, else the one it opened.
@@ -296,6 +297,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		showDebugger: panels.showDebugger,
 		panel,
 		leader,
+		leaderKey: settings.leaderKey,
 		error,
 		dismissError: closeError,
 		focusEditor,

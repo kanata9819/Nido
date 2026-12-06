@@ -3,6 +3,10 @@ import type { FileEntry, SessionState, Workspace } from '../../../shared/types';
 import { createTranslator, type Translator } from '../../../shared/i18n';
 import { buildCommands, type CommandsCallbacks } from './commandItems';
 import { byRecentUse, recentCommandIds } from './recentCommands';
+import {
+	applyCustomLeaderBindings,
+	type CustomLeaderBindings
+} from '../keyboard/customKeybindings';
 
 // Builds the items that each palette lists.
 
@@ -56,7 +60,8 @@ export function buildItems(
 	query: string,
 	callbacks: CommandsCallbacks & { reorderWorkspace: (id: string, target: string) => void },
 	t: Translator = createTranslator('en'),
-	preparedProblems?: { items: Item[]; filtered: Item[] }
+	preparedProblems?: { items: Item[]; filtered: Item[] },
+	customLeaderBindings?: CustomLeaderBindings
 ): { commands: Item[]; items: Item[]; filtered: Item[] } {
 	const {
 		run,
@@ -70,7 +75,10 @@ export function buildItems(
 		reorderWorkspace
 	} = callbacks;
 
-	const commands = buildCommands(active, workspaces, state, callbacks, t);
+	const rawCommands = buildCommands(active, workspaces, state, callbacks, t);
+	const commands = customLeaderBindings
+		? applyCustomLeaderBindings(rawCommands, customLeaderBindings)
+		: rawCommands;
 
 	let items: Item[];
 	switch (panel) {

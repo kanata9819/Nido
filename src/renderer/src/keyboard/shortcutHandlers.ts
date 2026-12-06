@@ -21,6 +21,7 @@ export interface Shortcut {
 
 /** What the handlers act on: the hook's parameters, and whether the selected workspace wakes. */
 export interface ShortcutContext extends UseKeyboardShortcutsParams {
+	leaderKey: string;
 	waking: boolean;
 }
 
@@ -245,7 +246,7 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 /** Shortcuts while an editor, not a terminal, has focus. */
 export function handleEditorShortcuts(context: ShortcutContext, shortcut: Shortcut): void {
 	const { event, key, consume, focusedInput, isNormalMode } = shortcut;
-	const { active, leader, commands, state, showPanel } = context;
+	const { active, leader, leaderKey, commands, state, showPanel } = context;
 	if (event.ctrlKey && key === 'p' && active && isNormalMode) {
 		consume();
 		showPanel('files');
@@ -256,10 +257,10 @@ export function handleEditorShortcuts(context: ShortcutContext, shortcut: Shortc
 		context.save();
 		return;
 	}
-	// After Space, the next key runs the command bound to it.
+	// After the leader key, the next key runs the command bound to it.
 	if (leader) {
 		consume();
-		if (event.key === ' ') {
+		if (event.key === leaderKey) {
 			showPanel('commands');
 		} else {
 			commands.find((command) => command.key === event.key)?.run();
@@ -279,7 +280,7 @@ export function handleEditorShortcuts(context: ShortcutContext, shortcut: Shortc
 		return;
 	}
 	if (
-		event.key === ' ' &&
+		event.key === leaderKey &&
 		!event.ctrlKey &&
 		!event.altKey &&
 		focusedInput === 'editor' &&

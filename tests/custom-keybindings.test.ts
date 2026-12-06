@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+	applyCustomLeaderBindings,
+	leaderKeyLabel,
+	parseCustomLeaderBindings,
+	parseLeaderKey,
+	validateCustomLeaderBindings
+} from '../src/renderer/src/keyboard/customKeybindings';
+import type { Item } from '../src/renderer/src/types';
+
+function makeCommand(id: string, key: string): Item {
+	return { id, title: id, detail: '', key, run: () => {} };
+}
+
+test('parseLeaderKey accepts Space, comma, backslash and defaults to Space', () => {
+	assert.equal(parseLeaderKey(' '), ' ');
+	assert.equal(parseLeaderKey(','), ',');
+	assert.equal(parseLeaderKey('\\'), '\\');
+	assert.equal(parseLeaderKey('x'), ' ');
+	assert.equal(parseLeaderKey(null), ' ');
+	assert.equal(leaderKeyLabel(' '), 'SPACE');
+	assert.equal(leaderKeyLabel(','), ',');
+	assert.equal(leaderKeyLabel('\\'), '\\');
+});
+
+test('parseCustomLeaderBindings and validateCustomLeaderBindings validate single-char maps', () => {
+	assert.equal(validateCustomLeaderBindings(''), '');
+	assert.equal(validateCustomLeaderBindings('{"Find file": "p", "Close file": ""}'), '');
+	assert.notEqual(validateCustomLeaderBindings('not json'), '');
+	assert.notEqual(validateCustomLeaderBindings('["a"]'), '');
+	assert.notEqual(validateCustomLeaderBindings('{"Find file": "ab"}'), '');
+
+	assert.deepEqual(
+		parseCustomLeaderBindings('{"Find file": "p", "Close file": "", "Invalid": "xy"}'),
+		{ 'Find file': 'p', 'Close file': '' }
+	);
+});
+
+test('applyCustomLeaderBindings overrides keys and clears conflicting default bindings', () => {
+	const commands = [
+		makeCommand('Find file', 'f'),
+		makeCommand('Switch file', 'b'),
+		makeCommand('Search in files', 's')
+	];
+	const updated = applyCustomLeaderBindings(commands, {
+		'Find file': 'b',
+		'Search in files': ''
+	});
+	assert.equal(updated.find((c) => c.id === 'Find file')?.key, 'b');
+	// Previous holder of 'b' is cleared to avoid duplicate leader keys.
+	assert.equal(updated.find((c) => c.id === 'Switch file')?.key, '');
+	assert.equal(updated.find((c) => c.id === 'Search in files')?.key, '');
+});

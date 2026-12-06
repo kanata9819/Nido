@@ -1,6 +1,7 @@
 import { useI18n } from '../i18n';
 import { X } from 'lucide-react';
 import type { Item } from '../types';
+import { leaderKeyLabel, type LeaderKey } from '../keyboard/customKeybindings';
 import styles from './KeyboardGuide.module.css';
 import OverlayPresence from '../ui/OverlayPresence';
 
@@ -11,19 +12,22 @@ const guideKeys = ['w', 'f', 'o', 'b', 'e', 'n', ',', 's', 'x', 'g', 'G', 'D', '
 export default function KeyboardGuide({
 	visible,
 	commands,
+	leaderKey = ' ',
 	focusEditor
 }: {
 	visible: boolean;
 	commands: Item[];
+	leaderKey?: LeaderKey;
 	focusEditor: () => void;
 }): React.JSX.Element {
 	const t = useI18n();
+	const label = leaderKeyLabel(leaderKey);
 	return (
 		<OverlayPresence>
 			{visible ? (
 				<div className={styles.leader} role="dialog" aria-label={t('Keyboard commands')}>
 					<div className={styles.leaderTitle}>
-						<kbd>SPACE</kbd>
+						<kbd>{label}</kbd>
 						<span>{t('Where to?')}</span>
 						<button aria-label={t('Dismiss commands')} onClick={focusEditor}>
 							<X size={14} />

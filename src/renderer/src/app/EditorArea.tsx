@@ -98,6 +98,7 @@ export default function EditorArea(props: Props): React.JSX.Element {
 					<KeyboardGuide
 						visible={props.leader}
 						commands={props.commands}
+						leaderKey={props.settings.leaderKey}
 						focusEditor={props.focusEditor}
 					/>
 					<TerminalPanels {...props} />
