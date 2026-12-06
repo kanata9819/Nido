@@ -76,6 +76,8 @@ export function useCommandInputAnchor({
 			body.removeEventListener('scroll', position);
 			anchor.removeAttribute('data-nvim-command-active');
 			anchor.removeAttribute('aria-describedby');
+			// Intentionally invoke the latest renderer schedule callback on cleanup.
+			// eslint-disable-next-line react-hooks/exhaustive-deps
 			paintRef.current();
 		};
 	}, [commands, showCommand, current, inputRef, caretRef, cardRef, bodyRef, id, paintRef]);
