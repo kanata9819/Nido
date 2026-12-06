@@ -194,7 +194,16 @@ export class Updates {
 		}
 		return this.run(true, async () => {
 			this.set('installing');
-			if (!(await this.options.prepareToQuit())) {
+			let ready: boolean;
+			try {
+				ready = await this.options.prepareToQuit();
+			} catch (error) {
+				const message = error instanceof Error ? error.message : String(error);
+				this.set('downloaded', { percent: 100 });
+				this.options.notify(message, 'error');
+				return;
+			}
+			if (!ready) {
 				this.set('downloaded', { percent: 100 });
 				return;
 			}

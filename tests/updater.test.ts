@@ -192,3 +192,37 @@ test('installer launch errors recover the saved workspaces after shutdown', asyn
 	assert.equal(f.recovered(), 1);
 	assert.equal(f.notices.length, 1);
 });
+
+test('prepareToQuit errors keep the update downloaded so install can be retried', async () => {
+	const backend = new Backend();
+	const notices: { message: string; severity: string }[] = [];
+	let shouldFail = true;
+	let recovered = 0;
+	const updates = new Updates(backend as unknown as UpdateBackend, {
+		currentVersion: '0.2.0',
+		enabled: true,
+		publish: () => {},
+		notify: (message, severity) => notices.push({ message, severity }),
+		prepareToQuit: async () => {
+			if (shouldFail) {
+				throw new Error('E32: No file name');
+			}
+			return true;
+		},
+		recover: () => {
+			recovered++;
+		}
+	});
+	backend.emit('update-downloaded', { version: '0.2.1' });
+	const failed = await updates.install();
+	assert.equal(failed.status, 'downloaded');
+	assert.equal(failed.percent, 100);
+	assert.equal(backend.installs, 0);
+	assert.equal(recovered, 0);
+	assert.deepEqual(notices, [{ message: 'E32: No file name', severity: 'error' }]);
+
+	// After the user resolves the save failure, installing works without re-downloading.
+	shouldFail = false;
+	assert.equal((await updates.install()).status, 'installing');
+	assert.equal(backend.installs, 1);
+});
