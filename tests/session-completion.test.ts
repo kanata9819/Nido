@@ -287,3 +287,79 @@ test('completion ignores obsolete replies and closes when the latest prefix has 
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('completion handles JSON null sortText/filterText and clears pending refresh when cancelled', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-completion-nil-'));
+	const refreshes: boolean[] = [];
+	const session = await Session.create(root, (event) => {
+		if (event.type !== 'redraw') return;
+		for (const [name, ...calls] of event.events) {
+			if (name === 'nido_completion_refresh') {
+				for (const args of calls) {
+					refreshes.push((args as unknown[])[0] === true);
+				}
+			}
+		}
+	});
+	const lua = (code: string): ReturnType<Session['client']['request']> =>
+		session.client.request('nvim_exec_lua', [code, []]);
+	try {
+		await lua(`vim.lsp.start({
+  name = 'nil-fields-fixture',
+  cmd = function(dispatchers)
+    local serial = 0
+    local closed = false
+    return {
+      request = function(method, _params, callback, notify_reply)
+        serial = serial + 1
+        local id = serial
+        local result
+        if method == 'initialize' then
+          result = {capabilities = {completionProvider = {}, textDocumentSync = 1}}
+        elseif method == 'textDocument/completion' then
+          result = vim.json.decode('{"isIncomplete":false,"items":[{"label":"beta","sortText":null,"filterText":null},{"label":"alpha","sortText":"0","filterText":null}]}')
+        end
+        vim.defer_fn(function()
+          if notify_reply then notify_reply(id) end
+          callback(nil, result)
+        end, 10)
+        return true, id
+      end,
+      notify = function() return true end,
+      is_closing = function() return closed end,
+      terminate = function() closed = true; dispatchers.on_exit(0, 0) end,
+    }
+  end,
+})
+assert(vim.wait(2000, function()
+  local client = vim.lsp.get_clients({bufnr=0})[1]
+  return client and client.initialized
+end, 10))`);
+		await session.input('ia');
+		for (let attempt = 0; attempt < 100; attempt++) {
+			const count = (await lua("return #vim.fn.complete_info({'items'}).items")) as number;
+			if (count === 2) break;
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		}
+		assert.deepEqual(
+			await lua(
+				"return vim.tbl_map(function(item) return item.abbr end, vim.fn.complete_info({'items'}).items)"
+			),
+			['alpha', 'beta']
+		);
+		// Firing TextChangedI for a word character then spaces before vim.schedule runs
+		// schedules a refresh and cancels it immediately; pending=true must be paired with false.
+		refreshes.length = 0;
+		await lua(`vim.api.nvim_buf_set_lines(0, 0, 1, false, {'ab'})
+vim.api.nvim_win_set_cursor(0, {1, 1})
+vim.api.nvim_exec_autocmds('TextChangedI', {buffer=0})
+vim.api.nvim_buf_set_lines(0, 0, 1, false, {'  '})
+vim.api.nvim_win_set_cursor(0, {1, 1})
+vim.api.nvim_exec_autocmds('TextChangedI', {buffer=0})`);
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		assert.deepEqual(refreshes, [true, false]);
+	} finally {
+		await session.stop();
+		await removeSessionWorkspace(root);
+	}
+});

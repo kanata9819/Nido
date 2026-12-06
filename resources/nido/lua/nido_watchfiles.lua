@@ -59,7 +59,7 @@ if vim.fn.has('win32') == 0 and vim.fn.has('mac') == 0 then
           if stat then
             change = changed and watch_module.FileChangeType.Changed
               or watch_module.FileChangeType.Created
-            if stat.type == 'directory' then
+            if stat.type == 'directory' and not skipped[vim.fs.basename(path)] and not excluded(path) then
               add(path)
             end
           else

@@ -347,3 +347,51 @@ assert(ok, err)
 		await removeSessionWorkspace(root);
 	}
 });
+
+test(
+	'Git gutter signs appear on Windows even when workspace directory casing differs from git toplevel',
+	{ skip: process.platform !== 'win32' },
+	async () => {
+		const parent = await mkdtemp(join(tmpdir(), 'nido-git-signs-case-'));
+		const canonical = join(parent, 'MixedCaseRepo');
+		const altCase = join(parent, 'mixedcaserepo');
+		let session: Session | undefined;
+		try {
+			await mkdir(canonical);
+			const git = (...args: string[]): void => {
+				execFileSync('git', args, { cwd: canonical });
+			};
+			git('init', '-q');
+			git('config', 'core.autocrlf', 'false');
+			await writeFile(join(canonical, 'sample.txt'), 'one\ntwo\n');
+			git('add', '.');
+			git(
+				'-c',
+				'user.name=Nido Test',
+				'-c',
+				'user.email=nido@example.test',
+				'commit',
+				'-qm',
+				'base'
+			);
+			session = await Session.create(altCase, () => {});
+			await session.openFile('sample.txt');
+			await session.client.request('nvim_buf_set_lines', [0, 1, 2, false, ['changed']]);
+			await session.client.request('nvim_exec_lua', [
+				`
+local buffer = vim.api.nvim_get_current_buf()
+local namespace = vim.api.nvim_get_namespaces().nido_git_signs
+require('nido_git_signs').refresh(buffer)
+local ok = vim.wait(5000, function()
+  local marks = vim.api.nvim_buf_get_extmarks(buffer, namespace, 0, -1, {details=true})
+  return #marks == 1 and marks[1][2] == 1 and marks[1][4].sign_hl_group == 'NidoGitChanged'
+end, 20)
+assert(ok, 'Expected NidoGitChanged sign for alternate-cased Windows workspace')`,
+				[]
+			]);
+		} finally {
+			await session?.stop();
+			await removeSessionWorkspace(parent);
+		}
+	}
+);
