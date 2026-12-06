@@ -1072,6 +1072,8 @@ test('settings can be navigated and changed entirely with the keyboard', async (
 			.poll(() => page.evaluate(() => localStorage.getItem('nido.language')))
 			.toBe('en');
 		await page.keyboard.press('Shift+Tab');
+		await expect(page.getByRole('searchbox', { name: 'Filter settings' })).toBeFocused();
+		await page.keyboard.press('Shift+Tab');
 		await expect(page.getByRole('button', { name: 'Close palette' })).toBeFocused();
 		await page.keyboard.press('Shift+Tab');
 		await expect(matchEditor).toBeFocused();
