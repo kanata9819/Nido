@@ -11,6 +11,16 @@ export function settingsKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
 	}
 	const target = event.target as HTMLInputElement | HTMLSelectElement;
 	const key = event.key.toLowerCase();
+	const text = target.type === 'text' || target.type === 'search';
+	if (!text && !event.ctrlKey && event.key === '/') {
+		const filter =
+			event.currentTarget.querySelector<HTMLInputElement>('[data-settings-filter]');
+		if (filter) {
+			event.preventDefault();
+			filter.focus();
+			return;
+		}
+	}
 	const down = event.ctrlKey && key === 'd';
 	const up = event.ctrlKey && key === 'u';
 	if (target.tagName === 'SELECT' && !event.ctrlKey) {
@@ -23,7 +33,6 @@ export function settingsKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
 	) {
 		return;
 	}
-	const text = target.type === 'text';
 	const next = down || event.key === 'ArrowDown' || ((!text || event.ctrlKey) && key === 'j');
 	const previous = up || event.key === 'ArrowUp' || ((!text || event.ctrlKey) && key === 'k');
 	if (next || previous) {

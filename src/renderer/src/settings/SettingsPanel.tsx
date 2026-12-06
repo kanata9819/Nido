@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useI18n } from '../i18n';
 import type { EditorSettings } from './useEditorSettings';
 import styles from './SettingsPanel.module.css';
@@ -9,25 +9,63 @@ import { Choice, Hint, NumberField, Toggle } from './fields/SettingFields';
 /** Every editor setting with its setter, except the sidebar width, which is set by dragging. */
 export type SettingsPanelProps = Omit<EditorSettings, 'sidebarWidth' | 'resizeSidebar'>;
 
+/** Returns whether a setting matches the user's filter query (checked in English and translated text). */
+function matchesFilter(query: string, texts: string[], t: (key: string) => string): boolean {
+	const needle = query.trim().toLowerCase();
+	if (!needle) {
+		return true;
+	}
+	return texts.some(
+		(text) => text.toLowerCase().includes(needle) || t(text).toLowerCase().includes(needle)
+	);
+}
+
 /** The settings panel. Each control reads and writes one setting from useEditorSettings. */
 export default function SettingsPanel(settings: SettingsPanelProps): React.JSX.Element {
 	const t = useI18n();
 	const version = useAppVersion();
-	return (
-		<div className={styles.settings} onKeyDown={settingsKeyDown}>
-			<GeneralSettings {...settings} />
-			<AppearanceSettings {...settings} />
-			<InteractionSettings {...settings} />
-			<SavingSettings {...settings} />
+	const [filter, setFilter] = useState('');
+	const sections = [
+		<GeneralSettings key="general" {...settings} filter={filter} />,
+		<AppearanceSettings key="appearance" {...settings} filter={filter} />,
+		<InteractionSettings key="interaction" {...settings} filter={filter} />,
+		<SavingSettings key="saving" {...settings} filter={filter} />,
+		matchesFilter(filter, ['Terminal', 'Terminal shell', 'Terminal font size'], t) ? (
 			<TerminalSettings
+				key="terminal"
 				terminalShell={settings.terminalShell}
 				setTerminalShell={settings.setTerminalShell}
 				fontSize={settings.fontSize}
 				terminalFontSize={settings.terminalFontSize}
 				setTerminalFontSize={settings.setTerminalFontSize}
 			/>
+		) : null
+	];
+	return (
+		<div className={styles.settings} onKeyDown={settingsKeyDown}>
+			<div className={styles.filterBar}>
+				<input
+					type="search"
+					data-settings-filter
+					className={styles.filterInput}
+					value={filter}
+					placeholder={t('Filter settings… (/ to focus)')}
+					aria-label={t('Filter settings')}
+					onChange={(event) => setFilter(event.target.value)}
+					onKeyDown={(event) => {
+						if (event.key === 'Escape' && filter) {
+							event.preventDefault();
+							event.stopPropagation();
+							setFilter('');
+						}
+					}}
+				/>
+			</div>
+			{sections}
 			<p>
-				{t('Tab / ↑ ↓ / j k: Move · ← →: Adjust · Space / Enter: Toggle · Esc: Close')}
+				{t(
+					'Tab / ↑ ↓ / j k: Move · ← →: Adjust · Space / Enter: Toggle · / Filter · Esc: Close'
+				)}
 				<br />
 				{t(
 					'Nido includes its own Neovim and editor settings. Personal Neovim config is not loaded.'
@@ -65,176 +103,372 @@ function useAppVersion(): string {
 	return version;
 }
 
-function GeneralSettings(s: SettingsPanelProps): React.JSX.Element {
+type SectionProps = SettingsPanelProps & { filter: string };
+
+function FilteredSection({
+	id,
+	heading,
+	filter,
+	items
+}: {
+	id: string;
+	heading: string;
+	filter: string;
+	items: { keywords: string[]; node: ReactNode }[];
+}): React.JSX.Element | null {
 	const t = useI18n();
+	const visible = matchesFilter(filter, [heading], t)
+		? items
+		: items.filter((item) => matchesFilter(filter, item.keywords, t));
+	if (visible.length === 0) {
+		return null;
+	}
 	return (
-		<section aria-labelledby="settings-general">
-			<h3 id="settings-general">{t('General and layout')}</h3>
-			<Choice
-				label="Language"
-				autoFocus
-				value={s.language}
-				translate={false}
-				options={[
-					['en', 'English'],
-					['ja', '日本語']
-				]}
-				onChange={s.setLanguage}
-			/>
-			<Hint text="Choose English or Japanese. The selection is saved." />
-			<Choice
-				label="Theme"
-				value={s.theme}
-				options={[
-					['dark', 'Dark Modern'],
-					['acrylic', 'Dark Modern (Acrylic)'],
-					['comfort', 'Dark Comfort'],
-					['neon', 'Neon Noir'],
-					['neon-glass', 'Neon Glass'],
-					['sumi', 'Sumi Ink'],
-					['midnight', 'Midnight']
-				]}
-				onChange={s.setTheme}
-			/>
-			<Hint text="Dark Modern colors with frosted surfaces or Comfort’s clearer panels, Neon Noir’s glowing cyan-to-violet look (also as Neon Glass over a frosted, see-through window), Sumi Ink’s matte ink-and-vermilion look, or Midnight’s low-glare near-black for dark rooms, editor included. The selection is saved." />
-			<Toggle label="Show file explorer" checked={s.sidebar} onChange={s.setSidebar} />
-			<Choice
-				label="Activity bar position"
-				value={s.activityBarPosition}
-				options={[
-					['left', 'Left edge'],
-					['top', 'Top of explorer']
-				]}
-				onChange={s.setActivityBarPosition}
-			/>
-			<Hint text="Place navigation icons on the left edge or above the file explorer." />
-			<Toggle label="Compact mode" checked={s.compactMode} onChange={s.setCompactMode} />
-			<Hint text="Reduce session tabs, file tabs and the status bar. All sessions stay visible; Alt+Shift+W focuses session tabs." />
-			<Toggle label="UI animations" checked={s.animations} onChange={s.setAnimations} />
+		<section aria-labelledby={id}>
+			<h3 id={id}>{t(heading)}</h3>
+			{visible.map((item, idx) => (
+				<div key={idx}>{item.node}</div>
+			))}
 		</section>
 	);
 }
 
-function AppearanceSettings(s: SettingsPanelProps): React.JSX.Element {
-	const t = useI18n();
+function GeneralSettings(s: SectionProps): React.JSX.Element | null {
 	return (
-		<section aria-labelledby="settings-appearance">
-			<h3 id="settings-appearance">{t('Editor appearance')}</h3>
-			<label className={styles.fontFamilyField}>
-				{t('Font family')}
-				<input
-					type="text"
-					value={s.fontFamily}
-					placeholder={t('Default editor font')}
-					spellCheck={false}
-					autoComplete="off"
-					onChange={(event) => s.setFontFamily(event.target.value)}
-				/>
-			</label>
-			<NumberField
-				label="Editor font size"
-				value={s.fontSize}
-				min={8}
-				max={24}
-				step={0.5}
-				unit="px"
-				onChange={s.setFontSize}
-			/>
-			<NumberField
-				label="Editor font weight"
-				value={s.fontWeight}
-				min={100}
-				max={900}
-				step={50}
-				onChange={s.setFontWeight}
-			/>
-			<Hint text="350 is lighter; 400 is standard. Supported weights depend on the font." />
-			<NumberField
-				label="Editor line height"
-				value={s.lineHeight}
-				min={8}
-				max={80}
-				step={1}
-				unit="px"
-				onChange={s.setLineHeight}
-			/>
-			<Toggle
-				label="Relative line numbers"
-				checked={s.relativeLineNumbers}
-				onChange={s.setRelativeLineNumbers}
-			/>
-			<Hint text="Off: absolute line numbers. On: distance from the cursor, with the current line shown as an absolute number." />
-			<Toggle label="Word wrap" checked={s.wordWrap} onChange={s.setWordWrap} />
-			<Hint text="Wrap long lines at the editor width. The selection is saved." />
-			<Toggle
-				label="Method separators"
-				checked={s.methodSeparators}
-				onChange={s.setMethodSeparators}
-			/>
-			<Hint text="Show horizontal lines above functions and methods. The selection is saved." />
-			<Toggle label="Sticky Scroll" checked={s.stickyScroll} onChange={s.setStickyScroll} />
-			<Hint text="Keep enclosing scopes visible. Click to jump; Shift-hover shows the ending. Alt+Shift+S focuses the headers." />
-			<NumberField
-				label="Sticky Scroll maximum lines"
-				className={styles.subsetting}
-				value={s.stickyScrollMaxLines}
-				min={1}
-				max={10}
-				step={1}
-				onChange={s.setStickyScrollMaxLines}
-			/>
-		</section>
+		<FilteredSection
+			id="settings-general"
+			heading="General and layout"
+			filter={s.filter}
+			items={[
+				{
+					keywords: ['Language', 'English', '日本語'],
+					node: (
+						<>
+							<Choice
+								label="Language"
+								autoFocus
+								value={s.language}
+								translate={false}
+								options={[
+									['en', 'English'],
+									['ja', '日本語']
+								]}
+								onChange={s.setLanguage}
+							/>
+							<Hint text="Choose English or Japanese. The selection is saved." />
+						</>
+					)
+				},
+				{
+					keywords: ['Theme', 'Dark Modern', 'Neon', 'Sumi Ink', 'Midnight'],
+					node: (
+						<>
+							<Choice
+								label="Theme"
+								value={s.theme}
+								options={[
+									['dark', 'Dark Modern'],
+									['acrylic', 'Dark Modern (Acrylic)'],
+									['comfort', 'Dark Comfort'],
+									['neon', 'Neon Noir'],
+									['neon-glass', 'Neon Glass'],
+									['sumi', 'Sumi Ink'],
+									['midnight', 'Midnight']
+								]}
+								onChange={s.setTheme}
+							/>
+							<Hint text="Dark Modern colors with frosted surfaces or Comfort’s clearer panels, Neon Noir’s glowing cyan-to-violet look (also as Neon Glass over a frosted, see-through window), Sumi Ink’s matte ink-and-vermilion look, or Midnight’s low-glare near-black for dark rooms, editor included. The selection is saved." />
+						</>
+					)
+				},
+				{
+					keywords: ['Show file explorer', 'sidebar'],
+					node: (
+						<Toggle
+							label="Show file explorer"
+							checked={s.sidebar}
+							onChange={s.setSidebar}
+						/>
+					)
+				},
+				{
+					keywords: ['Activity bar position', 'Left edge', 'Top of explorer'],
+					node: (
+						<>
+							<Choice
+								label="Activity bar position"
+								value={s.activityBarPosition}
+								options={[
+									['left', 'Left edge'],
+									['top', 'Top of explorer']
+								]}
+								onChange={s.setActivityBarPosition}
+							/>
+							<Hint text="Place navigation icons on the left edge or above the file explorer." />
+						</>
+					)
+				},
+				{
+					keywords: ['Compact mode'],
+					node: (
+						<>
+							<Toggle
+								label="Compact mode"
+								checked={s.compactMode}
+								onChange={s.setCompactMode}
+							/>
+							<Hint text="Reduce session tabs, file tabs and the status bar. All sessions stay visible; Alt+Shift+W focuses session tabs." />
+						</>
+					)
+				},
+				{
+					keywords: ['UI animations'],
+					node: (
+						<Toggle
+							label="UI animations"
+							checked={s.animations}
+							onChange={s.setAnimations}
+						/>
+					)
+				}
+			]}
+		/>
 	);
 }
 
-function InteractionSettings(s: SettingsPanelProps): React.JSX.Element {
+function AppearanceSettings(s: SectionProps): React.JSX.Element | null {
 	const t = useI18n();
 	return (
-		<section aria-labelledby="settings-interaction">
-			<h3 id="settings-interaction">{t('Cursor and interaction')}</h3>
-			<Toggle
-				label="Smooth cursor movement"
-				checked={s.smoothCursor}
-				onChange={s.setSmoothCursor}
-			/>
-			<Toggle
-				label="Smooth cursor blink"
-				checked={s.smoothBlink}
-				onChange={s.setSmoothBlink}
-			/>
-			<Toggle
-				label="Cursor follows scrolling"
-				checked={s.scrollFollowCursor}
-				onChange={s.setScrollFollowCursor}
-			/>
-			<Toggle
-				label="Share system clipboard"
-				checked={s.clipboardSharing}
-				onChange={s.setClipboardSharing}
-			/>
-			<Hint text="Sync Vim copy, cut and paste (yy / dd / p) with the system clipboard." />
-		</section>
+		<FilteredSection
+			id="settings-appearance"
+			heading="Editor appearance"
+			filter={s.filter}
+			items={[
+				{
+					keywords: ['Font family'],
+					node: (
+						<label className={styles.fontFamilyField}>
+							{t('Font family')}
+							<input
+								type="text"
+								value={s.fontFamily}
+								placeholder={t('Default editor font')}
+								spellCheck={false}
+								autoComplete="off"
+								onChange={(event) => s.setFontFamily(event.target.value)}
+							/>
+						</label>
+					)
+				},
+				{
+					keywords: ['Editor font size'],
+					node: (
+						<NumberField
+							label="Editor font size"
+							value={s.fontSize}
+							min={8}
+							max={24}
+							step={0.5}
+							unit="px"
+							onChange={s.setFontSize}
+						/>
+					)
+				},
+				{
+					keywords: ['Editor font weight'],
+					node: (
+						<>
+							<NumberField
+								label="Editor font weight"
+								value={s.fontWeight}
+								min={100}
+								max={900}
+								step={50}
+								onChange={s.setFontWeight}
+							/>
+							<Hint text="350 is lighter; 400 is standard. Supported weights depend on the font." />
+						</>
+					)
+				},
+				{
+					keywords: ['Editor line height'],
+					node: (
+						<NumberField
+							label="Editor line height"
+							value={s.lineHeight}
+							min={8}
+							max={80}
+							step={1}
+							unit="px"
+							onChange={s.setLineHeight}
+						/>
+					)
+				},
+				{
+					keywords: ['Relative line numbers'],
+					node: (
+						<>
+							<Toggle
+								label="Relative line numbers"
+								checked={s.relativeLineNumbers}
+								onChange={s.setRelativeLineNumbers}
+							/>
+							<Hint text="Off: absolute line numbers. On: distance from the cursor, with the current line shown as an absolute number." />
+						</>
+					)
+				},
+				{
+					keywords: ['Word wrap'],
+					node: (
+						<>
+							<Toggle
+								label="Word wrap"
+								checked={s.wordWrap}
+								onChange={s.setWordWrap}
+							/>
+							<Hint text="Wrap long lines at the editor width. The selection is saved." />
+						</>
+					)
+				},
+				{
+					keywords: ['Method separators'],
+					node: (
+						<>
+							<Toggle
+								label="Method separators"
+								checked={s.methodSeparators}
+								onChange={s.setMethodSeparators}
+							/>
+							<Hint text="Show horizontal lines above functions and methods. The selection is saved." />
+						</>
+					)
+				},
+				{
+					keywords: ['Sticky Scroll', 'Sticky Scroll maximum lines'],
+					node: (
+						<>
+							<Toggle
+								label="Sticky Scroll"
+								checked={s.stickyScroll}
+								onChange={s.setStickyScroll}
+							/>
+							<Hint text="Keep enclosing scopes visible. Click to jump; Shift-hover shows the ending. Alt+Shift+S focuses the headers." />
+							<NumberField
+								label="Sticky Scroll maximum lines"
+								className={styles.subsetting}
+								value={s.stickyScrollMaxLines}
+								min={1}
+								max={10}
+								step={1}
+								onChange={s.setStickyScrollMaxLines}
+							/>
+						</>
+					)
+				}
+			]}
+		/>
 	);
 }
 
-function SavingSettings(s: SettingsPanelProps): React.JSX.Element {
-	const t = useI18n();
+function InteractionSettings(s: SectionProps): React.JSX.Element | null {
 	return (
-		<section aria-labelledby="settings-saving">
-			<h3 id="settings-saving">{t('Saving and history')}</h3>
-			<Toggle label="Format on save" checked={s.formatOnSave} onChange={s.setFormatOnSave} />
-			<Toggle
-				label="Use EditorConfig"
-				checked={s.editorConfig}
-				onChange={s.setEditorConfig}
-			/>
-			<Hint text="Apply the project's .editorconfig to indentation, line endings and save rules." />
-			<Toggle
-				label="Automatic edit history"
-				checked={s.historyEnabled}
-				onChange={s.setHistoryEnabled}
-			/>
-			<Hint text="Time Machine keeps recent edits on this computer, including unsaved drafts. Ctrl+Shift+H to recover." />
-		</section>
+		<FilteredSection
+			id="settings-interaction"
+			heading="Cursor and interaction"
+			filter={s.filter}
+			items={[
+				{
+					keywords: ['Smooth cursor movement'],
+					node: (
+						<Toggle
+							label="Smooth cursor movement"
+							checked={s.smoothCursor}
+							onChange={s.setSmoothCursor}
+						/>
+					)
+				},
+				{
+					keywords: ['Smooth cursor blink'],
+					node: (
+						<Toggle
+							label="Smooth cursor blink"
+							checked={s.smoothBlink}
+							onChange={s.setSmoothBlink}
+						/>
+					)
+				},
+				{
+					keywords: ['Cursor follows scrolling'],
+					node: (
+						<Toggle
+							label="Cursor follows scrolling"
+							checked={s.scrollFollowCursor}
+							onChange={s.setScrollFollowCursor}
+						/>
+					)
+				},
+				{
+					keywords: ['Share system clipboard'],
+					node: (
+						<>
+							<Toggle
+								label="Share system clipboard"
+								checked={s.clipboardSharing}
+								onChange={s.setClipboardSharing}
+							/>
+							<Hint text="Sync Vim copy, cut and paste (yy / dd / p) with the system clipboard." />
+						</>
+					)
+				}
+			]}
+		/>
+	);
+}
+
+function SavingSettings(s: SectionProps): React.JSX.Element | null {
+	return (
+		<FilteredSection
+			id="settings-saving"
+			heading="Saving and history"
+			filter={s.filter}
+			items={[
+				{
+					keywords: ['Format on save'],
+					node: (
+						<Toggle
+							label="Format on save"
+							checked={s.formatOnSave}
+							onChange={s.setFormatOnSave}
+						/>
+					)
+				},
+				{
+					keywords: ['Use EditorConfig'],
+					node: (
+						<>
+							<Toggle
+								label="Use EditorConfig"
+								checked={s.editorConfig}
+								onChange={s.setEditorConfig}
+							/>
+							<Hint text="Apply the project's .editorconfig to indentation, line endings and save rules." />
+						</>
+					)
+				},
+				{
+					keywords: ['Automatic edit history', 'Time Machine'],
+					node: (
+						<>
+							<Toggle
+								label="Automatic edit history"
+								checked={s.historyEnabled}
+								onChange={s.setHistoryEnabled}
+							/>
+							<Hint text="Time Machine keeps recent edits on this computer, including unsaved drafts. Ctrl+Shift+H to recover." />
+						</>
+					)
+				}
+			]}
+		/>
 	);
 }

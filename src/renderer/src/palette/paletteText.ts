@@ -13,6 +13,8 @@ export function placeholder(panel: OpenPanel, t: Translator): string {
 			return t('Type a symbol name…');
 		case 'search':
 			return t('Type text to grep…');
+		case 'shortcuts':
+			return t('Filter shortcuts by action or key…');
 		default:
 			return t('Type to search…');
 	}

@@ -21,7 +21,7 @@ import { useGitFileStatus } from '../git/useGitFileStatus';
 import { useKeyboardShortcuts } from '../keyboard/useKeyboardShortcuts';
 import { usePointerVisibility } from './usePointerVisibility';
 import { initialSessionState, useWorkspaceSessions } from '../workspace/useWorkspaceSessions';
-import type { Workspace } from '../../../shared/types';
+import { uiThemes, type Workspace } from '../../../shared/types';
 import type { WorkspaceState } from '../types';
 import { useFocusGuard } from './useFocusGuard';
 import { useInitializedEditors } from '../editor/useInitializedEditors';
@@ -202,6 +202,38 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			),
 		[favorites.favorites, workspace?.root, workspace?.kind]
 	);
+	const {
+		setWordWrap,
+		setRelativeLineNumbers,
+		setCompactMode,
+		setFormatOnSave,
+		setStickyScroll,
+		setTheme
+	} = settings;
+	const quickSettings = useMemo(
+		() => ({
+			toggleWordWrap: () => setWordWrap((value) => !value),
+			toggleRelativeLineNumbers: () => setRelativeLineNumbers((value) => !value),
+			toggleCompactMode: () => setCompactMode((value) => !value),
+			toggleFormatOnSave: () => setFormatOnSave((value) => !value),
+			toggleStickyScroll: () => setStickyScroll((value) => !value),
+			toggleSidebar: () => setSidebar((value) => !value),
+			cycleTheme: () =>
+				setTheme(
+					(current) =>
+						uiThemes[(uiThemes.indexOf(current) + 1) % uiThemes.length] ?? 'dark'
+				)
+		}),
+		[
+			setWordWrap,
+			setRelativeLineNumbers,
+			setCompactMode,
+			setFormatOnSave,
+			setStickyScroll,
+			setSidebar,
+			setTheme
+		]
+	);
 	const commandCallbacks = useMemo(
 		() => ({
 			create: actions.create,
@@ -222,7 +254,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			toggleFavorite,
 			sleepWorkspace: requestSleep,
 			isFavorite,
-			githubEnabled: settings.githubEnabled
+			githubEnabled: settings.githubEnabled,
+			quickSettings
 		}),
 		[
 			actions.create,
@@ -243,7 +276,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			toggleFavorite,
 			requestSleep,
 			isFavorite,
-			settings.githubEnabled
+			settings.githubEnabled,
+			quickSettings
 		]
 	);
 	const { commands, filtered } = useAppCommands({
