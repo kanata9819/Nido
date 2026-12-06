@@ -11,6 +11,8 @@ import GitHubBrowser from '../github/GitHubBrowser';
 import TimeMachine from '../history/TimeMachine';
 import type { DocumentSymbolList, FavoriteWorkspace } from '../../../shared/types';
 import SymbolPalette from '../palette/SymbolPalette';
+import ShortcutsPanel from '../palette/ShortcutsPanel';
+import WorkspaceSymbolPalette from '../palette/WorkspaceSymbolPalette';
 import OverlayPresence from '../ui/OverlayPresence';
 import { useState } from 'react';
 import { PanelHeadingSlot } from '../ui/panelHeading';
@@ -53,10 +55,12 @@ const panelTitles = {
 	folders: 'Open a workspace',
 	files: 'Find a file',
 	symbols: 'File symbols',
+	workspaceSymbols: 'Workspace symbols',
 	search: 'Search in files',
 	workspaces: 'Your workspaces',
 	buffers: 'Open files',
 	settings: 'Settings',
+	shortcuts: 'Keyboard shortcuts',
 	commands: 'All commands'
 };
 
@@ -113,6 +117,15 @@ export function Panel({
 				/>
 			);
 			break;
+		case 'workspaceSymbols':
+			content = (
+				<WorkspaceSymbolPalette
+					key={workspaceId}
+					workspaceId={workspaceId}
+					focusEditor={focusEditor}
+				/>
+			);
+			break;
 		case 'search':
 			content = (
 				<WorkspaceSearch
@@ -153,6 +166,9 @@ export function Panel({
 			break;
 		case 'settings':
 			content = <SettingsPanel {...settings} />;
+			break;
+		case 'shortcuts':
+			content = <ShortcutsPanel onClose={focusEditor} />;
 			break;
 		default:
 			content = (

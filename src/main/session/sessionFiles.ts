@@ -178,7 +178,10 @@ end`,
 				if (
 					plannedKeys.has(keyOf(candidate)) ||
 					buffers.some(
-						(buf) => (buf.listed || buf.modified) && isWithin(candidate, buf.name)
+						(buf) =>
+							buf.name &&
+							(buf.listed || buf.modified) &&
+							isWithin(candidate, buf.name)
 					)
 				) {
 					return true;
@@ -269,6 +272,7 @@ end`,
 		if (
 			buffers.some(
 				(buf) =>
+					buf.name &&
 					!affected.includes(buf) &&
 					// A hidden, unedited buffer is not a tab to close.
 					(buf.listed || buf.modified) &&

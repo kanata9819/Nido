@@ -1011,12 +1011,15 @@ test('settings can be navigated and changed entirely with the keyboard', async (
 			'Smooth cursor blink',
 			'Cursor follows scrolling',
 			'Share system clipboard',
-			'Format on save',
-			'Use EditorConfig'
+			'Format on save'
 		]) {
 			await page.keyboard.press('j');
 			await expect(page.getByRole('checkbox', { name })).toBeFocused();
 		}
+		await page.keyboard.press('j');
+		await expect(page.getByRole('combobox', { name: 'Auto save', exact: true })).toBeFocused();
+		await page.keyboard.press('Control+j');
+		await expect(page.getByRole('checkbox', { name: 'Use EditorConfig' })).toBeFocused();
 		await page.keyboard.press('j');
 		const history = page.getByRole('checkbox', { name: 'Automatic edit history' });
 		await expect(history).toBeFocused();
@@ -1071,6 +1074,8 @@ test('settings can be navigated and changed entirely with the keyboard', async (
 		await expect
 			.poll(() => page.evaluate(() => localStorage.getItem('nido.language')))
 			.toBe('en');
+		await page.keyboard.press('Shift+Tab');
+		await expect(page.getByRole('searchbox', { name: 'Filter settings' })).toBeFocused();
 		await page.keyboard.press('Shift+Tab');
 		await expect(page.getByRole('button', { name: 'Close palette' })).toBeFocused();
 		await page.keyboard.press('Shift+Tab');

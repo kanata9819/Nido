@@ -10,9 +10,12 @@ export function placeholder(panel: OpenPanel, t: Translator): string {
 		case 'files':
 			return t('Type a filename…');
 		case 'symbols':
+		case 'workspaceSymbols':
 			return t('Type a symbol name…');
 		case 'search':
 			return t('Type text to grep…');
+		case 'shortcuts':
+			return t('Filter shortcuts by action or key…');
 		default:
 			return t('Type to search…');
 	}
@@ -29,7 +32,9 @@ export function emptyMessage(
 	t: Translator
 ): string {
 	if (loading) {
-		return panel === 'symbols' ? t('Loading symbols…') : t('Looking through your project…');
+		return panel === 'symbols' || panel === 'workspaceSymbols'
+			? t('Loading symbols…')
+			: t('Looking through your project…');
 	}
 	if (message) {
 		return t(message);

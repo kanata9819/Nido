@@ -385,7 +385,13 @@ end
 function M.action(...)
   local ok, err = pcall(action_impl, ...)
   if not ok then
-    fail(err)
+    if dap.session() or build then
+      -- Keep an active debug session's status/variables intact on action validation errors.
+      output(tostring(err) .. '\n')
+      publish()
+    else
+      fail(err)
+    end
     error(err)
   end
 end

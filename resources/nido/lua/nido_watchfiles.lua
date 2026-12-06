@@ -51,7 +51,7 @@ if vim.fn.has('win32') == 0 and vim.fn.has('mac') == 0 then
       local batch = changes
       changes = {}
       for path, changed in pairs(batch) do
-        uv.fs_stat(path, function(_, stat)
+        uv.fs_lstat(path, function(_, stat)
           if closed then
             return
           end
