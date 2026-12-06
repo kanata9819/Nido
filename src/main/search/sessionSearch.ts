@@ -499,12 +499,8 @@ export class SessionSearch {
 			}
 		}
 		if (needle) {
-			scored.sort(
-				(a, b) =>
-					b.score - a.score ||
-					a.entry.path.length - b.entry.path.length ||
-					a.entry.path.localeCompare(b.entry.path)
-			);
+			// Stable sort by fuzzy score preserves directory traversal order on ties.
+			scored.sort((a, b) => b.score - a.score);
 		}
 		return scored.slice(0, 100).map((item) => item.entry);
 	}

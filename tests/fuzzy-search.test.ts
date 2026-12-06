@@ -29,6 +29,13 @@ test('fuzzyMatch supports subsequence, camelCase, path boundaries and space-sepa
 
 	assert.equal(fuzzyMatch('Editor.tsx', 'xyz'), null);
 	assert.equal(fuzzyMatch('short', 'longerthan'), null);
+	// Space-separated tokens must appear in order from left to right.
+	assert.equal(fuzzyMatch('src\\main\\index.ts', 'index.ts src'), null);
+	assert.equal(fuzzyMatch('Convert line endings to LF', 'Convert line endings to CRLF'), null);
+	assert.equal(
+		fuzzyMatch('C:\\Users\\runner\\nido-problems\\sample.txt:3:2', 'Sample error'),
+		null
+	);
 });
 
 test('fuzzyMatchFile ranks filename matches above deeper directory matches', () => {

@@ -34,13 +34,13 @@ function isLower(char: string): boolean {
  * Matches a single non-empty token against `text`, returning the best-scoring subsequence
  * match or `null` if the characters of `token` do not appear in order.
  */
-function matchToken(text: string, token: string): FuzzyMatch | null {
+function matchToken(text: string, token: string, minStart = 0): FuzzyMatch | null {
 	const tLen = text.length;
 	const qLen = token.length;
 	if (qLen === 0) {
 		return { score: 0, indices: [] };
 	}
-	if (qLen > tLen) {
+	if (minStart + qLen > tLen) {
 		return null;
 	}
 
@@ -51,10 +51,10 @@ function matchToken(text: string, token: string): FuzzyMatch | null {
 	const maxPos = new Int32Array(qLen);
 	let ti = tLen - 1;
 	for (let i = qLen - 1; i >= 0; i--) {
-		while (ti >= 0 && normText[ti] !== normQuery[i]) {
+		while (ti >= minStart && normText[ti] !== normQuery[i]) {
 			ti--;
 		}
-		if (ti < 0) {
+		if (ti < minStart) {
 			return null;
 		}
 		maxPos[i] = ti;
@@ -138,8 +138,8 @@ function matchToken(text: string, token: string): FuzzyMatch | null {
 		return { score, indices };
 	};
 
-	const full = bestFrom(0);
-	if (basenameStart > 0) {
+	const full = bestFrom(minStart);
+	if (basenameStart > minStart) {
 		const base = bestFrom(basenameStart);
 		if (base && (!full || base.score >= full.score)) {
 			return base;
@@ -149,8 +149,8 @@ function matchToken(text: string, token: string): FuzzyMatch | null {
 }
 
 /**
- * Fuzzy-matches `query` against `text`. Space-separated tokens must all match.
- * Returns `null` when `text` does not match `query`.
+ * Fuzzy-matches `query` against `text`. Space-separated tokens must match in order from
+ * left to right. Returns `null` when `text` does not match `query`.
  */
 export function fuzzyMatch(text: string, query: string): FuzzyMatch | null {
 	const trimmed = query.trim();
@@ -159,24 +159,23 @@ export function fuzzyMatch(text: string, query: string): FuzzyMatch | null {
 	}
 	const tokens = trimmed.split(/\s+/);
 	if (tokens.length === 1) {
-		return matchToken(text, tokens[0]);
+		return matchToken(text, tokens[0], 0);
 	}
 	let totalScore = 0;
-	const indexSet = new Set<number>();
+	let cursor = 0;
+	const indices: number[] = [];
 	for (const token of tokens) {
-		const match = matchToken(text, token);
+		const match = matchToken(text, token, cursor);
 		if (!match) {
 			return null;
 		}
 		totalScore += match.score;
 		for (const idx of match.indices) {
-			indexSet.add(idx);
+			indices.push(idx);
 		}
+		cursor = match.indices[match.indices.length - 1] + 1;
 	}
-	return {
-		score: totalScore,
-		indices: [...indexSet].sort((a, b) => a - b)
-	};
+	return { score: totalScore, indices };
 }
 
 /**
