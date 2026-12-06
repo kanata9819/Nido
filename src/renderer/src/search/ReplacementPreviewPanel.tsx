@@ -71,10 +71,24 @@ export default function ReplacementPreviewPanel({
 				role="region"
 				aria-label={t('Replacement diff')}
 				onKeyDown={(event) => {
-					if (event.nativeEvent.isComposing || event.keyCode === 229) {
+					if (
+						event.nativeEvent.isComposing ||
+						event.keyCode === 229 ||
+						event.altKey ||
+						event.metaKey
+					) {
 						return;
 					}
-					if (event.key === 'h' && !event.ctrlKey) {
+					if (event.ctrlKey) {
+						if (event.key === 'd' || event.key === 'u') {
+							event.preventDefault();
+							event.currentTarget.scrollTop +=
+								(event.key === 'd' ? 1 : -1) *
+								Math.round(event.currentTarget.clientHeight / 2);
+						}
+						return;
+					}
+					if (event.key === 'h') {
 						event.preventDefault();
 						if (event.currentTarget.scrollLeft > 0) {
 							event.currentTarget.scrollLeft = Math.max(
@@ -84,7 +98,7 @@ export default function ReplacementPreviewPanel({
 						} else {
 							files.current?.focus();
 						}
-					} else if (['j', 'k', 'h', 'l', 'd', 'u', 'g', 'G'].includes(event.key)) {
+					} else if (['j', 'k', 'l', 'g', 'G'].includes(event.key)) {
 						event.preventDefault();
 						if (event.key === 'l') {
 							event.currentTarget.scrollLeft += 80;
@@ -93,11 +107,7 @@ export default function ReplacementPreviewPanel({
 						} else if (event.key === 'G') {
 							event.currentTarget.scrollTop = event.currentTarget.scrollHeight;
 						} else {
-							event.currentTarget.scrollTop +=
-								(['j', 'd'].includes(event.key) ? 1 : -1) *
-								(event.ctrlKey
-									? Math.round(event.currentTarget.clientHeight / 2)
-									: 40);
+							event.currentTarget.scrollTop += (event.key === 'j' ? 1 : -1) * 40;
 						}
 					}
 				}}

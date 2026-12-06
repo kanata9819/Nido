@@ -195,10 +195,20 @@ function FileHeader({
 					{workspace.kind === 'terminal'
 						? workspace.root
 						: current?.name
-							? current.name
-									.replace(workspace.root, '')
-									.replace(/^[\\/]/, '')
-									.replaceAll('\\', ' / ')
+							? (() => {
+									const normRoot = workspace.root
+										.replaceAll('\\', '/')
+										.replace(/\/+$/, '');
+									const normFile = current.name.replaceAll('\\', '/');
+									const rel =
+										normRoot &&
+										normFile
+											.toLowerCase()
+											.startsWith(`${normRoot.toLowerCase()}/`)
+											? normFile.slice(normRoot.length + 1)
+											: normFile;
+									return rel.replace(/^\/+/, '').replaceAll('/', ' / ');
+								})()
 							: t('Untitled')}
 				</span>
 				{workspace.kind === 'terminal' ? (

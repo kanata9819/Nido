@@ -96,6 +96,9 @@ export default function FolderPicker({
 
 	/** Open the folder in the address field; a WSL connection needs an absolute Linux path. */
 	function openTypedPath(): void {
+		if (!path.trim()) {
+			return;
+		}
 		const hostPath = !!parseWslPath(path);
 		if (distribution && !hostPath && !path.startsWith('/')) {
 			browser.setError(t('Enter an absolute Linux folder path.'));
@@ -125,7 +128,14 @@ export default function FolderPicker({
 			address.current?.focus();
 			address.current?.select();
 		}
-		if (event.ctrlKey && event.key === 'Enter' && !busy && !loading) {
+		if (
+			event.ctrlKey &&
+			event.key === 'Enter' &&
+			!busy &&
+			!loading &&
+			!showFavorites &&
+			!!path.trim()
+		) {
 			event.preventDefault();
 			openTypedPath();
 		}
