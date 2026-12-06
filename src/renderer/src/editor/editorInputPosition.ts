@@ -9,6 +9,13 @@ interface CachedPosition {
 
 const lastPositions = new WeakMap<HTMLTextAreaElement, CachedPosition>();
 
+/** Drop the cached editor position after another overlay moves the hidden input element. */
+export function invalidateInputPosition(input: HTMLTextAreaElement | null): void {
+	if (input) {
+		lastPositions.delete(input);
+	}
+}
+
 /** Align the hidden editing input with the painted cursor without waking layout observers. */
 export function positionEditorInput(
 	input: HTMLTextAreaElement | null,

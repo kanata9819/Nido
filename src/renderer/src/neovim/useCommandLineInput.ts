@@ -3,6 +3,7 @@
 // completion for assistive technology.
 import { useLayoutEffect, type RefObject } from 'react';
 import type { NeovimCommandLine, NeovimUIState } from '../../../shared/neovimUI';
+import { invalidateInputPosition } from '../editor/editorInputPosition';
 
 // Keep the existing IME textarea aligned with the external command cursor.
 function positionCommandInput(
@@ -26,6 +27,7 @@ function positionCommandInput(
 	}
 	const host = anchor.parentElement!.getBoundingClientRect();
 	const point = cursor.getBoundingClientRect();
+	invalidateInputPosition(anchor);
 	anchor.style.left = `${point.left - host.left}px`;
 	anchor.style.top = `${point.top - host.top}px`;
 	anchor.style.maxWidth = `${Math.max(2, host.right - point.left)}px`;
