@@ -223,7 +223,9 @@ export class EditorRenderer {
 			this.schedule();
 			return;
 		}
-		this.directScroll = true;
+		if (columns || (lines && this.options.grid.limitScroll(lines))) {
+			this.directScroll = true;
+		}
 		const duration = this.animate ? (discrete ? 120 : 40) : 0;
 		if (lines) {
 			this.motion = undefined;
@@ -255,6 +257,7 @@ export class EditorRenderer {
 		this.deferredScroll = undefined;
 		this.motion = undefined;
 		this.lastScrollTime = undefined;
+		this.directScroll = false;
 		this.stopScrollingForInput();
 		if (wasAnimating) {
 			this.schedule();
