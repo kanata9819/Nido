@@ -335,6 +335,33 @@ test('editor input sends AltGr characters without invoking clipboard shortcuts',
 	}
 });
 
+test('vimKey encodes modified < as LT instead of malformed angle brackets', () => {
+	assert.equal(
+		vimKey({
+			key: '<',
+			ctrlKey: true,
+			shiftKey: true,
+			altKey: false,
+			metaKey: false,
+			isComposing: false,
+			getModifierState: () => false
+		}),
+		'<C-S-LT>'
+	);
+	assert.equal(
+		vimKey({
+			key: '<',
+			ctrlKey: false,
+			shiftKey: false,
+			altKey: true,
+			metaKey: false,
+			isComposing: false,
+			getModifierState: () => false
+		}),
+		'<M-LT>'
+	);
+});
+
 test('the command palette shows leader keys and trailing shortcuts as keys, not in the detail', () => {
 	assert.deepEqual(commandKeys('Errors, warnings and hints · Ctrl+Shift+M', 'm'), {
 		text: 'Errors, warnings and hints',
