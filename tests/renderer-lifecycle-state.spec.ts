@@ -231,6 +231,76 @@ test('Explorer discards obsolete manual refreshes and loads started before a fil
 	await expect(tree).not.toContainText('initial.txt');
 });
 
+test('Explorer refresh reloads expanded subfolders and re-expanding reloads nested descendants', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app&defer=files`);
+	const tree = page.getByRole('tree', { name: 'Project files' });
+	const pendingPaths = (): Promise<string[]> =>
+		page.evaluate(() =>
+			window.rendererTest.pending
+				.filter((call) => call.method === 'files')
+				.map((call) => String(call.args[1]))
+		);
+	await expect.poll(pendingPaths).toEqual(['']);
+	await page.evaluate(() =>
+		window.rendererTest.settle('files', 0, [{ name: 'src', path: 'src', directory: true }])
+	);
+	await expect(tree.getByRole('treeitem', { name: 'src', exact: true })).toBeVisible();
+
+	// Expand src, then expand src/utils.
+	await tree.getByRole('treeitem', { name: 'src', exact: true }).click();
+	await expect.poll(pendingPaths).toEqual(['src']);
+	await page.evaluate(() =>
+		window.rendererTest.settle('files', 0, [
+			{ name: 'utils', path: 'src/utils', directory: true }
+		])
+	);
+	await expect(tree.getByRole('treeitem', { name: 'utils', exact: true })).toBeVisible();
+	await tree.getByRole('treeitem', { name: 'utils', exact: true }).click();
+	await expect.poll(pendingPaths).toEqual(['src/utils']);
+	await page.evaluate(() =>
+		window.rendererTest.settle('files', 0, [
+			{ name: 'old.ts', path: 'src/utils/old.ts', directory: false }
+		])
+	);
+	await expect(tree.getByRole('treeitem', { name: 'old.ts', exact: true })).toBeVisible();
+
+	// Clicking Refresh files must reload expanded subfolders as well as the root.
+	await page.getByRole('button', { name: 'Refresh files' }).click();
+	await expect.poll(pendingPaths).toEqual(['', 'src', 'src/utils']);
+	await page.evaluate(() => {
+		window.rendererTest.settle('files', 0, [{ name: 'src', path: 'src', directory: true }]);
+		window.rendererTest.settle('files', 0, [
+			{ name: 'utils', path: 'src/utils', directory: true }
+		]);
+		window.rendererTest.settle('files', 0, [
+			{ name: 'updated.ts', path: 'src/utils/updated.ts', directory: false }
+		]);
+	});
+	await expect(tree.getByRole('treeitem', { name: 'updated.ts', exact: true })).toBeVisible();
+
+	// Collapse src, reload while collapsed (dropping src/utils from entries), then re-expand src.
+	await tree.getByRole('treeitem', { name: 'src', exact: true }).click();
+	await expect(tree.getByRole('treeitem', { name: 'utils', exact: true })).toHaveCount(0);
+	await page.evaluate(() => window.rendererTest.emit({ type: 'filesChanged', id: 'alpha' }));
+	await expect.poll(pendingPaths).toEqual(['']);
+	await page.evaluate(() =>
+		window.rendererTest.settle('files', 0, [{ name: 'src', path: 'src', directory: true }])
+	);
+	await tree.getByRole('treeitem', { name: 'src', exact: true }).click();
+	await expect.poll(pendingPaths).toEqual(['src', 'src/utils']);
+	await page.evaluate(() => {
+		window.rendererTest.settle('files', 0, [
+			{ name: 'utils', path: 'src/utils', directory: true }
+		]);
+		window.rendererTest.settle('files', 0, [
+			{ name: 'updated.ts', path: 'src/utils/updated.ts', directory: false }
+		]);
+	});
+	await expect(tree.getByRole('treeitem', { name: 'updated.ts', exact: true })).toBeVisible();
+});
+
 test('settings ignore obsolete failures after a newer request for the same value succeeds', async ({
 	page
 }) => {

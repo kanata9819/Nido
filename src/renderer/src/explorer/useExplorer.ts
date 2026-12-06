@@ -1,4 +1,5 @@
 import {
+	useCallback,
 	useMemo,
 	useRef,
 	useState,
@@ -31,6 +32,8 @@ interface ExplorerState {
 	reveal: number;
 	setSelected: Dispatch<SetStateAction<string>>;
 	setExpanded: Dispatch<SetStateAction<Set<string>>>;
+	/** Refresh the root and every expanded folder. */
+	refresh: () => void;
 	load: (path: string) => Promise<void>;
 	tree: RefObject<HTMLDivElement | null>;
 	ready: boolean;
@@ -155,6 +158,8 @@ export function useExplorer({
 			setExpanded
 		});
 
+	const refresh = useCallback(() => invalidate(), [invalidate]);
+
 	return {
 		visible,
 		expanded,
@@ -163,6 +168,7 @@ export function useExplorer({
 		reveal,
 		setSelected,
 		setExpanded,
+		refresh,
 		load,
 		tree,
 		ready,
