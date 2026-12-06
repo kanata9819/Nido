@@ -167,6 +167,7 @@ function registerBufferHandlers({ window, state, handle, session }: EditorHandle
 		return true;
 	});
 	handle('save', (id, format) => session(id).save(format === true));
+	handle('saveAll', (id) => session(id).saveAll());
 }
 
 /** Ask whether to discard a file's unsaved changes. */

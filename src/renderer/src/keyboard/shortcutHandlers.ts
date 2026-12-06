@@ -286,14 +286,17 @@ export function handleEditorShortcuts(context: ShortcutContext, shortcut: Shortc
 	if (
 		editorWorkspace &&
 		event.ctrlKey &&
-		!event.shiftKey &&
 		!event.altKey &&
 		!event.metaKey &&
 		key === 's' &&
 		active
 	) {
 		consume();
-		context.save();
+		if (event.shiftKey) {
+			context.run(window.nido.saveAll(active));
+		} else {
+			context.save();
+		}
 		return;
 	}
 	// After Space, the next key runs the command bound to it.

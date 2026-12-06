@@ -153,6 +153,7 @@ const api: NidoAPI = {
 	moveBuffer: (id, buffer, target) => ipcRenderer.invoke('nido:moveBuffer', id, buffer, target),
 	reopenBuffer: (id) => ipcRenderer.invoke('nido:reopenBuffer', id),
 	save: (id, format) => ipcRenderer.invoke('nido:save', id, format),
+	saveAll: (id) => ipcRenderer.invoke('nido:saveAll', id),
 	debug: (id, action, target) => ipcRenderer.invoke('nido:debug', id, action, target),
 	setLineEnding: (id, format) => ipcRenderer.invoke('nido:setLineEnding', id, format),
 	setIndentation: (id, indentation, rewrite) =>
