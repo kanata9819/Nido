@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useI18n } from '../i18n';
 import { buildItems, buildProblemItems, filterItems } from '../palette/commands';
 import type { CommandsCallbacks } from '../palette/commandItems';
+import type { CustomLeaderBindings } from '../keyboard/customKeybindings';
 import type { FileEntry, Workspace } from '../../../shared/types';
 import type { Item, Panel, WorkspaceState } from '../types';
 
@@ -23,7 +24,8 @@ export function useAppCommands({
 	state,
 	query,
 	runThenFocus,
-	callbacks
+	callbacks,
+	customLeaderBindings
 }: {
 	active: string;
 	panel: Panel;
@@ -35,6 +37,7 @@ export function useAppCommands({
 	/** Runs a session request, then returns focus to the editor if nothing stole it. */
 	runThenFocus: (request: () => Promise<unknown>) => void;
 	callbacks: Callbacks;
+	customLeaderBindings?: CustomLeaderBindings;
 }): { commands: Item[]; filtered: Item[] } {
 	const t = useI18n();
 	const openProblem = useCallback(
@@ -67,7 +70,8 @@ export function useAppCommands({
 			query,
 			callbacks,
 			t,
-			{ items: problemItems, filtered: filteredProblems }
+			{ items: problemItems, filtered: filteredProblems },
+			customLeaderBindings
 		);
 		return { commands, filtered };
 	}, [
@@ -85,6 +89,7 @@ export function useAppCommands({
 		callbacks,
 		t,
 		problemItems,
-		filteredProblems
+		filteredProblems,
+		customLeaderBindings
 	]);
 }

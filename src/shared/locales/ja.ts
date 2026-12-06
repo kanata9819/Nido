@@ -1307,6 +1307,21 @@ export const japanese: Record<string, string> = {
 	'Write a review first.': '先にレビューを書いてください。',
 	'Write a reply first.': '先に返信を書いてください。',
 	'Write a title first.': '先にタイトルを書いてください。',
+	Keyboard: 'キーボード',
+	'Leader key': 'リーダーキー',
+	Space: 'Space',
+	'Comma (,)': 'カンマ (,)',
+	'Backslash (\\)': 'バックスラッシュ (\\)',
+	'Key pressed in Normal mode to open the leader menu. Press twice to open all commands.':
+		'ノーマルモードでリーダーメニューを開くキーです。2回押すと全コマンドを開きます。',
+	'Custom leader bindings (JSON)': 'カスタムリーダーキー割り当て（JSON）',
+	'Map English command titles to a single leader key, or an empty string to unbind.':
+		'英語のコマンド名を1文字のリーダーキーに割り当てます（空文字で解除）。',
+	'Enter a valid JSON object, such as {"Find file": "p"}.':
+		'有効なJSONオブジェクトを入力してください（例：{"Find file": "p"}）。',
+	'Each command must map to a single key character or an empty string.':
+		'各コマンドには1文字のキー、または空文字を指定してください。',
+	'Reset keybindings': 'キーバインドを初期設定に戻す',
 	'Invalid window direction.': 'ウィンドウの移動方向が正しくありません。',
 	'Split editor right': 'エディタを左右に分割',
 	'Open a vertical split · :vsplit': '縦方向の分割ウィンドウを開く · :vsplit',

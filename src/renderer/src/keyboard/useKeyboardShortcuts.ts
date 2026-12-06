@@ -19,6 +19,7 @@ export interface UseKeyboardShortcutsParams {
 	save: () => void;
 	panel: Panel;
 	leader: boolean;
+	leaderKey?: string;
 	error: string;
 	/** Clears the error notice and hands focus back to the editor. */
 	dismissError: () => void;
@@ -59,17 +60,18 @@ export interface UseKeyboardShortcutsParams {
 export function useKeyboardShortcuts(
 	params: UseKeyboardShortcutsParams
 ): (event: KeyboardEvent) => void {
-	const { active, panel, leader, mode, run, workspaces, modal } = params;
+	const { active, panel, leader, leaderKey = ' ', mode, run, workspaces, modal } = params;
 	const { checkingMode, defer } = useKeyboardModeQueue({
 		active,
 		panel,
 		leader,
+		leaderKey,
 		markdown: params.state.filetype === 'markdown',
 		mode,
 		run
 	});
 	const workspace = workspaces.find((w) => w.id === active);
-	const context: ShortcutContext = { ...params, waking: !!workspace?.sleeping };
+	const context: ShortcutContext = { ...params, leaderKey, waking: !!workspace?.sleeping };
 
 	return (event: KeyboardEvent): void => {
 		const modePending = checkingMode();
