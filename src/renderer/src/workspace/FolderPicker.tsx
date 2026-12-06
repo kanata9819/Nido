@@ -128,14 +128,7 @@ export default function FolderPicker({
 			address.current?.focus();
 			address.current?.select();
 		}
-		if (
-			event.ctrlKey &&
-			event.key === 'Enter' &&
-			!busy &&
-			!loading &&
-			!!path.trim() &&
-			(!showFavorites || document.activeElement === address.current)
-		) {
+		if (event.ctrlKey && event.key === 'Enter' && !busy && !loading && !!path.trim()) {
 			event.preventDefault();
 			openTypedPath();
 		}
