@@ -5,6 +5,7 @@ import type { Updates } from '../platform/updater';
 import type { Session } from '../session/session';
 import { setEditorPalette } from '../session/editorPalette';
 import { availableTerminalShells } from '../platform/terminalShells';
+import { clipboardWriter } from '../platform/clipboardWriter';
 import type { AppState } from './handlers';
 import type { Handle } from './handle';
 import { text } from './validation';
@@ -37,6 +38,7 @@ export function registerAppHandlers({
 		}
 		return shell.openExternal(url.href);
 	});
+	handle('writeClipboard', (value) => clipboardWriter.write(text(value)));
 	registerUpdateHandlers(handle, updates);
 	registerWindowHandlers(handle, window, sessions);
 }

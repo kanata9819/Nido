@@ -128,20 +128,17 @@ test('native diagnostic cards show severity, source, codes and safe selectable t
 	await page.keyboard.press('Control+c');
 	await expect(popup).toBeVisible();
 	await page.evaluate(() => window.getSelection()?.removeAllRanges());
-	// y copies every diagnostic on the card as plain text and keeps the card open.
-	await page.evaluate(() => {
-		Object.defineProperty(navigator, 'clipboard', {
-			configurable: true,
-			value: {
-				writeText: async (text: string) => {
-					(window as unknown as { copiedText: string }).copiedText = text;
-				}
-			}
-		});
-	});
+	// y copies every diagnostic on the card through Nido's clipboard IPC and keeps the card open.
 	await page.keyboard.type('y');
 	await expect
-		.poll(() => page.evaluate(() => (window as unknown as { copiedText?: string }).copiedText))
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.calls
+						.filter((call) => call.method === 'writeClipboard')
+						.at(-1)?.args[0]
+			)
+		)
 		.toBe(
 			'main.rs:42:18: error[E0277] rustc: The trait bound `String: From<u8>` is not satisfied\n`String` implements `From<&str>`.\n\nConsider converting the byte to a character first.\n\n' +
 				'main.rs:42:7: warning[unused_parens] rustc: Unnecessary parentheses around function argument\n`#[warn(unused_parens)]` is enabled by default.'
@@ -666,16 +663,6 @@ test('diagnostic cards forward uppercase Y without copying diagnostics', async (
 	await page.goto(`${origin}?view=app`);
 	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
 	await expect(editor).toBeFocused();
-	await page.evaluate(() => {
-		Object.defineProperty(navigator, 'clipboard', {
-			configurable: true,
-			value: {
-				writeText: async () => {
-					document.body.dataset.copiedDiagnostics = 'true';
-				}
-			}
-		});
-	});
 	await showDiagnosticCard(page);
 	await expect(page.getByLabel('Diagnostic content', { exact: true })).toBeFocused();
 
@@ -690,5 +677,9 @@ test('diagnostic cards forward uppercase Y without copying diagnostics', async (
 			)
 		)
 		.toEqual(['Y']);
-	expect(await page.evaluate(() => document.body.dataset.copiedDiagnostics)).toBeUndefined();
+	expect(
+		await page.evaluate(() =>
+			window.rendererTest.calls.filter((call) => call.method === 'writeClipboard')
+		)
+	).toEqual([]);
 });
