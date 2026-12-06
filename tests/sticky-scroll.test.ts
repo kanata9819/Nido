@@ -444,6 +444,38 @@ assert(ok,err)
 	}
 });
 
+test('scheduled sticky redraws ignore a keyboard interrupt and report other errors', async () => {
+	const session = await Session.create(process.cwd(), () => {});
+	try {
+		await session.client.request('nvim_exec_lua', [
+			`
+local sticky = require('nido_sticky')
+local redraw = vim.cmd.redraw
+local function interrupt(enabled, message)
+  local attempted = false
+  vim.v.errmsg = ''
+  vim.cmd.redraw = function()
+    attempted = true
+    error(message, 0)
+  end
+  sticky.set_method_separators(enabled)
+  local completed = vim.wait(1000, function() return attempted end)
+  vim.cmd.redraw = redraw
+  assert(completed, 'Sticky scroll must run its scheduled redraw')
+  return vim.v.errmsg
+end
+local interrupted = interrupt(true, 'Keyboard interrupt')
+assert(interrupted == '', interrupted)
+local unexpected = interrupt(false, 'sticky-redraw-unexpected')
+assert(unexpected:find('sticky-redraw-unexpected', 1, true), unexpected)
+`,
+			[]
+		]);
+	} finally {
+		await session.stop();
+	}
+});
+
 test('sticky redraws retain their last complete frame after a highlight interrupt and recover', async () => {
 	const grid = new Grid();
 	const messages = new Set<string>();
