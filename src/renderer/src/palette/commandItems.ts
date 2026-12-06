@@ -2,6 +2,12 @@ import type { Panel, Item, WorkspaceState } from '../types';
 import type { DebugAction, Indentation, Workspace } from '../../../shared/types';
 import type { Translator } from '../../../shared/i18n';
 import { rememberCommand } from './recentCommands';
+import {
+	otherBufferIds,
+	relativeFilePath,
+	rightBufferIds,
+	unmodifiedBufferIds
+} from '../layout/tabActions';
 
 // The command palette's commands (Ctrl+Shift+P). Titles are English and translated when shown.
 
@@ -95,6 +101,9 @@ const unrepeatable = new Set([
 	'Quit Nido',
 	'Close workspace',
 	'Close file',
+	'Close other files',
+	'Close files to the right',
+	'Close unmodified files',
 	'Minimize window',
 	'Maximize or restore window'
 ]);
@@ -102,6 +111,7 @@ const unrepeatable = new Set([
 /** What the command groups below read and run. */
 interface CommandContext {
 	active: string;
+	workspaceRoot: string;
 	state: WorkspaceState;
 	callbacks: CommandsCallbacks;
 	/** The active workspace edits files, rather than being a standalone terminal. */
@@ -400,8 +410,28 @@ function navigationCommands({ callbacks, editor }: CommandContext): Item[] {
 }
 
 /** Saving, reordering and closing. */
-function workspaceCommands({ active, state, callbacks }: CommandContext): Item[] {
+function workspaceCommands({
+	active,
+	workspaceRoot,
+	state,
+	callbacks,
+	editor
+}: CommandContext): Item[] {
 	const { run, focusEditor, moveWorkspace } = callbacks;
+	const currentBuffer = state.buffers.find((buffer) => buffer.id === state.current);
+	const closeMany = (ids: number[]): void => {
+		run(
+			(async () => {
+				for (const id of ids) {
+					const closed = await window.nido.closeBuffer(active, id);
+					if (!closed) {
+						break;
+					}
+				}
+			})()
+		);
+		focusEditor();
+	};
 	return [
 		{
 			// Space s searches in files; saving is Ctrl+S or :w.
@@ -413,6 +443,41 @@ function workspaceCommands({ active, state, callbacks }: CommandContext): Item[]
 				focusEditor();
 			}
 		},
+		...when(editor, () => [
+			{
+				key: '',
+				title: 'Save all files',
+				detail: 'Save every modified named file · Ctrl+Shift+S',
+				run: () => {
+					run(window.nido.saveAll(active));
+					focusEditor();
+				}
+			}
+		]),
+		...when(editor && currentBuffer?.name, () => [
+			{
+				key: '',
+				title: 'Copy relative file path',
+				detail: 'Copy the current file path relative to the workspace',
+				run: () => {
+					run(
+						window.nido.writeClipboard(
+							relativeFilePath(workspaceRoot, currentBuffer!.name)
+						)
+					);
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Copy full file path',
+				detail: 'Copy the full path of the current file',
+				run: () => {
+					run(window.nido.writeClipboard(currentBuffer!.name));
+					focusEditor();
+				}
+			}
+		]),
 		{
 			key: 'H',
 			title: 'Move workspace left',
@@ -442,7 +507,31 @@ function workspaceCommands({ active, state, callbacks }: CommandContext): Item[]
 				run(window.nido.closeBuffer(active, state.current));
 				focusEditor();
 			}
-		}
+		},
+		...when(editor && state.buffers.length > 1, () => [
+			{
+				key: '',
+				title: 'Close other files',
+				detail: 'Keep only the current tab open',
+				run: () => closeMany(otherBufferIds(state.buffers, state.current))
+			},
+			...when(rightBufferIds(state.buffers, state.current).length > 0, () => [
+				{
+					key: '',
+					title: 'Close files to the right',
+					detail: 'Close tabs after the current file',
+					run: () => closeMany(rightBufferIds(state.buffers, state.current))
+				}
+			]),
+			...when(unmodifiedBufferIds(state.buffers).length > 0, () => [
+				{
+					key: '',
+					title: 'Close unmodified files',
+					detail: 'Close every tab without unsaved changes',
+					run: () => closeMany(unmodifiedBufferIds(state.buffers))
+				}
+			])
+		])
 	];
 }
 
@@ -492,11 +581,13 @@ export function buildCommands(
 	callbacks: CommandsCallbacks,
 	t: Translator
 ): Item[] {
+	const activeWorkspace = workspaces.find((workspace) => workspace.id === active);
 	const context: CommandContext = {
 		active,
+		workspaceRoot: activeWorkspace?.root ?? '',
 		state,
 		callbacks,
-		editor: workspaces.find((workspace) => workspace.id === active)?.kind !== 'terminal',
+		editor: activeWorkspace?.kind !== 'terminal',
 		t
 	};
 	return [

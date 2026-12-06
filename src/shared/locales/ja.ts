@@ -1306,5 +1306,26 @@ export const japanese: Record<string, string> = {
 	'Write a comment first.': '先にコメントを書いてください。',
 	'Write a review first.': '先にレビューを書いてください。',
 	'Write a reply first.': '先に返信を書いてください。',
-	'Write a title first.': '先にタイトルを書いてください。'
+	'Write a title first.': '先にタイトルを書いてください。',
+	'Auto save': '自動保存',
+	Off: 'オフ',
+	'On focus change': 'フォーカス喪失時',
+	'After delay': '一定時間後',
+	'Automatically save modified named files when the window loses focus or after a short pause.':
+		'ウィンドウからフォーカスが外れたとき、または入力が止まったあとに変更済みの名前付きファイルを自動保存します。',
+	'Click to copy relative file path': 'クリックして相対パスをコピー',
+	'Save all files': 'すべてのファイルを保存',
+	'Save every modified named file · Ctrl+Shift+S':
+		'変更のある名前付きファイルをすべて保存 · Ctrl+Shift+S',
+	'Copy relative file path': '相対ファイルパスをコピー',
+	'Copy the current file path relative to the workspace':
+		'現在のファイルのワークスペース相対パスをコピー',
+	'Copy full file path': 'フルファイルパスをコピー',
+	'Copy the full path of the current file': '現在のファイルの絶対パスをコピー',
+	'Close other files': '他のファイルをすべて閉じる',
+	'Keep only the current tab open': '現在のタブだけを残して閉じる',
+	'Close files to the right': '右側のファイルをすべて閉じる',
+	'Close tabs after the current file': '現在のタブより右にあるタブを閉じる',
+	'Close unmodified files': '未変更のファイルをすべて閉じる',
+	'Close every tab without unsaved changes': '未保存の変更がないタブをすべて閉じる'
 };

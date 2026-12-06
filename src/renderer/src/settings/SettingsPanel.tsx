@@ -223,6 +223,17 @@ function SavingSettings(s: SettingsPanelProps): React.JSX.Element {
 		<section aria-labelledby="settings-saving">
 			<h3 id="settings-saving">{t('Saving and history')}</h3>
 			<Toggle label="Format on save" checked={s.formatOnSave} onChange={s.setFormatOnSave} />
+			<Choice
+				label="Auto save"
+				value={s.autoSave}
+				options={[
+					['off', 'Off'],
+					['onFocusChange', 'On focus change'],
+					['afterDelay', 'After delay']
+				]}
+				onChange={s.setAutoSave}
+			/>
+			<Hint text="Automatically save modified named files when the window loses focus or after a short pause." />
 			<Toggle
 				label="Use EditorConfig"
 				checked={s.editorConfig}

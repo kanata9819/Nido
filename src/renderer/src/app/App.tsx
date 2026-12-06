@@ -190,6 +190,36 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		(): void => run(afterEditorClick(active, () => window.nido.save(active, formatOnSave))),
 		[active, formatOnSave, run]
 	);
+	const hasModifiedNamedBuffers = useMemo(
+		() => state.buffers.some((buffer) => buffer.modified && !!buffer.name),
+		[state.buffers]
+	);
+	useEffect(() => {
+		if (
+			settings.autoSave === 'off' ||
+			!active ||
+			workspace?.kind === 'terminal' ||
+			workspace?.sleeping
+		) {
+			return;
+		}
+		if (settings.autoSave === 'onFocusChange') {
+			const onBlur = (): void => {
+				if (hasModifiedNamedBuffers) {
+					void window.nido.saveAll(active).catch(() => undefined);
+				}
+			};
+			window.addEventListener('blur', onBlur);
+			return () => window.removeEventListener('blur', onBlur);
+		}
+		if (!hasModifiedNamedBuffers) {
+			return;
+		}
+		const timer = window.setTimeout(() => {
+			void window.nido.saveAll(active).catch(() => undefined);
+		}, 1500);
+		return () => window.clearTimeout(timer);
+	}, [settings.autoSave, active, workspace?.kind, workspace?.sleeping, hasModifiedNamedBuffers]);
 	const toggleFavorite = useCallback((): void => {
 		if (workspace) {
 			favorites.toggleFavorite(workspace);

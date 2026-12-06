@@ -212,6 +212,7 @@ export interface BufferAPI {
 	moveBuffer(id: string, buffer: number, target: number): Promise<void>;
 	reopenBuffer(id: string): Promise<void>;
 	save(id: string, format?: boolean): Promise<void>;
+	saveAll(id: string): Promise<void>;
 	setLineEnding(id: string, format: 'LF' | 'CRLF'): Promise<void>;
 	/** Change the current file's indentation; `rewrite` also converts existing leading whitespace. */
 	setIndentation(id: string, indentation: Indentation, rewrite?: boolean): Promise<void>;
