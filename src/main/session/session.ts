@@ -208,6 +208,9 @@ export class Session {
 			if (method === 'nido:scroll') {
 				this.interaction.observeScroll(args[0] as unknown[]);
 			}
+			if (method === 'nido:pixel_scroll' && args[2]) {
+				this.interaction.observeScrollAnchor();
+			}
 			this.events.receiveNotification(method, args);
 		});
 		let stderr = '';
