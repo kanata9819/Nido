@@ -198,10 +198,15 @@ export function useShownDirectories({
 	setEntries: Dispatch<SetStateAction<Record<string, FileEntry[]>>>;
 	setReady: (ready: boolean) => void;
 }): void {
-	// The last revision loaded.
+	// The last revision loaded, and which shown folders it covered.
 	const loadedRevision = useRef(-1);
+	const loadedDirectories = useRef<Set<string>>(new Set());
 	useEffect(() => {
-		if (!shown || loadedRevision.current === revision) {
+		if (
+			!shown ||
+			(loadedRevision.current === revision &&
+				directories.every((path) => loadedDirectories.current.has(path)))
+		) {
 			return;
 		}
 		let cancelled = false;
@@ -242,6 +247,7 @@ export function useShownDirectories({
 			.then(() => {
 				if (current()) {
 					loadedRevision.current = revision;
+					loadedDirectories.current = new Set(paths);
 					setEntries((old) =>
 						mergeListings(
 							old,

@@ -74,6 +74,7 @@ function Sidebar({
 		reveal,
 		setSelected,
 		setExpanded,
+		refresh,
 		load,
 		tree,
 		ready,
@@ -227,7 +228,7 @@ function Sidebar({
 				<button
 					title={t('Refresh files')}
 					aria-label={t('Refresh files')}
-					onClick={() => void load('')}
+					onClick={refresh}
 				>
 					<RefreshCw size={14} />
 				</button>
