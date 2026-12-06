@@ -506,6 +506,92 @@ test('moving focus to the editor restores a maximized terminal so the editor can
 	await expect(panel.getByRole('button', { name: 'Maximize terminal' })).toBeVisible();
 });
 
+test('Ctrl+Shift+V pastes in Markdown insert and command mode, and standalone terminals receive Ctrl+H/J/K/L', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app&defer=restoreWorkspaces,inputMode`);
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.pending.some((call) => call.method === 'restoreWorkspaces')
+			)
+		)
+		.toBe(true);
+	await page.evaluate(() => {
+		window.rendererTest.settle('restoreWorkspaces', 0, {
+			workspaces: [
+				{ id: 'alpha', root: '/alpha', name: 'Alpha' },
+				{ id: 'shell', root: '/alpha', name: 'Terminal · alpha', kind: 'terminal' }
+			],
+			active: 'alpha',
+			errors: []
+		});
+		window.rendererTest.emit({
+			type: 'statePatch',
+			id: 'alpha',
+			state: { filetype: 'markdown', current: 1 }
+		});
+	});
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	await expect(editor).toBeFocused();
+
+	// In Insert mode on a Markdown file, Ctrl+Shift+V pastes instead of toggling preview.
+	await page.keyboard.press('Control+Shift+v');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.filter((call) => call.method === 'inputMode').length
+			)
+		)
+		.toBe(1);
+	await page.evaluate(() => window.rendererTest.settle('inputMode', 0, 'i'));
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.calls
+					.filter((call) => call.method === 'pasteClipboard')
+					.map((call) => call.args)
+			)
+		)
+		.toEqual([['alpha']]);
+	const preview = page.getByLabel('Markdown preview content', { exact: true });
+	await expect(preview).toHaveCount(0);
+
+	// In Normal mode, Ctrl+Shift+V opens the Markdown preview and closes it again.
+	await page.keyboard.press('Control+Shift+v');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.filter((call) => call.method === 'inputMode').length
+			)
+		)
+		.toBe(1);
+	await page.evaluate(() => window.rendererTest.settle('inputMode', 0, 'n'));
+	await expect(preview).toBeVisible();
+	await page.keyboard.press('Control+Shift+v');
+	await expect(preview).toHaveCount(0);
+	await expect(editor).toBeFocused();
+
+	// In a standalone terminal workspace, Ctrl+H/J/K/L reach the shell instead of editor panels.
+	await page.keyboard.press('Alt+2');
+	const terminal = page.getByRole('textbox', { name: 'Terminal input', exact: true });
+	await expect(terminal).toBeFocused();
+	for (const key of ['h', 'j', 'k', 'l']) {
+		await page.keyboard.press(`Control+${key}`);
+	}
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.calls
+					.filter((call) => call.method === 'input' && call.args[0] === 'shell')
+					.map((call) => call.args[1])
+			)
+		)
+		.toEqual(['<C-h>', '<C-j>', '<C-k>', '<C-l>']);
+});
+
 /** Open the workspace list with Space w from the editor. */
 async function openWorkspaceList(page: Page): Promise<void> {
 	await expect(page.getByRole('textbox', { name: 'Neovim input', exact: true })).toBeFocused();

@@ -6,14 +6,16 @@ import { afterEditorClick } from '../editor/editorClick';
 
 /**
  * Whether a key is a UI shortcut only in Normal mode (Space for the leader, Shift+H/L for
- * tabs, Ctrl+P for files), so its meaning depends on Neovim's current mode.
+ * tabs, Ctrl+P for files, Ctrl+Shift+V for Markdown preview), so its meaning depends on
+ * Neovim's current mode.
  */
-const needsMode = (event: KeyboardEvent): boolean =>
+const needsMode = (event: KeyboardEvent, markdown: boolean): boolean =>
 	!event.altKey &&
 	!event.metaKey &&
 	((!event.ctrlKey &&
 		(event.key === ' ' || (event.shiftKey && ['H', 'L'].includes(event.key)))) ||
-		(event.ctrlKey && !event.shiftKey && event.key.toLowerCase() === 'p'));
+		(event.ctrlKey && !event.shiftKey && event.key.toLowerCase() === 'p') ||
+		(markdown && event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'v'));
 
 /** A new keydown event with the same key, to dispatch again after the mode is known. */
 function copyKeyDown(event: KeyboardEvent): KeyboardEvent {
@@ -79,12 +81,14 @@ export function useKeyboardModeQueue({
 	active,
 	panel,
 	leader,
+	markdown,
 	mode,
 	run
 }: {
 	active: string;
 	panel: Panel;
 	leader: boolean;
+	markdown: boolean;
 	mode: React.MutableRefObject<Record<string, string>>;
 	run: (promise: Promise<unknown>) => void;
 }): {
@@ -95,13 +99,13 @@ export function useKeyboardModeQueue({
 	const pending = useRef<KeyboardEvent[]>(undefined);
 	const replaying = useRef(false);
 	const replayed = useRef(new WeakSet<KeyboardEvent>());
-	const current = useRef({ active, panel, leader, mode });
+	const current = useRef({ active, panel, leader, markdown, mode });
 	useLayoutEffect(() => {
 		if (current.current.active !== active) {
 			pending.current = undefined;
 		}
-		current.current = { active, panel, leader, mode };
-	}, [active, panel, leader, mode]);
+		current.current = { active, panel, leader, markdown, mode };
+	}, [active, panel, leader, markdown, mode]);
 	useLayoutEffect(() => {
 		const focusChanged = (): void => {
 			if (!replaying.current) {
@@ -127,7 +131,7 @@ export function useKeyboardModeQueue({
 					target?.getAttribute('data-editor-input') === 'editor' &&
 					!context.panel &&
 					!context.leader &&
-					needsMode(next)
+					needsMode(next, context.markdown)
 				) {
 					const actual = await afterEditorClick(context.active, () =>
 						window.nido.inputMode(context.active)
@@ -167,7 +171,7 @@ export function useKeyboardModeQueue({
 		if (
 			replayed.current.has(event) ||
 			(!pending.current &&
-				!(focusedInput === 'editor' && !panel && !leader && needsMode(event)))
+				!(focusedInput === 'editor' && !panel && !leader && needsMode(event, markdown)))
 		) {
 			return false;
 		}
