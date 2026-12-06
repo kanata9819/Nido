@@ -34,6 +34,17 @@ function copyKeyDown(event: KeyboardEvent): KeyboardEvent {
 	});
 }
 
+/** Whether `key` is printable text (including multi-codepoint dead-key pairs or emoji). */
+function isPrintableKey(key: string): boolean {
+	if (!key || key === 'Dead' || key === 'Process' || key === 'Unidentified') {
+		return false;
+	}
+	if ([...key].length === 1) {
+		return true;
+	}
+	return !/^[A-Z][a-zA-Z0-9]*$/.test(key);
+}
+
 /** A dispatched keydown has no browser default action. Replay printable text in native fields. */
 function replayText(target: Element, event: KeyboardEvent): void {
 	if (
@@ -42,7 +53,7 @@ function replayText(target: Element, event: KeyboardEvent): void {
 		target.readOnly ||
 		event.metaKey ||
 		((event.ctrlKey || event.altKey) && !isAltGraph(event)) ||
-		[...event.key].length !== 1
+		!isPrintableKey(event.key)
 	) {
 		return;
 	}
@@ -169,6 +180,7 @@ export function useKeyboardModeQueue({
 		// Redraw mode notifications can trail rapid input. Check the actual mode before
 		// consuming text as a Normal-mode UI shortcut, retaining following keys in order.
 		if (
+			event.key === 'Dead' ||
 			replayed.current.has(event) ||
 			(!pending.current &&
 				!(focusedInput === 'editor' && !panel && !leader && needsMode(event, markdown)))
