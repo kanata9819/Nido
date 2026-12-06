@@ -29,6 +29,48 @@ function itemIcon(panel: Exclude<Panel, null>, severity: number | undefined): Re
 	}
 }
 
+/** Renders `text` with matched fuzzy-search character indices highlighted. */
+function HighlightedText({
+	text,
+	indices
+}: {
+	text: string;
+	indices?: number[];
+}): React.JSX.Element {
+	if (!indices || indices.length === 0) {
+		return <>{text}</>;
+	}
+	const valid = indices.filter((index) => index >= 0 && index < text.length);
+	if (valid.length === 0) {
+		return <>{text}</>;
+	}
+	const parts: React.ReactNode[] = [];
+	let cursor = 0;
+	let i = 0;
+	while (i < valid.length) {
+		const start = valid[i];
+		let end = start;
+		while (i + 1 < valid.length && valid[i + 1] === end + 1) {
+			i++;
+			end = valid[i];
+		}
+		if (start > cursor) {
+			parts.push(text.slice(cursor, start));
+		}
+		parts.push(
+			<mark key={start} className={styles.matchHighlight}>
+				{text.slice(start, end + 1)}
+			</mark>
+		);
+		cursor = end + 1;
+		i++;
+	}
+	if (cursor < text.length) {
+		parts.push(text.slice(cursor));
+	}
+	return <>{parts}</>;
+}
+
 /** One row of a palette. */
 export default memo(function PaletteItem({
 	panel,
@@ -75,8 +117,17 @@ export default memo(function PaletteItem({
 				)}
 			</span>
 			<span>
-				<strong>{item.title}</strong>
-				{detail && <small>{detail}</small>}
+				<strong>
+					<HighlightedText text={item.title} indices={item.titleMatches} />
+				</strong>
+				{detail && (
+					<small>
+						<HighlightedText
+							text={detail}
+							indices={panel === 'commands' ? undefined : item.detailMatches}
+						/>
+					</small>
+				)}
 			</span>
 			{item.recent && <span className={styles.recentTag}>{t('Recent')}</span>}
 			{item.status && (

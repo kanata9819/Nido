@@ -46,4 +46,8 @@ export interface Item {
 	close?: () => void;
 	/** The tab represented by a row in one of the tab lists. */
 	tab?: { id: string | number; moveTo: (target: string | number) => void | Promise<void> };
+	/** Matched character indices in `title` for fuzzy-search highlighting. */
+	titleMatches?: number[];
+	/** Matched character indices in `detail` for fuzzy-search highlighting. */
+	detailMatches?: number[];
 }
