@@ -14,6 +14,7 @@ export type Panel =
 	| 'workspaces'
 	| 'files'
 	| 'symbols'
+	| 'workspaceSymbols'
 	| 'search'
 	| 'buffers'
 	| 'settings'

@@ -22,6 +22,7 @@ function itemIcon(panel: Exclude<Panel, null>, severity: number | undefined): Re
 		case 'workspaces':
 			return <FolderOpen size={18} />;
 		case 'symbols':
+		case 'workspaceSymbols':
 		case 'search':
 			return <FileCode2 size={18} />;
 		default:

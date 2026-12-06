@@ -1306,5 +1306,21 @@ export const japanese: Record<string, string> = {
 	'Write a comment first.': '先にコメントを書いてください。',
 	'Write a review first.': '先にレビューを書いてください。',
 	'Write a reply first.': '先に返信を書いてください。',
-	'Write a title first.': '先にタイトルを書いてください。'
+	'Write a title first.': '先にタイトルを書いてください。',
+	'Workspace symbols': 'ワークスペースのシンボル',
+	'workspaceSymbols palette': 'ワークスペースシンボルパレット',
+	'No matching workspace symbols.': '一致するワークスペースシンボルがありません。',
+	'Type to search workspace symbols.': 'ワークスペース全体のシンボルを検索します。',
+	'Files to include or exclude': '対象・除外ファイル',
+	'Files (for example: *.ts, !*.test.ts)': 'ファイル指定（例：*.ts, !*.test.ts）',
+	'Go to symbol in workspace': 'ワークスペースのシンボルへ移動',
+	'Search symbols across the project · Ctrl+Shift+Y':
+		'プロジェクト全体のシンボルを検索 · Ctrl+Shift+Y',
+	'Search word under cursor': 'カーソル下の単語を検索',
+	'Grep the current word or selection across the project':
+		'カーソル下の単語または選択テキストをプロジェクト検索',
+	'Jump to the next result from the last search · Alt+N': '前回の検索結果の次へ移動 · Alt+N',
+	'Jump to the previous result from the last search · Alt+P': '前回の検索結果の前へ移動 · Alt+P',
+	'Switch to previous file': '直前のファイルに切り替え',
+	'Toggle between the two most recently used files': '直近に使った2つのファイルを交互に切り替え'
 };

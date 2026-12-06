@@ -746,6 +746,10 @@ end`,
 		return this.buffers.selectAdjacentBuffer(offset);
 	}
 
+	selectPreviousBuffer(): Promise<void> {
+		return this.buffers.selectPreviousBuffer();
+	}
+
 	closeBuffer(buffer: number, force = false): Promise<void> {
 		return this.buffers.closeBuffer(buffer, force);
 	}
@@ -807,6 +811,16 @@ end`,
 
 	findSymbols(): Promise<number> {
 		return this.navigation.findSymbols();
+	}
+
+	findWorkspaceSymbols(
+		query: string
+	): Promise<import('../../shared/types').WorkspaceSymbolItem[]> {
+		return this.navigation.findWorkspaceSymbols(query);
+	}
+
+	cursorWord(): Promise<string> {
+		return this.navigation.cursorWord();
 	}
 
 	openSymbol(index: number, version: number): Promise<void> {

@@ -5,13 +5,16 @@ export interface SearchOptions {
 	wholeWord: boolean;
 	/** Limits the search to this folder, relative to the workspace root. Empty searches everything. */
 	folder: string;
+	/** Comma-separated glob include/exclude patterns, e.g. `*.ts, !*.test.ts`. */
+	files?: string;
 }
 
 export const defaultSearchOptions: SearchOptions = {
 	caseSensitive: true,
 	regex: false,
 	wholeWord: false,
-	folder: ''
+	folder: '',
+	files: ''
 };
 
 /** What a workspace-wide replacement would change, shown before it is applied. */

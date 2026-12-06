@@ -136,6 +136,13 @@ export function handlePanelToggles(context: ShortcutContext, shortcut: Shortcut)
 		}
 		return true;
 	}
+	if (active && !terminalFocused && editorWorkspace && isCtrlShift(event, 'y')) {
+		consume();
+		if (!event.repeat) {
+			showPanel('workspaceSymbols');
+		}
+		return true;
+	}
 	return false;
 }
 
@@ -213,6 +220,22 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 			context.showDebugger();
 		} else {
 			focusEditor();
+		}
+		return true;
+	}
+	if (
+		active &&
+		!terminalFocused &&
+		editorWorkspace &&
+		event.altKey &&
+		!event.ctrlKey &&
+		!event.shiftKey &&
+		!event.metaKey &&
+		(key === 'n' || key === 'p')
+	) {
+		consume();
+		if (!event.repeat) {
+			context.stepSearchMatch?.(key === 'n' ? 1 : -1);
 		}
 		return true;
 	}

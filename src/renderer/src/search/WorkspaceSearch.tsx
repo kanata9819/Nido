@@ -1,43 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { defaultSearchOptions } from '../../../shared/search';
 import { useI18n } from '../i18n';
-import { onNidoEvent } from '../nidoEvents';
 import styles from './WorkspaceSearch.module.css';
 import { useFocusGuard } from '../app/useFocusGuard';
-import { useWorkspaceSearch, type SavedSearchSelection } from './useWorkspaceSearch';
+import { useWorkspaceSearch } from './useWorkspaceSearch';
+import { ensureExitCleanup, lastSearches } from './lastSearchState';
 import { isLeaveTypingKey, navigateSearchList as navigate } from './workspaceSearchNavigation';
 import ReplacementPreviewPanel from './ReplacementPreviewPanel';
 import WorkspaceSearchResults from './WorkspaceSearchResults';
 import { ReplacementActions, SearchFooter, SearchOptionButtons } from './SearchControls';
-
-/**
- * Each workspace's last search, so reopening the panel continues it: the query, options and
- * replacement, and the result that was selected, ready for j to go on to the next one.
- */
-const lastSearches = new Map<
-	string,
-	{
-		query: string;
-		options: typeof defaultSearchOptions;
-		replacement: string;
-		replace: boolean;
-		selection: SavedSearchSelection;
-	}
->();
-
-let exitListenerRegistered = false;
-
-function ensureExitCleanup(): void {
-	if (exitListenerRegistered || typeof window === 'undefined' || !window.nido?.onEvent) {
-		return;
-	}
-	exitListenerRegistered = true;
-	onNidoEvent((event) => {
-		if (event.type === 'exit') {
-			lastSearches.delete(event.id);
-		}
-	});
-}
 
 /** Alt+C, Alt+W and Alt+R: the option each toggles. */
 const optionShortcuts = { c: 'caseSensitive', w: 'wholeWord', r: 'regex' } as const;
@@ -118,7 +89,11 @@ export default function WorkspaceSearch({
 			options,
 			replacement,
 			replace,
-			selection: savedSelection
+			selection: savedSelection,
+			matches:
+				loading && previous?.query === query && previous.options === options
+					? previous.matches
+					: result.matches
 		});
 	}, [workspaceId, query, options, replacement, replace, selection, result.matches, loading]);
 	// Move focus to the requested element after each render.
@@ -321,6 +296,19 @@ export default function WorkspaceSearch({
 						onChange={(event) => {
 							searchChanged();
 							setOptions((options) => ({ ...options, folder: event.target.value }));
+						}}
+					/>
+				</label>
+				<label>
+					<span className={styles.hiddenLabel}>{t('Files to include or exclude')}</span>
+					<input
+						data-field="files"
+						value={options.files ?? ''}
+						disabled={busy}
+						placeholder={t('Files (for example: *.ts, !*.test.ts)')}
+						onChange={(event) => {
+							searchChanged();
+							setOptions((options) => ({ ...options, files: event.target.value }));
 						}}
 					/>
 				</label>

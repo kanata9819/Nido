@@ -11,6 +11,7 @@ import GitHubBrowser from '../github/GitHubBrowser';
 import TimeMachine from '../history/TimeMachine';
 import type { DocumentSymbolList, FavoriteWorkspace } from '../../../shared/types';
 import SymbolPalette from '../palette/SymbolPalette';
+import WorkspaceSymbolPalette from '../palette/WorkspaceSymbolPalette';
 import OverlayPresence from '../ui/OverlayPresence';
 import { useState } from 'react';
 import { PanelHeadingSlot } from '../ui/panelHeading';
@@ -53,6 +54,7 @@ const panelTitles = {
 	folders: 'Open a workspace',
 	files: 'Find a file',
 	symbols: 'File symbols',
+	workspaceSymbols: 'Workspace symbols',
 	search: 'Search in files',
 	workspaces: 'Your workspaces',
 	buffers: 'Open files',
@@ -109,6 +111,15 @@ export function Panel({
 					workspaceId={workspaceId}
 					buffer={buffer}
 					symbols={symbols}
+					focusEditor={focusEditor}
+				/>
+			);
+			break;
+		case 'workspaceSymbols':
+			content = (
+				<WorkspaceSymbolPalette
+					key={workspaceId}
+					workspaceId={workspaceId}
 					focusEditor={focusEditor}
 				/>
 			);

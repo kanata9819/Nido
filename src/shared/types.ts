@@ -268,6 +268,15 @@ export interface SearchResults {
 	truncated: boolean;
 	token?: string;
 }
+/** One symbol returned by LSP workspace/symbol across the workspace. */
+export interface WorkspaceSymbolItem {
+	name: string;
+	kind: string;
+	container: string;
+	path: string;
+	line: number;
+	column: number;
+}
 /** The current buffer's text for the Markdown preview; `text` is absent when it has not changed. */
 export interface MarkdownSnapshot {
 	token: string;
