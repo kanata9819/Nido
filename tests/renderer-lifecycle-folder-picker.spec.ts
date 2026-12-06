@@ -617,3 +617,79 @@ test('Switching WSL connections ignores stale listings and displays Linux paths'
 		)
 		.toEqual(['\\\\wsl$\\Fedora\\home\\me\\direct', 'Fedora']);
 });
+
+test('FolderPicker exits Favorites on browse/parent/connection change and catches invalid WSL paths on Ctrl+Enter', async ({
+	page
+}) => {
+	const pageErrors: string[] = [];
+	page.on('pageerror', (error) => pageErrors.push(error.message));
+	await page.goto(`${origin}?view=folders&defer=browseFolders,wslDistributions`);
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.filter((call) => call.method === 'browseFolders')
+						.length
+			)
+		)
+		.toBe(1);
+	await page.evaluate(() => {
+		window.rendererTest.settle('wslDistributions', 0, ['Ubuntu']);
+		window.rendererTest.settle('browseFolders', 0, {
+			path: '/alpha',
+			parent: '/',
+			folders: [{ name: 'child', path: '/alpha/child', directory: true }]
+		});
+	});
+	const favoritesButton = page.getByRole('button', { name: 'Favorites', exact: true });
+	const address = page.getByRole('textbox', { name: 'Folder path', exact: true });
+
+	// Enter Favorites, then submit the address bar: should exit Favorites and show browsed folders.
+	await favoritesButton.click();
+	await expect(favoritesButton).toHaveAttribute('aria-pressed', 'true');
+	await address.fill('/alpha');
+	await address.press('Enter');
+	await expect(favoritesButton).toHaveAttribute('aria-pressed', 'false');
+	await page.evaluate(() =>
+		window.rendererTest.settle('browseFolders', 0, {
+			path: '/alpha',
+			parent: '/',
+			folders: [{ name: 'child', path: '/alpha/child', directory: true }]
+		})
+	);
+	await expect(page.getByRole('option', { name: 'child' })).toBeVisible();
+
+	// Enter Favorites, then click ↑ Parent: should exit Favorites.
+	await favoritesButton.click();
+	await expect(favoritesButton).toHaveAttribute('aria-pressed', 'true');
+	await page.getByRole('button', { name: '↑ Parent' }).click();
+	await expect(favoritesButton).toHaveAttribute('aria-pressed', 'false');
+	await page.evaluate(() =>
+		window.rendererTest.settle('browseFolders', 0, {
+			path: '/',
+			parent: '/',
+			folders: [{ name: 'alpha', path: '/alpha', directory: true }]
+		})
+	);
+
+	// Enter Favorites, then switch Connection to WSL: should exit Favorites.
+	await favoritesButton.click();
+	await expect(favoritesButton).toHaveAttribute('aria-pressed', 'true');
+	await page.getByRole('combobox', { name: 'Connection', exact: true }).selectOption('Ubuntu');
+	await expect(favoritesButton).toHaveAttribute('aria-pressed', 'false');
+	await page.evaluate(() =>
+		window.rendererTest.settle('browseFolders', 0, {
+			path: '\\\\wsl.localhost\\Ubuntu\\home\\me',
+			parent: '\\\\wsl.localhost\\Ubuntu\\home',
+			folders: []
+		})
+	);
+
+	// Typing a backslash into a WSL path and pressing Ctrl+Enter should report an inline error, not throw.
+	await address.fill('/home\\me');
+	await address.press('Control+Enter');
+	await expect(page.getByRole('alert')).toContainText(
+		'Choose a WSL distribution and an absolute Linux folder path.'
+	);
+	expect(pageErrors).toEqual([]);
+});
