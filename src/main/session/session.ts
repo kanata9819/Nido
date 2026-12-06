@@ -828,6 +828,10 @@ end`,
 		return this.navigation.openSymbol(index, version);
 	}
 
+	navigateWindow(direction: 'h' | 'j' | 'k' | 'l'): Promise<boolean> {
+		return this.navigation.navigateWindow(direction);
+	}
+
 	openProblem(index: number, version: number): Promise<void> {
 		return this.navigation.openProblem(index, version);
 	}

@@ -102,6 +102,20 @@ return vim.fn.expand('<cword>')`,
 		);
 	}
 
+	/** Move focus to an adjacent Neovim split window; returns true when the window changed. */
+	async navigateWindow(direction: 'h' | 'j' | 'k' | 'l'): Promise<boolean> {
+		this.interaction.cancelPrefetch();
+		return (await this.interaction.command(() =>
+			this.client.request('nvim_exec_lua', [
+				`local dir = ...
+local before = vim.api.nvim_get_current_win()
+vim.cmd('wincmd ' .. dir)
+return vim.api.nvim_get_current_win() ~= before`,
+				[direction]
+			])
+		)) as boolean;
+	}
+
 	/** Jump to a diagnostic from the Problems panel and center it in the window. */
 	async openProblem(index: number, version: number): Promise<void> {
 		this.interaction.cancelPrefetch();

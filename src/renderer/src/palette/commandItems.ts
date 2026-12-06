@@ -298,7 +298,43 @@ function editingCommands(context: CommandContext): Item[] {
 			title: 'Open debug panel',
 			detail: 'Focus debugger · Space then Shift+D',
 			run: callbacks.openDebugger
-		}
+		},
+		{
+			key: '|',
+			title: 'Split editor right',
+			detail: 'Open a vertical split · :vsplit',
+			run: () => {
+				run(window.nido.input(active, '<Esc><C-w>v'));
+				focusEditor();
+			}
+		},
+		{
+			key: '_',
+			title: 'Split editor down',
+			detail: 'Open a horizontal split · :split',
+			run: () => {
+				run(window.nido.input(active, '<Esc><C-w>s'));
+				focusEditor();
+			}
+		},
+		keysCommand(
+			context,
+			'Close editor split',
+			'Close the active split window · :close',
+			'<Esc><C-w>c'
+		),
+		keysCommand(
+			context,
+			'Close other editor splits',
+			'Keep only the active split window · :only',
+			'<Esc><C-w>o'
+		),
+		keysCommand(
+			context,
+			'Equalize editor splits',
+			'Resize all split windows equally · Ctrl+W =',
+			'<Esc><C-w>='
+		)
 	];
 }
 

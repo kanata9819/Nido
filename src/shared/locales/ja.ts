@@ -1307,6 +1307,18 @@ export const japanese: Record<string, string> = {
 	'Write a review first.': '先にレビューを書いてください。',
 	'Write a reply first.': '先に返信を書いてください。',
 	'Write a title first.': '先にタイトルを書いてください。',
+	'Invalid window direction.': 'ウィンドウの移動方向が正しくありません。',
+	'Split editor right': 'エディタを左右に分割',
+	'Open a vertical split · :vsplit': '縦方向の分割ウィンドウを開く · :vsplit',
+	'Split editor down': 'エディタを上下に分割',
+	'Open a horizontal split · :split': '横方向の分割ウィンドウを開く · :split',
+	'Close editor split': '現在の分割ウィンドウを閉じる',
+	'Close the active split window · :close': 'アクティブな分割ウィンドウを閉じる · :close',
+	'Close other editor splits': '他の分割ウィンドウをすべて閉じる',
+	'Keep only the active split window · :only': '現在の分割ウィンドウだけを残す · :only',
+	'Equalize editor splits': '分割ウィンドウのサイズを揃える',
+	'Resize all split windows equally · Ctrl+W =':
+		'すべての分割ウィンドウを均等なサイズに調整 · Ctrl+W =',
 	'Filter settings… (/ to focus)': '設定を絞り込む…（/ でフォーカス）',
 	'Filter settings': '設定を絞り込む',
 	'Tab / ↑ ↓ / j k: Move · ← →: Adjust · Space / Enter: Toggle · / Filter · Esc: Close':

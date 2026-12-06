@@ -208,6 +208,8 @@ export interface BufferAPI {
 	findWorkspaceSymbols(id: string, query: string): Promise<WorkspaceSymbolItem[]>;
 	cursorWord(id: string): Promise<string>;
 	openSymbol(id: string, index: number, version: number): Promise<void>;
+	/** Move focus between Neovim split windows; resolves false when already at the edge. */
+	navigateWindow(id: string, direction: 'h' | 'j' | 'k' | 'l'): Promise<boolean>;
 	previewReference(id: string, index: number, version: number): Promise<ReferencePreview>;
 	selectBuffer(id: string, buffer: number): Promise<void>;
 	selectAdjacentBuffer(id: string, offset: -1 | 1): Promise<void>;

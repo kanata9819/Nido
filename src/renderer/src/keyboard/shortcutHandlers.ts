@@ -202,7 +202,7 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 		context.toggleTerminal();
 		return true;
 	}
-	// Ctrl+H/J/K/L move between the Explorer, the debugger and the editor.
+	// Ctrl+H/J/K/L move between Neovim splits first, then between the Explorer, debugger and editor.
 	if (
 		active &&
 		editorWorkspace &&
@@ -211,12 +211,26 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 		!event.altKey &&
 		!event.metaKey &&
 		['h', 'j', 'k', 'l'].includes(key) &&
-		!(key === 'k' && focusedInput === 'editor')
+		!(key === 'k' && focusedInput === 'editor' && !shortcut.isNormalMode)
 	) {
 		consume();
-		if (key === 'h') {
+		const dir = key as 'h' | 'j' | 'k' | 'l';
+		if (focusedInput === 'editor') {
+			context.run(
+				window.nido.navigateWindow(active, dir).then((moved) => {
+					if (moved) {
+						return;
+					}
+					if (dir === 'h') {
+						context.showExplorer();
+					} else if (dir === 'j') {
+						context.showDebugger();
+					}
+				})
+			);
+		} else if (dir === 'h') {
 			context.showExplorer();
-		} else if (key === 'j') {
+		} else if (dir === 'j') {
 			context.showDebugger();
 		} else {
 			focusEditor();
