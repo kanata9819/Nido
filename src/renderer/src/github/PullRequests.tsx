@@ -256,11 +256,13 @@ export default function PullRequests({
 				},
 				v: () => {
 					if (canReviewPullRequest(opened)) {
+						setEntry(0);
 						setForm('review');
 					}
 				},
 				m: () => {
 					if (canMergePullRequest(opened)) {
+						setEntry(0);
 						setForm('merge');
 					}
 				},
@@ -323,7 +325,16 @@ export default function PullRequests({
 					label={opened ? t('Pull request files') : t('Pull requests')}
 					busy={busy}
 					index={opened ? entry : index}
-					setIndex={opened ? setEntry : setIndex}
+					setIndex={
+						opened
+							? (next) => {
+									if (next !== entry) {
+										setForm(undefined);
+									}
+									setEntry(next);
+								}
+							: setIndex
+					}
 					listRef={list}
 					open={() => {
 						if (!opened && prs[index]) {
