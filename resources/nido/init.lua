@@ -281,9 +281,25 @@ vim.api.nvim_create_autocmd({ 'TextChangedI', 'TextChangedP' }, {
       return
     end
     completion_context = context
+    local was_scheduled = completion_scheduled ~= nil
     completion_scheduled = nil
+    local function clear_pending()
+      if not was_scheduled then
+        return
+      end
+      for _, client in ipairs(vim.lsp.get_clients({bufnr=buffer, method='textDocument/completion'})) do
+        for _, request in pairs(client.requests) do
+          if request.bufnr == buffer and request.method == 'textDocument/completion'
+              and request.type == 'pending' then
+            return
+          end
+        end
+      end
+      completion_refresh(false)
+    end
     local clients = vim.lsp.get_clients({bufnr=buffer, method='textDocument/completion'})
     if #clients == 0 then
+      clear_pending()
       return
     end
     local prefix = line:sub(1, col - 1)
@@ -297,6 +313,7 @@ vim.api.nvim_create_autocmd({ 'TextChangedI', 'TextChangedP' }, {
       end
     end
     if not trigger and not prefix:match('[%w_\128-\255]$') then
+      clear_pending()
       return
     end
     local scheduled = {}
@@ -510,7 +527,9 @@ vim.api.nvim_create_autocmd('LspAttach', {
             local prefix = line:sub(1, cursor[2]):match('[%w_\128-\255]+$') or ''
             local needs_score = prefix ~= '' and not prefix:find('%w')
             for _, item in ipairs(type(result) == 'table' and (result.items or result) or {}) do
-              item.filterText = item.filterText or item.label
+              if type(item.filterText) ~= 'string' then
+                item.filterText = type(item.label) == 'string' and item.label or ''
+              end
               if needs_score then
                 item._nido_score = vim.fn.matchfuzzypos({item.filterText}, prefix)[3][1] or 0
               end
@@ -535,8 +554,11 @@ vim.api.nvim_create_autocmd('LspAttach', {
           if score_a ~= score_b then
             return score_a > score_b
           end
-          return ((itema and (itema.sortText or itema.label)) or a.word or '')
-            < ((itemb and (itemb.sortText or itemb.label)) or b.word or '')
+          local key_a = (itema and ((type(itema.sortText) == 'string' and itema.sortText)
+            or (type(itema.label) == 'string' and itema.label))) or a.word or ''
+          local key_b = (itemb and ((type(itemb.sortText) == 'string' and itemb.sortText)
+            or (type(itemb.label) == 'string' and itemb.label))) or b.word or ''
+          return key_a < key_b
         end,
       })
       vim.keymap.set('i', '<C-Space>', function()

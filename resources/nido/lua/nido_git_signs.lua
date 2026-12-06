@@ -181,6 +181,15 @@ function M.refresh(buffer)
       return
     end
     local path = vim.fs.relpath(root, name)
+    if not path and vim.fn.has('win32') == 1 then
+      local real_root = vim.uv.fs_realpath(root) or root
+      local real_name = vim.uv.fs_realpath(name) or name
+      local prefix = vim.fs.normalize(real_root):gsub('/+$', '') .. '/'
+      local normalized = vim.fs.normalize(real_name)
+      if normalized:sub(1, #prefix):lower() == prefix:lower() then
+        path = normalized:sub(#prefix + 1)
+      end
+    end
     if not path then
       render(nil)
       return

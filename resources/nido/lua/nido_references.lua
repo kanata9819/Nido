@@ -358,6 +358,7 @@ end
 local function jump(item, keep_view)
   -- Opening, moving and centering redraw separately; show only where the jump lands.
   require('nido_scroll').frame(function()
+    require('nido_scroll').restore()
     vim.cmd("normal! m'")
     -- Editing the current file again would reread it, dropping its highlights until they return.
     if not keep_view and require('nido_buffers').find(item.filename) ~= vim.api.nvim_get_current_buf() then
