@@ -101,7 +101,15 @@ export default function FolderPicker({
 			browser.setError(t('Enter an absolute Linux folder path.'));
 			return;
 		}
-		onOpen(distribution && !hostPath ? wslHostPath(distribution, path) : path);
+		if (distribution && !hostPath) {
+			try {
+				onOpen(wslHostPath(distribution, path));
+			} catch (error) {
+				browser.setError(error instanceof Error ? error.message : String(error));
+			}
+			return;
+		}
+		onOpen(path);
 	}
 
 	function pickerKeyDown(event: React.KeyboardEvent): void {
@@ -178,7 +186,12 @@ export default function FolderPicker({
 
 	return (
 		<div className={styles.folderPicker} onKeyDown={pickerKeyDown}>
-			<ConnectionSelect browser={browser} wsl={wsl} busy={busy} />
+			<ConnectionSelect
+				browser={browser}
+				wsl={wsl}
+				busy={busy}
+				onChange={() => setShowFavorites(false)}
+			/>
 			<input
 				ref={address}
 				className={`${styles.paletteInput} ${styles.folderPath}`}
@@ -192,6 +205,7 @@ export default function FolderPicker({
 					}
 					if (event.key === 'Enter' && !event.ctrlKey) {
 						event.preventDefault();
+						setShowFavorites(false);
 						void browser.browse(path);
 					}
 					if (event.key === 'ArrowDown') {
@@ -204,7 +218,10 @@ export default function FolderPicker({
 				{/* Loading keeps these enabled; toggling their state on every move made them flash. */}
 				<button
 					disabled={busy || (browser.parent === directory && !browser.atDriveRoot)}
-					onClick={browser.browseParent}
+					onClick={() => {
+						setShowFavorites(false);
+						browser.browseParent();
+					}}
 				>
 					{t('↑ Parent')}
 				</button>
@@ -280,11 +297,13 @@ export default function FolderPicker({
 function ConnectionSelect({
 	browser,
 	wsl,
-	busy
+	busy,
+	onChange
 }: {
 	browser: FolderBrowser;
 	wsl: ReturnType<typeof useWslDistributions>;
 	busy: boolean;
+	onChange: () => void;
 }): React.JSX.Element {
 	const t = useI18n();
 	const errorMessage = useErrorMessage();
@@ -297,7 +316,10 @@ function ConnectionSelect({
 					aria-label={t('Connection')}
 					value={distribution}
 					disabled={busy}
-					onChange={(event) => browser.changeConnection(event.target.value)}
+					onChange={(event) => {
+						onChange();
+						browser.changeConnection(event.target.value);
+					}}
 				>
 					<option value="">{t('This computer')}</option>
 					{[
