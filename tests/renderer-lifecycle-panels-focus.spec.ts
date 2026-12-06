@@ -880,3 +880,84 @@ for (const kind of ['definitions', 'type definitions', 'implementations'] as con
 		).toEqual([['alpha', 2, 1]]);
 	});
 }
+
+test('maximized terminal restores when focus enters the editor via Explorer', async ({ page }) => {
+	await page.goto(`${origin}?view=app&defer=openTerminal`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	await expect(editor).toBeFocused();
+	await page.keyboard.press('Control+`');
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.pending.some((call) => call.method === 'openTerminal')
+			)
+		)
+		.toBe(true);
+	await page.evaluate(() =>
+		window.rendererTest.settle('openTerminal', 0, {
+			id: 'alpha-shell',
+			root: '/alpha',
+			name: 'Terminal Alpha',
+			kind: 'terminal'
+		})
+	);
+	const terminalInput = page.getByRole('textbox', { name: 'Terminal input', exact: true });
+	await expect(terminalInput).toBeFocused();
+	const panel = page.getByRole('region', { name: 'Terminal', exact: true });
+	await page.keyboard.press('Control+Shift+Enter');
+	await expect(panel.getByRole('button', { name: 'Restore terminal size' })).toBeVisible();
+	// Move focus outside the editor container (to Explorer), then into the editor.
+	await page.keyboard.press('Control+h');
+	await expect(page.getByRole('tree', { name: 'Project files' })).toBeFocused();
+	await page.keyboard.press('Control+l');
+	await expect(editor).toBeFocused();
+	await expect(panel.getByRole('button', { name: 'Maximize terminal' })).toBeVisible();
+});
+
+test('Debugger restores variable focus after stepping when opened via F5 or Status Bar', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	await expect(editor).toBeFocused();
+	const emitDebug = async (id: number): Promise<void> => {
+		await page.evaluate(
+			(id) =>
+				window.rendererTest.emit({
+					type: 'statePatch',
+					id: 'alpha',
+					state: {
+						debug: {
+							status: 'paused',
+							output: '',
+							targets: [],
+							variables: [
+								{
+									id,
+									name: 'count',
+									value: String(id),
+									type: 'i32',
+									scope: 'Locals',
+									depth: 0,
+									expandable: false,
+									expanded: false,
+									loading: false,
+									changed: false
+								}
+							]
+						}
+					}
+				}),
+			id
+		);
+	};
+	// Open Debugger automatically via paused state (focusTick remains 0).
+	await emitDebug(1);
+	const first = page.getByRole('treeitem', { name: 'count = 1 (i32)' });
+	await expect(first).toBeVisible();
+	await first.click();
+	await expect(first).toBeFocused();
+	// Stepping replaces variable IDs; focus should return to the updated row instead of document.body.
+	await emitDebug(2);
+	await expect(page.getByRole('treeitem', { name: 'count = 2 (i32)' })).toBeFocused();
+});
