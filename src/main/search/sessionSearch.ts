@@ -6,6 +6,7 @@ import { gitIgnored, gitWorkTreeRoot } from '../git/git';
 import { GitIgnoreReader } from '../git/gitProcess';
 import type { FileEntry, SearchResults } from '../../shared/types';
 import { fuzzyMatchFile } from '../../shared/fuzzy';
+import { matchesGlobFilter, parseGlobFilter } from '../../shared/glob';
 import { defaultSearchOptions, type SearchOptions } from '../../shared/search';
 import { SearchMatcher } from './searchMatcher';
 import { searchLineEnding } from './searchLines';
@@ -183,7 +184,9 @@ export class SessionSearch {
 				(key) => typeof settings[key] !== 'boolean'
 			) ||
 			typeof settings.folder !== 'string' ||
-			settings.folder.length > 1000
+			settings.folder.length > 1000 ||
+			(settings.files !== undefined &&
+				(typeof settings.files !== 'string' || settings.files.length > 1000))
 		) {
 			throw new Error('Invalid search options.');
 		}
@@ -294,6 +297,7 @@ export class SessionSearch {
 				return result;
 			}
 		}
+		const globFilter = parseGlobFilter(options.files);
 		// Walk the folder breadth-first, up to 16 directories at a time. Taking the oldest ones
 		// keeps the results level by level and in name order; taking the newest ones listed
 		// a level's folders backwards and searched deeper folders before their parents' siblings.
@@ -316,7 +320,9 @@ export class SessionSearch {
 					continue;
 				}
 				if (!entry.directory) {
-					files.push(entry);
+					if (matchesGlobFilter(entry.path, globFilter)) {
+						files.push(entry);
+					}
 				} else if (!skippedDirectories.includes(entry.name)) {
 					directories.push(entry.path);
 				}
