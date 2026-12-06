@@ -39,11 +39,18 @@ export function settingsKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
 		event.preventDefault();
 		const inputs = [
 			...event.currentTarget.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
-				'input:not(:disabled), select:not(:disabled)'
+				'input:not(:disabled):not([data-settings-filter]), select:not(:disabled)'
 			)
 		];
+		if (!inputs.length) {
+			return;
+		}
 		const index = inputs.indexOf(target);
-		inputs[(index + (next ? 1 : -1) + inputs.length) % inputs.length]?.focus();
+		if (index < 0) {
+			(next ? inputs[0] : inputs[inputs.length - 1])?.focus();
+		} else {
+			inputs[(index + (next ? 1 : -1) + inputs.length) % inputs.length]?.focus();
+		}
 	} else if (event.key === 'Enter' && target.type === 'checkbox') {
 		event.preventDefault();
 		target.click();
