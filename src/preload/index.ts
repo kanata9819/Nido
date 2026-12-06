@@ -109,6 +109,7 @@ const api: NidoAPI = {
 	setRelativeLineNumbers: (id, enabled) =>
 		ipcRenderer.invoke('nido:relativeLineNumbers', id, enabled),
 	openDocumentation: (url) => ipcRenderer.invoke('nido:openDocumentation', url),
+	writeClipboard: (text) => ipcRenderer.invoke('nido:writeClipboard', text),
 	click: (id, row, column) => ipcRenderer.invoke('nido:click', id, row, column),
 	scroll: (id, lines, follow, pixel, columns) =>
 		ipcRenderer.invoke('nido:scroll', id, lines, follow, pixel, columns),

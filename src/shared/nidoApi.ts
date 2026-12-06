@@ -281,9 +281,10 @@ export interface GitHubAPI {
 	githubSetIssueOpen(id: string, number: number, open: boolean, url: string): Promise<void>;
 }
 
-/** The app itself: theme, language, window, updates, links and events (ipc/appHandlers.ts). */
+/** The app itself: theme, language, clipboard, window, updates, links and events (ipc/appHandlers.ts). */
 export interface AppAPI {
 	openDocumentation(url: string): Promise<void>;
+	writeClipboard(text: string): Promise<void>;
 	setTheme(theme: UITheme): Promise<void>;
 	setLanguage(language: Language): Promise<void>;
 	updateState(): Promise<UpdateState>;

@@ -229,7 +229,7 @@ export default function DiagnosticInformation({
 		if (!items) {
 			return;
 		}
-		navigator.clipboard.writeText(diagnosticsText(items)).then(
+		window.nido.writeClipboard(diagnosticsText(items)).then(
 			() => setCopied(items),
 			(error) => onError(String(error))
 		);

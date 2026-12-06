@@ -733,6 +733,18 @@ test('diagnostic jumps show native cards with severity, keyboard navigation and 
 		await page.keyboard.press('Control+w');
 		await page.keyboard.type('d');
 		await expect(popup).toBeVisible();
+		// Copying goes through the main process, so Electron's denied web permissions do not block it.
+		await page.keyboard.type('y');
+		await expect(page.getByRole('alert')).toHaveCount(0);
+		await expect(
+			popup.getByRole('button', { name: 'Copy diagnostics', exact: true })
+		).toHaveAttribute('title', 'Copied (y)');
+		await expect
+			.poll(() => running.evaluate(({ clipboard }) => clipboard.readText()))
+			.toBe(
+				'main.rs:3:16: error[E0277] rustc: The trait bound `String: From<u8>` is not satisfied\n`String` implements `From<&str>`.\nConsider converting the byte to a character first.\n\n' +
+					'main.rs:3:24: warning[unused_parens] rustc: Unnecessary parentheses around function argument\n`#[warn(unused_parens)]` is enabled by default.'
+			);
 		await page.keyboard.press('Tab');
 		await expect(
 			popup.getByRole('button', { name: 'Copy diagnostics', exact: true })
