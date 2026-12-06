@@ -138,6 +138,7 @@ const api: NidoAPI = {
 		ipcRenderer.invoke('nido:openFile', id, path, line, column),
 	findSymbols: (id) => ipcRenderer.invoke('nido:findSymbols', id),
 	openSymbol: (id, index, version) => ipcRenderer.invoke('nido:openSymbol', id, index, version),
+	navigateWindow: (id, direction) => ipcRenderer.invoke('nido:navigateWindow', id, direction),
 	openReference: (id, index, version) =>
 		ipcRenderer.invoke('nido:openReference', id, index, version),
 	openProblem: (id, index, version) => ipcRenderer.invoke('nido:openProblem', id, index, version),

@@ -188,6 +188,12 @@ function registerNavigationHandlers({ handle, session }: EditorHandlerDeps): voi
 	handle('openSymbol', (id, index, version) =>
 		session(id).openSymbol(integer(index), integer(version))
 	);
+	handle('navigateWindow', (id, direction) => {
+		if (direction !== 'h' && direction !== 'j' && direction !== 'k' && direction !== 'l') {
+			throw new Error('Invalid window direction.');
+		}
+		return session(id).navigateWindow(direction);
+	});
 	handle('openReference', (id, index, version) =>
 		session(id).openReference(integer(index), integer(version))
 	);
