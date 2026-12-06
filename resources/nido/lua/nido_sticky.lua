@@ -33,7 +33,10 @@ end
 
 local function redraw()
   -- Outline changes do not dirty buffer rows, so force decoration providers to run again.
-  vim.schedule(function() vim.cmd.redraw({bang=true}) end)
+  vim.schedule(function()
+    local ok, err = pcall(vim.cmd.redraw, {bang=true})
+    if not ok and err ~= 'Keyboard interrupt' then error(err, 0) end
+  end)
 end
 
 local function indent_content(text)
