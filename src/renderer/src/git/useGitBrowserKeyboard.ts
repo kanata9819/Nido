@@ -107,6 +107,9 @@ export function useGitBrowserKeyboard<View extends string = GitView>({
 				return;
 			}
 			if (event.key === 'Escape') {
+				if (event.defaultPrevented) {
+					return;
+				}
 				event.preventDefault();
 				if (!busy) {
 					back();
