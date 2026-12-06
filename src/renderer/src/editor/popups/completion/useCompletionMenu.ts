@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { isAltGraph } from '../../../keyboard/keyboard';
 import { onNidoEvent } from '../../../nidoEvents';
 
 /** The insert-mode completion menu as Neovim shows it. */
@@ -128,13 +129,14 @@ export function useCompletionMenu(
 				event.stopPropagation();
 				return;
 			}
+			const altGraph = isAltGraph(event);
+			const plainModifier =
+				!(event.ctrlKey && !altGraph) && !(event.altKey && !altGraph) && !event.metaKey;
 			if (
 				navigation ||
-				['Shift', 'Control', 'Alt', 'Meta'].includes(event.key) ||
-				(event.ctrlKey && event.code === 'Space') ||
-				(!event.ctrlKey &&
-					!event.altKey &&
-					!event.metaKey &&
+				['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'Dead'].includes(event.key) ||
+				(event.ctrlKey && !altGraph && event.code === 'Space') ||
+				(plainModifier &&
 					(event.key === 'Backspace' || /^[\p{L}\p{N}_]$/u.test(event.key)))
 			) {
 				return;
