@@ -528,6 +528,7 @@ test('settings switch the UI language immediately, persist it and switch back to
 		'全般・レイアウト',
 		'エディター表示',
 		'カーソル・操作',
+		'キーボード',
 		'保存・履歴',
 		'ターミナル'
 	]);

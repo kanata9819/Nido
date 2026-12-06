@@ -1010,13 +1010,21 @@ test('settings can be navigated and changed entirely with the keyboard', async (
 			'Smooth cursor movement',
 			'Smooth cursor blink',
 			'Cursor follows scrolling',
-			'Share system clipboard',
-			'Format on save',
-			'Use EditorConfig'
+			'Share system clipboard'
 		]) {
 			await page.keyboard.press('j');
 			await expect(page.getByRole('checkbox', { name })).toBeFocused();
 		}
+		await page.keyboard.press('j');
+		await expect(page.getByRole('combobox', { name: 'Leader key', exact: true })).toBeFocused();
+		await page.keyboard.press('Control+j');
+		await expect(
+			page.getByRole('textbox', { name: 'Custom leader bindings (JSON)', exact: true })
+		).toBeFocused();
+		await page.keyboard.press('Control+j');
+		await expect(page.getByRole('checkbox', { name: 'Format on save' })).toBeFocused();
+		await page.keyboard.press('j');
+		await expect(page.getByRole('checkbox', { name: 'Use EditorConfig' })).toBeFocused();
 		await page.keyboard.press('j');
 		const history = page.getByRole('checkbox', { name: 'Automatic edit history' });
 		await expect(history).toBeFocused();
