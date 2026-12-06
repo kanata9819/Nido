@@ -136,8 +136,7 @@ export function useCompletionMenu(
 				navigation ||
 				['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'Dead'].includes(event.key) ||
 				(event.ctrlKey && !altGraph && event.code === 'Space') ||
-				(plainModifier &&
-					(event.key === 'Backspace' || /^[\p{L}\p{N}_]$/u.test(event.key)))
+				(plainModifier && (event.key === 'Backspace' || /^[\p{L}\p{N}_]$/u.test(event.key)))
 			) {
 				return;
 			}
