@@ -13,8 +13,7 @@ export const defaultSearchOptions: SearchOptions = {
 	caseSensitive: true,
 	regex: false,
 	wholeWord: false,
-	folder: '',
-	files: ''
+	folder: ''
 };
 
 /** What a workspace-wide replacement would change, shown before it is applied. */

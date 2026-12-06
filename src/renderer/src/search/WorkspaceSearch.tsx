@@ -308,7 +308,15 @@ export default function WorkspaceSearch({
 						placeholder={t('Files (for example: *.ts, !*.test.ts)')}
 						onChange={(event) => {
 							searchChanged();
-							setOptions((options) => ({ ...options, files: event.target.value }));
+							const next = event.target.value;
+							setOptions((current) => {
+								if (!next) {
+									const rest = { ...current };
+									delete rest.files;
+									return rest;
+								}
+								return { ...current, files: next };
+							});
 						}}
 					/>
 				</label>
