@@ -286,15 +286,7 @@ export default function TypeInformation({
 		const host = element.parentElement!;
 		const position = (): void => placeNearCursor(element, anchor, host);
 		position();
-		const activeElement = document.activeElement;
-		if (
-			!activeElement ||
-			activeElement === document.body ||
-			activeElement === anchor ||
-			element.contains(activeElement)
-		) {
-			body.current?.focus();
-		}
+		body.current?.focus();
 		const observer = new ResizeObserver(position);
 		observer.observe(host);
 		observer.observe(element);
