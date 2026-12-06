@@ -188,7 +188,7 @@ function Editor({
 					event.ctrlKey ||
 					composing.current ||
 					(event.target as Element).closest(
-						'[data-type-information], [data-diagnostic-information], [data-neovim-ui]'
+						'[data-type-information], [data-diagnostic-information], [data-completion-menu], [data-neovim-ui]'
 					)
 				) {
 					return;

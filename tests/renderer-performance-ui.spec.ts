@@ -607,3 +607,44 @@ test('hidden editors keep their state without scheduling paints, and cursor blin
 		/background output/
 	);
 });
+
+test('wheel scrolling over the completion menu does not scroll the editor behind it', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app`);
+	const input = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	await expect(input).toBeFocused();
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'redraw',
+			id: 'alpha',
+			events: [
+				[
+					'popupmenu_show',
+					[
+						Array.from({ length: 20 }, (_, i) => [
+							`candidate_${i}`,
+							'Function',
+							`detail_${i}`,
+							''
+						]),
+						0,
+						1,
+						1
+					]
+				]
+			]
+		})
+	);
+	const list = page.getByRole('listbox', { name: 'Code completion', exact: true });
+	await expect(list).toBeVisible();
+	await list.dispatchEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true });
+	await page.evaluate(
+		() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+	);
+	expect(
+		await page.evaluate(() =>
+			window.rendererTest.calls.filter((call) => call.method === 'scroll')
+		)
+	).toEqual([]);
+});

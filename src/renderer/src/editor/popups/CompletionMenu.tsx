@@ -71,8 +71,10 @@ export default function CompletionMenu({
 			<div
 				ref={card}
 				className={styles.card}
+				data-completion-menu
 				style={{ fontFamily }}
 				onMouseDown={(event) => event.preventDefault()}
+				onWheel={(event) => event.stopPropagation()}
 			>
 				<div className={styles.heading}>
 					<Braces size={12} /> {t('Completion')}{' '}
