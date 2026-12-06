@@ -342,12 +342,11 @@ function useFocusRestoration(
 			awaitingVariablesRef.current = !variables?.length;
 		}
 		if (
-			focusTick &&
-			(requested ||
-				(focusedRef.current &&
-					(awaitingVariablesRef.current ||
-						!panelRef.current?.contains(document.activeElement)) &&
-					variables?.length))
+			(focusTick && requested) ||
+			(focusedRef.current &&
+				(awaitingVariablesRef.current ||
+					!panelRef.current?.contains(document.activeElement)) &&
+				variables?.length)
 		) {
 			(
 				panelRef.current?.querySelector<HTMLButtonElement>('[data-debug-target]') ||

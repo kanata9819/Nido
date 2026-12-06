@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useI18n } from '../i18n';
 import Editor from '../editor/Editor';
 import type { SessionState } from '../../../shared/types';
@@ -58,30 +58,40 @@ export default function TerminalPanel({
 	onError: (message: string) => void;
 }): React.JSX.Element {
 	const t = useI18n();
+	const panelRef = useRef<HTMLElement>(null);
+	const restoreRef = useRef(restoreSize);
+	useLayoutEffect(() => {
+		restoreRef.current = restoreSize;
+	}, [restoreSize]);
 	const { fontWeight, fontFamily, smoothCursor, smoothBlink } = settings;
 	const { fontSize, lineHeight } = terminalFont(settings);
 	const { names, jobs, current } = shells ?? { names: [], jobs: [], current: 0 };
+	useEffect(() => {
+		const panel = panelRef.current;
+		const covered = panel?.parentElement;
+		if (!active || !maximized || !panel || !covered) {
+			return;
+		}
+		// Focus moving into what the maximized panel covers (the editor, its tabs) — even via
+		// the Explorer or an overlay — would otherwise go somewhere that cannot be seen.
+		const restoreIfCovered = (target: EventTarget | null): void => {
+			if (target instanceof Node && covered.contains(target) && !panel.contains(target)) {
+				restoreRef.current();
+			}
+		};
+		restoreIfCovered(document.activeElement);
+		const focusIn = (event: FocusEvent): void => restoreIfCovered(event.target);
+		covered.addEventListener('focusin', focusIn);
+		return () => covered.removeEventListener('focusin', focusIn);
+	}, [active, maximized]);
 	return (
 		<section
+			ref={panelRef}
 			className={styles.terminalPanel}
 			data-maximized={maximized || undefined}
 			style={maximized ? undefined : { height }}
 			aria-label={t('Terminal')}
 			hidden={!active}
-			onBlur={(event) => {
-				// Focus that moves to what the maximized panel covers (the editor, its tabs)
-				// would otherwise go somewhere that cannot be seen.
-				const next = event.relatedTarget;
-				const covered = event.currentTarget.parentElement;
-				if (
-					maximized &&
-					next instanceof Node &&
-					!event.currentTarget.contains(next) &&
-					covered?.contains(next)
-				) {
-					restoreSize();
-				}
-			}}
 		>
 			{!maximized && <ResizeHandle height={height} onResize={resize} />}
 			<div className={styles.toolbar}>
