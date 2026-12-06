@@ -178,6 +178,43 @@ end; ready()<CR>`.replaceAll('\n', ' ')
 	}
 });
 
+test('dismissing a notification or clicking a status label preserves editor input', async () => {
+	const info = test.info();
+	const workspace = info.outputPath('workspace');
+	await mkdir(workspace, { recursive: true });
+	await writeFile(join(workspace, 'notes.txt'), 'hello\nworld\n');
+	const env = launchEnv();
+	delete env.ELECTRON_RUN_AS_NODE;
+	const running = await electron.launch({
+		args: ['.', `--user-data-dir=${info.outputPath('profile')}`],
+		env
+	});
+	try {
+		const page = await running.firstWindow();
+		await page.getByRole('button', { name: 'Open a workspace', exact: true }).click();
+		await chooseWorkspace(page, workspace);
+		const input = page.getByRole('textbox', { name: 'Neovim input' });
+		await expect(input).toBeFocused();
+		await page.keyboard.type(':edit notes.txt');
+		await page.keyboard.press('Enter');
+		await expect(page.locator('canvas:visible')).toHaveAttribute('aria-description', /hello/);
+
+		await page.keyboard.type(':lua vim.notify("Focus test", vim.log.levels.WARN)');
+		await page.keyboard.press('Enter');
+		const dismiss = page.getByRole('button', { name: 'Dismiss notification' });
+		await dismiss.click();
+		await expect(dismiss).toHaveCount(0);
+		await expect(input).toBeFocused();
+
+		await page.getByText('Ln 1, Col 1', { exact: true }).click();
+		await expect(input).toBeFocused();
+		await page.keyboard.press('j');
+		await expect(page.getByText('Ln 2, Col 1', { exact: true })).toBeVisible();
+	} finally {
+		await running.close();
+	}
+});
+
 for (const animations of [true, false]) {
 	test(`navigation notices use native cards without stealing editor focus (animations ${animations})`, async () => {
 		const root = await mkdtemp(join(tmpdir(), 'nido-native-notice-'));

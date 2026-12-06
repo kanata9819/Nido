@@ -69,7 +69,16 @@ export default function Notification({
 					<p>{t(notice.message)}</p>
 					<small>{t('Esc to dismiss')}</small>
 				</div>
-				<button aria-label={t('Dismiss notification')} onClick={() => setNotice(undefined)}>
+				<button
+					aria-label={t('Dismiss notification')}
+					onMouseDown={(event) => {
+						// Keep the current input focused when this button disappears after a click.
+						if (event.button === 0) {
+							event.preventDefault();
+						}
+					}}
+					onClick={dismiss}
+				>
 					<X size={16} />
 				</button>
 			</aside>
