@@ -343,6 +343,28 @@ vim.api.nvim_win_set_cursor(0,{1,2})`);
 				'last()'
 			]);
 		}
+		// Two-part comment markers (/* %s */, <!-- %s -->) keep the cursor on the same text.
+		for (const [filetype, line, open, close] of [
+			['css', '  color: red;', '/* ', ' */'],
+			['html', '  <p>hi</p>', '<!-- ', ' -->']
+		]) {
+			await session.input('<Esc>');
+			await lua(`vim.bo.filetype='${filetype}'
+vim.api.nvim_buf_set_lines(0,0,-1,false,{'${line}'})
+vim.api.nvim_win_set_cursor(0,{1,2})`);
+			await session.input('I<C-/>X');
+			assert.equal(
+				await lua('return vim.api.nvim_get_current_line()'),
+				`  ${open}X${line.trimStart()}${close}`,
+				filetype
+			);
+			await session.input('<BS><C-/>Y');
+			assert.equal(
+				await lua('return vim.api.nvim_get_current_line()'),
+				`  Y${line.trimStart()}`,
+				filetype
+			);
+		}
 	} finally {
 		await session.stop();
 		await removeSessionWorkspace(root);

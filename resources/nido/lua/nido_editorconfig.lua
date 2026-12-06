@@ -11,10 +11,14 @@ local saved = {}
 local options = {'expandtab', 'shiftwidth', 'softtabstop', 'tabstop',
   'fileencoding', 'bomb', 'textwidth', 'fixendofline', 'endofline', 'spelllang'}
 
+-- Keep end_of_line in its own group so Neovim's trim_trailing_whitespace = false
+-- (which clears nvim.editorconfig's BufWritePre autocmds) does not delete it.
+local eol_group = api.nvim_create_augroup('NidoEditorConfigEol', {clear=true})
+
 -- Keep the detected line endings visible until the configured conversion is saved.
 editorconfig.properties.end_of_line = function(buffer, value)
   local format = assert(({lf='unix', crlf='dos', cr='mac'})[value], 'Invalid line ending')
-  api.nvim_create_autocmd('BufWritePre', {group='nvim.editorconfig', buffer=buffer,
+  api.nvim_create_autocmd('BufWritePre', {group=eol_group, buffer=buffer,
     callback=function()
       local eol = require('nido_eol')
       if vim.bo[buffer].fileformat == 'unix' and eol.detect() ~= 'LF' then
@@ -28,6 +32,7 @@ end
 --- Undo EditorConfig's changes to a buffer.
 local function restore(buffer)
   api.nvim_clear_autocmds({group='nvim.editorconfig', event='BufWritePre', buffer=buffer})
+  api.nvim_clear_autocmds({group=eol_group, event='BufWritePre', buffer=buffer})
   if saved[buffer] then
     for name, value in pairs(saved[buffer]) do
       if vim.bo[buffer][name] == value.applied then

@@ -105,12 +105,27 @@ vim.keymap.set('i', '<C-S-z>', '<C-o><C-r>', {remap=true, silent=true})
 --- Toggle the current line's comment in Insert mode, keeping the cursor on the same text.
 local function toggle_comment_in_insert()
   local row, column = unpack(vim.api.nvim_win_get_cursor(0))
-  local length = #vim.api.nvim_get_current_line()
-  local indent = #vim.api.nvim_get_current_line():match('^%s*')
+  local before = vim.api.nvim_get_current_line()
+  local indent = #before:match('^%s*')
   vim.cmd.normal({args={'gcc'}, mods={silent=true}})
-  -- The comment marker is added or removed after the indentation.
+  local after = vim.api.nvim_get_current_line()
+  -- The opening comment marker is added or removed after the indentation; two-part
+  -- markers (/* %s */, <!-- %s -->) also change the suffix, so measure only the prefix shift.
   if column >= indent then
-    column = math.max(indent, column + #vim.api.nvim_get_current_line() - length)
+    local before_body, after_body = before:sub(indent + 1), after:sub(indent + 1)
+    local delta
+    if before_body ~= '' and after_body ~= '' then
+      local added = after_body:find(before_body, 1, true)
+      if added then
+        delta = added - 1
+      else
+        local removed = before_body:find(after_body, 1, true)
+        if removed then
+          delta = -(removed - 1)
+        end
+      end
+    end
+    column = math.min(#after, math.max(indent, column + (delta or (#after - #before))))
   end
   vim.api.nvim_win_set_cursor(0, {row, column})
 end
