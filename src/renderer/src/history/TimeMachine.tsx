@@ -89,7 +89,9 @@ export default function TimeMachine({
 		}
 		if (event.ctrlKey && event.key === 'Enter') {
 			event.preventDefault();
-			void restore();
+			if (!event.repeat) {
+				void restore();
+			}
 			return;
 		}
 		if (event.ctrlKey && ['h', 'l'].includes(event.key.toLowerCase())) {
