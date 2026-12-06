@@ -143,6 +143,16 @@ test(
 				'nt',
 				'actions for an exited shell are ignored'
 			);
+			// Switching to another live shell leaves copy mode and returns to terminal input.
+			await instance.addTerminalShell(shell);
+			const [remaining, added] = instance.state.terminalShells!.jobs;
+			await instance.enterCopyMode();
+			assert.equal(instance.state.copyMode, true);
+			await instance.selectTerminalShell(remaining);
+			assert.equal(instance.state.copyMode, false);
+			assert.equal(await instance.inputMode(), 't');
+			await instance.selectTerminalShell(added);
+			assert.equal(await instance.inputMode(), 't');
 		} finally {
 			await terminal?.stop();
 			await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
@@ -166,6 +176,18 @@ test(
 			assert.equal(await terminal.client.request('nvim_eval', ['getcmdline()']), 'q');
 			assert.equal(terminal.state.copyMode, true);
 			await terminal.input('<Esc>');
+			assert.equal(await terminal.inputMode(), 'nt');
+			assert.equal(terminal.state.copyMode, true);
+			// Pasting into a search prompt keeps copy mode active after submitting the search.
+			await terminal.input('/');
+			assert.equal(await terminal.inputMode(), 'c');
+			await terminal.paste('prompt-term');
+			assert.equal(
+				await terminal.client.request('nvim_eval', ['getcmdline()']),
+				'prompt-term'
+			);
+			assert.equal(terminal.state.copyMode, true);
+			await terminal.input('<CR>');
 			assert.equal(await terminal.inputMode(), 'nt');
 			assert.equal(terminal.state.copyMode, true);
 			await terminal.input('q');
