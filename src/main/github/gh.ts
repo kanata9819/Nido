@@ -93,22 +93,33 @@ export async function ghJson<T>(cwd: string, args: string[], input?: string): Pr
 	}
 }
 
-/** Run a GraphQL request through `gh api graphql`, with `variables` as typed fields. */
+/** Run a GraphQL request through `gh api graphql`, with `variables` as typed fields (or stdin when large). */
 export async function ghGraphql<T>(
 	cwd: string,
 	query: string,
 	variables: Record<string, string | number | boolean>,
 	hostname?: string
 ): Promise<T> {
-	const args = ['api', 'graphql', '-f', `query=${query}`];
-	if (hostname) {
-		args.push(`--hostname=${hostname}`);
+	const payload = JSON.stringify({ query, variables });
+	const args = ['api', 'graphql'];
+	let input: string | undefined;
+	if (payload.length > 8000) {
+		args.push('--input', '-');
+		if (hostname) {
+			args.push(`--hostname=${hostname}`);
+		}
+		input = payload;
+	} else {
+		args.push('-f', `query=${query}`);
+		if (hostname) {
+			args.push(`--hostname=${hostname}`);
+		}
+		for (const [name, value] of Object.entries(variables)) {
+			// -F turns numbers and booleans into their JSON types; strings stay strings with -f.
+			args.push(typeof value === 'string' ? '-f' : '-F', `${name}=${value}`);
+		}
 	}
-	for (const [name, value] of Object.entries(variables)) {
-		// -F turns numbers and booleans into their JSON types; strings stay strings with -f.
-		args.push(typeof value === 'string' ? '-f' : '-F', `${name}=${value}`);
-	}
-	const reply = await ghJson<{ data?: T; errors?: { message: string }[] }>(cwd, args);
+	const reply = await ghJson<{ data?: T; errors?: { message: string }[] }>(cwd, args, input);
 	if (reply.errors?.length) {
 		throw new GhError(reply.errors.map((error) => error.message).join('\n'));
 	}
