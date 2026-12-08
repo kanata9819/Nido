@@ -527,3 +527,46 @@ assert(ok, err)
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('openProblem preserves loaded buffers without rereading and exits insert mode', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-open-problem-'));
+	let session: Session | undefined;
+	try {
+		const file = join(root, 'sample.txt');
+		await writeFile(file, 'first line\nsecond line with issue\n');
+		session = await Session.create(root, () => {});
+		await session.attach(80, 24);
+		await session.openFile('sample.txt');
+
+		await session.client.request('nvim_exec_lua', [
+			`local ns = vim.api.nvim_create_namespace('nido-problem-test')
+vim.g.problem_reread_count = 0
+vim.api.nvim_create_autocmd('BufReadPost', {
+  buffer = 0,
+  callback = function() vim.g.problem_reread_count = vim.g.problem_reread_count + 1 end,
+})
+vim.diagnostic.set(ns, 0, {
+  { lnum = 1, col = 7, severity = vim.diagnostic.severity.ERROR, message = 'problem' }
+})`,
+			[]
+		]);
+
+		// Wait until diagnostics state is published to session.state.
+		for (let i = 0; i < 100 && !session.state.problems?.length; i++) {
+			await new Promise((r) => setTimeout(r, 15));
+		}
+		assert.equal(session.state.problems?.length, 1);
+
+		await session.input('i');
+		assert.equal(await session.inputMode(), 'i');
+
+		await session.openProblem(1, session.state.diagnosticsVersion!);
+
+		assert.equal(await session.client.request('nvim_eval', ['g:problem_reread_count']), 0);
+		assert.equal(await session.inputMode(), 'n');
+		assert.deepEqual(await session.client.request('nvim_win_get_cursor', [0]), [2, 7]);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
