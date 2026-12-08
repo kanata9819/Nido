@@ -125,11 +125,11 @@ return vim.api.nvim_get_current_win() ~= before`,
 				throw new Error('Problems have changed. Select the item again.');
 			}
 			await this.interaction.restoreScroll();
+			await this.client.request('nvim_command', ['stopinsert']);
+			// Leaving Insert mode completes when Neovim next processes input, before cursor positioning.
+			await this.client.request('nvim_eval', ['1']);
 			await this.client.request('nvim_exec_lua', [
 				`local path, line, column = ...
-if vim.fn.mode() ~= 'n' then
-  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<C-\\\\><C-n>', true, false, true), 'nx', false)
-end
 vim.cmd("normal! m'")
 local buffer = require('nido_buffers').find(path)
 if buffer > 0 and vim.api.nvim_buf_is_loaded(buffer) then
