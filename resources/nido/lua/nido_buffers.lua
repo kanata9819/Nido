@@ -15,8 +15,9 @@ api.nvim_create_autocmd('BufWinEnter', {callback=function(event)
   local position = vim.b[event.buf].nido_restore_cursor
   if position and api.nvim_get_current_buf() == event.buf then
     vim.b[event.buf].nido_restore_cursor = nil
-    local line = math.min(position[1], api.nvim_buf_line_count(event.buf))
-    api.nvim_win_set_cursor(0, {line, position[2]})
+    local line = math.max(1, math.min(position[1], api.nvim_buf_line_count(event.buf)))
+    local text = api.nvim_buf_get_lines(event.buf, line - 1, line, false)[1] or ''
+    api.nvim_win_set_cursor(0, {line, math.min(math.max(0, position[2]), #text)})
   end
 end})
 
@@ -95,7 +96,9 @@ function M.restoreFiles(files, current)
           vim.bo[buffer].buflisted = true
         end
         if visible then
-          api.nvim_win_set_cursor(0, {math.min(line, api.nvim_buf_line_count(buffer)), column})
+          local clamped = math.max(1, math.min(line, api.nvim_buf_line_count(buffer)))
+          local text = api.nvim_buf_get_lines(buffer, clamped - 1, clamped, false)[1] or ''
+          api.nvim_win_set_cursor(0, {clamped, math.min(math.max(0, column), #text)})
         else
           vim.b[buffer].nido_restore_cursor = {line, column}
         end
