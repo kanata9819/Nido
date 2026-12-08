@@ -58,6 +58,7 @@ export class GitIgnoreReader {
 	private readonly wsl: boolean;
 	private child?: ReturnType<typeof startIgnoreProcess>;
 	private output?: AsyncIterator<string>;
+	private queue: Promise<unknown> = Promise.resolve();
 	private closed = false;
 
 	constructor(private readonly cwd: string) {
@@ -65,7 +66,13 @@ export class GitIgnoreReader {
 	}
 
 	/** Each path is echoed with its pattern. An unavailable stream leaves the batch to Git's fallback. */
-	async check(paths: string[]): Promise<Set<string> | undefined> {
+	check(paths: string[]): Promise<Set<string> | undefined> {
+		const run = this.queue.then(() => this.checkBatch(paths));
+		this.queue = run.catch(() => undefined);
+		return run;
+	}
+
+	private async checkBatch(paths: string[]): Promise<Set<string> | undefined> {
 		if (!paths.length) {
 			return new Set();
 		}
