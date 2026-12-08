@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { resolveShortcutCatalog, shortcutCatalog } from '../src/renderer/src/palette/shortcutCatalog';
+import {
+	resolveShortcutCatalog,
+	shortcutCatalog
+} from '../src/renderer/src/palette/shortcutCatalog';
 import { japanese } from '../src/shared/i18n';
 
 test('shortcutCatalog entries are non-empty and translated in Japanese', () => {
