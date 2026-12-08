@@ -317,10 +317,12 @@ export function handleEditorShortcuts(context: ShortcutContext, shortcut: Shortc
 	// After the leader key, the next key runs the command bound to it.
 	if (leader) {
 		consume();
-		if (event.key === leaderKey) {
-			showPanel('commands');
-		} else {
-			commands.find((command) => command.key === event.key)?.run();
+		if (isUnmodified(event)) {
+			if (event.key === leaderKey) {
+				showPanel('commands');
+			} else {
+				commands.find((command) => command.key === event.key)?.run();
+			}
 		}
 		return;
 	}
