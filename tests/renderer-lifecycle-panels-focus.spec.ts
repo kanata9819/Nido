@@ -1008,7 +1008,10 @@ test('workspace symbols wait for debounced and loading results before running En
 	await expect
 		.poll(() =>
 			page.evaluate(
-				() => window.rendererTest.calls.filter((c) => c.method === 'openFile').length
+				() =>
+					window.rendererTest.calls.filter(
+						(c) => c.method === 'openFile' || c.method === 'openWorkspaceSymbol'
+					).length
 			)
 		)
 		.toBe(0);
@@ -1040,7 +1043,9 @@ test('workspace symbols wait for debounced and loading results before running En
 	await expect
 		.poll(() =>
 			page.evaluate(() =>
-				window.rendererTest.calls.filter((c) => c.method === 'openFile').map((c) => c.args)
+				window.rendererTest.calls
+					.filter((c) => c.method === 'openFile' || c.method === 'openWorkspaceSymbol')
+					.map((c) => c.args)
 			)
 		)
 		.toEqual([['alpha', 'src/bar.ts', 25, 3]]);
