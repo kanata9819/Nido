@@ -1293,6 +1293,7 @@ export const japanese: Record<string, string> = {
 	'The pull request base branch changed. Refresh it before merging.':
 		'マージ先のブランチが変わりました。プルリクエストを更新してからマージしてください。',
 	'Invalid pull request or issue number.': 'プルリクエストまたはIssueの番号が正しくありません。',
+	'Invalid pull request URL.': 'プルリクエストのURLが正しくありません。',
 	'Refresh the pull request to get its current diff.':
 		'プルリクエストを更新して最新の差分を取得してください。',
 	'The pull request head changed. Refresh it to get the current diff.':
