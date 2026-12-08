@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -69,6 +69,70 @@ end, 25)`
 	} finally {
 		await session?.stop();
 		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});
+
+test('openWorkspaceSymbol opens symbols located both inside and outside the workspace root', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-ws-symbol-open-'));
+	const outside = await mkdtemp(join(tmpdir(), 'nido-ws-symbol-outside-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, 'inside.ts'), 'export const inside = 1;\n');
+		const externalFile = join(outside, 'external.ts');
+		await writeFile(externalFile, 'export function externalFn() { return 42; }\n');
+
+		session = await Session.create(root, () => {});
+		await session.attach(80, 24);
+		await session.openFile('inside.ts');
+		await lua(
+			session,
+			`
+local inside_uri = vim.uri_from_bufnr(0)
+local external_uri = vim.uri_from_fname(...)
+vim.lsp.buf_request_sync = function()
+  return {
+    [1] = {
+      result = {
+        { name = 'inside', kind = 13, location = { uri = inside_uri, range = { start = { line = 0, character = 13 } } } },
+        { name = 'externalFn', kind = 12, location = { uri = external_uri, range = { start = { line = 0, character = 16 } } } },
+      }
+    }
+  }
+end
+`,
+			[externalFile]
+		);
+
+		const items = await session.findWorkspaceSymbols('');
+		const insideItem = items.find((item) => item.name === 'inside');
+		const externalItem = items.find((item) => item.name === 'externalFn');
+		assert.ok(insideItem);
+		assert.ok(externalItem);
+		assert.equal(insideItem.path, 'inside.ts');
+		assert.equal(externalItem.path, externalFile);
+
+		// Unlisted paths cannot be opened via openWorkspaceSymbol.
+		await assert.rejects(
+			session.openWorkspaceSymbol(join(outside, 'unlisted.ts'), 1, 1),
+			/no longer available/
+		);
+
+		// External LSP symbol opens cleanly (whereas openFile rejects outside-workspace paths).
+		await session.openWorkspaceSymbol(
+			externalItem.path,
+			externalItem.line,
+			externalItem.column
+		);
+		assert.deepEqual(await session.client.request('nvim_win_get_cursor', [0]), [1, 16]);
+		assert.equal(await session.cursorWord(), 'externalFn');
+
+		await session.openWorkspaceSymbol(insideItem.path, insideItem.line, insideItem.column);
+		assert.deepEqual(await session.client.request('nvim_win_get_cursor', [0]), [1, 13]);
+		assert.equal(await session.cursorWord(), 'inside');
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await rm(outside, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
 });
 
@@ -314,6 +378,62 @@ end}}`
 		);
 		await session.openSymbol(1, partial.version);
 		assert.deepEqual(await session.client.request('nvim_win_get_cursor', [0]), [2, 0]);
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});
+
+test('workspace symbols convert UTF-16 character offsets to UTF-8 byte columns for open and unopened files', async () => {
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'nido-workspace-symbols-')));
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, 'open.txt'), '日本 target\n');
+		await writeFile(join(root, 'closed.txt'), '😀 target\n');
+		session = await Session.create(root, () => {});
+		await session.attach(80, 24);
+		await session.openFile('open.txt');
+		const closedPath = join(root, 'closed.txt');
+		await lua(
+			session,
+			`
+local closed_path = ...
+local open_uri = vim.uri_from_bufnr(0)
+local closed_uri = vim.uri_from_fname(closed_path)
+vim.lsp.buf_request_sync = function()
+  return {
+    [1] = {
+      result = {
+        -- In UTF-16: "日本 " is 3 code units -> "target" starts at character 3 (byte 7 -> col 8).
+        { name = 'openTarget', kind = 12, location = { uri = open_uri, range = { start = { line = 0, character = 3 } } } },
+        -- In UTF-16: "😀 " is 3 code units (surrogate pair + space) -> "target" starts at character 3 (byte 5 -> col 6).
+        { name = 'closedTarget', kind = 12, location = { uri = closed_uri, range = { start = { line = 0, character = 3 } } } },
+      }
+    }
+  }
+end
+`,
+			[closedPath]
+		);
+
+		const items = await session.findWorkspaceSymbols('target');
+		assert.equal(items.length, 2);
+		const openItem = items.find((item) => item.name === 'openTarget');
+		const closedItem = items.find((item) => item.name === 'closedTarget');
+		assert.ok(openItem);
+		assert.ok(closedItem);
+		assert.equal(openItem.line, 1);
+		assert.equal(openItem.column, 8);
+		assert.equal(closedItem.line, 1);
+		assert.equal(closedItem.column, 6);
+
+		await session.openFile(openItem.path, openItem.line, openItem.column);
+		assert.deepEqual(await session.client.request('nvim_win_get_cursor', [0]), [1, 7]);
+		assert.equal(await session.cursorWord(), 'target');
+
+		await session.openFile(closedItem.path, closedItem.line, closedItem.column);
+		assert.deepEqual(await session.client.request('nvim_win_get_cursor', [0]), [1, 5]);
+		assert.equal(await session.cursorWord(), 'target');
 	} finally {
 		await session?.stop();
 		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

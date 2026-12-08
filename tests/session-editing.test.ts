@@ -669,3 +669,37 @@ test('clipboard reads serialize paste, following typing and saves and recover af
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('cursorWord preserves multibyte characters in visual selections', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-cursor-word-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, 'sample.txt'), '日本語😀 target\n');
+		session = await Session.create(root, () => {});
+		await session.attach(80, 24);
+		await session.openFile('sample.txt');
+
+		// Forward characterwise selection of "日本"
+		await session.input('0vl');
+		assert.equal(await session.cursorWord(), '日本');
+
+		// Backward characterwise selection of "日本"
+		await session.input('<Esc>0lvh');
+		assert.equal(await session.cursorWord(), '日本');
+
+		// Single 4-byte emoji selection
+		await session.input('<Esc>0lllv');
+		assert.equal(await session.cursorWord(), '😀');
+
+		// Linewise visual selection returns the full line
+		await session.input('<Esc>0V');
+		assert.equal(await session.cursorWord(), '日本語😀 target');
+
+		// Normal mode falls back to <cword>
+		await session.input('<Esc>$');
+		assert.equal(await session.cursorWord(), 'target');
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});

@@ -138,6 +138,8 @@ const api: NidoAPI = {
 		ipcRenderer.invoke('nido:openFile', id, path, line, column),
 	findSymbols: (id) => ipcRenderer.invoke('nido:findSymbols', id),
 	findWorkspaceSymbols: (id, query) => ipcRenderer.invoke('nido:findWorkspaceSymbols', id, query),
+	openWorkspaceSymbol: (id, path, line, column) =>
+		ipcRenderer.invoke('nido:openWorkspaceSymbol', id, path, line, column),
 	cursorWord: (id) => ipcRenderer.invoke('nido:cursorWord', id),
 	openSymbol: (id, index, version) => ipcRenderer.invoke('nido:openSymbol', id, index, version),
 	navigateWindow: (id, direction) => ipcRenderer.invoke('nido:navigateWindow', id, direction),

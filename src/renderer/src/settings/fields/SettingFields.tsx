@@ -1,5 +1,6 @@
 // The controls of the settings panel. Each draws one labeled setting; the label is
 // translated, and the setting is saved by its setter.
+import { useEffect, useRef } from 'react';
 import { useI18n } from '../../i18n';
 
 /** A setting that is on or off. */
@@ -50,10 +51,17 @@ export function NumberField({
 	onChange: (value: number) => void;
 }): React.JSX.Element {
 	const t = useI18n();
+	const input = useRef<HTMLInputElement>(null);
+	useEffect(() => {
+		if (input.current && document.activeElement !== input.current) {
+			input.current.value = String(value);
+		}
+	}, [value]);
 	return (
 		<label className={className}>
 			{t(label)}{' '}
 			<input
+				ref={input}
 				type="number"
 				min={String(min)}
 				max={String(max)}

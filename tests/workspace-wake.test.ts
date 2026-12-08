@@ -316,6 +316,111 @@ test('closing during the final pack reload cancels the wake without releasing st
 	assert.deepEqual(check.sent, []);
 });
 
+test('prepareToQuit waits for an in-flight wake transition and avoids querying the cancelled session', async (context) => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-quit-wake-race-'));
+	userData = root;
+	const { Session } = await import('../src/main/session/session');
+	const { LanguagePacks } = await import('../src/main/languagePacks/languagePacks');
+	const { registerWorkspaceHandlers } = await import('../src/main/ipc/workspaceHandlers');
+	const resources = join(root, 'resources');
+	await mkdir(join(resources, 'nido/language-packs'), { recursive: true });
+	const packs = new LanguagePacks(resources, root);
+	const workspace = { id: 'background', root, name: 'Background' };
+	const snapshot = {
+		root,
+		files: [{ path: join(root, 'file.txt'), line: 1, column: 0 }],
+		current: ''
+	};
+	const previous = {
+		workspace,
+		canSleep: async () => true,
+		sleepBlockers: async () => [],
+		snapshot: async () => snapshot,
+		stop: async () => {}
+	} as unknown as Session;
+	const sessions = new Map([['background', previous]]);
+	const state: AppState = {
+		order: [],
+		active: 'selected',
+		restoration: undefined,
+		prompting: false,
+		closing: false
+	};
+	const handlers = new Map<string, (...args: unknown[]) => unknown>();
+	const window = Object.assign(new EventEmitter(), {
+		isDestroyed: () => false,
+		isFocused: () => true,
+		isMaximized: () => false,
+		getNormalBounds: () => ({ width: 1000, height: 700 })
+	});
+	const reloading = gate();
+	const finishReload = gate();
+	let stopped = false;
+	const wakeSession = {
+		workspace,
+		restore: async () => [],
+		reloadLanguagePacks: async () => {
+			reloading.release();
+			await finishReload.promise;
+		},
+		modified: async () => {
+			if (stopped) {
+				throw new Error('Neovim session is closed.');
+			}
+			return false;
+		},
+		stop: async () => {
+			stopped = true;
+		}
+	} as unknown as Session;
+	const create = Session.create;
+	Session.create = async () => wakeSession;
+	const { prepareToQuit } = registerWorkspaceHandlers({
+		window,
+		sessions,
+		state,
+		neovimResources: resources,
+		languagePacks: packs,
+		send: () => {},
+		handle: (name: string, action: (...args: unknown[]) => unknown) =>
+			handlers.set(name, action),
+		session: (id: unknown) => {
+			const s = sessions.get(String(id));
+			assert.ok(s);
+			return s;
+		},
+		text: String,
+		shellChoice: () => 'auto',
+		captureHistory: async () => {}
+	} as never);
+	context.after(async () => {
+		Session.create = create;
+		finishReload.release();
+		window.emit('closed');
+		await rm(root, { recursive: true, force: true });
+	});
+
+	assert.equal(await handlers.get('sleep')!('background'), true);
+	const waking = handlers.get('wake')!('background') as Promise<unknown>;
+	await reloading.promise;
+
+	// While wake is mid-reload, orderedIds() must not duplicate the id even though it is in
+	// sessions before sleeping is cleared.
+	const restoring = (await handlers.get('restore')!()) as Awaited<
+		NonNullable<AppState['restoration']>
+	>;
+	assert.deepEqual(
+		restoring.workspaces.map(({ id }) => id),
+		['background']
+	);
+
+	const quitting = prepareToQuit();
+	finishReload.release();
+	await assert.rejects(waking, /The window is closing/);
+	assert.equal(await quitting, true);
+	assert.equal(stopped, true);
+});
+
 for (const enabled of [false, true]) {
 	test(`waking applies a language pack ${enabled ? 'enabled' : 'disabled'} while restoring`, async (context) => {
 		const check = await fixture(context);

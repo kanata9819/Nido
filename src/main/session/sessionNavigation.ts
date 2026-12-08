@@ -1,3 +1,4 @@
+import { stat } from 'node:fs/promises';
 import type { ReferencePreview, Workspace, WorkspaceSymbolItem } from '../../shared/types';
 import { maxDiffHighlightLength } from '../../shared/nidoApi';
 import { editorPath, hostPath } from '../../shared/wsl';
@@ -8,6 +9,9 @@ import type { SessionInteraction } from './sessionInteraction';
 
 // Jumping to results from the references, symbols and problems panels.
 export class SessionNavigation {
+	// Resolved host paths returned by the latest workspace/symbol query, keyed by display path.
+	private readonly workspaceSymbolTargets = new Map<string, string>();
+
 	constructor(
 		private readonly client: SessionClient,
 		private readonly interaction: SessionInteraction,
@@ -39,20 +43,53 @@ export class SessionNavigation {
 local results = vim.lsp.buf_request_sync(0, 'workspace/symbol', { query = query }, 2500)
 if not results then return {} end
 local kinds = vim.lsp.protocol.SymbolKind
+local buffers = require('nido_buffers')
 local items = {}
-for _, response in pairs(results) do
+local file_lines = {}
+local function line_text(path, line_num)
+  local bufnr = buffers.find(path)
+  if bufnr > 0 and vim.api.nvim_buf_is_loaded(bufnr) then
+    return vim.api.nvim_buf_get_lines(bufnr, line_num - 1, line_num, false)[1]
+  end
+  local lines = file_lines[path]
+  if lines == nil then
+    if vim.fn.filereadable(path) == 1 then
+      local ok, read = pcall(vim.fn.readfile, path)
+      lines = ok and read or false
+    else
+      lines = false
+    end
+    file_lines[path] = lines
+  end
+  return lines and lines[line_num] or nil
+end
+for client_id, response in pairs(results) do
+  local client = vim.lsp.get_client_by_id(client_id)
+  local encoding = (client and client.offset_encoding) or 'utf-16'
   for _, sym in ipairs(response.result or {}) do
     local loc = sym.location
     if loc and loc.uri then
       local path = vim.uri_to_fname(loc.uri)
       local range = loc.range and loc.range.start or { line = 0, character = 0 }
+      local line = (range.line or 0) + 1
+      local char = range.character or 0
+      local column = char + 1
+      if char > 0 then
+        local text = line_text(path, line)
+        if text then
+          local ok, byte_idx = pcall(vim.str_byteindex, text, encoding, char, false)
+          if ok then
+            column = byte_idx + 1
+          end
+        end
+      end
       items[#items + 1] = {
         name = sym.name or '',
         kind = kinds[sym.kind] or 'Symbol',
         container = sym.containerName or '',
         path = path,
-        line = (range.line or 0) + 1,
-        column = (range.character or 0) + 1,
+        line = line,
+        column = column,
       }
       if #items >= 200 then break end
     end
@@ -62,10 +99,13 @@ end
 return items`,
 			[query]
 		])) as WorkspaceSymbolItem[];
+		this.workspaceSymbolTargets.clear();
 		return (raw || []).map((item) => {
 			const host = hostPath(this.workspace.root, item.path);
 			const rel = workspaceRelative(this.workspace.root, host).replaceAll('\\', '/');
-			return { ...item, path: rel && !rel.startsWith('..') ? rel : host };
+			const path = rel && !rel.startsWith('..') ? rel : host;
+			this.workspaceSymbolTargets.set(path, host);
+			return { ...item, path };
 		});
 	}
 
@@ -77,10 +117,8 @@ if mode == 'v' or mode == 'V' or mode == '\\22' then
   local a = vim.fn.getpos('v')
   local b = vim.fn.getpos('.')
   if a[2] == b[2] then
-    local line = vim.api.nvim_buf_get_lines(0, a[2] - 1, a[2], false)[1] or ''
-    local start_col = math.min(a[3], b[3])
-    local end_col = math.max(a[3], b[3])
-    local selected = line:sub(start_col, end_col)
+    local region = vim.fn.getregion(a, b, { type = mode })
+    local selected = region[1] or ''
     if selected ~= '' then
       return selected
     end
@@ -125,16 +163,60 @@ return vim.api.nvim_get_current_win() ~= before`,
 				throw new Error('Problems have changed. Select the item again.');
 			}
 			await this.interaction.restoreScroll();
+			await this.client.request('nvim_command', ['stopinsert']);
+			// Leaving Insert mode completes when Neovim next processes input, before cursor positioning.
+			await this.client.request('nvim_eval', ['1']);
 			await this.client.request('nvim_exec_lua', [
 				`local path, line, column = ...
 vim.cmd("normal! m'")
-require('nido_eol').open(path)
-line = math.min(line, vim.api.nvim_buf_line_count(0))
+local buffer = require('nido_buffers').find(path)
+if buffer > 0 and vim.api.nvim_buf_is_loaded(buffer) then
+  if buffer ~= vim.api.nvim_get_current_buf() then
+    vim.cmd.buffer(buffer)
+  end
+else
+  require('nido_eol').open(path)
+end
+line = math.min(math.max(1, line), vim.api.nvim_buf_line_count(0))
 local text = vim.api.nvim_buf_get_lines(0, line-1, line, false)[1] or ''
-vim.api.nvim_win_set_cursor(0, {line, math.min(column-1, #text)})
+vim.api.nvim_win_set_cursor(0, {line, math.min(math.max(0, column-1), #text)})
 vim.cmd('normal! zv')
 require('nido_scroll').center()`,
 				[editorPath(this.workspace.root, problem.path), problem.line, problem.column]
+			]);
+		});
+	}
+
+	/** Jump to a workspace symbol returned by `findWorkspaceSymbols`, including files outside the workspace root. */
+	async openWorkspaceSymbol(path: string, line = 1, column = 1): Promise<void> {
+		const target = this.workspaceSymbolTargets.get(path);
+		if (!target) {
+			throw new Error('Workspace symbol is no longer available.');
+		}
+		if (!(await stat(target)).isFile()) {
+			throw new Error('Choose a file.');
+		}
+		this.interaction.cancelPrefetch();
+		await this.interaction.command(async () => {
+			await this.interaction.restoreScroll();
+			await this.client.request('nvim_exec_lua', [
+				`local path, line, column = ...
+local buffer = require('nido_buffers').find(path)
+vim.cmd("normal! m'")
+if buffer > 0 and vim.api.nvim_buf_is_loaded(buffer) then
+  if buffer ~= vim.api.nvim_get_current_buf() then
+    vim.cmd.buffer(buffer)
+  end
+else
+  require('nido_eol').open(path)
+end
+vim.cmd.stopinsert()
+line = math.min(math.max(1, line), vim.api.nvim_buf_line_count(0))
+local text = vim.api.nvim_buf_get_lines(0, line - 1, line, false)[1] or ''
+vim.api.nvim_win_set_cursor(0, {line, math.min(math.max(0, column - 1), #text)})
+vim.cmd('normal! zv')
+require('nido_scroll').center()`,
+				[editorPath(this.workspace.root, target), line, column]
 			]);
 		});
 	}

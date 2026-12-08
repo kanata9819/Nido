@@ -378,6 +378,7 @@ export const japanese: Record<string, string> = {
 	'Symbols changed. Select a result again.':
 		'シンボルが変更されました。結果を選び直してください。',
 	'Symbol is no longer available.': 'このシンボルは利用できなくなりました。',
+	'Workspace symbol is no longer available.': 'ワークスペースシンボルは利用できなくなりました。',
 	'workspaces palette': 'ワークスペース一覧',
 	'buffers palette': '開いているファイル',
 	'commands palette': 'すべてのコマンド',
@@ -1322,6 +1323,8 @@ export const japanese: Record<string, string> = {
 		'有効なJSONオブジェクトを入力してください（例：{"Find file": "p"}）。',
 	'Each command must map to a single key character or an empty string.':
 		'各コマンドには1文字のキー、または空文字を指定してください。',
+	'Each leader key can only be assigned to one command.':
+		'同じリーダーキーを複数のコマンドに割り当てることはできません。',
 	'Reset keybindings': 'キーバインドを初期設定に戻す',
 	'Invalid window direction.': 'ウィンドウの移動方向が正しくありません。',
 	'Split editor right': 'エディタを左右に分割',

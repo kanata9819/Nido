@@ -24,9 +24,20 @@ local function publish()
     vim.rpcnotify(channel, 'nido:debug', state)
   end
 end
---- Append program output (the last 20000 characters are kept), publishing at most every 50 ms.
+--- Append program output (keeping at most the last 20000 bytes on a UTF-8 boundary),
+--- publishing at most every 50 ms.
 local function output(text)
-  state.output = (state.output .. text):sub(-20000)
+  local combined = state.output .. text
+  if #combined > 20000 then
+    local start = #combined - 20000 + 1
+    while start <= #combined do
+      local byte = combined:byte(start)
+      if byte < 128 or byte >= 192 then break end
+      start = start + 1
+    end
+    combined = combined:sub(start)
+  end
+  state.output = combined
   if not output_pending then
     local token = {}
     output_pending = token
@@ -280,15 +291,15 @@ function M.runnable(item, debug, rpc)
   assert(not build and not dap.session(), 'Stop the current run or debugger first')
   assert(item.kind == 'cargo', 'Only Cargo runnables are supported')
   channel = rpc
-  local args = item.args
+  local args = item.args or {}
   if debug then
     start_build(args)
     return
   end
   check_saved()
   local command = {args.overrideCargo or 'cargo'}
-  vim.list_extend(command, args.cargoArgs)
-  if #args.executableArgs > 0 then
+  vim.list_extend(command, args.cargoArgs or {})
+  if args.executableArgs and #args.executableArgs > 0 then
     table.insert(command, '--')
     vim.list_extend(command, args.executableArgs)
   end

@@ -36,6 +36,12 @@ test('fuzzyMatch supports subsequence, camelCase, path boundaries and space-sepa
 		fuzzyMatch('C:\\Users\\runner\\nido-problems\\sample.txt:3:2', 'Sample error'),
 		null
 	);
+
+	// Multi-token queries match directory segments before basename tokens without stranding later tokens.
+	assert.ok(fuzzyMatch('src/search/useWorkspaceSearch.ts', 'search use'));
+	assert.ok(fuzzyMatch('foo/bar/foo.ts', 'foo bar'));
+	assert.ok(fuzzyMatch('src/app/App.tsx', 'app app'));
+	assert.ok(fuzzyMatch('src/a_b/c_a.ts', 'a b'));
 });
 
 test('fuzzyMatchFile ranks filename matches above deeper directory matches', () => {
