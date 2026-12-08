@@ -867,3 +867,42 @@ for (const command of ['save', 'saveAll'] as const) {
 		);
 	}
 }
+
+test('saveAll saves modified named buffers while skipping modified untitled buffers', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-save-all-untitled-'));
+	let session: Session | undefined;
+	try {
+		const namedA = join(root, 'a.txt');
+		const namedB = join(root, 'b.txt');
+		await writeFile(namedA, 'a\n');
+		await writeFile(namedB, 'b\n');
+		session = await Session.create(root, () => {});
+		await session.openFile('a.txt');
+		await session.input('A-edited<Esc>');
+		await session.openFile('b.txt');
+		await session.input('A-edited<Esc>');
+
+		// Create a modified untitled buffer (:enew) and make it current.
+		await session.client.request('nvim_exec_lua', [
+			`vim.cmd('enew')
+vim.api.nvim_buf_set_lines(0, 0, -1, false, {'untitled draft'})`,
+			[]
+		]);
+		const untitledBuf = (await session.client.request('nvim_get_current_buf', [])) as number;
+
+		await session.saveAll();
+
+		assert.equal(await readFile(namedA, 'utf8'), 'a-edited\n');
+		assert.equal(await readFile(namedB, 'utf8'), 'b-edited\n');
+		assert.equal(
+			await session.client.request('nvim_get_option_value', [
+				'modified',
+				{ buf: untitledBuf }
+			]),
+			true
+		);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});

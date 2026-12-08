@@ -539,7 +539,16 @@ local ok, err = pcall(function()
       vim.cmd({cmd=command, mods={silent=true}})
     end)
   else
-    vim.cmd({cmd=command, mods={silent=true}})
+    -- Save every modified named buffer while skipping untitled buffers (which lack a file name
+    -- and would otherwise cause :wall to fail with E141).
+    for _, target in ipairs(vim.api.nvim_list_bufs()) do
+      if vim.api.nvim_buf_is_loaded(target) and vim.bo[target].buftype == ''
+          and vim.bo[target].modified and vim.api.nvim_buf_get_name(target) ~= '' then
+        vim.api.nvim_buf_call(target, function()
+          vim.cmd({cmd='write', mods={silent=true}})
+        end)
+      end
+    end
   end
 end)
 vim.g.nido_saving = saving
