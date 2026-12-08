@@ -76,6 +76,7 @@ export default function EditorArea(props: Props): React.JSX.Element {
 							workspace={workspace}
 							buffers={state.buffers}
 							current={state.current}
+							copyMode={state.copyMode}
 							decorations={props.decorations}
 							focusEditor={props.focusEditor}
 							restartShell={props.panels.restartShell}

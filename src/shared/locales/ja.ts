@@ -463,6 +463,8 @@ export const japanese: Record<string, string> = {
 	Untitled: '無題',
 	'[Untitled]': '[無題]',
 	'Untitled buffer': '無題のバッファー',
+	'Copy mode (Ctrl+Shift+C)': 'コピーモード（Ctrl+Shift+C）',
+	'Copy mode': 'コピーモード',
 	'Restart shell (Ctrl+Shift+R)': 'シェルを再起動（Ctrl+Shift+R）',
 	'Restart shell': 'シェルを再起動',
 	'SPACE for commands': 'Spaceでコマンドを表示',
