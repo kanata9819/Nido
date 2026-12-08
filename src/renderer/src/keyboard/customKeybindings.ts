@@ -64,9 +64,16 @@ export function validateCustomLeaderBindings(raw: string): string {
 	if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
 		return 'Enter a valid JSON object, such as {"Find file": "p"}.';
 	}
+	const seenKeys = new Set<string>();
 	for (const [id, key] of Object.entries(parsed)) {
 		if (!id.trim() || typeof key !== 'string' || [...key].length > 1) {
 			return 'Each command must map to a single key character or an empty string.';
+		}
+		if (key) {
+			if (seenKeys.has(key)) {
+				return 'Each leader key can only be assigned to one command.';
+			}
+			seenKeys.add(key);
 		}
 	}
 	return '';
@@ -84,16 +91,18 @@ export function applyCustomLeaderBindings(
 	if (entries.length === 0) {
 		return commands;
 	}
+	const commandIds = new Set(commands.map((command) => command.id ?? command.title));
 	const claimed = new Map<string, string>();
 	for (const [id, key] of entries) {
-		if (key) {
+		if (key && commandIds.has(id)) {
 			claimed.set(key, id);
 		}
 	}
 	return commands.map((command) => {
 		const id = command.id ?? command.title;
 		if (Object.hasOwn(overrides, id)) {
-			return { ...command, key: overrides[id] };
+			const key = overrides[id];
+			return { ...command, key: key && claimed.get(key) !== id ? '' : key };
 		}
 		if (command.key && claimed.has(command.key) && claimed.get(command.key) !== id) {
 			return { ...command, key: '' };
