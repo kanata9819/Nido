@@ -15,6 +15,8 @@ interface FileHeaderProps {
 	workspace: Workspace;
 	buffers: SessionState['buffers'];
 	current: SessionState['current'];
+	/** Whether a terminal workspace is in copy mode (Ctrl+Shift+C). */
+	copyMode?: boolean;
 	decorations: Record<string, Decoration>;
 	focusEditor: () => void;
 	restartShell: (id: string) => void;
@@ -29,6 +31,7 @@ function FileHeader({
 	workspace,
 	buffers,
 	current: currentId,
+	copyMode = false,
 	decorations,
 	focusEditor,
 	restartShell,
@@ -224,13 +227,33 @@ function FileHeader({
 					<span>{t('Untitled')}</span>
 				)}
 				{workspace.kind === 'terminal' ? (
-					<button
-						className={styles.restartShell}
-						title={t('Restart shell (Ctrl+Shift+R)')}
-						onClick={() => restartShell(active)}
-					>
-						{t('Restart shell')} <kbd>Ctrl Shift R</kbd>
-					</button>
+					<>
+						{copyMode ? (
+							<span className={styles.copyMode} role="status">
+								{t('COPY · v Select · y Copy · q Back to the shell')}
+							</span>
+						) : (
+							<button
+								type="button"
+								className={styles.restartShell}
+								title={t('Copy mode (Ctrl+Shift+C)')}
+								onClick={() => {
+									run(window.nido.terminalCopyMode(active));
+									focusEditor();
+								}}
+							>
+								{t('Copy mode')} <kbd>Ctrl Shift C</kbd>
+							</button>
+						)}
+						<button
+							type="button"
+							className={styles.restartShell}
+							title={t('Restart shell (Ctrl+Shift+R)')}
+							onClick={() => restartShell(active)}
+						>
+							{t('Restart shell')} <kbd>Ctrl Shift R</kbd>
+						</button>
+					</>
 				) : (
 					<span className={styles.breadcrumbHint}>{t('SPACE for commands')}</span>
 				)}
