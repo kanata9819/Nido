@@ -64,6 +64,9 @@ vim.api.nvim_create_autocmd({ 'BufWinEnter', 'WinEnter' }, {
 vim.o.showmode = false
 vim.o.ruler = false
 vim.o.showcmd = false
+-- Open new splits to the right and below so Split editor right / down match their names.
+vim.o.splitright = true
+vim.o.splitbelow = true
 -- Command completion is displayed beside Nido's external command line.
 vim.o.wildmenu = true
 vim.opt.wildoptions:append('pum')
