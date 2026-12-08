@@ -1193,3 +1193,26 @@ test('remote actions preserve full-width spaces in branch and upstream names', a
 	assert.deepEqual(info, { branch, remote: 'origin', upstream: `refs/heads/${branch}` });
 	assert.equal((await gitSyncState(root, info))?.upstream, `origin/${branch}`);
 });
+
+test('gitSwitch rejects local branches whose name starts with a dash', async (context) => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-git-dash-branch-'));
+	context.after(() => rm(root, { recursive: true, force: true }));
+	const git = (...args: string[]): void => {
+		execFileSync('git', args, { cwd: root, windowsHide: true, stdio: 'ignore' });
+	};
+	git('init', '-q', '-b', 'main');
+	git(
+		'-c',
+		'user.name=Test',
+		'-c',
+		'user.email=test@example.com',
+		'-c',
+		'commit.gpgsign=false',
+		'commit',
+		'--allow-empty',
+		'-qm',
+		'initial'
+	);
+	git('update-ref', 'refs/heads/-f', 'HEAD');
+	await assert.rejects(gitSwitch(root, 'refs/heads/-f', false), /Invalid branch name/);
+});
