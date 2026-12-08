@@ -961,3 +961,87 @@ test('Debugger restores variable focus after stepping when opened via F5 or Stat
 	await emitDebug(2);
 	await expect(page.getByRole('treeitem', { name: 'count = 2 (i32)' })).toBeFocused();
 });
+
+test('workspace symbols wait for debounced and loading results before running Enter', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app&defer=findWorkspaceSymbols`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	await expect(editor).toBeFocused();
+
+	await page.keyboard.press('Control+Shift+Y');
+	const palette = page.getByRole('dialog', { name: 'workspaceSymbols palette' });
+	await expect(palette).toBeVisible();
+
+	// Resolve initial empty query with "foo".
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.filter((p) => p.method === 'findWorkspaceSymbols')
+						.length
+			)
+		)
+		.toBe(1);
+	await page.evaluate(() =>
+		window.rendererTest.settle('findWorkspaceSymbols', 0, [
+			{
+				name: 'foo',
+				kind: 'Function',
+				container: '',
+				path: 'src/foo.ts',
+				line: 10,
+				column: 1
+			}
+		])
+	);
+	await expect(palette.getByText('foo', { exact: true })).toBeVisible();
+
+	// Start typing "bar" and immediately press Enter while debouncing (before 120ms).
+	const filter = palette.getByRole('textbox', { name: 'Filter items' });
+	await page.keyboard.press('i');
+	await expect(filter).toBeFocused();
+	await filter.fill('bar');
+	await page.keyboard.press('Enter');
+
+	// Must NOT open stale "foo" yet.
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => window.rendererTest.calls.filter((c) => c.method === 'openFile').length
+			)
+		)
+		.toBe(0);
+
+	// Wait for the debounced "bar" request to be dispatched, then resolve it with "bar".
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.filter((p) => p.method === 'findWorkspaceSymbols')
+						.length
+			)
+		)
+		.toBe(1);
+	await page.evaluate(() =>
+		window.rendererTest.settle('findWorkspaceSymbols', 0, [
+			{
+				name: 'bar',
+				kind: 'Function',
+				container: '',
+				path: 'src/bar.ts',
+				line: 25,
+				column: 3
+			}
+		])
+	);
+
+	// Pending Enter now runs on the fresh "bar" result.
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.calls.filter((c) => c.method === 'openFile').map((c) => c.args)
+			)
+		)
+		.toEqual([['alpha', 'src/bar.ts', 25, 3]]);
+});

@@ -82,6 +82,7 @@ const defaults: Record<string, unknown> = {
 	restoreWorkspaces: { workspaces: [workspace], active: 'alpha', errors: [] },
 	files: [],
 	findFiles: [],
+	findWorkspaceSymbols: [],
 	searchText: { matches: [], truncated: false },
 	languagePacks: {
 		packs: [typescriptPack, rustPack, denoPack].map((pack) => ({
