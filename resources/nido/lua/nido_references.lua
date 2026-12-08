@@ -146,7 +146,7 @@ local function get_item(index, expected_version)
   return assert(items[index], 'Reference is no longer available.')
 end
 
---- Highlighted lines around a reference (8 above and below), read without switching files.
+--- Highlighted lines around a reference (12 above and below), read without switching files.
 function M.preview(index, expected_version)
   local item = get_item(index, expected_version)
   local buffer = vim.fn.bufadd(item.filename)
@@ -155,8 +155,8 @@ function M.preview(index, expected_version)
   -- Refresh it without switching files, but keep any unsaved buffer text.
   if not vim.bo[buffer].modified then require('nido_buffers').checktime(buffer) end
   local line = math.min(item.lnum, vim.api.nvim_buf_line_count(buffer))
-  local first = math.max(1, line - 8)
-  local lines = vim.api.nvim_buf_get_lines(buffer, first - 1, math.min(line + 8, vim.api.nvim_buf_line_count(buffer)), false)
+  local first = math.max(1, line - 12)
+  local lines = vim.api.nvim_buf_get_lines(buffer, first - 1, math.min(line + 12, vim.api.nvim_buf_line_count(buffer)), false)
   return { first = first, line = line, lines = M.highlight(buffer, first, lines) }
 end
 
