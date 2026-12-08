@@ -6,7 +6,9 @@ import { buildCommands, type CommandsCallbacks } from './commandItems';
 import { byRecentUse, recentCommandIds } from './recentCommands';
 import {
 	applyCustomLeaderBindings,
-	type CustomLeaderBindings
+	defaultLeaderKey,
+	type CustomLeaderBindings,
+	type LeaderKey
 } from '../keyboard/customKeybindings';
 import { recentFilePaths, rememberFile } from './recentFiles';
 
@@ -83,7 +85,8 @@ export function buildItems(
 	callbacks: CommandsCallbacks & { reorderWorkspace: (id: string, target: string) => void },
 	t: Translator = createTranslator('en'),
 	preparedProblems?: { items: Item[]; filtered: Item[] },
-	customLeaderBindings?: CustomLeaderBindings
+	customLeaderBindings?: CustomLeaderBindings,
+	leaderKey: LeaderKey = defaultLeaderKey
 ): { commands: Item[]; items: Item[]; filtered: Item[] } {
 	const {
 		run,
@@ -98,9 +101,7 @@ export function buildItems(
 	} = callbacks;
 
 	const rawCommands = buildCommands(active, workspaces, state, callbacks, t);
-	const commands = customLeaderBindings
-		? applyCustomLeaderBindings(rawCommands, customLeaderBindings)
-		: rawCommands;
+	const commands = applyCustomLeaderBindings(rawCommands, customLeaderBindings ?? {}, leaderKey);
 
 	let items: Item[];
 	switch (panel) {

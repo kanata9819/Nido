@@ -75,25 +75,39 @@ export function validateCustomLeaderBindings(raw: string): string {
 /**
  * Applies custom leader-key overrides to commands without creating duplicate leader keys.
  * If an override claims a key already bound to another command, the previous binding is cleared.
+ * When `leaderKey` is `','`, `Settings` moves from `','` to `'.'` unless overridden, and no
+ * command can remain bound to `leaderKey` itself (pressing `leaderKey` twice opens all commands).
  */
 export function applyCustomLeaderBindings(
 	commands: Item[],
-	overrides: CustomLeaderBindings
+	overrides: CustomLeaderBindings,
+	leaderKey: LeaderKey = defaultLeaderKey
 ): Item[] {
+	const base = commands.map((command) => {
+		if (
+			leaderKey === ',' &&
+			(command.id ?? command.title) === 'Settings' &&
+			command.key === ','
+		) {
+			return { ...command, key: '.' };
+		}
+		return command;
+	});
 	const entries = Object.entries(overrides);
-	if (entries.length === 0) {
-		return commands;
-	}
 	const claimed = new Map<string, string>();
 	for (const [id, key] of entries) {
-		if (key) {
+		if (key && key !== leaderKey) {
 			claimed.set(key, id);
 		}
 	}
-	return commands.map((command) => {
+	return base.map((command) => {
 		const id = command.id ?? command.title;
 		if (Object.hasOwn(overrides, id)) {
-			return { ...command, key: overrides[id] };
+			const override = overrides[id];
+			return { ...command, key: override === leaderKey ? '' : override };
+		}
+		if (command.key === leaderKey) {
+			return { ...command, key: '' };
 		}
 		if (command.key && claimed.has(command.key) && claimed.get(command.key) !== id) {
 			return { ...command, key: '' };

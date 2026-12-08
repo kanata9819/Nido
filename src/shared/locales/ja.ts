@@ -421,6 +421,7 @@ export const japanese: Record<string, string> = {
 	'Where to?': 'どこへ移動しますか？',
 	'Dismiss commands': 'コマンドを閉じる',
 	'Space again for all commands': 'もう一度Spaceですべてのコマンドを表示',
+	'{leader} again for all commands': 'もう一度{leader}ですべてのコマンドを表示',
 	'Esc to dismiss': 'Escで閉じる',
 	'Workspace welcome': 'ワークスペースの開始画面',
 	'A place for your code.': 'コードの居場所。',
