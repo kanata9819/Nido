@@ -1321,6 +1321,8 @@ export const japanese: Record<string, string> = {
 		'有効なJSONオブジェクトを入力してください（例：{"Find file": "p"}）。',
 	'Each command must map to a single key character or an empty string.':
 		'各コマンドには1文字のキー、または空文字を指定してください。',
+	'Each leader key can only be assigned to one command.':
+		'同じリーダーキーを複数のコマンドに割り当てることはできません。',
 	'Reset keybindings': 'キーバインドを初期設定に戻す',
 	'Invalid window direction.': 'ウィンドウの移動方向が正しくありません。',
 	'Split editor right': 'エディタを左右に分割',
