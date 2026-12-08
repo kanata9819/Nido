@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mkdtemp, mkdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import type { NeovimClient } from 'neovim';
 import { Session } from '../src/main/session/session';
 import { SearchMatcher } from '../src/main/search/searchMatcher';
+import { WorkspaceReplacement } from '../src/main/search/workspaceReplacement';
 import { defaultSearchOptions } from '../src/shared/search';
 
 async function fixture(check: (session: Session, root: string) => Promise<void>): Promise<void> {
@@ -453,3 +455,76 @@ test('embedded CR search positions and replacement previews agree with Neovim ro
 			);
 		}
 	}));
+
+test('replacement resolves target paths cleanly when the workspace root ends with a separator', async () => {
+	const rootDir = await mkdtemp(join(tmpdir(), 'nido-replacement-root-sep-'));
+	const rootWithTrailingSep = `${rootDir}${sep}`;
+	let session: Session | undefined;
+	try {
+		await writeFile(join(rootDir, 'sample.txt'), 'hello needle\n');
+		session = await Session.create(rootWithTrailingSep, () => {});
+		await session.attach(80, 24);
+		await session.openFile('sample.txt');
+		await session.input('A!<Esc>');
+
+		const result = await session.searchText('needle', defaultSearchOptions);
+		assert.equal(result.matches.length, 1);
+		// The open unsaved buffer must be recognized and block replacement preview instead of being missed.
+		await assert.rejects(
+			session.previewReplacement(result.token!, 'changed', [0]),
+			/Save unsaved target files before replacing\./
+		);
+	} finally {
+		await session?.stop();
+		await rm(rootDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+
+	// Verify WSL / drive root path normalization passed to Neovim without double/mixed separators.
+	const sentPaths: string[] = [];
+	const client = {
+		request: async (_method: string, args: unknown[]) => {
+			const payload = args[1] as [{ path: string }[], boolean];
+			sentPaths.push(...payload[0].map((item) => item.path));
+		}
+	} as unknown as NeovimClient;
+	const rootCases =
+		process.platform === 'win32'
+			? ([
+					['D:\\', 'D:\\foo.txt'],
+					['\\\\wsl.localhost\\Ubuntu\\', '/foo.txt']
+				] as const)
+			: ([['/', '/foo.txt']] as const);
+	for (const [root, expected] of rootCases) {
+		const replacement = new WorkspaceReplacement(root, client, async (rel) =>
+			resolve(root, rel)
+		);
+		await (
+			replacement as unknown as {
+				edit: (
+					files: {
+						path: string;
+						original: string;
+						changed: string;
+						edits: [];
+						hash: string;
+						count: number;
+					}[],
+					apply: boolean
+				) => Promise<void>;
+			}
+		).edit(
+			[
+				{
+					path: 'foo.txt',
+					original: 'a\n',
+					changed: 'b\n',
+					edits: [],
+					hash: 'h',
+					count: 1
+				}
+			],
+			false
+		);
+		assert.equal(sentPaths.pop(), expected);
+	}
+});
