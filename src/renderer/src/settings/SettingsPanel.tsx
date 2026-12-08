@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../i18n';
 import type { EditorSettings } from './useEditorSettings';
 import styles from './SettingsPanel.module.css';
@@ -30,6 +30,10 @@ export default function SettingsPanel(settings: SettingsPanelProps): React.JSX.E
 	const t = useI18n();
 	const version = useAppVersion();
 	const [filter, setFilter] = useState('');
+	const panelRef = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		panelRef.current?.querySelector<HTMLElement>('section select')?.focus();
+	}, []);
 	const sections = [
 		<GeneralSettings key="general" {...settings} filter={filter} />,
 		<AppearanceSettings key="appearance" {...settings} filter={filter} />,
@@ -48,7 +52,7 @@ export default function SettingsPanel(settings: SettingsPanelProps): React.JSX.E
 		) : null
 	];
 	return (
-		<div className={styles.settings} onKeyDown={settingsKeyDown}>
+		<div ref={panelRef} className={styles.settings} onKeyDown={settingsKeyDown}>
 			<div className={styles.filterBar}>
 				<input
 					type="search"
@@ -152,7 +156,6 @@ function GeneralSettings(s: SectionProps): React.JSX.Element | null {
 						<>
 							<Choice
 								label="Language"
-								autoFocus
 								value={s.language}
 								translate={false}
 								options={[
