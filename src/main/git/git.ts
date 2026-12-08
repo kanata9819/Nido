@@ -227,6 +227,9 @@ export async function gitSwitch(cwd: string, name: string, create: boolean): Pro
 	if (!branch) {
 		throw new Error('Branch no longer exists. Refresh the list.');
 	}
+	if (!branch.remote && branch.name.startsWith('-')) {
+		throw new Error('Invalid branch name.');
+	}
 	await git(
 		cwd,
 		branch.remote ? ['switch', '--track', name] : ['switch', '--no-guess', branch.name]
