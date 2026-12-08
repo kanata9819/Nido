@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -321,7 +321,7 @@ end}}`
 });
 
 test('workspace symbols convert UTF-16 character offsets to UTF-8 byte columns for open and unopened files', async () => {
-	const root = await mkdtemp(join(tmpdir(), 'nido-workspace-symbols-'));
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'nido-workspace-symbols-')));
 	let session: Session | undefined;
 	try {
 		await writeFile(join(root, 'open.txt'), '日本 target\n');
