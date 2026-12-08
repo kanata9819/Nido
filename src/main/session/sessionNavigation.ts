@@ -77,10 +77,8 @@ if mode == 'v' or mode == 'V' or mode == '\\22' then
   local a = vim.fn.getpos('v')
   local b = vim.fn.getpos('.')
   if a[2] == b[2] then
-    local line = vim.api.nvim_buf_get_lines(0, a[2] - 1, a[2], false)[1] or ''
-    local start_col = math.min(a[3], b[3])
-    local end_col = math.max(a[3], b[3])
-    local selected = line:sub(start_col, end_col)
+    local region = vim.fn.getregion(a, b, { type = mode })
+    local selected = region[1] or ''
     if selected ~= '' then
       return selected
     end
