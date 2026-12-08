@@ -916,6 +916,41 @@ test('Indentation shows in the status bar and changes from the palette by mouse 
 	await expect(page.getByRole('button', { name: 'Indentation: Tab size: 8' })).toBeVisible();
 });
 
+test('settings filter clears on Escape, keeps focus when restored, and closes Settings on second Escape', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app`);
+	await page.getByRole('button', { name: 'Settings', exact: true }).click();
+	const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+	const language = settings.getByRole('combobox', { name: 'Language', exact: true });
+	const filter = settings.getByRole('searchbox', { name: 'Filter settings' });
+
+	await expect(language).toBeFocused();
+	await page.keyboard.press('/');
+	await expect(filter).toBeFocused();
+
+	// Filtering hides GeneralSettings; clearing via Backspace must not steal focus back to Language.
+	await page.keyboard.type('wrap');
+	await expect(language).toHaveCount(0);
+	for (let i = 0; i < 4; i++) {
+		await page.keyboard.press('Backspace');
+	}
+	await expect(language).toBeVisible();
+	await expect(filter).toBeFocused();
+
+	// Escape clears a non-empty filter while keeping Settings open and focus in the filter.
+	await page.keyboard.type('wrap');
+	await expect(language).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(filter).toHaveValue('');
+	await expect(language).toBeVisible();
+	await expect(filter).toBeFocused();
+
+	// Pressing Escape again on an empty filter closes Settings.
+	await page.keyboard.press('Escape');
+	await expect(settings).toHaveCount(0);
+});
+
 test('filtering settings preserves each number setting value without reusing inputs across items', async ({
 	page
 }) => {

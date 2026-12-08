@@ -34,9 +34,13 @@ const selfHandledRegions =
 export function isOwnedByFocusedElement(event: KeyboardEvent, checkingMode: boolean): boolean {
 	const focused = document.activeElement;
 	// Escape in a palette's filter field returns to its list instead of closing the palette.
+	// Escape in a non-empty settings filter clears the filter instead of closing settings.
 	if (
 		event.key === 'Escape' &&
-		focused?.closest('[data-workspace-search], [data-palette-filter]')
+		(focused?.closest('[data-workspace-search], [data-palette-filter]') ||
+			(focused instanceof HTMLInputElement &&
+				focused.matches('[data-settings-filter]') &&
+				focused.value !== ''))
 	) {
 		return true;
 	}
