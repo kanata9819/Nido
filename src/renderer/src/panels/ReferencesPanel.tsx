@@ -164,7 +164,7 @@ export default function ReferencesPanel({
 			window.clearTimeout(timer);
 		};
 	}, [workspaceId, selected, previewKey, state.version, state.loading, visible, focused, item]);
-	// Slide the new preview in the direction the selection moved.
+	// Gently fade in the new preview without shifting the window vertically.
 	useLayoutEffect(() => {
 		const previous = displayedContent.current;
 		displayedContent.current = preview;
@@ -175,15 +175,11 @@ export default function ReferencesPanel({
 		if (!animations || reducedMotion.matches) {
 			return;
 		}
-		const direction = preview.index >= previous.index ? 1 : -1;
 		// Animate only the new content; overlapping old text creates visible ghosting.
-		const incoming = currentContent.current.animate(
-			[
-				{ opacity: 0.7, transform: `translateY(${direction * 4}px)` },
-				{ opacity: 1, transform: 'translateY(0)' }
-			],
-			{ duration: 150, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
-		);
+		const incoming = currentContent.current.animate([{ opacity: 0.7 }, { opacity: 1 }], {
+			duration: 150,
+			easing: 'cubic-bezier(0.2, 0, 0, 1)'
+		});
 		const finish = (): void => {
 			incoming.cancel();
 		};
