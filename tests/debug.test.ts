@@ -31,6 +31,57 @@ test('breakpoint commands list and clear locations across files before debugging
 	}
 });
 
+test('runnable handles nil executableArgs and truncates multibyte output on UTF-8 boundaries', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-debug-utf8-'));
+	let session: Session | undefined;
+	try {
+		session = await Session.create(root, () => {});
+		const result = (await session.client.request('nvim_exec_lua', [
+			`local debugger = require('nido_debug')
+local spawned
+local orig_system = vim.system
+vim.system = function(cmd, opts, on_exit)
+  spawned = { cmd = cmd, opts = opts }
+  -- Emit >20000 bytes of 3-byte UTF-8 box-drawing / Japanese text so a naive byte slice splits mid-rune.
+  local chunk = string.rep('あ', 7000) -- 21000 bytes
+  opts.stdout(nil, chunk)
+  vim.schedule(function()
+    on_exit({ code = 0, signal = 0 })
+  end)
+  return { kill = function() end }
+end
+local ok, err = pcall(function()
+  debugger.runnable({
+    kind = 'cargo',
+    label = 'cargo run',
+    args = { cargoArgs = { 'run' } }
+  }, false, vim.g.nido_channel)
+end)
+assert(ok, tostring(err))
+vim.wait(1000, function() return spawned ~= nil end)
+vim.wait(200, function() return false end)
+vim.system = orig_system
+return spawned.cmd`,
+			[]
+		])) as string[];
+		assert.deepEqual(result, ['cargo', 'run']);
+
+		// Wait briefly for the 50ms debounced nido:debug notification to publish.
+		for (let i = 0; i < 40 && !session.state.debug?.output.includes('あ'); i++) {
+			await new Promise((r) => setTimeout(r, 25));
+		}
+		const debugOutput = session.state.debug?.output ?? '';
+		assert.ok(debugOutput.length > 0);
+		// Must not contain U+FFFD replacement character or broken UTF-8 sequences.
+		assert.equal(debugOutput.includes('\uFFFD'), false);
+		assert.ok(Buffer.byteLength(debugOutput, 'utf8') <= 20000);
+		assert.match(debugOutput, /^あ+(Process exited: 0\n)?$/);
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});
+
 test(
 	'Rust runnables execute main, individual tests and modules without CodeLens rows',
 	{ timeout: 90000 },
