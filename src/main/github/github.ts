@@ -437,6 +437,22 @@ export async function reviewPullRequest(
 	);
 }
 
+function pullRequestHost(pullRequestUrl?: string): string | undefined {
+	if (!pullRequestUrl) {
+		return undefined;
+	}
+	let parsed: URL;
+	try {
+		parsed = new URL(pullRequestUrl);
+	} catch {
+		throw new Error('Invalid pull request URL.');
+	}
+	if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || !parsed.host) {
+		throw new Error('Invalid pull request URL.');
+	}
+	return parsed.host;
+}
+
 /** Reply to a review thread. */
 export async function replyToThread(
 	cwd: string,
@@ -452,7 +468,7 @@ export async function replyToThread(
   }
 }`,
 		{ thread: nodeId(thread), body: requiredText(body, 'reply') },
-		pullRequestUrl ? new URL(pullRequestUrl).host : undefined
+		pullRequestHost(pullRequestUrl)
 	);
 }
 
@@ -468,7 +484,7 @@ export async function resolveThread(
 		cwd,
 		`mutation($thread: ID!) { ${mutation}(input: { threadId: $thread }) { thread { id } } }`,
 		{ thread: nodeId(thread) },
-		pullRequestUrl ? new URL(pullRequestUrl).host : undefined
+		pullRequestHost(pullRequestUrl)
 	);
 }
 
@@ -490,23 +506,45 @@ export async function commentOnLine(
 	const body = requiredText(comment.body, 'comment');
 	await requirePullRequestHead(cwd, number, comment.head, comment.target);
 	const { repository, host } = pullRequestApi(number, comment.target?.url);
-	await gh(cwd, [
-		'api',
-		'--method',
-		'POST',
-		`repos/${repository}/pulls/${number}/comments`,
-		...host,
-		'-f',
-		`body=${body}`,
-		'-f',
-		`commit_id=${comment.head}`,
-		'-f',
-		`path=${comment.path}`,
-		'-F',
-		`line=${comment.line}`,
-		'-f',
-		`side=${comment.side}`
-	]);
+	if (body.length > 8000) {
+		await gh(
+			cwd,
+			[
+				'api',
+				'--method',
+				'POST',
+				`repos/${repository}/pulls/${number}/comments`,
+				...host,
+				'--input',
+				'-'
+			],
+			JSON.stringify({
+				body,
+				commit_id: comment.head,
+				path: comment.path,
+				line: comment.line,
+				side: comment.side
+			})
+		);
+	} else {
+		await gh(cwd, [
+			'api',
+			'--method',
+			'POST',
+			`repos/${repository}/pulls/${number}/comments`,
+			...host,
+			'-f',
+			`body=${body}`,
+			'-f',
+			`commit_id=${comment.head}`,
+			'-f',
+			`path=${comment.path}`,
+			'-F',
+			`line=${comment.line}`,
+			'-f',
+			`side=${comment.side}`
+		]);
+	}
 }
 
 /**
