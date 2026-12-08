@@ -168,7 +168,13 @@ export function Panel({
 			content = <SettingsPanel {...settings} />;
 			break;
 		case 'shortcuts':
-			content = <ShortcutsPanel onClose={focusEditor} />;
+			content = (
+				<ShortcutsPanel
+					leaderKey={settings.leaderKey}
+					customLeaderBindings={settings.customLeaderBindings}
+					onClose={focusEditor}
+				/>
+			);
 			break;
 		default:
 			content = (

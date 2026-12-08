@@ -1,9 +1,67 @@
 // Complete catalog of Nido's built-in keyboard shortcuts for the searchable shortcuts panel.
+import {
+	defaultLeaderKey,
+	type CustomLeaderBindings,
+	type LeaderKey
+} from '../keyboard/customKeybindings';
 
 export interface ShortcutEntry {
 	category: string;
 	title: string;
 	keys: string;
+}
+
+function formatLeaderSubkey(key: string): string {
+	return /^[A-Z]$/.test(key) ? `Shift+${key}` : key;
+}
+
+/**
+ * Returns the shortcut catalog with the active `leaderKey` and `customLeaderBindings` applied.
+ */
+export function resolveShortcutCatalog(
+	leaderKey: LeaderKey = defaultLeaderKey,
+	customLeaderBindings: CustomLeaderBindings = {}
+): ShortcutEntry[] {
+	const leaderLabel = leaderKey === ' ' ? 'Space' : leaderKey;
+	return shortcutCatalog.map((entry) => {
+		if (entry.title === 'Open leader menu') {
+			return { ...entry, keys: leaderLabel };
+		}
+		if (entry.title === 'All commands') {
+			return { ...entry, keys: `Ctrl+Shift+P · ${leaderLabel} ${leaderLabel}` };
+		}
+		const hasOverride = Object.hasOwn(customLeaderBindings, entry.title);
+		const parts = entry.keys.split(' · ');
+		const updated: string[] = [];
+		let replacedLeader = false;
+		for (const part of parts) {
+			if (part.startsWith('Space ')) {
+				replacedLeader = true;
+				if (hasOverride) {
+					const override = customLeaderBindings[entry.title];
+					if (override && override !== leaderKey) {
+						updated.push(`${leaderLabel} ${formatLeaderSubkey(override)}`);
+					}
+				} else if (entry.title === 'Settings' && leaderKey === ',') {
+					updated.push(`${leaderLabel} .`);
+				} else {
+					const subkey = part.slice('Space '.length);
+					if (subkey !== leaderKey) {
+						updated.push(`${leaderLabel} ${subkey}`);
+					}
+				}
+			} else {
+				updated.push(part);
+			}
+		}
+		if (!replacedLeader && hasOverride) {
+			const override = customLeaderBindings[entry.title];
+			if (override && override !== leaderKey) {
+				updated.push(`${leaderLabel} ${formatLeaderSubkey(override)}`);
+			}
+		}
+		return { ...entry, keys: updated.join(' · ') };
+	});
 }
 
 export const shortcutCatalog: readonly ShortcutEntry[] = [
