@@ -206,6 +206,7 @@ export interface BufferAPI {
 	openProblem(id: string, index: number, version: number): Promise<void>;
 	findSymbols(id: string): Promise<number>;
 	findWorkspaceSymbols(id: string, query: string): Promise<WorkspaceSymbolItem[]>;
+	openWorkspaceSymbol(id: string, path: string, line?: number, column?: number): Promise<void>;
 	cursorWord(id: string): Promise<string>;
 	openSymbol(id: string, index: number, version: number): Promise<void>;
 	/** Move focus between Neovim split windows; resolves false when already at the edge. */

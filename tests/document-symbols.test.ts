@@ -72,6 +72,70 @@ end, 25)`
 	}
 });
 
+test('openWorkspaceSymbol opens symbols located both inside and outside the workspace root', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-ws-symbol-open-'));
+	const outside = await mkdtemp(join(tmpdir(), 'nido-ws-symbol-outside-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, 'inside.ts'), 'export const inside = 1;\n');
+		const externalFile = join(outside, 'external.ts');
+		await writeFile(externalFile, 'export function externalFn() { return 42; }\n');
+
+		session = await Session.create(root, () => {});
+		await session.attach(80, 24);
+		await session.openFile('inside.ts');
+		await lua(
+			session,
+			`
+local inside_uri = vim.uri_from_bufnr(0)
+local external_uri = vim.uri_from_fname(...)
+vim.lsp.buf_request_sync = function()
+  return {
+    [1] = {
+      result = {
+        { name = 'inside', kind = 13, location = { uri = inside_uri, range = { start = { line = 0, character = 13 } } } },
+        { name = 'externalFn', kind = 12, location = { uri = external_uri, range = { start = { line = 0, character = 16 } } } },
+      }
+    }
+  }
+end
+`,
+			[externalFile]
+		);
+
+		const items = await session.findWorkspaceSymbols('');
+		const insideItem = items.find((item) => item.name === 'inside');
+		const externalItem = items.find((item) => item.name === 'externalFn');
+		assert.ok(insideItem);
+		assert.ok(externalItem);
+		assert.equal(insideItem.path, 'inside.ts');
+		assert.equal(externalItem.path, externalFile);
+
+		// Unlisted paths cannot be opened via openWorkspaceSymbol.
+		await assert.rejects(
+			session.openWorkspaceSymbol(join(outside, 'unlisted.ts'), 1, 1),
+			/no longer available/
+		);
+
+		// External LSP symbol opens cleanly (whereas openFile rejects outside-workspace paths).
+		await session.openWorkspaceSymbol(
+			externalItem.path,
+			externalItem.line,
+			externalItem.column
+		);
+		assert.deepEqual(await session.client.request('nvim_win_get_cursor', [0]), [1, 16]);
+		assert.equal(await session.cursorWord(), 'externalFn');
+
+		await session.openWorkspaceSymbol(insideItem.path, insideItem.line, insideItem.column);
+		assert.deepEqual(await session.client.request('nvim_win_get_cursor', [0]), [1, 13]);
+		assert.equal(await session.cursorWord(), 'inside');
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		await rm(outside, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});
+
 test('document symbols flatten classes and methods, convert UTF-16 positions and preserve unsaved text', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-symbols-'));
 	let session: Session | undefined;

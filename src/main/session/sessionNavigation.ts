@@ -1,3 +1,4 @@
+import { stat } from 'node:fs/promises';
 import type { ReferencePreview, Workspace, WorkspaceSymbolItem } from '../../shared/types';
 import { maxDiffHighlightLength } from '../../shared/nidoApi';
 import { editorPath, hostPath } from '../../shared/wsl';
@@ -8,6 +9,9 @@ import type { SessionInteraction } from './sessionInteraction';
 
 // Jumping to results from the references, symbols and problems panels.
 export class SessionNavigation {
+	// Resolved host paths returned by the latest workspace/symbol query, keyed by display path.
+	private readonly workspaceSymbolTargets = new Map<string, string>();
+
 	constructor(
 		private readonly client: SessionClient,
 		private readonly interaction: SessionInteraction,
@@ -62,10 +66,13 @@ end
 return items`,
 			[query]
 		])) as WorkspaceSymbolItem[];
+		this.workspaceSymbolTargets.clear();
 		return (raw || []).map((item) => {
 			const host = hostPath(this.workspace.root, item.path);
 			const rel = workspaceRelative(this.workspace.root, host).replaceAll('\\', '/');
-			return { ...item, path: rel && !rel.startsWith('..') ? rel : host };
+			const path = rel && !rel.startsWith('..') ? rel : host;
+			this.workspaceSymbolTargets.set(path, host);
+			return { ...item, path };
 		});
 	}
 
@@ -135,6 +142,40 @@ vim.api.nvim_win_set_cursor(0, {line, math.min(column-1, #text)})
 vim.cmd('normal! zv')
 require('nido_scroll').center()`,
 				[editorPath(this.workspace.root, problem.path), problem.line, problem.column]
+			]);
+		});
+	}
+
+	/** Jump to a workspace symbol returned by `findWorkspaceSymbols`, including files outside the workspace root. */
+	async openWorkspaceSymbol(path: string, line = 1, column = 1): Promise<void> {
+		const target = this.workspaceSymbolTargets.get(path);
+		if (!target) {
+			throw new Error('Workspace symbol is no longer available.');
+		}
+		if (!(await stat(target)).isFile()) {
+			throw new Error('Choose a file.');
+		}
+		this.interaction.cancelPrefetch();
+		await this.interaction.command(async () => {
+			await this.interaction.restoreScroll();
+			await this.client.request('nvim_exec_lua', [
+				`local path, line, column = ...
+local buffer = require('nido_buffers').find(path)
+vim.cmd("normal! m'")
+if buffer > 0 and vim.api.nvim_buf_is_loaded(buffer) then
+  if buffer ~= vim.api.nvim_get_current_buf() then
+    vim.cmd.buffer(buffer)
+  end
+else
+  require('nido_eol').open(path)
+end
+vim.cmd.stopinsert()
+line = math.min(math.max(1, line), vim.api.nvim_buf_line_count(0))
+local text = vim.api.nvim_buf_get_lines(0, line - 1, line, false)[1] or ''
+vim.api.nvim_win_set_cursor(0, {line, math.min(math.max(0, column - 1), #text)})
+vim.cmd('normal! zv')
+require('nido_scroll').center()`,
+				[editorPath(this.workspace.root, target), line, column]
 			]);
 		});
 	}
