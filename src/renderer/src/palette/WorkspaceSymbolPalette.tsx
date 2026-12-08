@@ -59,7 +59,7 @@ export default function WorkspaceSymbolPalette({
 				run: () => {
 					const canFocus = captureFocus();
 					void window.nido
-						.openFile(workspaceId, symbol.path, symbol.line, symbol.column)
+						.openWorkspaceSymbol(workspaceId, symbol.path, symbol.line, symbol.column)
 						.then(() => {
 							if (canFocus()) {
 								focusEditor();

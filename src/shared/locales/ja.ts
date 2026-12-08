@@ -378,6 +378,7 @@ export const japanese: Record<string, string> = {
 	'Symbols changed. Select a result again.':
 		'シンボルが変更されました。結果を選び直してください。',
 	'Symbol is no longer available.': 'このシンボルは利用できなくなりました。',
+	'Workspace symbol is no longer available.': 'ワークスペースシンボルは利用できなくなりました。',
 	'workspaces palette': 'ワークスペース一覧',
 	'buffers palette': '開いているファイル',
 	'commands palette': 'すべてのコマンド',
