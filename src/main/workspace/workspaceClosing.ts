@@ -67,7 +67,10 @@ export async function closeWorkspace(
 	id: string,
 	running: () => Session
 ): Promise<boolean> {
-	const { registry, send, layout } = context;
+	const { registry, send, layout, state } = context;
+	if (state.prompting || state.closing) {
+		return false;
+	}
 	if (registry.sleeping.has(id) && !(await confirmDiscardDrafts(context, id))) {
 		return false;
 	}
@@ -109,6 +112,7 @@ export async function prepareToQuit(context: WorkspaceContext): Promise<boolean>
 		if (state.restoration) {
 			await state.restoration;
 		}
+		await registry.settleTransitions();
 		const sessions = registry.sessions;
 		for (const s of sessions.values()) {
 			if (!(await confirmClose(context, s))) {

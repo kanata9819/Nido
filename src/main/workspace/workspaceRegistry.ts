@@ -64,6 +64,13 @@ export class WorkspaceRegistry {
 		return next;
 	}
 
+	/** Wait for every active sleep, wake or close transition to finish. */
+	async settleTransitions(): Promise<void> {
+		while (this.transitions.size > 0) {
+			await Promise.allSettled([...this.transitions.values()]);
+		}
+	}
+
 	known(id: string): boolean {
 		return this.sessions.has(id) || this.sleeping.has(id);
 	}
@@ -71,11 +78,10 @@ export class WorkspaceRegistry {
 	/** Workspace IDs in the renderer's tab order, then any it has not placed yet. */
 	orderedIds(): string[] {
 		const { order } = this.state;
+		const unplaced = new Set([...this.sessions.keys(), ...this.sleeping.keys()]);
 		return [
 			...order.filter((id) => this.known(id)),
-			...[...this.sessions.keys(), ...this.sleeping.keys()].filter(
-				(id) => !order.includes(id)
-			)
+			...[...unplaced].filter((id) => !order.includes(id))
 		];
 	}
 
