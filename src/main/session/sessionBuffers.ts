@@ -122,7 +122,11 @@ end`,
 
 	async bufferModified(buffer: number): Promise<boolean> {
 		return (await this.interaction.command(() =>
-			this.client.request('nvim_get_option_value', ['modified', { buf: buffer }])
+			this.client.request('nvim_exec_lua', [
+				`local buf = ...
+return vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_get_option_value('modified', { buf = buf }) or false`,
+				[buffer]
+			])
 		)) as boolean;
 	}
 }
