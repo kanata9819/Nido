@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LocalHistory } from '../src/main/history/localHistory';
@@ -239,10 +239,16 @@ test('a failed history list write preserves committed revisions and permits retr
 	const value = { ...content('edited\n'), path: file, buffer: 1, tick: 2, modified: true };
 	const service = new HistoryService(store);
 	const session = { historyCurrent: async () => value } as unknown as Session;
-	await mkdir(`${historyPath}.tmp`);
-	await assert.rejects(service.list(session));
+	const internal = store as unknown as {
+		write: (...args: unknown[]) => Promise<void>;
+	};
+	const originalWrite = internal.write.bind(store);
+	internal.write = async () => {
+		throw new Error('simulated write failure');
+	};
+	await assert.rejects(service.list(session), /simulated write failure/);
 	assert.equal(await readFile(historyPath, 'utf8'), before);
-	await rm(`${historyPath}.tmp`, { recursive: true });
+	internal.write = originalWrite;
 	const retried = await service.list(session);
 	assert.equal(retried.versions.length, 2);
 	assert.equal(retried.versions[1].id, original.id);

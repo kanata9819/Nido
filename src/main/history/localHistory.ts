@@ -99,8 +99,14 @@ export class LocalHistory {
 				names
 					.filter((name) => /^[a-f0-9]{64}\.json$/.test(name))
 					.map(async (name) => {
-						const info = await stat(join(this.directory, name));
-						this.entries.set(name, { bytes: info.size, time: info.mtimeMs });
+						try {
+							const info = await stat(join(this.directory, name));
+							this.entries.set(name, { bytes: info.size, time: info.mtimeMs });
+						} catch (error) {
+							if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+								throw error;
+							}
+						}
 					})
 			);
 		})().catch((error) => {
@@ -324,11 +330,17 @@ export class LocalHistory {
 		const destination = join(this.directory, name);
 		this.cache.delete(name);
 		// An interrupted write leaves the previously committed history intact.
-		await writeFile(`${destination}.tmp`, encoded.serialized, {
-			encoding: 'utf8',
-			mode: 0o600
-		});
-		await rename(`${destination}.tmp`, destination);
+		const temp = `${destination}.${process.pid}.${randomUUID()}.tmp`;
+		try {
+			await writeFile(temp, encoded.serialized, {
+				encoding: 'utf8',
+				mode: 0o600
+			});
+			await rename(temp, destination);
+		} catch (error) {
+			await rm(temp, { force: true }).catch(() => undefined);
+			throw error;
+		}
 		const written = await stat(destination);
 		this.remember(name, {
 			size: written.size,
