@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useI18n } from '../i18n';
 import { buildItems, buildProblemItems, filterItems } from '../palette/commands';
 import type { CommandsCallbacks } from '../palette/commandItems';
-import type { CustomLeaderBindings } from '../keyboard/customKeybindings';
+import type { CustomLeaderBindings, LeaderKey } from '../keyboard/customKeybindings';
 import type { FileEntry, Workspace } from '../../../shared/types';
 import type { Item, Panel, WorkspaceState } from '../types';
 
@@ -25,7 +25,8 @@ export function useAppCommands({
 	query,
 	runThenFocus,
 	callbacks,
-	customLeaderBindings
+	customLeaderBindings,
+	leaderKey
 }: {
 	active: string;
 	panel: Panel;
@@ -38,6 +39,7 @@ export function useAppCommands({
 	runThenFocus: (request: () => Promise<unknown>) => void;
 	callbacks: Callbacks;
 	customLeaderBindings?: CustomLeaderBindings;
+	leaderKey?: LeaderKey;
 }): { commands: Item[]; filtered: Item[] } {
 	const t = useI18n();
 	const openProblem = useCallback(
@@ -71,7 +73,8 @@ export function useAppCommands({
 			callbacks,
 			t,
 			{ items: problemItems, filtered: filteredProblems },
-			customLeaderBindings
+			customLeaderBindings,
+			leaderKey
 		);
 		return { commands, filtered };
 	}, [
@@ -90,6 +93,7 @@ export function useAppCommands({
 		t,
 		problemItems,
 		filteredProblems,
-		customLeaderBindings
+		customLeaderBindings,
+		leaderKey
 	]);
 }

@@ -35,7 +35,13 @@ export default function KeyboardGuide({
 					</div>
 					<div className={styles.leaderGrid}>
 						{commands
-							.filter((c) => guideKeys.includes(c.key))
+							.filter(
+								(c) =>
+									Boolean(c.key) &&
+									c.key !== leaderKey &&
+									(guideKeys.includes(c.key) ||
+										(c.title === 'Settings' && c.key === '.'))
+							)
 							.map((c) => (
 								<button key={c.key} onClick={c.run}>
 									<kbd>{/^[A-Z]$/.test(c.key) ? `Shift+${c.key}` : c.key}</kbd>
@@ -44,7 +50,11 @@ export default function KeyboardGuide({
 							))}
 					</div>
 					<footer>
-						<span>{t('Space again for all commands')}</span>
+						<span>
+							{t('{leader} again for all commands', {
+								leader: leaderKey === ' ' ? 'Space' : leaderKey
+							})}
+						</span>
 						<span>{t('Esc to dismiss')}</span>
 					</footer>
 				</div>

@@ -334,7 +334,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		query,
 		runThenFocus,
 		callbacks: commandCallbacks,
-		customLeaderBindings: settings.customLeaderBindings
+		customLeaderBindings: settings.customLeaderBindings,
+		leaderKey: settings.leaderKey
 	});
 
 	// The terminal of the selected workspace: itself for a shell, else the one it opened.
