@@ -18,4 +18,21 @@ test('parseGlobFilter and matchesGlobFilter handle include, exclude, and nested 
 
 	const windowsPath = parseGlobFilter('src/*.ts');
 	assert.equal(matchesGlobFilter('src\\main.ts', windowsPath), true);
+
+	const rootAnchored = parseGlobFilter('/src/*.ts');
+	assert.equal(matchesGlobFilter('src/main.ts', rootAnchored), true);
+	assert.equal(matchesGlobFilter('other/src/main.ts', rootAnchored), false);
+
+	const rootFileOnly = parseGlobFilter('/*.ts');
+	assert.equal(matchesGlobFilter('index.ts', rootFileOnly), true);
+	assert.equal(matchesGlobFilter('src/index.ts', rootFileOnly), false);
+});
+
+test('parseGlobFilter collapses repeated globstars to avoid ReDoS', () => {
+	const repeated = parseGlobFilter(`${'**/'.repeat(30)}target.ts`);
+	const deepPath = `${'a/'.repeat(40)}other.ts`;
+	const start = performance.now();
+	assert.equal(matchesGlobFilter(deepPath, repeated), false);
+	assert.equal(matchesGlobFilter(`${'a/'.repeat(10)}target.ts`, repeated), true);
+	assert.ok(performance.now() - start < 200);
 });

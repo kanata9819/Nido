@@ -7,8 +7,13 @@ export interface GlobFilter {
 
 /** Converts a glob pattern (`*`, `**`, `?`) into a case-insensitive RegExp. */
 function globToRegExp(raw: string): RegExp {
-	const normalized = raw.replaceAll('\\', '/').replace(/^\.\//, '');
-	const hasSlash = normalized.includes('/');
+	const slashed = raw.replaceAll('\\', '/');
+	const hasSlash = slashed.includes('/');
+	const normalized = slashed
+		.replace(/^(?:\.\/|\/)+/, '')
+		.replace(/\*{3,}/g, '**')
+		.replace(/(?:\*\*\/)+/g, '**/')
+		.replace(/\*\*\/\*\*(?!\/)/g, '**');
 	let source = '^';
 	if (!hasSlash) {
 		source += '(?:.*/)?';
