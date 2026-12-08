@@ -304,7 +304,7 @@ function editingCommands(context: CommandContext): Item[] {
 			title: 'Split editor right',
 			detail: 'Open a vertical split · :vsplit',
 			run: () => {
-				run(window.nido.input(active, '<Esc><C-w>v'));
+				run(window.nido.input(active, '<C-\\><C-n><C-w>v'));
 				focusEditor();
 			}
 		},
@@ -313,7 +313,7 @@ function editingCommands(context: CommandContext): Item[] {
 			title: 'Split editor down',
 			detail: 'Open a horizontal split · :split',
 			run: () => {
-				run(window.nido.input(active, '<Esc><C-w>s'));
+				run(window.nido.input(active, '<C-\\><C-n><C-w>s'));
 				focusEditor();
 			}
 		},
@@ -321,19 +321,19 @@ function editingCommands(context: CommandContext): Item[] {
 			context,
 			'Close editor split',
 			'Close the active split window · :close',
-			'<Esc><C-w>c'
+			'<C-\\><C-n><C-w>c'
 		),
 		keysCommand(
 			context,
 			'Close other editor splits',
 			'Keep only the active split window · :only',
-			'<Esc><C-w>o'
+			'<C-\\><C-n><C-w>o'
 		),
 		keysCommand(
 			context,
 			'Equalize editor splits',
 			'Resize all split windows equally · Ctrl+W =',
-			'<Esc><C-w>='
+			'<C-\\><C-n><C-w>='
 		)
 	];
 }

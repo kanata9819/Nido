@@ -60,7 +60,7 @@ test('editor workspaces expose split commands with leader keys', () => {
 		assert.equal(hsplit?.key, '_');
 		vsplit?.run();
 		hsplit?.run();
-		assert.deepEqual(sent, ['<Esc><C-w>v', '<Esc><C-w>s']);
+		assert.deepEqual(sent, ['<C-\\><C-n><C-w>v', '<C-\\><C-n><C-w>s']);
 	} finally {
 		Object.defineProperty(globalThis, 'window', {
 			configurable: true,
