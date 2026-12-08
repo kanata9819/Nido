@@ -340,6 +340,7 @@ export function handleEditorShortcuts(context: ShortcutContext, shortcut: Shortc
 		event.key === leaderKey &&
 		!event.ctrlKey &&
 		!event.altKey &&
+		!event.metaKey &&
 		focusedInput === 'editor' &&
 		isNormalMode
 	) {
