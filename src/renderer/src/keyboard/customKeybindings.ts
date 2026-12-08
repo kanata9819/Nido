@@ -112,7 +112,10 @@ export function applyCustomLeaderBindings(
 		const id = command.id ?? command.title;
 		if (Object.hasOwn(overrides, id)) {
 			const key = overrides[id];
-			return { ...command, key: !key || key === leaderKey || claimed.get(key) !== id ? '' : key };
+			return {
+				...command,
+				key: !key || key === leaderKey || claimed.get(key) !== id ? '' : key
+			};
 		}
 		if (command.key === leaderKey) {
 			return { ...command, key: '' };
