@@ -524,3 +524,32 @@ test('draft validation counts UTF-8 bytes and enforces both recovery limits', as
 	layout.workspaces[0].untitled = [{ ...draft, lines: [lines[0] + 'a'] }];
 	await assert.rejects(writeLayout(path, layout), /Invalid saved workspace data/);
 });
+
+test('restoreFiles clamps zero or out-of-range cursor lines and columns for visible and background tabs', async (context) => {
+	const root = await temporaryRoot(context);
+	const first = join(root, 'first.txt');
+	const second = join(root, 'second.txt');
+	await writeFile(first, 'hello\n');
+	await writeFile(second, 'world\n');
+	const session = await Session.create(root, () => {});
+	try {
+		const failed = (await session.client.request('nvim_exec_lua', [
+			`local first, second = ...
+return require('nido_buffers').restoreFiles({{first, 0, 99}, {second, 0, 99}}, first)`,
+			[first, second]
+		])) as unknown[];
+		assert.deepEqual(failed, []);
+		assert.deepEqual(await session.client.request('nvim_win_get_cursor', [0]), [1, 4]);
+
+		// Switch to the background tab; BufWinEnter must clamp line 0 and column 99 safely.
+		const bufIds = (await session.client.request('nvim_exec_lua', [
+			"return require('nido_buffers').list()",
+			[]
+		])) as number[];
+		assert.equal(bufIds.length, 2);
+		await session.selectBuffer(bufIds[1]);
+		assert.deepEqual(await session.client.request('nvim_win_get_cursor', [0]), [1, 4]);
+	} finally {
+		await session.stop();
+	}
+});
