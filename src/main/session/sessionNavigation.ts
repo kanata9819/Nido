@@ -39,20 +39,53 @@ export class SessionNavigation {
 local results = vim.lsp.buf_request_sync(0, 'workspace/symbol', { query = query }, 2500)
 if not results then return {} end
 local kinds = vim.lsp.protocol.SymbolKind
+local buffers = require('nido_buffers')
 local items = {}
-for _, response in pairs(results) do
+local file_lines = {}
+local function line_text(path, line_num)
+  local bufnr = buffers.find(path)
+  if bufnr > 0 and vim.api.nvim_buf_is_loaded(bufnr) then
+    return vim.api.nvim_buf_get_lines(bufnr, line_num - 1, line_num, false)[1]
+  end
+  local lines = file_lines[path]
+  if lines == nil then
+    if vim.fn.filereadable(path) == 1 then
+      local ok, read = pcall(vim.fn.readfile, path)
+      lines = ok and read or false
+    else
+      lines = false
+    end
+    file_lines[path] = lines
+  end
+  return lines and lines[line_num] or nil
+end
+for client_id, response in pairs(results) do
+  local client = vim.lsp.get_client_by_id(client_id)
+  local encoding = (client and client.offset_encoding) or 'utf-16'
   for _, sym in ipairs(response.result or {}) do
     local loc = sym.location
     if loc and loc.uri then
       local path = vim.uri_to_fname(loc.uri)
       local range = loc.range and loc.range.start or { line = 0, character = 0 }
+      local line = (range.line or 0) + 1
+      local char = range.character or 0
+      local column = char + 1
+      if char > 0 then
+        local text = line_text(path, line)
+        if text then
+          local ok, byte_idx = pcall(vim.str_byteindex, text, encoding, char, false)
+          if ok then
+            column = byte_idx + 1
+          end
+        end
+      end
       items[#items + 1] = {
         name = sym.name or '',
         kind = kinds[sym.kind] or 'Symbol',
         container = sym.containerName or '',
         path = path,
-        line = (range.line or 0) + 1,
-        column = (range.character or 0) + 1,
+        line = line,
+        column = column,
       }
       if #items >= 200 then break end
     end
