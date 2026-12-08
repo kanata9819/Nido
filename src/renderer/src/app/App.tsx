@@ -37,6 +37,7 @@ import EditorArea from './EditorArea';
 import { useAppCommands } from './useAppCommands';
 import { useSleepConfirmation } from './useSleepConfirmation';
 import { useOverlayState } from './useOverlayState';
+import { useAutoSave } from './useAutoSave';
 import { useRequests } from './useRequests';
 import { seedWorkspaceSearch, stepLastSearchMatch } from '../search/lastSearchState';
 
@@ -195,32 +196,12 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		() => state.buffers.some((buffer) => buffer.modified && !!buffer.name),
 		[state.buffers]
 	);
-	useEffect(() => {
-		if (
-			settings.autoSave === 'off' ||
-			!active ||
-			workspace?.kind === 'terminal' ||
-			workspace?.sleeping
-		) {
-			return;
-		}
-		if (settings.autoSave === 'onFocusChange') {
-			const onBlur = (): void => {
-				if (hasModifiedNamedBuffers) {
-					void window.nido.saveAll(active).catch(() => undefined);
-				}
-			};
-			window.addEventListener('blur', onBlur);
-			return () => window.removeEventListener('blur', onBlur);
-		}
-		if (!hasModifiedNamedBuffers) {
-			return;
-		}
-		const timer = window.setTimeout(() => {
-			void window.nido.saveAll(active).catch(() => undefined);
-		}, 1500);
-		return () => window.clearTimeout(timer);
-	}, [settings.autoSave, active, workspace?.kind, workspace?.sleeping, hasModifiedNamedBuffers]);
+	useAutoSave({
+		autoSave: settings.autoSave,
+		active,
+		workspace,
+		hasModifiedNamedBuffers
+	});
 	const searchWordUnderCursor = useCallback((): void => {
 		if (!active) {
 			return;

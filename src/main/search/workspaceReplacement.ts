@@ -299,6 +299,15 @@ export class WorkspaceReplacement {
 	 * open are loaded into hidden buffers first, so they show up as modified tabs.
 	 */
 	private async edit(files: ReplacementFile[], apply: boolean): Promise<void> {
+		const targets = await Promise.all(
+			files.map(async (file) => ({
+				path: editorPath(this.root, await this.path(file.path)),
+				ending: searchLineEnding(file.original),
+				original: file.original,
+				changed: apply ? file.changed : '',
+				edits: apply ? file.edits : []
+			}))
+		);
 		await this.client
 			.request('nvim_exec_lua', [
 				`local files, apply = ...
@@ -362,16 +371,7 @@ for _, edit in ipairs(edits) do
     api.nvim_buf_set_text(edit.buf, row, startCol, row, endCol, {value})
   end
 end`,
-				[
-					files.map((file) => ({
-						path: editorPath(this.root, this.root + '/' + file.path),
-						ending: searchLineEnding(file.original),
-						original: file.original,
-						changed: apply ? file.changed : '',
-						edits: apply ? file.edits : []
-					})),
-					apply
-				]
+				[targets, apply]
 			])
 			.catch((error: unknown) => {
 				for (const message of [

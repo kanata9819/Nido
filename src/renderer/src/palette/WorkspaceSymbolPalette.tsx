@@ -16,29 +16,29 @@ export default function WorkspaceSymbolPalette({
 	const errorMessage = useErrorMessage();
 	const [query, setQuery] = useState('');
 	const [selection, setSelection] = useState(0);
-	const [loading, setLoading] = useState(false);
+	const [settled, setSettled] = useState<{ workspaceId: string; query: string }>();
 	const [failure, setFailure] = useState('');
 	const [symbols, setSymbols] = useState<WorkspaceSymbolItem[]>([]);
+	const loading = settled?.workspaceId !== workspaceId || settled?.query !== query;
 	const captureFocus = useFocusGuard(workspaceId);
 
 	useEffect(() => {
 		let cancelled = false;
 		const timer = window.setTimeout(() => {
-			setLoading(true);
-			setFailure('');
 			void window.nido
 				.findWorkspaceSymbols(workspaceId, query)
 				.then((result) => {
 					if (!cancelled) {
+						setFailure('');
 						setSymbols(result);
-						setLoading(false);
+						setSettled({ workspaceId, query });
 					}
 				})
 				.catch((error) => {
 					if (!cancelled) {
 						setSymbols([]);
 						setFailure(String(error));
-						setLoading(false);
+						setSettled({ workspaceId, query });
 					}
 				});
 		}, 120);
@@ -59,7 +59,7 @@ export default function WorkspaceSymbolPalette({
 				run: () => {
 					const canFocus = captureFocus();
 					void window.nido
-						.openFile(workspaceId, symbol.path, symbol.line, symbol.column)
+						.openWorkspaceSymbol(workspaceId, symbol.path, symbol.line, symbol.column)
 						.then(() => {
 							if (canFocus()) {
 								focusEditor();

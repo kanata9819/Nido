@@ -6,15 +6,15 @@ import { afterEditorClick } from '../editor/editorClick';
 
 /**
  * Whether a key is a UI shortcut only in Normal mode (Space for the leader, Shift+H/L for
- * tabs, Ctrl+P for files, Ctrl+Shift+V for Markdown preview), so its meaning depends on
- * Neovim's current mode.
+ * tabs, Ctrl+P for files, Ctrl+K for window navigation, Ctrl+Shift+V for Markdown preview),
+ * so its meaning depends on Neovim's current mode.
  */
 const needsMode = (event: KeyboardEvent, markdown: boolean, leaderKey: string): boolean =>
 	!event.altKey &&
 	!event.metaKey &&
 	((!event.ctrlKey &&
 		(event.key === leaderKey || (event.shiftKey && ['H', 'L'].includes(event.key)))) ||
-		(event.ctrlKey && !event.shiftKey && event.key.toLowerCase() === 'p') ||
+		(event.ctrlKey && !event.shiftKey && ['p', 'k'].includes(event.key.toLowerCase())) ||
 		(markdown && event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'v'));
 
 /** A new keydown event with the same key, to dispatch again after the mode is known. */

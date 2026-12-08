@@ -150,7 +150,7 @@ export default function PaletteItems({
 		}
 		if (event.key === 'Enter' && !event.ctrlKey && !event.altKey && !event.metaKey) {
 			event.preventDefault();
-			if (['files', 'search', 'symbols'].includes(panel) && loading) {
+			if (['files', 'search', 'symbols', 'workspaceSymbols'].includes(panel) && loading) {
 				const path =
 					panel === 'files' ? filtered[Math.max(0, selection)]?.detail : undefined;
 				pendingEnter.current = { query, path };

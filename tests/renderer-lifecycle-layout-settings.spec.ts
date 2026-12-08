@@ -950,3 +950,28 @@ test('settings filter clears on Escape, keeps focus when restored, and closes Se
 	await page.keyboard.press('Escape');
 	await expect(settings).toHaveCount(0);
 });
+
+test('filtering settings preserves each number setting value without reusing inputs across items', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app`);
+	await page.getByRole('button', { name: 'Settings', exact: true }).click();
+	const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+	const filter = settings.getByRole('searchbox', { name: 'Filter settings' });
+
+	await filter.fill('font size');
+	const fontSizeInput = settings.getByRole('spinbutton', { name: 'Editor font size' });
+	await expect(fontSizeInput).toHaveValue('15');
+
+	await filter.fill('line height');
+	const lineHeightInput = settings.getByRole('spinbutton', { name: 'Editor line height' });
+	await expect(lineHeightInput).toHaveValue('18');
+
+	await lineHeightInput.focus();
+	await lineHeightInput.press('ArrowUp');
+	await expect(lineHeightInput).toHaveValue('19');
+	await expect
+		.poll(() => page.evaluate(() => localStorage.getItem('nido.lineHeight')))
+		.toBe('19');
+	await expect.poll(() => page.evaluate(() => localStorage.getItem('nido.fontSize'))).toBe('15');
+});

@@ -34,13 +34,18 @@ function isLower(char: string): boolean {
  * Matches a single non-empty token against `text`, returning the best-scoring subsequence
  * match or `null` if the characters of `token` do not appear in order.
  */
-function matchToken(text: string, token: string, minStart = 0): FuzzyMatch | null {
+function matchToken(
+	text: string,
+	token: string,
+	minStart = 0,
+	maxEnd = text.length
+): FuzzyMatch | null {
 	const tLen = text.length;
 	const qLen = token.length;
 	if (qLen === 0) {
 		return { score: 0, indices: [] };
 	}
-	if (minStart + qLen > tLen) {
+	if (minStart + qLen > maxEnd) {
 		return null;
 	}
 
@@ -49,7 +54,7 @@ function matchToken(text: string, token: string, minStart = 0): FuzzyMatch | nul
 
 	// Compute the rightmost valid index for each query char (also rejects non-matches in O(tLen)).
 	const maxPos = new Int32Array(qLen);
-	let ti = tLen - 1;
+	let ti = maxEnd - 1;
 	for (let i = qLen - 1; i >= 0; i--) {
 		while (ti >= minStart && normText[ti] !== normQuery[i]) {
 			ti--;
@@ -139,7 +144,7 @@ function matchToken(text: string, token: string, minStart = 0): FuzzyMatch | nul
 	};
 
 	const full = bestFrom(minStart);
-	if (basenameStart > minStart) {
+	if (basenameStart > minStart && basenameStart < maxEnd) {
 		const base = bestFrom(basenameStart);
 		if (base && (!full || base.score >= full.score)) {
 			return base;
@@ -161,11 +166,31 @@ export function fuzzyMatch(text: string, query: string): FuzzyMatch | null {
 	if (tokens.length === 1) {
 		return matchToken(text, tokens[0], 0);
 	}
+	// Reserve enough trailing text for each remaining token so an earlier token does not
+	// greedily jump into the basename and strand subsequent tokens.
+	const normText = text.toLowerCase().replaceAll('\\', '/');
+	const maxEnds = new Int32Array(tokens.length);
+	maxEnds[tokens.length - 1] = text.length;
+	let limit = text.length - 1;
+	for (let t = tokens.length - 1; t >= 1; t--) {
+		const normToken = tokens[t].toLowerCase().replaceAll('\\', '/');
+		for (let i = normToken.length - 1; i >= 0; i--) {
+			while (limit >= 0 && normText[limit] !== normToken[i]) {
+				limit--;
+			}
+			if (limit < 0) {
+				return null;
+			}
+			limit--;
+		}
+		maxEnds[t - 1] = limit + 1;
+	}
+
 	let totalScore = 0;
 	let cursor = 0;
 	const indices: number[] = [];
-	for (const token of tokens) {
-		const match = matchToken(text, token, cursor);
+	for (let i = 0; i < tokens.length; i++) {
+		const match = matchToken(text, tokens[i], cursor, maxEnds[i]);
 		if (!match) {
 			return null;
 		}

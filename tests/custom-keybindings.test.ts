@@ -30,6 +30,8 @@ test('parseCustomLeaderBindings and validateCustomLeaderBindings validate single
 	assert.notEqual(validateCustomLeaderBindings('not json'), '');
 	assert.notEqual(validateCustomLeaderBindings('["a"]'), '');
 	assert.notEqual(validateCustomLeaderBindings('{"Find file": "ab"}'), '');
+	assert.notEqual(validateCustomLeaderBindings('{"Find file": "p", "Switch file": "p"}'), '');
+	assert.equal(validateCustomLeaderBindings('{"Find file": "", "Switch file": ""}'), '');
 
 	assert.deepEqual(
 		parseCustomLeaderBindings('{"Find file": "p", "Close file": "", "Invalid": "xy"}'),
@@ -51,4 +53,22 @@ test('applyCustomLeaderBindings overrides keys and clears conflicting default bi
 	// Previous holder of 'b' is cleared to avoid duplicate leader keys.
 	assert.equal(updated.find((c) => c.id === 'Switch file')?.key, '');
 	assert.equal(updated.find((c) => c.id === 'Search in files')?.key, '');
+});
+
+test('applyCustomLeaderBindings resolves duplicate keys across overrides without duplicates', () => {
+	const commands = [
+		makeCommand('Find file', 'f'),
+		makeCommand('Switch file', 'b'),
+		makeCommand('Search in files', 's')
+	];
+	const updated = applyCustomLeaderBindings(commands, {
+		'Find file': 'p',
+		'Switch file': 'p',
+		'Unknown command': 'p'
+	});
+	assert.equal(updated.find((c) => c.id === 'Find file')?.key, '');
+	assert.equal(updated.find((c) => c.id === 'Switch file')?.key, 'p');
+	assert.equal(updated.find((c) => c.id === 'Search in files')?.key, 's');
+	const keys = updated.map((c) => c.key).filter(Boolean);
+	assert.equal(new Set(keys).size, keys.length);
 });

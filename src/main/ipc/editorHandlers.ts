@@ -190,6 +190,13 @@ function registerNavigationHandlers({ handle, session }: EditorHandlerDeps): voi
 	handle('findWorkspaceSymbols', (id, query) =>
 		session(id).findWorkspaceSymbols(query === undefined ? '' : text(query))
 	);
+	handle('openWorkspaceSymbol', (id, path, line, column) =>
+		session(id).openWorkspaceSymbol(
+			text(path),
+			line === undefined ? undefined : integer(line),
+			column === undefined ? undefined : integer(column)
+		)
+	);
 	handle('cursorWord', (id) => session(id).cursorWord());
 	handle('openSymbol', (id, index, version) =>
 		session(id).openSymbol(integer(index), integer(version))

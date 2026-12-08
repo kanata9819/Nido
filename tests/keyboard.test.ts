@@ -384,3 +384,129 @@ test('the command palette shows leader keys and trailing shortcuts as keys, not 
 		keys: ['Space w']
 	});
 });
+
+test('Meta+leaderKey is ignored and Ctrl+K queues for mode verification before window navigation', async () => {
+	const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+	const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+	const originalKeyboardEvent = Object.getOwnPropertyDescriptor(globalThis, 'KeyboardEvent');
+	const unexpected = (): never => {
+		throw new Error('Should not have been invoked.');
+	};
+	let modeChecks = 0;
+	let navigated = 0;
+	try {
+		Object.defineProperty(globalThis, 'KeyboardEvent', {
+			configurable: true,
+			value: class {
+				constructor(
+					public type: string,
+					public init: Record<string, unknown> = {}
+				) {
+					Object.assign(this, init);
+				}
+			}
+		});
+		Object.defineProperty(globalThis, 'window', {
+			configurable: true,
+			value: {
+				nido: {
+					inputMode: async () => {
+						modeChecks++;
+						return 'i';
+					},
+					navigateWindow: async () => {
+						navigated++;
+						return true;
+					}
+				}
+			}
+		});
+		const dispatched: unknown[] = [];
+		Object.defineProperty(globalThis, 'document', {
+			configurable: true,
+			value: {
+				addEventListener: () => {},
+				removeEventListener: () => {},
+				activeElement: {
+					closest: (): null => null,
+					hasAttribute: (): boolean => false,
+					getAttribute: (name: string): string =>
+						name === 'data-editor-input' ? 'editor' : 'Neovim input',
+					dispatchEvent: (event: unknown): boolean => {
+						dispatched.push(event);
+						return false;
+					}
+				}
+			}
+		});
+		let handler!: ReturnType<typeof createKeyboardHandler>;
+		function Probe(): null {
+			handler = createKeyboardHandler({
+				terminalCopyMode: unexpected,
+				terminalShell: unexpected,
+				toggleTerminalMaximized: unexpected,
+				save: unexpected,
+				panel: null,
+				leader: false,
+				error: '',
+				dismissError: unexpected,
+				focusEditor: unexpected,
+				modal: { current: null },
+				mode: { current: { workspace: 'normal' } },
+				active: 'workspace',
+				workspaces: [{ id: 'workspace', name: 'W', root: '/w' }],
+				nextWorkspace: unexpected,
+				moveWorkspace: unexpected,
+				showExplorer: unexpected,
+				showDebugger: unexpected,
+				closeReferences: unexpected,
+				toggleTerminal: unexpected,
+				restartShell: unexpected,
+				create: unexpected,
+				showPanel: unexpected,
+				commands: [],
+				state: { buffers: [], current: 0, filetype: '' },
+				run: () => {},
+				setLeader: unexpected,
+				activate: unexpected
+			});
+			return null;
+		}
+		renderToStaticMarkup(createElement(Probe));
+
+		// Meta+Space must not open the leader menu or consume the event.
+		handler({
+			...keyEvent(' ', false),
+			ctrlKey: false,
+			altKey: false,
+			metaKey: true,
+			preventDefault: unexpected,
+			stopPropagation: unexpected
+		} as KeyboardEvent);
+
+		// Ctrl+K must defer for mode verification rather than immediately navigating on stale normal mode.
+		let prevented = false;
+		handler({
+			...keyEvent('k', false),
+			ctrlKey: true,
+			altKey: false,
+			preventDefault: () => {
+				prevented = true;
+			},
+			stopPropagation: () => {}
+		} as KeyboardEvent);
+		assert.equal(prevented, true);
+		await new Promise((r) => setTimeout(r, 10));
+		assert.equal(modeChecks, 1);
+		assert.equal(navigated, 0);
+		assert.equal(dispatched.length, 1);
+	} finally {
+		if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+		else Reflect.deleteProperty(globalThis, 'document');
+		if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+		else Reflect.deleteProperty(globalThis, 'window');
+		if (originalKeyboardEvent)
+			Object.defineProperty(globalThis, 'KeyboardEvent', originalKeyboardEvent);
+		else Reflect.deleteProperty(globalThis, 'KeyboardEvent');
+	}
+});

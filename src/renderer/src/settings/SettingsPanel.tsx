@@ -136,8 +136,8 @@ function FilteredSection({
 	return (
 		<section aria-labelledby={id}>
 			<h3 id={id}>{t(heading)}</h3>
-			{visible.map((item, idx) => (
-				<div key={idx}>{item.node}</div>
+			{visible.map((item) => (
+				<div key={item.keywords[0]}>{item.node}</div>
 			))}
 		</section>
 	);

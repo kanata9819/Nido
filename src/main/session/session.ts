@@ -820,6 +820,10 @@ end`,
 		return this.navigation.findWorkspaceSymbols(query);
 	}
 
+	openWorkspaceSymbol(path: string, line?: number, column?: number): Promise<void> {
+		return this.navigation.openWorkspaceSymbol(path, line, column);
+	}
+
 	cursorWord(): Promise<string> {
 		return this.navigation.cursorWord();
 	}
