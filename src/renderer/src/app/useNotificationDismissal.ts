@@ -21,9 +21,18 @@ export function useNotificationDismissal(
 			return;
 		}
 		const onKey = (event: KeyboardEvent): void => {
-			if (event.key === 'Escape') {
-				dismiss();
+			if (event.key !== 'Escape' || event.defaultPrevented) {
+				return;
 			}
+			const target = event.target as Element | null;
+			if (
+				target?.closest(
+					'[data-panel="git"], [data-panel="github"], [data-editor-input="terminal"]'
+				)
+			) {
+				return;
+			}
+			dismiss();
 		};
 		document.addEventListener('keydown', onKey);
 		let fadeTimer: ReturnType<typeof setTimeout> | undefined;
