@@ -216,29 +216,34 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		if (!active) {
 			return;
 		}
+		const stillCurrent = captureFocus();
 		run(
 			window.nido.cursorWord(active).then((word) => {
+				if (!stillCurrent()) {
+					return;
+				}
 				if (word) {
 					seedWorkspaceSearch(active, word);
 				}
 				showPanel('search');
 			})
 		);
-	}, [active, run, showPanel]);
+	}, [active, captureFocus, run, showPanel]);
 	const stepSearchMatch = useCallback(
 		(offset: 1 | -1): void => {
 			if (!active) {
 				return;
 			}
+			const stillCurrent = captureFocus();
 			run(
 				stepLastSearchMatch(active, offset).then((jumped) => {
-					if (jumped) {
+					if (jumped && stillCurrent()) {
 						focusEditor();
 					}
 				})
 			);
 		},
-		[active, run, focusEditor]
+		[active, captureFocus, run, focusEditor]
 	);
 	const toggleFavorite = useCallback((): void => {
 		if (workspace) {
