@@ -94,6 +94,7 @@ export class GridCanvas implements GlyphMeasure {
 		fontSize: number;
 		fontFamily: string;
 		fontWeight: number;
+		letterSpacing: number;
 		cellWidth: number;
 	};
 	private imageStyleKey?: {
@@ -386,7 +387,8 @@ export class GridCanvas implements GlyphMeasure {
 		focused: boolean,
 		cursorPosition?: { row: number; column: number; width?: number },
 		lineHeight = Math.ceil(fontSize * 1.65),
-		fontWeight = 400
+		fontWeight = 400,
+		letterSpacing = 0
 	): { cellWidth: number; cellHeight: number } {
 		const translucent = this.grid.backgroundOpacity < 1;
 		const ctx = canvas.getContext('2d', { alpha: translucent })!;
@@ -410,14 +412,26 @@ export class GridCanvas implements GlyphMeasure {
 			measured.dpr === dpr &&
 			measured.fontSize === fontSize &&
 			measured.fontFamily === fontFamily &&
-			measured.fontWeight === fontWeight
+			measured.fontWeight === fontWeight &&
+			measured.letterSpacing === letterSpacing
 		) {
 			cellWidth = measured.cellWidth;
 		} else {
 			ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
 			// A fixed physical-pixel pitch keeps glyph spacing unchanged across horizontal rebases.
-			cellWidth = Math.round(ctx.measureText('M').width * dpr) / dpr;
-			this.cellMeasure = { canvas, dpr, fontSize, fontFamily, fontWeight, cellWidth };
+			cellWidth = Math.max(
+				1 / dpr,
+				Math.round((ctx.measureText('M').width + letterSpacing) * dpr) / dpr
+			);
+			this.cellMeasure = {
+				canvas,
+				dpr,
+				fontSize,
+				fontFamily,
+				fontWeight,
+				letterSpacing,
+				cellWidth
+			};
 		}
 		const cellHeight = lineHeight;
 		this.updateImageStyle(

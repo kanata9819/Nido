@@ -892,7 +892,8 @@ export class Grid {
 		focused: boolean,
 		cursorPosition?: { row: number; column: number; width?: number },
 		lineHeight = Math.ceil(fontSize * 1.65),
-		fontWeight = 400
+		fontWeight = 400,
+		letterSpacing = 0
 	): { cellWidth: number; cellHeight: number } {
 		return this.canvas.draw(
 			canvas,
@@ -903,7 +904,8 @@ export class Grid {
 			focused,
 			cursorPosition,
 			lineHeight,
-			fontWeight
+			fontWeight,
+			letterSpacing
 		);
 	}
 
