@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { GitBranchEntry, GitCommitEntry, GitStatus } from '../../../../shared/types';
 import type { GitView } from '../../types';
 
@@ -50,8 +50,13 @@ export function useGitLists({
 		revision: number;
 		failed: boolean;
 	}>();
+	const generation = useRef(0);
+	const loadingOlder = useRef(false);
 
 	useEffect(() => {
+		const gen = generation;
+		gen.current++;
+		loadingOlder.current = false;
 		if (view === 'changes') {
 			return;
 		}
@@ -104,20 +109,36 @@ export function useGitLists({
 		focusList();
 		return () => {
 			cancelled = true;
+			gen.current++;
 		};
 		// The callbacks only report and focus; a new one must not reload the lists.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [view, revision, workspaceId]);
 
 	async function loadOlderHistory(): Promise<void> {
-		const { commits: entries, total } = await window.nido.gitHistory(
-			workspaceId,
-			history.length,
-			history[0]?.hash
-		);
-		setHistory([...history, ...entries]);
-		setCommitCount(total);
-		setHasMoreHistory(history.length + entries.length < total);
+		if (loadingOlder.current) {
+			return;
+		}
+		loadingOlder.current = true;
+		const requestGeneration = generation.current;
+		const offset = history.length;
+		try {
+			const { commits: entries, total } = await window.nido.gitHistory(
+				workspaceId,
+				offset,
+				history[0]?.hash
+			);
+			if (requestGeneration !== generation.current) {
+				return;
+			}
+			setHistory((prev) => [...prev, ...entries]);
+			setCommitCount(total);
+			setHasMoreHistory(offset + entries.length < total);
+		} finally {
+			if (requestGeneration === generation.current) {
+				loadingOlder.current = false;
+			}
+		}
 	}
 
 	const loaded =
