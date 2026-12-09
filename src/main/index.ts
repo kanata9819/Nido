@@ -64,6 +64,9 @@ function failToStart(error: unknown): void {
 }
 
 app.setName('Nido');
+if (!app.isPackaged && process.platform === 'win32') {
+	app.setAppUserModelId('com.kanata9819.nido.dev');
+}
 app.whenReady()
 	.then(async () => {
 		Menu.setApplicationMenu(null);
@@ -81,8 +84,13 @@ app.whenReady()
 		const minHeight = Math.min(560, area.height);
 		const width = Math.min(area.width, Math.max(minWidth, validSize ? saved.width : 1440));
 		const height = Math.min(area.height, Math.max(minHeight, validSize ? saved.height : 940));
+		const devIcon = join(neovimResources, 'icon-dev.png');
+		const iconPath =
+			(!app.isPackaged || existsSync(devIcon)) && existsSync(devIcon)
+				? devIcon
+				: join(neovimResources, 'icon.png');
 		window = new BrowserWindow({
-			icon: join(neovimResources, 'icon.png'),
+			icon: iconPath,
 			title: 'Nido',
 			width,
 			height,
