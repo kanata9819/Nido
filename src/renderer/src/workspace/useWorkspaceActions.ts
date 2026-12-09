@@ -55,6 +55,7 @@ export function useWorkspaceActions({
 	run
 }: Options): WorkspaceActions {
 	const [creating, setCreating] = useState(false);
+	const creatingRef = useRef(false);
 	// A workspace can finish opening after the user has left the picker.
 	const pickerRevision = useRef(0);
 	useLayoutEffect(() => {
@@ -68,16 +69,17 @@ export function useWorkspaceActions({
 		kind: 'editor' | 'terminal' = 'editor',
 		favorites = false
 	): Promise<void> => {
-		if (creating) {
+		if (creating || creatingRef.current) {
 			return;
 		}
 		dismissLeader();
 		showFolders(kind, favorites);
 	};
 	const openWorkspace = async (path: string, kind: 'editor' | 'terminal'): Promise<void> => {
-		if (creating || restoring) {
+		if (creating || creatingRef.current || restoring) {
 			return;
 		}
+		creatingRef.current = true;
 		setCreating(true);
 		dismissLeader();
 		const canFocus = captureFocus();
@@ -94,6 +96,7 @@ export function useWorkspaceActions({
 		} catch (error) {
 			report(String(error));
 		} finally {
+			creatingRef.current = false;
 			setCreating(false);
 			if (revision === pickerRevision.current && canFocus()) {
 				requestEditorFocus();
