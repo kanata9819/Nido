@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Grid } from '../src/renderer/src/grid/grid';
+import { createGridGuides } from '../src/renderer/src/grid/gridGuides';
 import type { GridRowLayout } from '../src/renderer/src/grid/gridRowLayout';
 import { loadGridWasm } from '../src/renderer/src/grid/gridWasm';
 import {
@@ -673,4 +674,51 @@ test('height-only resizes keep surviving rows and initialize newly exposed rows'
 	grid.apply([['grid_resize', [1, 4, 2]]]);
 	assert.notEqual(grid.cells[0], first);
 	assert.deepEqual(grid.cells[0], first.slice(0, 4));
+});
+
+test('createGridGuides places closing guides on row rows - 2 accurately during pixel scroll', () => {
+	const grid = new Grid();
+	grid.pixelScrollEnabled = true;
+	grid.apply([
+		['grid_resize', [1, 20, 6]],
+		// Cache 4 future rows so pixel scroll can lift row 4 (rows - 2) above contentHeight.
+		['nido_scroll', [1, 0, 5, 0, 20, -4, 0]],
+		['grid_scroll', [1, 0, 5, 0, 20, -4, 0]],
+		['flush']
+	]);
+	grid.scrollFraction = 2.5;
+	// 3 visible rows * 20 px = 60 px contentHeight; rowTop(5) = 100 px, scrollOffset = 50 px.
+	grid.prepareLayout(60, 8, 20);
+	assert.equal(grid.contentHeight, 60);
+	assert.equal(grid.scrollOffset, 50);
+
+	grid.bracketGuides = [
+		{
+			column: 2,
+			top: 2,
+			bottom: 4,
+			opening: 4,
+			closing: 2,
+			color: '#56b6c2',
+			active: true
+		},
+		{
+			column: 4,
+			top: 2,
+			bottom: 5,
+			opening: 6,
+			closing: -1,
+			color: '#56b6c2',
+			active: false
+		}
+	];
+	const guides = createGridGuides(grid, 8, 1);
+	// Vertical guide and closing tick for bottom=4 (last=5) stop at rowTop(5) - scrollOffset = 50, not contentHeight=60.
+	assert.equal(guides.guideRects[0].top, 60 - 50 - 1);
+	assert.equal(guides.guideRects[0].bottom, 100 - 50 - 1);
+	assert.equal(guides.guideRects[0].documentBottom, 99);
+	assert.equal(guides.guideRects[2].top, 100 - 50 - 1);
+	// Offscreen-below guide (closing=-1, bottom=5) still reaches contentHeight=60.
+	assert.equal(guides.guideRects[3].bottom, 60);
+	assert.deepEqual(guides.indentCuts(2), [[59, 100]]);
 });
