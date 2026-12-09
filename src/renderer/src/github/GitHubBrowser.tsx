@@ -18,7 +18,15 @@ import styles from './GitHub.module.css';
  * a form to open a pull request from the checked-out branch. It uses the GitHub CLI (gh) and
  * its sign-in; until gh is installed and signed in, it explains how.
  */
-export default function GitHubBrowser({
+export default function GitHubBrowser(props: {
+	workspaceId: string;
+	onClose: () => void;
+	initialView?: GitHubView;
+}): React.JSX.Element {
+	return <GitHubBrowserContent key={props.workspaceId} {...props} />;
+}
+
+function GitHubBrowserContent({
 	workspaceId,
 	onClose,
 	initialView = 'pulls'

@@ -50,7 +50,7 @@ export default function PullRequests({
 	const [listError, setListError] = useState('');
 	// The filter and refresh count the shown list was loaded for.
 	const [loadedKey, setLoadedKey] = useState<string>();
-	const listKey = `${filter}:${revision}`;
+	const listKey = `${workspaceId}:${filter}:${revision}`;
 	const loaded = loadedKey === listKey;
 	const [index, setIndex] = useState(0);
 	// The opened pull request, its diff per file, and the entry selected in it (0: overview).
@@ -84,6 +84,7 @@ export default function PullRequests({
 			},
 			(error) => {
 				if (alive) {
+					previousPrs.current = [];
 					setPrs([]);
 					setLoadedKey(listKey);
 					setListError(String(error));

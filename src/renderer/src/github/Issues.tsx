@@ -39,7 +39,7 @@ export default function Issues({
 	const [listError, setListError] = useState('');
 	// The filter and refresh count the shown list was loaded for.
 	const [loadedKey, setLoadedKey] = useState<string>();
-	const listKey = `${filter}:${revision}`;
+	const listKey = `${workspaceId}:${filter}:${revision}`;
 	const loaded = loadedKey === listKey;
 	const [index, setIndex] = useState(0);
 	const [opened, setOpened] = useState<IssueDetails>();
