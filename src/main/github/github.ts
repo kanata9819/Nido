@@ -231,7 +231,7 @@ async function readReviewThreads(
 
 /** The host, owner and name of a pull request's page. */
 function pullRequestRepository(url: string): { host: string; owner: string; name: string } {
-	const { host, pathname } = new URL(url);
+	const { hostname: host, pathname } = new URL(url);
 	const [, owner, name] = pathname.split('/');
 	return { host, owner, name };
 }
@@ -358,7 +358,7 @@ function pullRequestApi(number: number, url?: string): { repository: string; hos
 	return target
 		? {
 				repository: target.pathname.split('/').slice(1, 3).join('/'),
-				host: [`--hostname=${target.host}`]
+				host: [`--hostname=${target.hostname}`]
 			}
 		: { repository: '{owner}/{repo}', host: [] };
 }
@@ -447,10 +447,10 @@ function pullRequestHost(pullRequestUrl?: string): string | undefined {
 	} catch {
 		throw new Error('Invalid pull request URL.');
 	}
-	if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || !parsed.host) {
+	if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || !parsed.hostname) {
 		throw new Error('Invalid pull request URL.');
 	}
-	return parsed.host;
+	return parsed.hostname;
 }
 
 /** Reply to a review thread. */
