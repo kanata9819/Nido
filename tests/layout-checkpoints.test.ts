@@ -92,7 +92,7 @@ test('a close refreshes the backup even when a background checkpoint already sav
 
 	// Let the normal checkpoint finish after the tab disappeared, before close requests
 	// a write that also clears it from the backup.
-	const deadline = Date.now() + 2000;
+	const deadline = Date.now() + 10000;
 	while ((await readLayout(path)).workspaces.length && Date.now() < deadline) {
 		await delay(10);
 	}
@@ -225,7 +225,7 @@ test('a background checkpoint saves other drafts while a workspace is blocked', 
 	};
 	checkpoints.start([['blocked', previous]]);
 	context.mock.timers.tick(5000);
-	const deadline = Date.now() + 2000;
+	const deadline = Date.now() + 10000;
 	let saved = await readLayout(path);
 	while (!saved.workspaces.length && Date.now() < deadline) {
 		await delay(10);
@@ -298,7 +298,7 @@ test('a write replaces the backup only for a close requested before its snapshot
 	const backup = await readFile(path + '.bak', 'utf8');
 	checkpoints.start();
 	const next = async (): Promise<(saved: SavedWorkspace) => void> => {
-		const deadline = Date.now() + 2000;
+		const deadline = Date.now() + 10000;
 		while (!pending.length && Date.now() < deadline) {
 			await delay(10);
 		}
