@@ -61,6 +61,7 @@ export function registerWorkspaceHandlers({
 	const quit = (): Promise<boolean> => prepareToQuit(context);
 	quitOnWindowClose(context, quit);
 	const startup = new WorkspaceStartup(context, layoutPath, initialLayout);
+	context.stopUnclaimed = () => startup.stopUnclaimed();
 
 	registerFavoriteHandlers({ handle, text });
 	registerFolderBrowserHandlers({ handle, text });

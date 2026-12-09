@@ -112,6 +112,7 @@ export async function prepareToQuit(context: WorkspaceContext): Promise<boolean>
 		if (state.restoration) {
 			await state.restoration;
 		}
+		await context.stopUnclaimed?.();
 		await registry.settleTransitions();
 		const sessions = registry.sessions;
 		for (const s of sessions.values()) {
