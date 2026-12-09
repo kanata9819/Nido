@@ -43,7 +43,7 @@ export function createExplorerKeyHandler({
 		if (event.ctrlKey && !isHalfPage && !isFullPage) {
 			return;
 		}
-		const selectedEntry = visible[Math.max(0, selectedIndex)];
+		const selectedEntry = selectedIndex >= 0 ? visible[selectedIndex] : undefined;
 		if (
 			isHalfPage ||
 			isFullPage ||
