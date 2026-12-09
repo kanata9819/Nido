@@ -49,6 +49,9 @@ export function paintEditorMotion({
 	let overlayOffset = 0;
 	let horizontalOffset = 0;
 
+	if (motion && (surface.width <= 0 || surface.height <= 0)) {
+		motion = undefined;
+	}
 	if (motion) {
 		if (motion.incomingRows) {
 			const height = grid.rowTop(motion.bottom) - grid.rowTop(motion.top);
