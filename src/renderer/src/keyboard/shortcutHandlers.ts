@@ -254,7 +254,13 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 		}
 		return true;
 	}
-	if (event.altKey && /^[1-9]$/.test(event.key)) {
+	if (
+		event.altKey &&
+		!event.ctrlKey &&
+		!event.metaKey &&
+		!event.shiftKey &&
+		/^[1-9]$/.test(event.key)
+	) {
 		consume();
 		const w = workspaces[Number(event.key) - 1];
 		if (w) {
