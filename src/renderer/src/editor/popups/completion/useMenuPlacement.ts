@@ -56,7 +56,8 @@ export function useMenuPlacement({
 		}
 		const host = element.parentElement!;
 		const list = element.querySelector<HTMLElement>('[role="listbox"]')!;
-		const { cellWidth, cellHeight } = gridRef.current;
+		const { cellWidth, cellHeight, horizontalGutter, horizontalOffset, surfaceLeft } =
+			gridRef.current;
 		const top = anchor.offsetTop + cellHeight + 6;
 		if (placement.current?.element !== element) {
 			placement.current = {
@@ -67,7 +68,11 @@ export function useMenuPlacement({
 		}
 		placement.current.height = Math.max(placement.current.height, list.offsetHeight);
 		list.style.minHeight = `${placement.current.height}px`;
-		element.style.left = `${Math.max(6, Math.min(gridRef.current.surfaceLeft + menuColumn.current * cellWidth, host.clientWidth - element.offsetWidth - 6))}px`;
+		const anchorLeft =
+			surfaceLeft +
+			menuColumn.current * cellWidth +
+			(menuColumn.current >= horizontalGutter ? horizontalOffset : 0);
+		element.style.left = `${Math.max(6, Math.min(anchorLeft, host.clientWidth - element.offsetWidth - 6))}px`;
 		element.style.top = `${Math.max(
 			6,
 			Math.min(
