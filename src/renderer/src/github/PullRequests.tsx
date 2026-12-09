@@ -59,6 +59,7 @@ export default function PullRequests({
 	const [entry, setEntry] = useState(0);
 	const [form, setForm] = useState<PullRequestForm>();
 	const list = useRef<HTMLDivElement>(null);
+	const focusOnLoad = useRef(false);
 	const previousPrs = useRef<PullRequestSummary[]>([]);
 	const busy = working || !loaded;
 
@@ -79,7 +80,7 @@ export default function PullRequests({
 					});
 					setLoadedKey(listKey);
 					setListError('');
-					list.current?.focus();
+					focusOnLoad.current = true;
 				}
 			},
 			(error) => {
@@ -290,6 +291,14 @@ export default function PullRequests({
 	useLayoutEffect(() => {
 		keysRef.current = keys;
 	});
+
+	// Focus only after the loaded list and its key handlers have committed.
+	useLayoutEffect(() => {
+		if (focusOnLoad.current && loaded) {
+			focusOnLoad.current = false;
+			list.current?.focus();
+		}
+	}, [loaded, loadedKey]);
 
 	return (
 		<>

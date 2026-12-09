@@ -45,6 +45,7 @@ export default function Issues({
 	const [opened, setOpened] = useState<IssueDetails>();
 	const [commentTarget, setCommentTarget] = useState<string>();
 	const list = useRef<HTMLDivElement>(null);
+	const focusOnLoad = useRef(false);
 	const previousIssues = useRef<IssueSummary[]>([]);
 	const busy = working || !loaded;
 
@@ -65,7 +66,7 @@ export default function Issues({
 					});
 					setLoadedKey(listKey);
 					setListError('');
-					list.current?.focus();
+					focusOnLoad.current = true;
 				}
 			},
 			(error) => {
@@ -195,6 +196,14 @@ export default function Issues({
 			r: refresh
 		};
 	});
+
+	// Focus only after the loaded list and its key handlers have committed.
+	useLayoutEffect(() => {
+		if (focusOnLoad.current && loaded) {
+			focusOnLoad.current = false;
+			list.current?.focus();
+		}
+	}, [loaded, loadedKey]);
 
 	const rows: GitHubRow[] = issues.map((issue) => ({
 		key: String(issue.number),
