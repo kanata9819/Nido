@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#ffd699"/>
+      <stop offset="1" stop-color="#f08c2e"/>
+    </linearGradient>
+    <mask id="vein" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="white"/>
+      <path d="M300 698 C371 562 490 455 639 397" fill="none" stroke="black" stroke-width="46" stroke-linecap="round"/>
+    </mask>
+  </defs>
+  <g transform="translate(512 512) scale(1.4) translate(-512 -512)" mask="url(#vein)">
+    <path d="M271 792 C291 714 319 652 369 592" fill="none" stroke="#f4a34c" stroke-width="52" stroke-linecap="round"/>
+    <path d="M300 692 C190 527 289 337 503 325 C626 318 688 284 754 222 C832 448 734 678 514 709 C431 720 357 710 300 692Z" fill="url(#leaf)"/>
+  </g>
+  <rect x="470" y="670" width="514" height="290" rx="84" fill="#1c1917" stroke="#f59e0b" stroke-width="24"/>
+  <text x="727" y="876" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="188" font-weight="800" letter-spacing="10" fill="#fef3c7">DEV</text>
+</svg>
