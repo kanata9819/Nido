@@ -42,9 +42,9 @@ export function useExplorerOperations({
 	} else if (selectedEntry) {
 		targetDirectory = selectedEntry.path.replace(/[\\/]?[^\\/]+$/, '');
 	}
-	const pathInTargetDirectory = (name: string): string =>
-		targetDirectory ? `${targetDirectory}/${name}` : name;
 	const separator = workspace.root.includes('\\') ? '\\' : '/';
+	const pathInTargetDirectory = (name: string): string =>
+		targetDirectory ? `${targetDirectory}${separator}${name}` : name;
 	const closeOperation = (): void => {
 		setOperation(undefined);
 		requestAnimationFrame(() => tree.current?.focus());
