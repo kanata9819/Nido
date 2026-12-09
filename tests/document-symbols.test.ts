@@ -439,3 +439,80 @@ end
 		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
 });
+
+test('stale workspace symbol response does not overwrite newer query targets', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-workspace-symbols-race-'));
+	try {
+		const staleFile = join(root, 'stale.ts');
+		const freshFile = join(root, 'fresh.ts');
+		await writeFile(staleFile, 'export const stale = 1;\n');
+		await writeFile(freshFile, 'export const fresh = 2;\n');
+		let releaseStale!: () => void;
+		const staleWait = new Promise<void>((resolve) => {
+			releaseStale = resolve;
+		});
+		const opened: unknown[] = [];
+		const client = {
+			request: async (method: string, args: unknown[]) => {
+				if (method === 'nvim_exec_lua') {
+					const params = args[1] as unknown[];
+					if (params[0] === 'stale') {
+						await staleWait;
+						return [
+							{
+								name: 'staleSym',
+								kind: 'Variable',
+								container: '',
+								path: staleFile,
+								line: 1,
+								column: 1
+							}
+						];
+					}
+					if (params[0] === 'fresh') {
+						return [
+							{
+								name: 'freshSym',
+								kind: 'Variable',
+								container: '',
+								path: freshFile,
+								line: 1,
+								column: 1
+							}
+						];
+					}
+					opened.push(params[0]);
+				}
+				return undefined;
+			}
+		};
+		const { SessionNavigation } = await import('../src/main/session/sessionNavigation');
+		const navigation = new SessionNavigation(
+			client as never,
+			{
+				cancelPrefetch: () => {},
+				command: async (action: () => Promise<unknown>) => action(),
+				restoreScroll: async () => {}
+			} as never,
+			{ state: {} } as never,
+			{ id: 'w', root, name: 'w' }
+		);
+
+		const staleRequest = navigation.findWorkspaceSymbols('stale');
+		const freshItems = await navigation.findWorkspaceSymbols('fresh');
+		assert.equal(freshItems.length, 1);
+		assert.equal(freshItems[0].path, 'fresh.ts');
+
+		releaseStale();
+		assert.deepEqual(await staleRequest, []);
+
+		await navigation.openWorkspaceSymbol('fresh.ts', 1, 1);
+		assert.deepEqual(opened, [freshFile]);
+		await assert.rejects(
+			navigation.openWorkspaceSymbol('stale.ts', 1, 1),
+			/Workspace symbol is no longer available/
+		);
+	} finally {
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});
