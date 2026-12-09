@@ -956,6 +956,46 @@ test(
 );
 
 test(
+	'closeTerminal cancels and awaits an in-flight terminal startup',
+	{ timeout: 15000 },
+	async () => {
+		const session = await Session.create(process.cwd(), () => {});
+		const originalCreate = Session.create;
+		let child: Session | undefined;
+		let release!: () => void;
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		try {
+			Session.create = async (...args) => {
+				child = await originalCreate(...args);
+				await gate;
+				return child;
+			};
+			const opening = assert.rejects(session.openTerminal('auto'), /Terminal was closed/);
+			for (let i = 0; !child && i < 100; i++)
+				await new Promise((resolve) => setTimeout(resolve, 10));
+			assert.ok(child);
+			let childClosed = false;
+			child.process.once('close', () => {
+				childClosed = true;
+			});
+			const closing = session.closeTerminal();
+			release();
+			await Promise.all([opening, closing]);
+			assert.equal(childClosed, true);
+			assert.equal(session.terminal, undefined);
+			assert.equal(session.workspace.terminalId, undefined);
+		} finally {
+			release();
+			Session.create = originalCreate;
+			await session.stop();
+			await child?.stop();
+		}
+	}
+);
+
+test(
 	'unexpected Neovim exit rejects pending and subsequent requests',
 	{ timeout: 15000 },
 	async () => {
