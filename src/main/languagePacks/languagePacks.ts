@@ -64,6 +64,7 @@ function hasValidServerCommand(value: Record<string, unknown>, bundled: boolean)
 	if (
 		value.commands !== undefined &&
 		(!object(value.commands) ||
+			Object.keys(value.commands).length === 0 ||
 			Object.entries(value.commands).some(
 				([platform, args]) => !['win32', 'linux'].includes(platform) || !strings(args)
 			))
