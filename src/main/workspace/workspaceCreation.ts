@@ -27,6 +27,7 @@ export async function createWorkspace(
 	registry.sessions.set(s.workspace.id, s);
 	try {
 		await s.reloadLanguagePacks(await context.loadLanguagePacks());
+		assertWindowOpen(context);
 	} catch (error) {
 		registry.sessions.delete(s.workspace.id);
 		await s.stop();
