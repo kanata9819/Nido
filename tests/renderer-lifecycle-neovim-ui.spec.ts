@@ -533,3 +533,33 @@ test('messages show in the bottom right and Esc in the editor closes them', asyn
 	await emit();
 	await expect(messages).not.toContainText('Esc Close');
 });
+
+test('msg_show arriving while message history is open remains visible after closing history', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app`);
+	let state = applyNeovimUI(emptyNeovimUI(), 'msg_history_show', [
+		[['echomsg', [[0, 'earlier history']], false]],
+		false
+	]);
+	const emit = async (): Promise<void> => {
+		await page.evaluate(
+			(state) => window.rendererTest.emit({ type: 'neovimUI', id: 'alpha', state }),
+			state
+		);
+	};
+	await emit();
+	const history = page.getByRole('dialog', { name: 'Message history', exact: true });
+	await expect(history).toContainText('earlier history');
+
+	// A new msg_show arrives while history is open.
+	state = applyNeovimUI(state, 'msg_show', ['emsg', [[0, 'unseen error']], false]);
+	await emit();
+
+	await history.getByRole('button', { name: 'Close messages' }).click();
+	const messages = page.getByRole('dialog', { name: 'Neovim messages', exact: true });
+	await expect(messages).toContainText('unseen error');
+
+	await page.keyboard.press('Escape');
+	await expect(messages).toHaveCount(0);
+});
