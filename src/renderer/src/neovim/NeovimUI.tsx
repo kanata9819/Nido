@@ -154,7 +154,9 @@ export default function NeovimUI({
 		current,
 		hidden,
 		inputRef: input,
-		cardRef: commandCard
+		cardRef: commandCard,
+		listRef: completionList,
+		onScroll: completion.scrolled
 	});
 
 	const searching = current?.firstCharacter === '/' || current?.firstCharacter === '?';
