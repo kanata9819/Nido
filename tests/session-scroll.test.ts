@@ -1811,3 +1811,69 @@ test('prefetched rows number their lines from the real cursor', async () => {
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('detached scroll anchor does not leak across same-buffer splits or closed windows', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-scroll-split-anchor-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(
+			join(root, 'lines.txt'),
+			Array.from({ length: 120 }, (_, i) => `line ${i + 1}`).join('\n')
+		);
+		session = await Session.create(root, () => {});
+		await session.attach(80, 24);
+		await session.openFile('lines.txt');
+		await session.input('<Esc><C-w>v');
+		const win2 = (await session.client.request('nvim_eval', ['win_getid()'])) as number;
+		await session.input('50G');
+		await session.input('<C-w>w');
+		const win1 = (await session.client.request('nvim_eval', ['win_getid()'])) as number;
+		assert.notEqual(win1, win2);
+
+		// Detached scroll in win1 creates an anchor on line 1.
+		await session.scroll(30, false);
+		assert.deepEqual(
+			await session.client.request('nvim_exec_lua', [
+				"return require('nido_scroll').cursor()",
+				[]
+			]),
+			[1, 0]
+		);
+
+		// Switching to win2 (displaying the same buffer) must drop win1's anchor.
+		await session.input('<C-w>w');
+		assert.equal(await session.client.request('nvim_eval', ['win_getid()']), win2);
+		assert.equal(
+			await session.client.request('nvim_exec_lua', [
+				"return require('nido_scroll').cursor()",
+				[]
+			]),
+			null
+		);
+		assert.equal(session.state.line, 50);
+
+		// Detached scroll in win2 works independently.
+		await session.scroll(-10, false);
+		assert.deepEqual(
+			await session.client.request('nvim_exec_lua', [
+				"return require('nido_scroll').cursor()",
+				[]
+			]),
+			[50, 0]
+		);
+
+		// Closing win2 while its anchor is active clears the anchor for the remaining window.
+		await session.client.request('nvim_win_close', [win2, true]);
+		assert.equal(await session.client.request('nvim_eval', ['win_getid()']), win1);
+		assert.equal(
+			await session.client.request('nvim_exec_lua', [
+				"return require('nido_scroll').cursor()",
+				[]
+			]),
+			null
+		);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});

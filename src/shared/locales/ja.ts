@@ -986,6 +986,7 @@ export const japanese: Record<string, string> = {
 	// Messages from the main process, shown in error notices.
 	'Workspace is no longer running.': 'このワークスペースはすでに終了しています。',
 	'Workspace was closed.': 'ワークスペースは閉じられました。',
+	'Terminal was closed.': 'ターミナルは閉じられました。',
 	'Open an Editor session to edit files.':
 		'ファイルを編集するには、エディターのセッションを開いてください。',
 	'Neovim session is closed.': 'Neovimのセッションは終了しています。',

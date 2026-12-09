@@ -101,7 +101,9 @@ export default function NeovimUI({
 		if (prompt) {
 			send('<Esc>');
 		}
-		setDismissed({ messages: messageVersion, history: historyVersion });
+		setDismissed((old) =>
+			showHistory ? { ...old, history: historyVersion } : { ...old, messages: messageVersion }
+		);
 		input.current?.focus();
 	};
 
@@ -115,12 +117,16 @@ export default function NeovimUI({
 		}
 		const keydown = (event: KeyboardEvent): void => {
 			if (event.key === 'Escape' && !event.isComposing) {
-				setDismissed({ messages: messageVersion, history: historyVersion });
+				setDismissed((old) =>
+					showHistory
+						? { ...old, history: historyVersion }
+						: { ...old, messages: messageVersion }
+				);
 			}
 		};
 		node.addEventListener('keydown', keydown);
 		return () => node.removeEventListener('keydown', keydown);
-	}, [input, closeable, messageVersion, historyVersion]);
+	}, [input, closeable, showHistory, messageVersion, historyVersion]);
 
 	// The layout effects run in this order: the completion viewport, the input at the command
 	// cursor, the newest messages scrolled into view, and the completion for assistive technology.
@@ -154,7 +160,9 @@ export default function NeovimUI({
 		current,
 		hidden,
 		inputRef: input,
-		cardRef: commandCard
+		cardRef: commandCard,
+		listRef: completionList,
+		onScroll: completion.scrolled
 	});
 
 	const searching = current?.firstCharacter === '/' || current?.firstCharacter === '?';

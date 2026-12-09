@@ -58,9 +58,10 @@ local function publish_cache(at_start, at_end, complete)
   end
 end
 
---- The anchored editing position {line, column}, or nil when the view is not detached.
-function M.cursor()
-  if not anchor or not api.nvim_buf_is_valid(anchor.buffer) then
+--- The current anchor's {line, column} regardless of which window is focused, or nil.
+local function anchor_cursor()
+  if not anchor or not api.nvim_buf_is_valid(anchor.buffer)
+      or not api.nvim_win_is_valid(anchor.window) then
     return nil
   end
   local pos = api.nvim_buf_get_extmark_by_id(anchor.buffer, namespace, anchor.mark, {})
@@ -68,6 +69,14 @@ function M.cursor()
     return nil
   end
   return { pos[1] + 1, pos[2] }
+end
+
+--- The anchored editing position {line, column}, or nil when the view is not detached.
+function M.cursor()
+  if not anchor or api.nvim_get_current_win() ~= anchor.window then
+    return nil
+  end
+  return anchor_cursor()
 end
 
 --- Where the anchored cursor is on the screen, for drawing it while scrolled away.
@@ -162,7 +171,7 @@ function M.restore(keep_view, sticky)
     centered_view = nil
     pan = nil
   end
-  local pos = M.cursor()
+  local pos = anchor_cursor()
   local saved = anchor
   anchor = nil
   if saved and saved.returned and api.nvim_win_is_valid(saved.window) then
@@ -653,7 +662,7 @@ local function remember_view()
     return
   end
   local entry = {view = vim.fn.winsaveview()}
-  local pos = M.cursor()
+  local pos = anchor_cursor()
   if pos and anchor.buffer == buffer and anchor.window == window then
     entry.anchor = {pos = pos, view = anchor.view}
   end
@@ -689,6 +698,12 @@ api.nvim_create_autocmd('BufLeave', {callback=function()
   remember_view()
   M.restore()
 end})
+api.nvim_create_autocmd('WinEnter', {callback=function()
+  -- Switching to a split showing the same buffer skips BufLeave; drop the other window's anchor.
+  if anchor and anchor.window ~= api.nvim_get_current_win() then
+    M.restore()
+  end
+end})
 api.nvim_create_autocmd('BufWinEnter', {callback=function(args)
   restore_view(args.buf)
 end})
@@ -698,7 +713,15 @@ api.nvim_create_autocmd('BufWipeout', {callback=function(args)
   end
 end})
 api.nvim_create_autocmd('WinClosed', {callback=function(args)
-  views[tonumber(args.match)] = nil
+  local closed = tonumber(args.match)
+  views[closed] = nil
+  if anchor and anchor.window == closed then
+    if api.nvim_buf_is_valid(anchor.buffer) then
+      api.nvim_buf_clear_namespace(anchor.buffer, namespace, 0, -1)
+    end
+    anchor = nil
+    publish_offset()
+  end
 end})
 api.nvim_create_autocmd({'CursorMoved', 'CursorMovedI', 'WinScrolled', 'WinResized'}, {callback=function()
   if anchor or mouse_scrolloff or vim.bo.buftype ~= '' or api.nvim_win_get_config(0).relative ~= '' then

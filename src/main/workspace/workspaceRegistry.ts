@@ -134,6 +134,13 @@ export class WorkspaceRegistry {
 		return true;
 	}
 
+	/** Forget every running and sleeping workspace when recovering after a failed update install. */
+	clear(): void {
+		this.sessions.clear();
+		this.sleeping.clear();
+		this.muted.clear();
+	}
+
 	/** Files that sleeping workspaces had open, which they reopen when they wake. */
 	sleepingFiles(): string[] {
 		return [...this.sleeping.values()].flatMap(({ saved }) => saved.files.map((f) => f.path));

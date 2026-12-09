@@ -35,6 +35,14 @@ test('Markdown preview links resolve to web pages, headings or workspace files',
 		),
 		{ kind: 'file', path: './b.md' }
 	);
+	assert.deepEqual(
+		resolveMarkdownLink(
+			'guide.md#L5',
+			'\\\\wsl.localhost\\Ubuntu\\home\\me\\p\\docs\\README.md',
+			'\\\\wsl$\\ubuntu\\home\\me\\p'
+		),
+		{ kind: 'file', path: 'docs/guide.md', line: 5 }
+	);
 	for (const href of [
 		'mailto:me@example.com',
 		'javascript:alert(1)',

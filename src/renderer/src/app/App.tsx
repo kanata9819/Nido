@@ -68,8 +68,17 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 	}, [dismissError, requestEditorFocus]);
 
 	// Open workspaces, the active workspace ID, and per-workspace state such as the cursor and buffers.
-	const { workspaces, setWorkspaces, active, setActive, states, positions, mode, restoring } =
-		useWorkspaceSessions(report);
+	const {
+		workspaces,
+		setWorkspaces,
+		active,
+		setActive,
+		states,
+		positions,
+		mode,
+		restoring,
+		forgetSession
+	} = useWorkspaceSessions(report);
 	const { initializedEditors, finishEditorLoading, forgetEditor } = useInitializedEditors();
 	const sleep = useWorkspaceSleep({
 		workspaces,
@@ -77,6 +86,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		active,
 		restoring,
 		forgetEditor,
+		forgetSession,
 		report
 	});
 	// Sleeping workspaces have no Neovim, so they get no editor, explorer or settings yet.
@@ -206,29 +216,34 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		if (!active) {
 			return;
 		}
+		const stillCurrent = captureFocus();
 		run(
 			window.nido.cursorWord(active).then((word) => {
+				if (!stillCurrent()) {
+					return;
+				}
 				if (word) {
 					seedWorkspaceSearch(active, word);
 				}
 				showPanel('search');
 			})
 		);
-	}, [active, run, showPanel]);
+	}, [active, captureFocus, run, showPanel]);
 	const stepSearchMatch = useCallback(
 		(offset: 1 | -1): void => {
 			if (!active) {
 				return;
 			}
+			const stillCurrent = captureFocus();
 			run(
 				stepLastSearchMatch(active, offset).then((jumped) => {
-					if (jumped) {
+					if (jumped && stillCurrent()) {
 						focusEditor();
 					}
 				})
 			);
 		},
-		[active, run, focusEditor]
+		[active, captureFocus, run, focusEditor]
 	);
 	const toggleFavorite = useCallback((): void => {
 		if (workspace) {

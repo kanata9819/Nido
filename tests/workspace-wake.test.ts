@@ -91,6 +91,88 @@ test('closing before restore stops the other sessions even when one stop fails',
 	assert.equal(stopFirst.mock.callCount(), 1);
 });
 
+test('prepareToQuit stops unclaimed prestarted sessions before the window closes', async (context) => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-quit-prestart-'));
+	userData = root;
+	const project = join(root, 'project');
+	await mkdir(project);
+	await writeFile(
+		join(root, 'workspaces.json'),
+		JSON.stringify({
+			version: 1,
+			active: 0,
+			workspaces: [{ root: project, terminal: true, files: [], current: '' }]
+		})
+	);
+	const { Session } = await import('../src/main/session/session');
+	const { registerWorkspaceHandlers } = await import('../src/main/ipc/workspaceHandlers');
+	const sessions = new Map<string, Session>();
+	const state: AppState = {
+		order: [],
+		active: '',
+		restoration: undefined,
+		prompting: false,
+		closing: false
+	};
+	const window = Object.assign(new EventEmitter(), {
+		isDestroyed: () => false,
+		isFocused: () => true,
+		isMaximized: () => false,
+		getNormalBounds: () => ({ width: 1000, height: 700 })
+	});
+	const created = gate();
+	const releaseStop = gate();
+	let stopCalls = 0;
+	let stopFinished = false;
+	const originalCreate = Session.create;
+	Session.create = async () => {
+		created.release();
+		return {
+			workspace: { id: 'prestarted', root: project, name: 'project' },
+			stop: async () => {
+				stopCalls++;
+				await releaseStop.promise;
+				stopFinished = true;
+			}
+		} as unknown as Session;
+	};
+	const { prepareToQuit } = registerWorkspaceHandlers({
+		window,
+		sessions,
+		state,
+		neovimResources: root,
+		languagePacks: { load: async () => ({ packs: [], disabled: [], errors: [] }) },
+		send: () => {},
+		handle: () => {},
+		session: () => assert.fail('Unclaimed prestart is not in sessions'),
+		text: String,
+		shellChoice: () => 'auto',
+		captureHistory: async () => {}
+	} as never);
+	context.after(async () => {
+		Session.create = originalCreate;
+		releaseStop.release();
+		window.emit('closed');
+		await rm(root, { recursive: true, force: true });
+	});
+
+	await created.promise;
+	let quitResolved = false;
+	const quitting = prepareToQuit().then((ready) => {
+		quitResolved = true;
+		return ready;
+	});
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	assert.equal(stopCalls, 1);
+	assert.equal(quitResolved, false);
+	assert.equal(stopFinished, false);
+
+	releaseStop.release();
+	assert.equal(await quitting, true);
+	assert.equal(stopFinished, true);
+	assert.equal(stopCalls, 1);
+});
+
 test('an empty startup does not wait for language packs', async (context) => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-empty-startup-'));
 	context.after(() => rm(root, { recursive: true, force: true }));
@@ -589,9 +671,13 @@ async function failedRestoreFixture(context: TestContext): Promise<{
 	result: Awaited<NonNullable<AppState['restoration']>>;
 	handlers: Map<string, (...args: unknown[]) => unknown>;
 	sessions: Map<string, Session>;
+	state: AppState;
 	restored: unknown[];
 	working: string;
 	unavailable: string;
+	prepareToQuit: () => Promise<boolean>;
+	recover: () => void;
+	sleepingFiles: () => string[];
 	setReachable: () => void;
 }> {
 	const root = await mkdtemp(join(tmpdir(), 'nido-restore-failure-'));
@@ -669,7 +755,7 @@ async function failedRestoreFixture(context: TestContext): Promise<{
 			stop: async () => {}
 		} as unknown as Session;
 	};
-	registerWorkspaceHandlers({
+	const { prepareToQuit, recover, sleepingFiles } = registerWorkspaceHandlers({
 		window,
 		sessions,
 		state,
@@ -699,9 +785,13 @@ async function failedRestoreFixture(context: TestContext): Promise<{
 		result,
 		handlers,
 		sessions,
+		state,
 		restored,
 		working,
 		unavailable,
+		prepareToQuit,
+		recover,
+		sleepingFiles,
 		setReachable: () => {
 			reachable = true;
 		}
@@ -867,4 +957,45 @@ test('prepareToQuit waits for in-flight workspace creation during startSession a
 	assert.equal(stoppedB, true);
 	assert.equal(queriedModifiedB, false);
 	assert.equal(sessions.size, 0);
+});
+
+test('update recovery clears sleeping tabs and pauses checkpoints until reload restores', async (context) => {
+	context.mock.timers.enable({ apis: ['setInterval'] });
+	const {
+		result,
+		handlers,
+		sessions,
+		state,
+		prepareToQuit,
+		recover,
+		working,
+		unavailable,
+		setReachable
+	} = await failedRestoreFixture(context);
+	// Wake the second workspace so one tab is running and the other remains sleeping before install.
+	setReachable();
+	await handlers.get('wake')!(result.workspaces[1].id);
+	assert.equal(sessions.size, 1);
+
+	assert.equal(await prepareToQuit(), true);
+	assert.equal(state.closing, true);
+
+	recover();
+	assert.equal(state.closing, false);
+	assert.equal(state.restoration, undefined);
+	assert.equal(state.active, '');
+	assert.deepEqual(state.order, []);
+
+	// The 5s checkpoint interval must not overwrite workspaces.json with an empty or partial layout.
+	context.mock.timers.tick(5000);
+	await new Promise((resolve) => setImmediate(resolve));
+
+	const reloaded = (await handlers.get('restore')!()) as Awaited<
+		NonNullable<AppState['restoration']>
+	>;
+	assert.deepEqual(
+		reloaded.workspaces.map(({ root }) => root),
+		[working, unavailable]
+	);
+	assert.notEqual(reloaded.workspaces[1].id, result.workspaces[1].id);
 });

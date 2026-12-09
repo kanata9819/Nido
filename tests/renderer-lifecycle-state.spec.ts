@@ -437,3 +437,21 @@ test('Explorer requests reset their field and clear the previous validation erro
 	await expect(field).toBeFocused();
 	await expect(page.getByRole('alert')).toHaveCount(0);
 });
+
+test('Explorer clears aria-busy when loading the root directory fails', async ({ page }) => {
+	await page.goto(`${origin}?view=app&defer=files`);
+	const tree = page.getByRole('tree', { name: 'Project files' });
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => window.rendererTest?.pending.filter((call) => call.method === 'files').length
+			)
+		)
+		.toBe(1);
+	await expect(tree).toHaveAttribute('aria-busy', 'true');
+	await page.evaluate(() =>
+		window.rendererTest.settle('files', 0, 'EACCES: permission denied', true)
+	);
+	await expect(tree).toHaveAttribute('aria-busy', 'false');
+	await expect(page.getByText('EACCES: permission denied')).toBeVisible();
+});

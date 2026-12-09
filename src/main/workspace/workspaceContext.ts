@@ -23,6 +23,8 @@ export interface WorkspaceContext {
 	loadLanguagePacks: () => Promise<LanguagePackConfiguration>;
 	/** Record the session's files in the edit history. */
 	captureHistory: (session: Session) => Promise<void>;
+	/** Stop prestarted sessions that the renderer has not claimed yet before quitting. */
+	stopUnclaimed?: () => Promise<void>;
 }
 
 /** Whether the app is quitting, so no workspace should start now. */

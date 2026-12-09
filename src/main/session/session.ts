@@ -67,6 +67,7 @@ export class Session {
 	// The workspace's terminal runs in its own Neovim, so it is a separate Session.
 	terminal?: Session;
 	private terminalStarting?: Promise<Session>;
+	private terminalGeneration = 0;
 	readonly workspace: Workspace;
 	readonly process: ChildProcessWithoutNullStreams;
 	readonly client: SessionClient;
@@ -320,7 +321,19 @@ export class Session {
 		}
 		const setup = setupResult.content;
 		const runtime = remote ? await prepareWsl(remote.distribution, resources) : undefined;
-		const session = new Session(actual, emit, resources, runtime, id);
+		let held: NidoEvent[] | undefined = [];
+		let discarded = false;
+		const gatedEmit = (event: NidoEvent): void => {
+			if (discarded) {
+				return;
+			}
+			if (held) {
+				held.push(event);
+			} else {
+				emit(event);
+			}
+		};
+		const session = new Session(actual, gatedEmit, resources, runtime, id);
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		let onStartupError: ((error: Error) => void) | undefined;
 		try {
@@ -361,8 +374,13 @@ export class Session {
 					);
 				})
 			]);
+			const queued = held;
+			held = undefined;
+			queued.forEach(emit);
 			return session;
 		} catch (error) {
+			discarded = true;
+			held = undefined;
 			await session.stop();
 			throw error;
 		} finally {
@@ -506,6 +524,7 @@ export class Session {
 		if (this.terminal && !this.terminal.stopped) {
 			return this.terminal;
 		}
+		const generation = this.terminalGeneration;
 		this.terminalStarting ??= (async () => {
 			// A terminal's Neovim shows only shells, so it starts no language servers. Loading
 			// the bundled packs there also ignored the user's choices and could run tool checks
@@ -516,9 +535,18 @@ export class Session {
 				errors: []
 			});
 			try {
+				if (this.stopped) {
+					throw new Error('Workspace was closed.');
+				}
+				if (generation !== this.terminalGeneration) {
+					throw new Error('Terminal was closed.');
+				}
 				await terminal.startTerminal(shell);
 				if (this.stopped) {
 					throw new Error('Workspace was closed.');
+				}
+				if (generation !== this.terminalGeneration) {
+					throw new Error('Terminal was closed.');
 				}
 				this.terminal = terminal;
 				this.workspace.terminalId = terminal.workspace.id;
@@ -727,6 +755,8 @@ end`,
 
 	/** Stop this workspace's terminal, even when its panel is hidden. */
 	async closeTerminal(): Promise<void> {
+		this.terminalGeneration = (this.terminalGeneration ?? 0) + 1;
+		await this.terminalStarting?.catch(() => {});
 		const terminal = this.terminal;
 		if (!terminal) {
 			return;

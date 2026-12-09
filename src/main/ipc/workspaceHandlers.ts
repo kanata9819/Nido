@@ -40,6 +40,8 @@ export function registerWorkspaceHandlers({
 	initialLayout?: Promise<SavedLayout>;
 }): {
 	prepareToQuit: () => Promise<boolean>;
+	/** Reset workspace and checkpoint state before reloading the renderer after an update error. */
+	recover: () => void;
 	/** Files that sleeping workspaces had open, which they reopen when they wake. */
 	sleepingFiles: () => string[];
 	/** Tell each Neovim whether it is the selected workspace in a focused window. */
@@ -61,6 +63,7 @@ export function registerWorkspaceHandlers({
 	const quit = (): Promise<boolean> => prepareToQuit(context);
 	quitOnWindowClose(context, quit);
 	const startup = new WorkspaceStartup(context, layoutPath, initialLayout);
+	context.stopUnclaimed = () => startup.stopUnclaimed();
 
 	registerFavoriteHandlers({ handle, text });
 	registerFolderBrowserHandlers({ handle, text });
@@ -114,5 +117,18 @@ export function registerWorkspaceHandlers({
 	window.on('focus', syncFocus);
 	window.on('blur', syncFocus);
 
-	return { prepareToQuit: quit, syncFocus, sleepingFiles: () => registry.sleepingFiles() };
+	const recover = (): void => {
+		state.closing = false;
+		state.restoration = undefined;
+		state.active = '';
+		state.order = [];
+		registry.clear();
+		context.layout.reset();
+	};
+	return {
+		prepareToQuit: quit,
+		recover,
+		syncFocus,
+		sleepingFiles: () => registry.sleepingFiles()
+	};
 }

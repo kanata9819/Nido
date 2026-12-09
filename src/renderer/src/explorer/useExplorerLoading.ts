@@ -267,6 +267,7 @@ export function useShownDirectories({
 			.catch((error) => {
 				if (current()) {
 					cancelled = true;
+					setReady(true);
 					onError(String(error));
 				}
 			});
