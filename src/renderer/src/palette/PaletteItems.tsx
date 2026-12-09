@@ -32,6 +32,7 @@ interface PaletteItemsProps {
 	setQuery: (value: string) => void;
 	setSelection: React.Dispatch<React.SetStateAction<number>>;
 	confirmation?: PaletteConfirmation;
+	leaderKey?: string;
 	/** Closes the palette; Ctrl+C on the list calls it, like Escape. */
 	onClose?: () => void;
 }
@@ -55,6 +56,7 @@ export default function PaletteItems({
 	setQuery,
 	setSelection: setFallbackSelection,
 	confirmation,
+	leaderKey = ' ',
 	onClose
 }: PaletteItemsProps): React.JSX.Element {
 	const t = useI18n();
@@ -317,6 +319,7 @@ export default function PaletteItems({
 									index={index}
 									selected={index === selection}
 									total={filtered.length}
+									leaderKey={leaderKey}
 								/>
 							</div>
 						))}
@@ -329,6 +332,7 @@ export default function PaletteItems({
 							item={item}
 							index={i}
 							selected={i === selection}
+							leaderKey={leaderKey}
 						/>
 					))
 				)}

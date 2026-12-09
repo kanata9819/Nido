@@ -78,13 +78,15 @@ export default memo(function PaletteItem({
 	item,
 	index,
 	selected,
-	total
+	total,
+	leaderKey = ' '
 }: {
 	panel: Exclude<Panel, null>;
 	item: Item;
 	index: number;
 	selected: boolean;
 	total?: number;
+	leaderKey?: string;
 }): React.JSX.Element {
 	const t = useI18n();
 	// Problems and symbols are listboxes; their rows are options with ids that
@@ -93,7 +95,7 @@ export default memo(function PaletteItem({
 	// Commands show their shortcuts as keys beside them; other rows show their key as is.
 	const { text: detail, keys } =
 		panel === 'commands'
-			? commandKeys(item.detail, item.key)
+			? commandKeys(item.detail, item.key, leaderKey)
 			: { text: item.detail, keys: item.key ? [item.key] : [] };
 	return (
 		<button
