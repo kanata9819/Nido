@@ -93,9 +93,16 @@ test('large search results mount a viewport and keep distant matches reachable',
 				requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
 			);
 		const rowHeight = node.querySelector('[role="option"]')!.getBoundingClientRect().height;
-		node.scrollTop = rowHeight * 10 + 1;
+		node.scrollTop = rowHeight * 10 + Math.max(2, Math.floor(rowHeight / 3));
 		// Find two pixel offsets with the same intersecting rows at either edge.
-		if ((node.scrollTop + node.clientHeight) % rowHeight === 0) node.scrollTop++;
+		const bottomRem = (node.scrollTop + node.clientHeight) % rowHeight;
+		if (bottomRem <= 1 || bottomRem >= rowHeight - 2) {
+			node.scrollTop += 3;
+		}
+		// Wait until the initial scroll's virtualized render has settled before observing Array.from.
+		for (let i = 0; i < 30 && node.querySelector('#search-result-0'); i++) {
+			await nextFrame();
+		}
 		await nextFrame();
 		const from = Array.from;
 		let listsBuilt = 0;
