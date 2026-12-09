@@ -60,6 +60,15 @@ export class LayoutCheckpoints {
 		this.ready = true;
 	}
 
+	/** Pause background saves until workspaces are restored or created again. */
+	reset(): void {
+		this.ready = false;
+		this.replaceBackup = undefined;
+		this.collectedBackup = undefined;
+		this.lastSnapshots.clear();
+		this.checkpoints.reset();
+	}
+
 	/** Save now, also replacing the backup (after a workspace was closed on purpose). */
 	async saveReplacingBackup(): Promise<void> {
 		const token = {};
