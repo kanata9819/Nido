@@ -40,7 +40,7 @@ export default function KeyboardGuide({
 									Boolean(c.key) &&
 									c.key !== leaderKey &&
 									(guideKeys.includes(c.key) ||
-										(c.title === 'Settings' && c.key === '.'))
+										(c.id === 'Settings' && c.key === '.'))
 							)
 							.map((c) => (
 								<button key={c.key} onClick={c.run}>
