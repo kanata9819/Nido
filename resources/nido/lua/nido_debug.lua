@@ -213,8 +213,12 @@ local function launch(index)
   publish()
   timer = vim.uv.new_timer()
   timer:start(200, 200, vim.schedule_wrap(read_output))
-  dap.run({name=target.name, type='codelldb', request='launch', program=target.path,
+  local ok, err = pcall(dap.run, {name=target.name, type='codelldb', request='launch', program=target.path,
   cwd=launch_cwd, args=launch_args, env=launch_env, stopOnEntry=false, terminal='integrated'})
+  if not ok then
+    close_output()
+    error(err, 0)
+  end
 end
 
 --- Refuse to build while a file has unsaved changes.
@@ -360,11 +364,12 @@ local function action_impl(action, rpc, index)
     assert(state.status == 'select', 'No target selection pending')
     launch(index)
   elseif action == 'stop' then
+    generation=generation+1
     if build then
-      generation=generation+1
       build:kill(15)
       build=nil
     end
+    close_output()
     dap.terminate()
     state.status='finished'
     state.variables={}
