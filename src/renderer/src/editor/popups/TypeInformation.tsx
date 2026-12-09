@@ -56,7 +56,7 @@ function CopyText({
 				if (element.textContent !== text) {
 					element.textContent = text;
 					selecting.current = false;
-					window.getSelection()?.setPosition(element, 0);
+					window.getSelection()?.setPosition(element.firstChild ?? element, 0);
 				}
 			}}
 			onPointerDown={() => (selecting.current = false)}
@@ -102,10 +102,12 @@ function CopyText({
 					caret.setStart(selection.focusNode, selection.focusOffset);
 					caret.collapse(true);
 					const { top, bottom } = caret.getBoundingClientRect();
-					const viewport = element.parentElement!;
-					const bounds = viewport.getBoundingClientRect();
-					viewport.scrollTop +=
-						Math.min(0, top - bounds.top) + Math.max(0, bottom - bounds.bottom);
+					if (top || bottom) {
+						const viewport = element.parentElement!;
+						const bounds = viewport.getBoundingClientRect();
+						viewport.scrollTop +=
+							Math.min(0, top - bounds.top) + Math.max(0, bottom - bounds.bottom);
+					}
 				}
 			}}
 		>
