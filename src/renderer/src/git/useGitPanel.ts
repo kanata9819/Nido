@@ -58,9 +58,12 @@ export function useGitPanel({
 	const [error, setError] = useState('');
 	const [notice, setNotice] = useState('');
 	const [remoteNotice, setRemoteNotice] = useState<GitRemoteNotice>();
-	const [busy, setBusy] = useState(true);
+	const [busy, setBusy] = useState(false);
+	const [loadedWorkspace, setLoadedWorkspace] = useState<string>();
 	// Set while an action runs, so a second one cannot start before React re-renders.
 	const locked = useRef(false);
+	const generation = useRef(0);
+	const effectiveBusy = busy || loadedWorkspace !== workspaceId;
 	// Staged changes first, then unstaged ones.
 	const changes = useMemo(
 		() => [...(status?.changes || [])].sort((a, b) => Number(b.staged) - Number(a.staged)),
@@ -97,8 +100,13 @@ export function useGitPanel({
 		});
 	}, []);
 
-	async function refresh(): Promise<GitStatus> {
+	async function refresh(
+		expectedGeneration = generation.current
+	): Promise<GitStatus | undefined> {
 		const next = await window.nido.gitStatus(workspaceId, true);
+		if (expectedGeneration !== generation.current) {
+			return undefined;
+		}
 		applyStatus(next);
 		return next;
 	}
@@ -111,6 +119,7 @@ export function useGitPanel({
 		if (locked.current) {
 			return;
 		}
+		const requestGeneration = generation.current;
 		locked.current = true;
 		setBusy(true);
 		setError('');
@@ -118,23 +127,35 @@ export function useGitPanel({
 		setRemoteNotice(undefined);
 		try {
 			const result = await action();
-			const next = await refresh();
+			if (requestGeneration !== generation.current) {
+				return;
+			}
+			const next = await refresh(requestGeneration);
+			if (requestGeneration !== generation.current || !next) {
+				return;
+			}
 			after?.(next, result);
 		} catch (failure) {
-			setError(String(failure));
+			if (requestGeneration === generation.current) {
+				setError(String(failure));
+			}
 		} finally {
-			locked.current = false;
-			setBusy(false);
+			if (requestGeneration === generation.current) {
+				locked.current = false;
+				setBusy(false);
+			}
 		}
 	}
 
 	useLayoutEffect(() => {
-		onBusyChange?.(busy);
-	}, [busy, onBusyChange]);
+		onBusyChange?.(effectiveBusy);
+	}, [effectiveBusy, onBusyChange]);
 
 	// Load the status when the panel opens or the workspace changes.
 	useEffect(() => {
 		let cancelled = false;
+		const gen = generation;
+		gen.current++;
 		locked.current = true;
 		void window.nido
 			.gitStatus(workspaceId, true)
@@ -153,11 +174,12 @@ export function useGitPanel({
 			.finally(() => {
 				if (!cancelled) {
 					locked.current = false;
-					setBusy(false);
+					setLoadedWorkspace(workspaceId);
 				}
 			});
 		return () => {
 			cancelled = true;
+			gen.current++;
 		};
 	}, [workspaceId, applyStatus]);
 
@@ -218,7 +240,7 @@ export function useGitPanel({
 		error,
 		notice,
 		remoteNotice,
-		busy,
+		busy: effectiveBusy,
 		changes,
 		current,
 		stagedCount,
