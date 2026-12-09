@@ -40,7 +40,11 @@ export default function SettingsPanel(settings: SettingsPanelProps): React.JSX.E
 		<InteractionSettings key="interaction" {...settings} filter={filter} />,
 		<KeyboardSettings key="keyboard" {...settings} filter={filter} />,
 		<SavingSettings key="saving" {...settings} filter={filter} />,
-		matchesFilter(filter, ['Terminal', 'Terminal shell', 'Terminal font size'], t) ? (
+		matchesFilter(
+			filter,
+			['Terminal', 'Terminal shell', 'Shell', 'Terminal font size', 'Match editor font size'],
+			t
+		) ? (
 			<TerminalSettings
 				key="terminal"
 				terminalShell={settings.terminalShell}
