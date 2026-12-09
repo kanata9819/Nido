@@ -13,28 +13,33 @@ export async function createWorkspace(
 	if (!isAbsolute(root)) {
 		throw new Error('Enter an absolute folder path.');
 	}
+	assertWindowOpen(context);
 	const { registry, layout } = context;
-	const s = await context.startSession(root);
-	try {
-		if (kind === 'terminal') {
-			await s.startTerminal(shell);
-		}
-		assertWindowOpen(context);
-	} catch (error) {
-		await s.stop();
-		throw error;
-	}
-	registry.sessions.set(s.workspace.id, s);
-	try {
-		await s.reloadLanguagePacks(await context.loadLanguagePacks());
-		assertWindowOpen(context);
-	} catch (error) {
-		registry.sessions.delete(s.workspace.id);
-		await s.stop();
-		throw error;
-	}
-	layout.start();
-	return s.workspace;
+	return registry.trackCreation(
+		(async () => {
+			const s = await context.startSession(root);
+			try {
+				if (kind === 'terminal') {
+					await s.startTerminal(shell);
+				}
+				assertWindowOpen(context);
+			} catch (error) {
+				await s.stop();
+				throw error;
+			}
+			registry.sessions.set(s.workspace.id, s);
+			try {
+				await s.reloadLanguagePacks(await context.loadLanguagePacks());
+				assertWindowOpen(context);
+			} catch (error) {
+				registry.sessions.delete(s.workspace.id);
+				await s.stop();
+				throw error;
+			}
+			layout.start();
+			return s.workspace;
+		})()
+	);
 }
 
 /** The folder a new workspace opens: a shell given no path starts in the home folder. */

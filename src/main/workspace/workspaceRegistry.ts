@@ -34,6 +34,8 @@ export class WorkspaceRegistry {
 	private readonly muted = new Set<string>();
 	// Sleep and wake of one workspace run one after another.
 	private readonly transitions = new Map<string, Promise<unknown>>();
+	// In-flight workspace creations, which shutdown must settle before inspecting sessions.
+	private readonly creations = new Set<Promise<unknown>>();
 
 	constructor(
 		readonly sessions: Map<string, Session>,
@@ -64,10 +66,19 @@ export class WorkspaceRegistry {
 		return next;
 	}
 
-	/** Wait for every active sleep, wake or close transition to finish. */
+	/** Track an in-flight workspace creation so shutdown waits for its cleanup. */
+	trackCreation<T>(task: Promise<T>): Promise<T> {
+		const tracked = task.finally(() => {
+			this.creations.delete(tracked);
+		});
+		this.creations.add(tracked);
+		return tracked;
+	}
+
+	/** Wait for every active sleep, wake, close or creation transition to finish. */
 	async settleTransitions(): Promise<void> {
-		while (this.transitions.size > 0) {
-			await Promise.allSettled([...this.transitions.values()]);
+		while (this.transitions.size > 0 || this.creations.size > 0) {
+			await Promise.allSettled([...this.transitions.values(), ...this.creations]);
 		}
 	}
 
