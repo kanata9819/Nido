@@ -77,3 +77,32 @@ export function hostPath(root: string, path: string): string {
 		? wslHostPath(remote.distribution, path)
 		: path;
 }
+
+/**
+ * Return `filePath` relative to `root` with forward slashes when `filePath` is inside `root`,
+ * or `undefined` otherwise. Canonicalizes `\\wsl$\` and `\\wsl.localhost\` aliases.
+ */
+export function relativeToRoot(root: string, filePath: string): string | undefined {
+	if (!root || !filePath) {
+		return undefined;
+	}
+	const rootWsl = parseWslPath(root);
+	const fileWsl = parseWslPath(filePath);
+	if (rootWsl || fileWsl) {
+		if (!rootWsl || !fileWsl) {
+			return undefined;
+		}
+		if (rootWsl.distribution.toLowerCase() !== fileWsl.distribution.toLowerCase()) {
+			return undefined;
+		}
+		const base = rootWsl.path.replace(/\/+$/, '');
+		return fileWsl.path.startsWith(`${base}/`)
+			? fileWsl.path.slice(base.length + 1)
+			: undefined;
+	}
+	const normRoot = root.replaceAll('\\', '/').replace(/\/+$/, '');
+	const normFile = filePath.replaceAll('\\', '/');
+	return normFile.toLowerCase().startsWith(`${normRoot.toLowerCase()}/`)
+		? normFile.slice(normRoot.length + 1)
+		: undefined;
+}
