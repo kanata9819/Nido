@@ -4,8 +4,12 @@ import { createTranslator } from '../../shared/i18n';
 import type { WorkspaceContext } from './workspaceContext';
 
 /** Ask whether to save a workspace's unsaved files. Resolves false when the user cancels. */
-async function confirmClose({ window, state }: WorkspaceContext, s: Session): Promise<boolean> {
-	if (!(await s.modified())) {
+async function confirmClose(
+	{ window, state }: WorkspaceContext,
+	s: Session,
+	checkModified = true
+): Promise<boolean> {
+	if (checkModified && !(await s.modified())) {
 		return true;
 	}
 	const t = createTranslator(state.language ?? 'en');
@@ -99,7 +103,10 @@ export async function closeWorkspace(
  * Save everything and stop every Neovim before the app quits. Ordinary close and update
  * restart share this sequence. Resolves false when the user cancels.
  */
-export async function prepareToQuit(context: WorkspaceContext): Promise<boolean> {
+export async function prepareToQuit(
+	context: WorkspaceContext,
+	options?: { onBeforeStop?: () => void }
+): Promise<boolean> {
 	const { state, registry, layout } = context;
 	if (state.closing) {
 		return true;
@@ -114,26 +121,27 @@ export async function prepareToQuit(context: WorkspaceContext): Promise<boolean>
 		}
 		await context.stopUnclaimed?.();
 		await registry.settleTransitions();
-		const sessions = registry.sessions;
-		for (const s of sessions.values()) {
-			if (!(await confirmClose(context, s))) {
+		const sessionList = [...registry.sessions.values()];
+		const modifiedFlags = await Promise.all(sessionList.map((s) => s.modified()));
+		for (let i = 0; i < sessionList.length; i++) {
+			if (modifiedFlags[i] && !(await confirmClose(context, sessionList[i], false))) {
 				return false;
 			}
 		}
 		// Capture history with bounded concurrency so shutdown stays fast without saturating I/O.
-		const queue = [...sessions.values()];
 		let cursor = 0;
-		const workerCount = Math.min(2, queue.length);
+		const workerCount = Math.min(2, sessionList.length);
 		await Promise.all(
 			Array.from({ length: workerCount }, async () => {
-				while (cursor < queue.length) {
-					await context.captureHistory(queue[cursor++]);
+				while (cursor < sessionList.length) {
+					await context.captureHistory(sessionList[cursor++]);
 				}
 			})
 		);
 		// A background write must finish before the final shutdown snapshot replaces it.
 		await layout.saveFinal();
-		await Promise.all([...sessions.values()].map((s) => s.stop()));
+		options?.onBeforeStop?.();
+		await Promise.all(sessionList.map((s) => s.stop()));
 		state.closing = true;
 		return true;
 	} finally {

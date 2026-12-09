@@ -952,21 +952,25 @@ end`,
 		this.fileService.cancelFindFiles();
 		this.client.cancelRequests();
 		this.stopping = (async () => {
-			// A child being created must finish its own cancellation and cleanup first.
-			await this.terminalStarting?.catch(() => {});
-			await this.terminal?.stop();
-			if (!this.process.pid || this.processClosed) {
-				return;
-			}
-			await new Promise<void>((done) => {
-				const timer = setTimeout(() => this.process.kill(), 2000);
-				// Wait for pipe handles to close as well as the process, including forced termination.
-				this.process.once('close', () => {
-					clearTimeout(timer);
-					done();
-				});
-				this.client.quit();
-			});
+			// Stop any terminal child session and this Neovim process in parallel.
+			const stopTerminal = (async () => {
+				// A child being created must finish its own cancellation and cleanup first.
+				await this.terminalStarting?.catch(() => {});
+				await this.terminal?.stop();
+			})();
+			const stopSelf =
+				!this.process.pid || this.processClosed
+					? Promise.resolve()
+					: new Promise<void>((done) => {
+							const timer = setTimeout(() => this.process.kill(), 2000);
+							// Wait for pipe handles to close as well as the process, including forced termination.
+							this.process.once('close', () => {
+								clearTimeout(timer);
+								done();
+							});
+							this.client.quit();
+						});
+			await Promise.all([stopTerminal, stopSelf]);
 		})();
 		return this.stopping;
 	}
