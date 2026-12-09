@@ -320,7 +320,19 @@ export class Session {
 		}
 		const setup = setupResult.content;
 		const runtime = remote ? await prepareWsl(remote.distribution, resources) : undefined;
-		const session = new Session(actual, emit, resources, runtime, id);
+		let held: NidoEvent[] | undefined = [];
+		let discarded = false;
+		const gatedEmit = (event: NidoEvent): void => {
+			if (discarded) {
+				return;
+			}
+			if (held) {
+				held.push(event);
+			} else {
+				emit(event);
+			}
+		};
+		const session = new Session(actual, gatedEmit, resources, runtime, id);
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		let onStartupError: ((error: Error) => void) | undefined;
 		try {
@@ -361,8 +373,13 @@ export class Session {
 					);
 				})
 			]);
+			const queued = held;
+			held = undefined;
+			queued.forEach(emit);
 			return session;
 		} catch (error) {
+			discarded = true;
+			held = undefined;
 			await session.stop();
 			throw error;
 		} finally {

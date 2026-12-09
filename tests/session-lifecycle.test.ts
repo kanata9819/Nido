@@ -1,11 +1,22 @@
 import { removeSessionWorkspace } from './helpers/files';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import {
+	mkdtemp,
+	mkdir,
+	readdir,
+	readFile,
+	realpath,
+	rename,
+	rm,
+	symlink,
+	writeFile
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { Session } from '../src/main/session/session';
+import { neovimBundle } from '../src/main/neovim/neovimBundle';
 import type { NidoEvent } from '../src/shared/types';
 import { SessionFiles } from '../src/main/session/sessionFiles';
 import { neovimError } from '../src/main/session/sessionClient';
@@ -1098,6 +1109,43 @@ test('prestarted workspace events wait for the renderer and keep their order', a
 	events.release();
 	assert.deepEqual(delivered, ['notification', 'exit', 'exit']);
 });
+
+test(
+	'failed Session.create emits no spurious error or exit events',
+	{ timeout: 15000 },
+	async () => {
+		const root = await mkdtemp(join(tmpdir(), 'nido-failed-create-'));
+		const resources = join(root, 'resources');
+		const workspace = join(root, 'workspace');
+		try {
+			await mkdir(join(resources, 'nido'), { recursive: true });
+			await mkdir(workspace, { recursive: true });
+			const bundle = neovimBundle().folder;
+			await symlink(
+				join(process.cwd(), 'resources', bundle),
+				join(resources, bundle),
+				process.platform === 'win32' ? 'junction' : 'dir'
+			);
+			await writeFile(join(resources, 'nido/init.lua'), '');
+			// Simulate Neovim exiting during startup before Session.create finishes.
+			await writeFile(join(resources, 'nido/session.lua'), 'vim.cmd("cquit 1")');
+			const events: NidoEvent[] = [];
+			await assert.rejects(
+				Session.create(
+					workspace,
+					(event) => events.push(event),
+					resources,
+					{ packs: [], disabled: [], errors: [] },
+					'failed-id'
+				)
+			);
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			assert.deepEqual(events, []);
+		} finally {
+			await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		}
+	}
+);
 
 test('only background editors without shells or untitled drafts start asleep', async () => {
 	const { startsAsleep } = await import('../src/main/workspace/workspaceStartup');
