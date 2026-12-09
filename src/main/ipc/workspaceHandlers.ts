@@ -60,8 +60,17 @@ export function registerWorkspaceHandlers({
 		loadLanguagePacks: () => languagePacks.load(),
 		captureHistory
 	};
-	const quit = (): Promise<boolean> => prepareToQuit(context);
-	quitOnWindowClose(context, quit);
+	const quit = (options?: { onBeforeStop?: () => void }): Promise<boolean> =>
+		prepareToQuit(context, options);
+	quitOnWindowClose(context, () =>
+		quit({
+			onBeforeStop: () => {
+				if (!window.isDestroyed()) {
+					(window as { hide?: () => void }).hide?.();
+				}
+			}
+		})
+	);
 	const startup = new WorkspaceStartup(context, layoutPath, initialLayout);
 	context.stopUnclaimed = () => startup.stopUnclaimed();
 
