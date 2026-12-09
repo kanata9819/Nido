@@ -64,7 +64,7 @@ export function registerGithubHandlers({
 		return listPullRequests(root(id), filter as PullRequestFilter);
 	});
 	handle('githubPullRequest', (id, number, url) =>
-		pullRequest(root(id), issueNumber(number), text(url))
+		pullRequest(root(id), issueNumber(number), optionalText(url))
 	);
 	handle('githubPullRequestDiff', (id, number, expectedHead, target) =>
 		pullRequestDiff(root(id), issueNumber(number), text(expectedHead), diffTarget(target))
@@ -79,7 +79,7 @@ export function registerGithubHandlers({
 		if (kind !== 'pr' && kind !== 'issue') {
 			throw new Error('Invalid GitHub request.');
 		}
-		return addComment(root(id), kind, issueNumber(number), text(body), text(url));
+		return addComment(root(id), kind, issueNumber(number), text(body), optionalText(url));
 	});
 	handle('githubReview', (id, number, event, body, head, url) =>
 		reviewPullRequest(
@@ -92,10 +92,10 @@ export function registerGithubHandlers({
 		)
 	);
 	handle('githubReply', (id, thread, body, url) =>
-		replyToThread(root(id), text(thread), text(body), text(url))
+		replyToThread(root(id), text(thread), text(body), optionalText(url))
 	);
 	handle('githubResolve', (id, thread, resolved, url) =>
-		resolveThread(root(id), text(thread), flag(resolved), text(url))
+		resolveThread(root(id), text(thread), flag(resolved), optionalText(url))
 	);
 	handle('githubLineComment', (id, number, path, line, side, body, head, target) =>
 		commentOnLine(root(id), issueNumber(number), {
@@ -133,8 +133,10 @@ export function registerGithubHandlers({
 		}
 		return listIssues(root(id), filter as IssueFilter);
 	});
-	handle('githubIssue', (id, number, url) => issue(root(id), issueNumber(number), text(url)));
+	handle('githubIssue', (id, number, url) =>
+		issue(root(id), issueNumber(number), optionalText(url))
+	);
 	handle('githubSetIssueOpen', (id, number, open, url) =>
-		setIssueOpen(root(id), issueNumber(number), flag(open), text(url))
+		setIssueOpen(root(id), issueNumber(number), flag(open), optionalText(url))
 	);
 }
