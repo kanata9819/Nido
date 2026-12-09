@@ -23,6 +23,12 @@ export function resolveShortcutCatalog(
 	customLeaderBindings: CustomLeaderBindings = {}
 ): ShortcutEntry[] {
 	const leaderLabel = leaderKey === ' ' ? 'Space' : leaderKey;
+	const claimedBy = new Map<string, string>();
+	for (const [title, key] of Object.entries(customLeaderBindings)) {
+		if (key && key !== leaderKey) {
+			claimedBy.set(key, title);
+		}
+	}
 	return shortcutCatalog.map((entry) => {
 		if (entry.title === 'Open leader menu') {
 			return { ...entry, keys: leaderLabel };
@@ -34,6 +40,10 @@ export function resolveShortcutCatalog(
 		const parts = entry.keys.split(' · ');
 		const updated: string[] = [];
 		let replacedLeader = false;
+		const isClaimed = (rawKey: string): boolean => {
+			const owner = claimedBy.get(rawKey);
+			return owner !== undefined && owner !== entry.title;
+		};
 		for (const part of parts) {
 			if (part.startsWith('Space ')) {
 				replacedLeader = true;
@@ -43,10 +53,15 @@ export function resolveShortcutCatalog(
 						updated.push(`${leaderLabel} ${formatLeaderSubkey(override)}`);
 					}
 				} else if (entry.title === 'Settings' && leaderKey === ',') {
-					updated.push(`${leaderLabel} .`);
+					if (!isClaimed('.')) {
+						updated.push(`${leaderLabel} .`);
+					}
 				} else {
 					const subkey = part.slice('Space '.length);
-					if (subkey !== leaderKey) {
+					const rawSubkey = subkey.startsWith('Shift+')
+						? subkey.slice('Shift+'.length)
+						: subkey;
+					if (rawSubkey !== leaderKey && !isClaimed(rawSubkey)) {
 						updated.push(`${leaderLabel} ${subkey}`);
 					}
 				}
