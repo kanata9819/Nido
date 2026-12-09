@@ -1,3 +1,5 @@
+import { relativeToRoot } from '../../../shared/wsl';
+
 /**
  * Where a link in the Markdown preview goes: a web page, a heading of this document, or a file
  * of the workspace (relative to the document), with the line of a GitHub-style #L12 fragment.
@@ -41,13 +43,11 @@ export function resolveMarkdownLink(
 	if (!pathPart) {
 		return { kind: 'none' };
 	}
-	const normalize = (value: string): string => value.replace(/\\/g, '/');
-	const document = normalize(documentPath);
-	const base = normalize(root).replace(/\/$/, '');
-	if (!document.toLowerCase().startsWith(`${base.toLowerCase()}/`)) {
+	const rel = relativeToRoot(root, documentPath);
+	if (rel === undefined) {
 		return { kind: 'none' };
 	}
-	const folder = document.slice(base.length + 1).replace(/[^/]*$/, '');
+	const folder = rel.replace(/[^/]*$/, '');
 	const line = /^L(\d+)$/i.exec(fragment)?.[1];
 	return {
 		kind: 'file',

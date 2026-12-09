@@ -994,3 +994,96 @@ test('typing during an abandoned wake is dropped, even after an earlier wake fin
 		)
 	).toEqual([]);
 });
+
+test('sleeping and waking clears stale references and problems from the previous session', async ({
+	page
+}) => {
+	await pauseRendererClock(page);
+	await page.goto(`${origin}?view=app&defer=restoreWorkspaces,sleepWorkspace,wakeWorkspace`);
+	await expect.poll(() => page.evaluate(() => window.rendererTest?.pending.length)).toBe(1);
+	await page.evaluate(() =>
+		window.rendererTest.settle('restoreWorkspaces', 0, {
+			workspaces: [
+				{ id: 'alpha', root: '/alpha', name: 'Alpha' },
+				{ id: 'beta', root: '/beta', name: 'Beta' }
+			],
+			active: 'beta',
+			errors: []
+		})
+	);
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'state',
+			id: 'beta',
+			state: {
+				buffers: [{ id: 1, name: '/beta/main.ts', modified: false }],
+				current: 1,
+				mode: 'n',
+				line: 1,
+				column: 1,
+				filetype: 'typescript',
+				references: {
+					version: 1,
+					loading: false,
+					error: '',
+					items: [{ path: '/beta/main.ts', line: 1, column: 1, text: 'target()' }]
+				},
+				problems: [
+					{
+						path: '/beta/main.ts',
+						line: 1,
+						column: 1,
+						severity: 1,
+						message: 'Old problem',
+						source: 'ts'
+					}
+				]
+			}
+		})
+	);
+	await page.clock.runFor(32);
+	await expect(page.getByRole('region', { name: 'References', exact: true })).toBeVisible();
+
+	// Switch to Alpha and put Beta to sleep.
+	await page.keyboard.press('Alt+1');
+	await page.clock.runFor(6 * 60 * 1000);
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.pending.some((call) => call.method === 'sleepWorkspace')
+			)
+		)
+		.toBe(true);
+	await page.evaluate(() => window.rendererTest.settle('sleepWorkspace', 0, true));
+
+	// Wake Beta and emit a fresh full state without optional references/problems fields.
+	await page.keyboard.press('Alt+2');
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.pending.some((call) => call.method === 'wakeWorkspace')
+			)
+		)
+		.toBe(true);
+	await page.evaluate(() => {
+		window.rendererTest.settle('wakeWorkspace', 0, {
+			workspace: { id: 'beta', root: '/beta', name: 'Beta' },
+			errors: []
+		});
+		window.rendererTest.emit({
+			type: 'state',
+			id: 'beta',
+			state: {
+				buffers: [{ id: 1, name: '/beta/main.ts', modified: false }],
+				current: 1,
+				mode: 'n',
+				line: 1,
+				column: 1,
+				filetype: 'typescript'
+			}
+		});
+	});
+	await page.clock.runFor(32);
+	await expect(page.getByRole('region', { name: 'References', exact: true })).toHaveCount(0);
+	await expect(page.getByText('Old problem')).toHaveCount(0);
+});

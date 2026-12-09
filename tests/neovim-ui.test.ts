@@ -9,6 +9,7 @@ import {
 	patchNeovimUI,
 	splitCommandContent
 } from '../src/shared/neovimUI';
+import { neovimUIView } from '../src/renderer/src/neovim/useNeovimUIState';
 import type { NidoEvent, SessionState } from '../src/shared/types';
 
 test('external messages preserve chunks, replace only the last entry and clear independently', () => {
@@ -499,3 +500,29 @@ test(
 		}
 	}
 );
+
+test('neovimUIView reveals prompts arriving during history and preserves unseen msg_show', () => {
+	let state = emptyNeovimUI();
+	state = applyNeovimUI(state, 'msg_history_show', [[['echomsg', [[0, 'older']], false]], false]);
+	state = applyNeovimUI(state, 'msg_show', ['emsg', [[0, 'background error']], false]);
+	const viewDuringHistory = neovimUIView(state, { messages: 0, history: 0 }, false);
+	assert.equal(viewDuringHistory.showHistory, true);
+	assert.equal(viewDuringHistory.showMessages, true);
+
+	// Dismissing only history leaves the unseen msg_show visible.
+	const afterHistoryClose = neovimUIView(
+		state,
+		{ messages: 0, history: state.historyVersion },
+		false
+	);
+	assert.equal(afterHistoryClose.showHistory, false);
+	assert.equal(afterHistoryClose.showMessages, true);
+	assert.equal(afterHistoryClose.messages[0].content[0][1], 'background error');
+
+	// A blocking prompt takes precedence over history immediately.
+	state = applyNeovimUI(state, 'msg_show', ['confirm', [[0, 'Overwrite?']], false]);
+	const promptView = neovimUIView(state, { messages: 0, history: 0 }, false);
+	assert.equal(promptView.showHistory, false);
+	assert.equal(promptView.showMessages, true);
+	assert.equal(promptView.prompt?.kind, 'confirm');
+});

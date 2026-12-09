@@ -153,13 +153,34 @@ test('command completion bounds large lists while preserving selection and manua
 	console.log('command-completion-rows', JSON.stringify(before));
 	expect(before.count).toBeLessThan(60);
 	state = applyNeovimUI(state, 'popupmenu_select', [9999]);
-	await page.evaluate(() =>
-		window.rendererTest.emit({
-			type: 'neovimUIPatch',
-			id: 'alpha',
-			state: { completion: { selected: 9999 } }
-		})
+	// Verify surrounding virtualized rows commit before the first paint (even without waiting for async scroll).
+	const firstPaintHasNeighbors = await page.evaluate(
+		() =>
+			new Promise<boolean>((resolve) => {
+				const listbox = document.querySelector('[aria-label="Command completion"]')!;
+				let sawSelected = false;
+				const observer = new MutationObserver(() => {
+					if (!sawSelected && listbox.querySelector('[aria-selected="true"]')) {
+						sawSelected = true;
+						queueMicrotask(() => {
+							const labels = Array.from(
+								listbox.querySelectorAll('[role="option"]'),
+								(option) => option.textContent ?? ''
+							);
+							observer.disconnect();
+							resolve(labels.some((text) => text.includes('候補9998日本😀')));
+						});
+					}
+				});
+				observer.observe(listbox, { childList: true, subtree: true, attributes: true });
+				window.rendererTest.emit({
+					type: 'neovimUIPatch',
+					id: 'alpha',
+					state: { completion: { selected: 9999 } }
+				});
+			})
 	);
+	expect(firstPaintHasNeighbors).toBe(true);
 	const selected = list.locator('[aria-selected="true"]');
 	await expect(selected).toContainText('候補9999日本😀');
 	await expect(selected).toHaveAttribute('aria-posinset', '10000');
@@ -532,4 +553,34 @@ test('messages show in the bottom right and Esc in the editor closes them', asyn
 	]);
 	await emit();
 	await expect(messages).not.toContainText('Esc Close');
+});
+
+test('msg_show arriving while message history is open remains visible after closing history', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app`);
+	let state = applyNeovimUI(emptyNeovimUI(), 'msg_history_show', [
+		[['echomsg', [[0, 'earlier history']], false]],
+		false
+	]);
+	const emit = async (): Promise<void> => {
+		await page.evaluate(
+			(state) => window.rendererTest.emit({ type: 'neovimUI', id: 'alpha', state }),
+			state
+		);
+	};
+	await emit();
+	const history = page.getByRole('dialog', { name: 'Message history', exact: true });
+	await expect(history).toContainText('earlier history');
+
+	// A new msg_show arrives while history is open.
+	state = applyNeovimUI(state, 'msg_show', ['emsg', [[0, 'unseen error']], false]);
+	await emit();
+
+	await history.getByRole('button', { name: 'Close messages' }).click();
+	const messages = page.getByRole('dialog', { name: 'Neovim messages', exact: true });
+	await expect(messages).toContainText('unseen error');
+
+	await page.keyboard.press('Escape');
+	await expect(messages).toHaveCount(0);
 });

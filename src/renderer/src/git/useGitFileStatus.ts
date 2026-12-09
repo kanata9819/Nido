@@ -1,6 +1,6 @@
 import { onNidoEvent } from '../nidoEvents';
 import { useEffect, useMemo, useState } from 'react';
-import type { BufferInfo } from '../../../shared/types';
+import type { BufferInfo, GitStatus } from '../../../shared/types';
 
 import { gitFileKey, type Decoration } from '../explorer/fileDecorations';
 export { gitFileKey, type Decoration } from '../explorer/fileDecorations';
@@ -18,6 +18,25 @@ const statusLabels: Record<string, string> = {
 	C: 'Copied',
 	T: 'Type changed'
 };
+
+/** Map a Git status reply into explorer and tab decorations keyed by `gitFileKey`. */
+export function gitStatusDecorations(
+	status: Pick<GitStatus, 'root' | 'changes'>
+): Record<string, Decoration> {
+	const root = status.root.replace(/[\\/]+$/, '');
+	const next: Record<string, Decoration> = {};
+	// Worktree changes take precedence over the staged version of the same file.
+	for (const change of [...status.changes].sort((a, b) => Number(b.staged) - Number(a.staged))) {
+		// Untracked files (? in Git) are marked U.
+		const code = change.status === '?' ? 'U' : change.status;
+		const label = statusLabels[change.status] || change.status;
+		next[gitFileKey(`${root}/${change.path}`)] = {
+			code,
+			title: `Git: ${label}${change.staged ? ' (staged)' : ''}`
+		};
+	}
+	return next;
+}
 
 /**
  * Git status marks for the explorer and tabs, keyed by gitFileKey, and the checked-out branch
@@ -70,19 +89,7 @@ export function useGitFileStatus(
 			pending = true;
 			try {
 				const status = await window.nido.gitStatus(workspaceId);
-				const next: Record<string, Decoration> = {};
-				// Worktree changes take precedence over the staged version of the same file.
-				for (const change of [...status.changes].sort(
-					(a, b) => Number(b.staged) - Number(a.staged)
-				)) {
-					// Untracked files (? in Git) are marked U.
-					const code = change.status === '?' ? 'U' : change.status;
-					const label = statusLabels[change.status] || change.status;
-					next[gitFileKey(`${status.root}/${change.path}`)] = {
-						code,
-						title: `Git: ${label}${change.staged ? ' (staged)' : ''}`
-					};
-				}
+				const next = gitStatusDecorations(status);
 				if (!cancelled) {
 					// A branch switch changes the status bar even when no file changed.
 					const signature = JSON.stringify([status.branch, next]);

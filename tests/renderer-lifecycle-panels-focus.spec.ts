@@ -1050,3 +1050,80 @@ test('workspace symbols wait for debounced and loading results before running En
 		)
 		.toEqual([['alpha', 'src/bar.ts', 25, 3]]);
 });
+
+test('delayed cursorWord and stepLastSearchMatch responses do not hijack switched workspaces or open palettes', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app&defer=restoreWorkspaces,cursorWord,searchText,openFile`);
+	await page.evaluate(() =>
+		window.rendererTest.settle('restoreWorkspaces', 0, {
+			workspaces: [
+				{ id: 'alpha', root: '/alpha', name: 'Alpha' },
+				{ id: 'beta', root: '/beta', name: 'Beta' }
+			],
+			active: 'alpha',
+			errors: []
+		})
+	);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	await expect(editor).toBeFocused();
+
+	// Seed last search matches in Alpha via Search panel.
+	await page.keyboard.press('Control+Shift+f');
+	const searchInput = page.getByRole('textbox', { name: 'Search in files', exact: true });
+	await searchInput.fill('needle');
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.pending.some((call) => call.method === 'searchText')
+			)
+		)
+		.toBe(true);
+	await page.evaluate(() =>
+		window.rendererTest.settle('searchText', 0, {
+			token: 't1',
+			matches: [{ path: 'a.ts', line: 1, column: 1, text: 'needle' }],
+			truncated: false
+		})
+	);
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('Escape');
+	await expect(editor).toBeFocused();
+
+	// Trigger Alt+N (stepLastSearchMatch), then open Command Palette before openFile settles.
+	await page.keyboard.press('Alt+n');
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.pending.some((call) => call.method === 'openFile')
+			)
+		)
+		.toBe(true);
+	await page.keyboard.press('Control+Shift+p');
+	const palette = page.getByRole('dialog', { name: 'commands palette' });
+	await expect(palette).toBeVisible();
+	await page.evaluate(() => window.rendererTest.settle('openFile', 0, undefined));
+	await expect(palette).toBeVisible();
+	await expect(editor).not.toBeFocused();
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('Escape');
+	await expect(editor).toBeFocused();
+
+	// Trigger Space+S (cursorWord), then switch workspace before cursorWord resolves.
+	await page.keyboard.press('Space');
+	await page.keyboard.press('Shift+S');
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.pending.some((call) => call.method === 'cursorWord')
+			)
+		)
+		.toBe(true);
+	await page.keyboard.press('Alt+2');
+	await expect(page.getByRole('tab', { name: 'Workspace Beta', exact: true })).toHaveAttribute(
+		'aria-selected',
+		'true'
+	);
+	await page.evaluate(() => window.rendererTest.settle('cursorWord', 0, 'staleWord'));
+	await expect(searchInput).toHaveCount(0);
+});

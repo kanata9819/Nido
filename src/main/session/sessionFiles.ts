@@ -72,6 +72,11 @@ export class SessionFiles {
 		if (!(await stat(file)).isFile()) {
 			throw new Error('Choose a file.');
 		}
+		if (line && line > 0) {
+			await this.client.request('nvim_command', ['stopinsert']);
+			// Leaving Insert mode completes when Neovim next processes input, before cursor positioning.
+			await this.client.request('nvim_eval', ['1']);
+		}
 		await this.client.request('nvim_exec_lua', [
 			`local path, line, column = ...
 local buffer = require('nido_buffers').find(path)
@@ -83,10 +88,9 @@ else
   require('nido_eol').open(path)
 end
 if line > 0 then
-  vim.cmd.stopinsert()
   line = math.min(line, vim.api.nvim_buf_line_count(0))
   local text = vim.api.nvim_buf_get_lines(0, line - 1, line, false)[1] or ''
-  vim.api.nvim_win_set_cursor(0, {line, math.min(column - 1, #text)})
+  vim.api.nvim_win_set_cursor(0, {line, math.min(math.max(0, column - 1), #text)})
   vim.cmd('normal! zvzz')
 end`,
 			[editorPath(this.root, file), line ?? 0, column]
@@ -256,11 +260,16 @@ end`,
 			if (ids.length > 0) {
 				// Edits or closes can arrive while the OS is moving the file to the trash.
 				await this.client.request('nvim_exec_lua', [
-					`for _, id in ipairs(...) do
+					`local failure
+for _, id in ipairs(...) do
   if vim.api.nvim_buf_is_valid(id) then
-    vim.api.nvim_buf_delete(id, { force = false })
+    local ok, err = pcall(vim.api.nvim_buf_delete, id, { force = false })
+    if not ok and not failure then
+      failure = err
+    end
   end
-end`,
+end
+if failure then error(failure) end`,
 					[ids]
 				]);
 			}

@@ -59,7 +59,11 @@ export function neovimUIView(
 	const commands = Object.values(state.commands).sort((a, b) => a.level - b.level);
 	const current = commands.at(-1);
 	const showCommand = !hidden && (Boolean(current) || state.block.length > 0);
-	const showHistory = state.history !== null && dismissed.history !== state.historyVersion;
+	const prompt = state.messages.findLast(
+		(message) => message.kind === 'confirm' || message.kind === 'return_prompt'
+	);
+	const showHistory =
+		!prompt && state.history !== null && dismissed.history !== state.historyVersion;
 	const messages = showHistory ? state.history! : state.messages;
 	return {
 		commands,
@@ -71,9 +75,7 @@ export function neovimUIView(
 		showMessages:
 			!hidden &&
 			(showHistory || (messages.length > 0 && dismissed.messages !== state.messageVersion)),
-		prompt: state.messages.findLast(
-			(message) => message.kind === 'confirm' || message.kind === 'return_prompt'
-		),
+		prompt,
 		auxiliary: [state.showmode, state.showcmd, state.ruler].filter((content) => content.length)
 	};
 }

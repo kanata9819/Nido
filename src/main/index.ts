@@ -135,7 +135,10 @@ app.whenReady()
 				window.maximize();
 			}
 		});
-		let prepareToQuit: () => Promise<boolean> = async () => false;
+		let handlers = {
+			prepareToQuit: async () => false,
+			recover: () => {}
+		};
 		const installed =
 			process.platform === 'win32' &&
 			app.isPackaged &&
@@ -153,20 +156,16 @@ app.whenReady()
 					message,
 					severity
 				}),
-			prepareToQuit: () => prepareToQuit(),
+			prepareToQuit: () => handlers.prepareToQuit(),
 			recover: () => {
 				if (window.isDestroyed()) {
 					return;
 				}
-				state.closing = false;
-				state.restoration = undefined;
-				state.active = '';
-				state.order = [];
-				sessions.clear();
+				handlers.recover();
 				window.reload();
 			}
 		});
-		prepareToQuit = registerHandlers({
+		handlers = registerHandlers({
 			window,
 			sessions,
 			state,

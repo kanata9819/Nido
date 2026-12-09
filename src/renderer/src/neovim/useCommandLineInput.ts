@@ -90,7 +90,9 @@ export function useCompletionAria({
 	current,
 	hidden,
 	inputRef,
-	cardRef
+	cardRef,
+	listRef,
+	onScroll
 }: {
 	id: string;
 	completion: NeovimUIState['completion'];
@@ -98,6 +100,8 @@ export function useCompletionAria({
 	hidden: boolean;
 	inputRef: RefObject<HTMLTextAreaElement | null>;
 	cardRef: RefObject<HTMLDivElement | null>;
+	listRef: RefObject<HTMLDivElement | null>;
+	onScroll: (list: HTMLElement) => void;
 }): void {
 	useLayoutEffect(() => {
 		const anchor = inputRef.current;
@@ -115,10 +119,13 @@ export function useCompletionAria({
 		cardRef.current
 			?.querySelector('[aria-selected="true"]')
 			?.scrollIntoView({ block: 'nearest' });
+		if (listRef.current) {
+			onScroll(listRef.current);
+		}
 		return () => {
 			anchor.removeAttribute('aria-autocomplete');
 			anchor.removeAttribute('aria-controls');
 			anchor.removeAttribute('aria-activedescendant');
 		};
-	}, [completion, current, inputRef, cardRef, hidden, id]);
+	}, [completion, current, inputRef, cardRef, listRef, onScroll, hidden, id]);
 }

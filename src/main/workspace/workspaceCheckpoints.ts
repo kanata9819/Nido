@@ -73,4 +73,11 @@ export class WorkspaceCheckpoints {
 	dispose(): void {
 		this.disposed = true;
 	}
+
+	/** Forget the last saved snapshot so the next cycle after recovery writes freshly. */
+	reset(): void {
+		this.queued = false;
+		this.saved = undefined;
+		this.reportedError = false;
+	}
 }
