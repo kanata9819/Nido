@@ -61,6 +61,11 @@ test('workspace grep finds saved text beyond filename limits, respects ignores a
 		assert.deepEqual((await searching).matches, []);
 		await session.openFile(path, 2, 11);
 		assert.deepEqual(await session.client.request('nvim_win_get_cursor', [0]), [2, 10]);
+		await session.input('i');
+		assert.equal(await session.inputMode(), 'i');
+		await session.openFile(path, 2, 11);
+		assert.equal(await session.inputMode(), 'n');
+		assert.deepEqual(await session.client.request('nvim_win_get_cursor', [0]), [2, 10]);
 		await session.input('iUNSAVED<Esc>');
 		await session.inputMode();
 		assert.equal((await session.searchText('UNSAVED')).matches.length, 0);
