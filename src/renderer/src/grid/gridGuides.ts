@@ -35,10 +35,13 @@ export function createGridGuides(
 	}
 	const commandRow = grid.rows - 1;
 	const origin = grid.scrollOrigin;
-	const documentY = (row: number): number =>
-		(row === commandRow
-			? grid.contentHeight + grid.scrollOffset + origin
-			: grid.rowTop(row) + origin) * dpr;
+	const rowY = (row: number, extendBelow = false): number => {
+		if (!grid.pixelScrollEnabled) {
+			return grid.rowY(row);
+		}
+		const y = grid.rowTop(row) - grid.scrollOffset;
+		return extendBelow && row === commandRow ? Math.max(grid.contentHeight, y) : y;
+	};
 	const guideRects: GuideRect[] = [];
 	for (const guide of grid.bracketGuides) {
 		const snap = (value: number): number => Math.round(value * dpr) / dpr;
@@ -46,13 +49,15 @@ export function createGridGuides(
 		const last = guide.closing >= 0 ? guide.bottom + 1 : guide.bottom;
 		const inset = guide.opening >= 0 ? 1 : 0;
 		const endInset = guide.closing >= 0 ? 1 : 0;
+		const top = rowY(first) - inset / dpr;
+		const bottom = rowY(last, guide.closing < 0) - endInset / dpr;
 		const rect = {
 			x: snap(guide.column * cellWidth) - 1 / dpr,
-			top: grid.rowY(first) - inset / dpr,
-			bottom: grid.rowY(last) - endInset / dpr,
+			top,
+			bottom,
 			width: 1 / dpr,
-			documentTop: documentY(first) - inset,
-			documentBottom: documentY(last) - endInset,
+			documentTop: (top + grid.scrollOffset + origin) * dpr,
+			documentBottom: (bottom + grid.scrollOffset + origin) * dpr,
 			color: guide.color,
 			alpha: guide.active ? 0.9 : 0.3
 		};
