@@ -143,7 +143,12 @@ function GitHubBrowserContent({
 					{t('Connecting to GitHub…')}
 				</p>
 			) : !ready ? (
-				<SignIn status={status} refresh={() => void action.run(refreshStatus)} />
+				<SignIn
+					status={status}
+					working={action.working}
+					error={action.error}
+					refresh={() => void action.run(refreshStatus)}
+				/>
 			) : (
 				<section aria-label={t('GitHub')} aria-busy={action.working}>
 					{view === 'pulls' ? (
@@ -178,15 +183,19 @@ const viewTitles = {
 /** Why GitHub cannot be used yet, and how to set gh up. */
 function SignIn({
 	status,
+	working,
+	error,
 	refresh
 }: {
 	status: GitHubStatus;
+	working: boolean;
+	error: string;
 	refresh: () => void;
 }): React.JSX.Element {
 	const t = useI18n();
 	const errorMessage = useErrorMessage();
 	return (
-		<div className={styles.gate} data-git-summary tabIndex={0}>
+		<div className={styles.gate} data-git-summary tabIndex={0} aria-busy={working}>
 			<GitPullRequest size={34} aria-hidden="true" />
 			<h2>
 				{t(
@@ -217,7 +226,14 @@ function SignIn({
 			{status.installed && !status.authenticated && !status.unreachable && (
 				<code>gh auth login</code>
 			)}
-			<button onClick={refresh}>{t('Refresh')}</button>
+			<button onClick={refresh} disabled={working}>
+				{t('Refresh')}
+			</button>
+			{error && (
+				<p role="alert" className={gitStyles.error}>
+					{errorMessage(error)}
+				</p>
+			)}
 		</div>
 	);
 }
