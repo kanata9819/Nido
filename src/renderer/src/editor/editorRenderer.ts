@@ -627,6 +627,8 @@ export class EditorRenderer {
 		if (
 			this.motion?.offsetX !== undefined &&
 			this.motion.targetReady &&
+			surface.width > 0 &&
+			surface.height > 0 &&
 			this.targetFrame.width === surface.width &&
 			this.targetFrame.height === surface.height
 		) {
@@ -635,6 +637,9 @@ export class EditorRenderer {
 			this.motion = undefined;
 			grid.invalidatePaint();
 			this.renderBeforeMotion();
+			if (surface.width <= 0 || surface.height <= 0) {
+				return;
+			}
 			previousContext.drawImage(surface, 0, 0);
 		}
 		this.motion = horizontalMotion(
@@ -656,6 +661,10 @@ export class EditorRenderer {
 		};
 		cancelAnimationFrame(this.frame);
 		this.renderBeforeMotion();
+		if (surface.width <= 0 || surface.height <= 0) {
+			this.motion = undefined;
+			return;
+		}
 		this.snapshotContext().drawImage(surface, 0, 0);
 		this.motion = scrollMotion(
 			scroll,
