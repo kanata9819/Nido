@@ -34,14 +34,18 @@ export function useTabSelection({
 		offset: number;
 	}>(undefined);
 	const [selectedTab, setSelectedTab] = useState<string | number>();
-	const selectedIndex =
-		selectedTab === undefined ? -1 : filtered.findIndex((item) => item.tab?.id === selectedTab);
-	const selection = selectedIndex < 0 ? fallbackSelection : selectedIndex;
 	const reorderable = panel === 'workspaces' || panel === 'buffers';
+	const trackKey = (item: Item | undefined): string | number | undefined =>
+		reorderable ? item?.tab?.id : panel === 'files' ? item?.detail : undefined;
+	const selectedIndex =
+		selectedTab === undefined
+			? -1
+			: filtered.findIndex((item) => trackKey(item) === selectedTab);
+	const selection = selectedIndex < 0 ? fallbackSelection : selectedIndex;
 	const setSelection: SetSelection = (value) => {
-		if (reorderable) {
+		if (reorderable || panel === 'files') {
 			const index = typeof value === 'function' ? value(selection) : value;
-			setSelectedTab(filtered[index]?.tab?.id);
+			setSelectedTab(trackKey(filtered[index]));
 			setFallbackSelection(index);
 		} else {
 			setFallbackSelection(value);
