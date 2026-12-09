@@ -1359,3 +1359,35 @@ test('GitHubList ignores mouse double-clicks while busy loading a new filter', a
 	await row.dblclick();
 	expect(await calls(page, 'githubPullRequest')).toEqual([]);
 });
+
+test('SignIn disables Refresh while busy and shows errors when refresh fails', async ({ page }) => {
+	await page.goto(`${origin}?view=github&defer=githubStatus`);
+	await page.evaluate(() =>
+		window.rendererTest.settle('githubStatus', 0, {
+			installed: true,
+			authenticated: false,
+			message: 'Sign in with `gh auth login`, then refresh.'
+		})
+	);
+	await expect(page.getByRole('heading', { name: 'Sign in to GitHub' })).toBeVisible();
+
+	const refresh = page.getByRole('button', { name: 'Refresh' });
+	await refresh.click();
+	await expect.poll(() => calls(page, 'githubStatus')).toHaveLength(2);
+	await expect(refresh).toBeDisabled();
+	await expect(page.locator('[data-git-summary]')).toHaveAttribute('aria-busy', 'true');
+	await refresh.click({ force: true });
+	expect(await calls(page, 'githubStatus')).toHaveLength(2);
+
+	await page.evaluate(() =>
+		window.rendererTest.settle(
+			'githubStatus',
+			0,
+			new Error('Failed to check GitHub status'),
+			true
+		)
+	);
+	await expect(refresh).toBeEnabled();
+	await expect(page.locator('[data-git-summary]')).toHaveAttribute('aria-busy', 'false');
+	await expect(page.getByRole('alert')).toHaveText('Failed to check GitHub status');
+});
