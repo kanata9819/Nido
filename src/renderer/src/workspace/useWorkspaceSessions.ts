@@ -1,5 +1,6 @@
 import { onNidoEvent } from '../nidoEvents';
 import {
+	useCallback,
 	useEffect,
 	useRef,
 	useState,
@@ -27,6 +28,7 @@ interface WorkspaceSessions {
 	/** Each workspace's Neovim mode as last reported, read by the keyboard shortcuts. */
 	mode: RefObject<Record<string, string>>;
 	restoring: boolean;
+	forgetSession: (id: string) => void;
 }
 
 /** The state of a workspace before Neovim has reported any. */
@@ -104,40 +106,54 @@ export function useWorkspaceSessions(report: (message: string) => void): Workspa
 
 	// Apply session events: state (batched to one render per frame), errors and exits.
 	useEffect(() => {
-		const pendingStates = new Map<string, Partial<SessionState>>();
+		const pendingStates = new Map<
+			string,
+			{ replace?: boolean; state: Partial<SessionState> }
+		>();
 		let frame = 0;
 		const unsubscribe = onNidoEvent((event) => {
 			switch (event.type) {
 				case 'state':
 				case 'statePatch': {
 					// Scrolling can deliver several states before a paint. Render the shell once.
-					pendingStates.set(event.id, { ...pendingStates.get(event.id), ...event.state });
+					const previousPending = pendingStates.get(event.id);
+					pendingStates.set(
+						event.id,
+						event.type === 'state'
+							? { replace: true, state: event.state }
+							: {
+									replace: previousPending?.replace,
+									state: { ...previousPending?.state, ...event.state }
+								}
+					);
 					if (!frame) {
 						frame = requestAnimationFrame(() => {
 							frame = 0;
-							const updates: [string, Partial<WorkspaceState>][] = [];
-							for (const [id, update] of pendingStates) {
-								const { line, column, scrollPercent, ...state } = update;
-								const previous = positions.get(id);
+							const updates: [string, Partial<WorkspaceState>, boolean][] = [];
+							for (const [id, entry] of pendingStates) {
+								const { line, column, scrollPercent, ...state } = entry.state;
+								const previous = entry.replace ? undefined : positions.get(id);
 								positions.set(id, {
-									line: line ?? previous.line,
-									column: column ?? previous.column,
+									line: line ?? previous?.line ?? 1,
+									column: column ?? previous?.column ?? 1,
 									scrollPercent:
-										'scrollPercent' in update
+										'scrollPercent' in entry.state
 											? scrollPercent
-											: previous.scrollPercent
+											: previous?.scrollPercent
 								});
-								if (Object.keys(state).length) {
-									updates.push([id, state]);
+								if (entry.replace || Object.keys(state).length) {
+									updates.push([id, state, !!entry.replace]);
 								}
 							}
 							pendingStates.clear();
 							if (updates.length) {
 								setStates((old) => {
 									const next = { ...old };
-									for (const [id, update] of updates) {
+									for (const [id, update, replace] of updates) {
 										next[id] = {
-											...(old[id] || initialSessionState),
+											...(replace
+												? initialSessionState
+												: old[id] || initialSessionState),
 											...update
 										};
 									}
@@ -252,5 +268,31 @@ export function useWorkspaceSessions(report: (message: string) => void): Workspa
 		}
 	}, [layoutKey, workspaces, active, restoring, report]);
 
-	return { workspaces, setWorkspaces, active, setActive, states, positions, mode, restoring };
+	const forgetSession = useCallback(
+		(id: string): void => {
+			positions.remove(id);
+			delete mode.current[id];
+			setStates((old) => {
+				if (!(id in old)) {
+					return old;
+				}
+				const next = { ...old };
+				delete next[id];
+				return next;
+			});
+		},
+		[positions]
+	);
+
+	return {
+		workspaces,
+		setWorkspaces,
+		active,
+		setActive,
+		states,
+		positions,
+		mode,
+		restoring,
+		forgetSession
+	};
 }

@@ -31,6 +31,7 @@ export function useWorkspaceSleep({
 	active,
 	restoring,
 	forgetEditor,
+	forgetSession,
 	report
 }: {
 	workspaces: Workspace[];
@@ -39,6 +40,8 @@ export function useWorkspaceSleep({
 	restoring: boolean;
 	/** Forget a slept editor's loaded state so waking shows the loading indicator. */
 	forgetEditor: (id: string) => void;
+	/** Forget a slept workspace's previous session state so waking starts clean. */
+	forgetSession: (id: string) => void;
 	report: (message: string) => void;
 }): {
 	failed: ReadonlyMap<string, string>;
@@ -116,6 +119,7 @@ export function useWorkspaceSleep({
 					return result || 'ignored';
 				}
 				forgetEditor(id);
+				forgetSession(id);
 				setWorkspaces((old) =>
 					old.map((w) => (w.id === id ? { ...w, sleeping: true } : w))
 				);
@@ -127,7 +131,7 @@ export function useWorkspaceSleep({
 				sleeping.current.delete(id);
 			}
 		},
-		[setWorkspaces, forgetEditor]
+		[setWorkspaces, forgetEditor, forgetSession]
 	);
 
 	// Every so often, put the workspaces not selected for `sleepDelay` to sleep.
