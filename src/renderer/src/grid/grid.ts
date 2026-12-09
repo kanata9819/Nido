@@ -195,10 +195,14 @@ export class Grid {
 	 */
 	rowTop(row: number): number {
 		if (row < 0) {
-			const index = Math.max(0, this.upperRows.length + Math.floor(row));
+			const floorRow = Math.floor(row);
+			if (floorRow < -this.upperRows.length) {
+				return (this.upperTops[0] ?? 0) + (row + this.upperRows.length) * this.cellHeight;
+			}
+			const index = this.upperRows.length + floorRow;
 			const top = this.upperTops[index] ?? row * this.cellHeight;
 			const bottom = this.upperTops[index + 1] ?? top + this.cellHeight;
-			return top + (row - Math.floor(row)) * (bottom - top);
+			return top + (row - floorRow) * (bottom - top);
 		}
 		if (row >= this.rows - 1 && this.lowerRows.length) {
 			const index = Math.floor(row) - (this.rows - 1);
