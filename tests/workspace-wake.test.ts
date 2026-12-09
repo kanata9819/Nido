@@ -758,3 +758,113 @@ test('closing a sleeping workspace that kept drafts asks before discarding them'
 	assert.equal(dialogs, 2);
 	dialogResponse = 0;
 });
+
+test('prepareToQuit waits for in-flight workspace creation during startSession and pack reload', async (context) => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-create-quit-race-'));
+	userData = root;
+	const projectA = join(root, 'projectA');
+	const projectB = join(root, 'projectB');
+	await mkdir(projectA);
+	await mkdir(projectB);
+	const { Session } = await import('../src/main/session/session');
+	const { registerWorkspaceHandlers } = await import('../src/main/ipc/workspaceHandlers');
+	const sessions = new Map<string, Session>();
+	const state: AppState = {
+		order: [],
+		active: '',
+		restoration: undefined,
+		prompting: false,
+		closing: false
+	};
+	const handlers = new Map<string, (...args: unknown[]) => unknown>();
+	const window = Object.assign(new EventEmitter(), {
+		isDestroyed: () => false,
+		isFocused: () => true,
+		isMaximized: () => false,
+		getNormalBounds: () => ({ width: 1000, height: 700 })
+	});
+	const startingA = gate();
+	const releaseStartA = gate();
+	const reloadingB = gate();
+	const releaseReloadB = gate();
+	let stoppedA = false;
+	let stoppedB = false;
+	let queriedModifiedB = false;
+	const originalCreate = Session.create;
+	Session.create = async (folder: string) => {
+		if (folder === projectA) {
+			startingA.release();
+			await releaseStartA.promise;
+			return {
+				workspace: { id: 'a', root: folder, name: 'a' },
+				stop: async () => {
+					stoppedA = true;
+				}
+			} as unknown as Session;
+		}
+		return {
+			workspace: { id: 'b', root: folder, name: 'b' },
+			reloadLanguagePacks: async () => {
+				reloadingB.release();
+				await releaseReloadB.promise;
+			},
+			modified: async () => {
+				queriedModifiedB = true;
+				if (stoppedB) {
+					throw new Error('Neovim exited.');
+				}
+				return false;
+			},
+			stop: async () => {
+				stoppedB = true;
+			}
+		} as unknown as Session;
+	};
+	const { prepareToQuit } = registerWorkspaceHandlers({
+		window,
+		sessions,
+		state,
+		neovimResources: root,
+		languagePacks: { load: async () => ({ packs: [], disabled: [], errors: [] }) },
+		send: () => {},
+		handle: (name: string, action: (...args: unknown[]) => unknown) =>
+			handlers.set(name, action),
+		session: (id: unknown) => {
+			const current = sessions.get(String(id));
+			assert.ok(current);
+			return current;
+		},
+		text: String,
+		shellChoice: () => 'auto',
+		captureHistory: async () => {}
+	} as never);
+	context.after(async () => {
+		Session.create = originalCreate;
+		releaseStartA.release();
+		releaseReloadB.release();
+		window.emit('closed');
+		await rm(root, { recursive: true, force: true });
+	});
+
+	const createA = handlers.get('create')!(projectA, 'editor', 'auto') as Promise<Workspace>;
+	const createB = handlers.get('create')!(projectB, 'editor', 'auto') as Promise<Workspace>;
+	await Promise.all([startingA.promise, reloadingB.promise]);
+
+	let quitFinished = false;
+	const quitting = prepareToQuit().then((ready) => {
+		quitFinished = true;
+		return ready;
+	});
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	assert.equal(quitFinished, false);
+
+	releaseStartA.release();
+	releaseReloadB.release();
+	await assert.rejects(createA, /The window is closing\./);
+	await assert.rejects(createB, /The window is closing\./);
+	assert.equal(await quitting, true);
+	assert.equal(stoppedA, true);
+	assert.equal(stoppedB, true);
+	assert.equal(queriedModifiedB, false);
+	assert.equal(sessions.size, 0);
+});
