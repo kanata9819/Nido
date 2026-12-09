@@ -61,9 +61,16 @@ export class LayoutCheckpoints {
 	}
 
 	/** Save now, also replacing the backup (after a workspace was closed on purpose). */
-	saveReplacingBackup(): Promise<void> {
-		this.replaceBackup = {};
-		return this.checkpoints.save();
+	async saveReplacingBackup(): Promise<void> {
+		const token = {};
+		this.replaceBackup = token;
+		for (
+			let attempt = 0;
+			attempt < 5 && this.replaceBackup === token && this.canCheckpoint();
+			attempt++
+		) {
+			await this.checkpoints.save();
+		}
 	}
 
 	/**
