@@ -41,10 +41,10 @@ export interface HandlerDeps {
 	send: (event: NidoEvent) => void;
 }
 
-/** Register every IPC handler. Returns the sequence that saves everything before quitting. */
+/** Register every IPC handler. Returns shutdown and update-recovery hooks. */
 export function registerHandlers(
 	deps: HandlerDeps & { updates: Updates; initialLayout?: Promise<SavedLayout> }
-): () => Promise<boolean> {
+): { prepareToQuit: () => Promise<boolean>; recover: () => void } {
 	const { window, sessions, state, neovimResources, send, updates, initialLayout } = deps;
 	const handle = trustedHandle(window);
 	const session = sessionFinder(sessions);
@@ -54,7 +54,7 @@ export function registerHandlers(
 	const languagePacks = new LanguagePacks(neovimResources, app.getPath('userData'));
 	registerLanguagePackHandlers({ ...base, languagePacks });
 	const captureHistory = registerHistoryHandlers({ ...base, session, text });
-	const { prepareToQuit, sleepingFiles, syncFocus } = registerWorkspaceHandlers({
+	const { prepareToQuit, recover, sleepingFiles, syncFocus } = registerWorkspaceHandlers({
 		...base,
 		languagePacks,
 		session,
@@ -76,5 +76,5 @@ export function registerHandlers(
 	});
 	const { changeBranch } = registerGitHandlers({ handle, session, text, sessions, send });
 	registerGithubHandlers({ handle, session, text, changeBranch });
-	return prepareToQuit;
+	return { prepareToQuit, recover };
 }

@@ -376,3 +376,45 @@ test('quitting before any workspace was restored keeps the saved layout and its 
 	assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), saved);
 	assert.deepEqual(JSON.parse(await readFile(path + '.bak', 'utf8')), saved);
 });
+
+test('reset pauses background checkpoints until start is called again', async (context) => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-layout-reset-'));
+	context.after(() => rm(root, { recursive: true, force: true }));
+	const path = join(root, 'workspaces.json');
+	const saved = {
+		version: 1 as const,
+		active: 0,
+		window: { width: 1000, height: 700, maximized: false },
+		workspaces: [{ root, current: '', files: [] }]
+	};
+	await writeLayout(path, saved, { replaceBackup: true });
+	const window = Object.assign(new EventEmitter(), {
+		getNormalBounds: () => ({ width: 1000, height: 700 }),
+		isMaximized: () => false,
+		isDestroyed: () => false
+	});
+	const registry = { orderedIds: () => [], sessions: new Map() } as unknown as WorkspaceRegistry;
+	const state: AppState = {
+		order: [],
+		active: '',
+		restoration: undefined,
+		prompting: false,
+		closing: false
+	};
+	context.mock.timers.enable({ apis: ['setInterval'] });
+	const checkpoints = new LayoutCheckpoints(window as never, state, registry, path, () => {});
+	context.after(() => void window.emit('closed'));
+	checkpoints.start();
+	checkpoints.reset();
+	context.mock.timers.tick(5000);
+	await new Promise((resolve) => setImmediate(resolve));
+
+	assert.deepEqual(await readLayout(path), saved);
+	checkpoints.start();
+	context.mock.timers.tick(5000);
+	const deadline = Date.now() + 10000;
+	while ((await readLayout(path)).workspaces.length && Date.now() < deadline) {
+		await delay(10);
+	}
+	assert.deepEqual((await readLayout(path)).workspaces, []);
+});

@@ -589,9 +589,13 @@ async function failedRestoreFixture(context: TestContext): Promise<{
 	result: Awaited<NonNullable<AppState['restoration']>>;
 	handlers: Map<string, (...args: unknown[]) => unknown>;
 	sessions: Map<string, Session>;
+	state: AppState;
 	restored: unknown[];
 	working: string;
 	unavailable: string;
+	prepareToQuit: () => Promise<boolean>;
+	recover: () => void;
+	sleepingFiles: () => string[];
 	setReachable: () => void;
 }> {
 	const root = await mkdtemp(join(tmpdir(), 'nido-restore-failure-'));
@@ -669,7 +673,7 @@ async function failedRestoreFixture(context: TestContext): Promise<{
 			stop: async () => {}
 		} as unknown as Session;
 	};
-	registerWorkspaceHandlers({
+	const { prepareToQuit, recover, sleepingFiles } = registerWorkspaceHandlers({
 		window,
 		sessions,
 		state,
@@ -699,9 +703,13 @@ async function failedRestoreFixture(context: TestContext): Promise<{
 		result,
 		handlers,
 		sessions,
+		state,
 		restored,
 		working,
 		unavailable,
+		prepareToQuit,
+		recover,
+		sleepingFiles,
 		setReachable: () => {
 			reachable = true;
 		}
@@ -757,4 +765,45 @@ test('closing a sleeping workspace that kept drafts asks before discarding them'
 	assert.equal(await close(unavailable), true);
 	assert.equal(dialogs, 2);
 	dialogResponse = 0;
+});
+
+test('update recovery clears sleeping tabs and pauses checkpoints until reload restores', async (context) => {
+	context.mock.timers.enable({ apis: ['setInterval'] });
+	const {
+		result,
+		handlers,
+		sessions,
+		state,
+		prepareToQuit,
+		recover,
+		working,
+		unavailable,
+		setReachable
+	} = await failedRestoreFixture(context);
+	// Wake the second workspace so one tab is running and the other remains sleeping before install.
+	setReachable();
+	await handlers.get('wake')!(result.workspaces[1].id);
+	assert.equal(sessions.size, 1);
+
+	assert.equal(await prepareToQuit(), true);
+	assert.equal(state.closing, true);
+
+	recover();
+	assert.equal(state.closing, false);
+	assert.equal(state.restoration, undefined);
+	assert.equal(state.active, '');
+	assert.deepEqual(state.order, []);
+
+	// The 5s checkpoint interval must not overwrite workspaces.json with an empty or partial layout.
+	context.mock.timers.tick(5000);
+	await new Promise((resolve) => setImmediate(resolve));
+
+	const reloaded = (await handlers.get('restore')!()) as Awaited<
+		NonNullable<AppState['restoration']>
+	>;
+	assert.deepEqual(
+		reloaded.workspaces.map(({ root }) => root),
+		[working, unavailable]
+	);
+	assert.notEqual(reloaded.workspaces[1].id, result.workspaces[1].id);
 });
