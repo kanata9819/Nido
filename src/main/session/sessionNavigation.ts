@@ -199,6 +199,9 @@ require('nido_scroll').center()`,
 		this.interaction.cancelPrefetch();
 		await this.interaction.command(async () => {
 			await this.interaction.restoreScroll();
+			await this.client.request('nvim_command', ['stopinsert']);
+			// Leaving Insert mode completes when Neovim next processes input, before cursor positioning.
+			await this.client.request('nvim_eval', ['1']);
 			await this.client.request('nvim_exec_lua', [
 				`local path, line, column = ...
 local buffer = require('nido_buffers').find(path)
@@ -210,7 +213,6 @@ if buffer > 0 and vim.api.nvim_buf_is_loaded(buffer) then
 else
   require('nido_eol').open(path)
 end
-vim.cmd.stopinsert()
 line = math.min(math.max(1, line), vim.api.nvim_buf_line_count(0))
 local text = vim.api.nvim_buf_get_lines(0, line - 1, line, false)[1] or ''
 vim.api.nvim_win_set_cursor(0, {line, math.min(math.max(0, column - 1), #text)})
