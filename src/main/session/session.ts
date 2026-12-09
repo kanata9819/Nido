@@ -322,6 +322,7 @@ export class Session {
 		const runtime = remote ? await prepareWsl(remote.distribution, resources) : undefined;
 		const session = new Session(actual, emit, resources, runtime, id);
 		let timer: ReturnType<typeof setTimeout> | undefined;
+		let onStartupError: ((error: Error) => void) | undefined;
 		try {
 			await Promise.race([
 				(async () => {
@@ -345,7 +346,8 @@ export class Session {
 					}
 				})(),
 				new Promise<never>((_, reject) => {
-					session.process.once('error', reject);
+					onStartupError = reject;
+					session.process.once('error', onStartupError);
 					timer = setTimeout(
 						() =>
 							reject(
@@ -365,6 +367,9 @@ export class Session {
 			throw error;
 		} finally {
 			clearTimeout(timer);
+			if (onStartupError) {
+				session.process.off('error', onStartupError);
+			}
 		}
 	}
 
