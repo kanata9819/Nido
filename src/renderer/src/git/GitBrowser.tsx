@@ -19,7 +19,14 @@ import styles from './Git.module.css';
  * The Git browser (Space g): the changes view (GitPanel), the commit history with each
  * commit's files and diffs, and the branches, switched with 1/2/3.
  */
-export default function GitBrowser({
+export default function GitBrowser(props: {
+	workspaceId: string;
+	onClose: () => void;
+}): React.JSX.Element {
+	return <GitBrowserContent key={props.workspaceId} {...props} />;
+}
+
+function GitBrowserContent({
 	workspaceId,
 	onClose
 }: {
