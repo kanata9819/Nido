@@ -191,15 +191,17 @@ export class DirectoryWatcher {
 			this.queueAll();
 			return;
 		}
+		const name = basename(filename);
+		const gitMeta = name === '.gitignore' || name === '.git';
+		if (gitMeta) {
+			this.queueAll();
+		}
 		const parent = dirname(filename);
 		const directory = this.directories.get(parent === '.' ? '' : parent);
 		if (!directory) {
 			return;
 		}
-		const name = basename(filename);
-		if (name === '.gitignore' || name === '.git') {
-			this.queueAll();
-		} else if (event !== 'rename') {
+		if (!gitMeta && event !== 'rename') {
 			return;
 		}
 		this.queue(directory.path);
