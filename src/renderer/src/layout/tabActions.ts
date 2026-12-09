@@ -1,4 +1,5 @@
 import type { BufferInfo } from '../../../shared/types';
+import { relativeToRoot } from '../../../shared/wsl';
 
 /** Buffer IDs of every open tab except `current`. */
 export function otherBufferIds(buffers: readonly BufferInfo[], current: number): number[] {
@@ -24,13 +25,5 @@ export function relativeFilePath(workspaceRoot: string, filePath: string): strin
 	if (!filePath) {
 		return '';
 	}
-	if (!workspaceRoot) {
-		return filePath.replaceAll('\\', '/');
-	}
-	const normRoot = workspaceRoot.replaceAll('\\', '/').replace(/\/+$/, '');
-	const normFile = filePath.replaceAll('\\', '/');
-	if (normFile.toLowerCase().startsWith(`${normRoot.toLowerCase()}/`)) {
-		return normFile.slice(normRoot.length + 1);
-	}
-	return normFile;
+	return relativeToRoot(workspaceRoot, filePath) ?? filePath.replaceAll('\\', '/');
 }
