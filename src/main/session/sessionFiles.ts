@@ -252,9 +252,17 @@ end`,
 		}
 		if (action === 'delete') {
 			await trash(source);
-			for (const buf of affected) {
-				// Edits can arrive while the OS is moving the file to the trash.
-				await this.client.request('nvim_buf_delete', [buf.id, { force: false }]);
+			const ids = affected.map((buf) => buf.id);
+			if (ids.length > 0) {
+				// Edits or closes can arrive while the OS is moving the file to the trash.
+				await this.client.request('nvim_exec_lua', [
+					`for _, id in ipairs(...) do
+  if vim.api.nvim_buf_is_valid(id) then
+    vim.api.nvim_buf_delete(id, { force = false })
+  end
+end`,
+					[ids]
+				]);
 			}
 			return relative(this.root, dirname(source));
 		}
