@@ -37,11 +37,9 @@ export function registerFavoriteHandlers({
 		// Serialize read/modify/write so simultaneous requests cannot overwrite each other.
 		const update = favoriteWrite.then(async () => {
 			const remote = parseWslPath(path);
-			const root = enabled
-				? remote
-					? await resolveWslFolder(remote.distribution, remote.path)
-					: await realpath(path)
-				: path;
+			const resolve = (): Promise<string> =>
+				remote ? resolveWslFolder(remote.distribution, remote.path) : realpath(path);
+			const root = enabled ? await resolve() : await resolve().catch(() => path);
 			if (enabled && !(await stat(root)).isDirectory()) {
 				throw new Error('Choose a project folder.');
 			}
