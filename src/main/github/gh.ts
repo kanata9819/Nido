@@ -68,12 +68,15 @@ export function gh(cwd: string, args: string[], input?: string): Promise<string>
 					resolve(stdout);
 					return;
 				}
-				if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+				const exitCode = typeof error.code === 'number' ? error.code : undefined;
+				if (
+					(error as NodeJS.ErrnoException).code === 'ENOENT' ||
+					(remote && exitCode === 127)
+				) {
 					reject(new GhError('GitHub CLI (gh) is not installed.', true));
 					return;
 				}
 				const message = stderr.trim() || stdout.trim() || error.message;
-				const exitCode = typeof error.code === 'number' ? error.code : undefined;
 				reject(new GhError(message.replace(/^(?:error|GraphQL): /i, ''), false, exitCode));
 			}
 		);
