@@ -959,6 +959,72 @@ test('prepareToQuit waits for in-flight workspace creation during startSession a
 	assert.equal(sessions.size, 0);
 });
 
+test('restore starts layout checkpoints even when language pack reloading fails', async (context) => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-restore-pack-fail-'));
+	context.after(() => rm(root, { recursive: true, force: true }));
+	const first = join(root, 'first');
+	const second = join(root, 'second');
+	await mkdir(first);
+	await mkdir(second);
+	const layoutPath = join(root, 'workspaces.json');
+	await writeFile(
+		layoutPath,
+		JSON.stringify({
+			version: 1,
+			active: 0,
+			workspaces: [
+				{ root: first, files: [], current: '', terminal: true },
+				{ root: second, files: [], current: '', terminal: true }
+			]
+		})
+	);
+	const sessions = new Map<string, Session>();
+	const startLayout = context.mock.fn();
+	const state: AppState = {
+		order: [],
+		active: '',
+		restoration: undefined,
+		prompting: false,
+		closing: false
+	};
+	const { WorkspaceRegistry } = await import('../src/main/workspace/workspaceRegistry');
+	const registry = new WorkspaceRegistry(
+		sessions,
+		state,
+		() => {},
+		(id) => sessions.get(String(id))!
+	);
+	let reloadedSecond = false;
+	const startup = new WorkspaceStartup(
+		{
+			window: new EventEmitter(),
+			state,
+			registry,
+			layout: { start: startLayout },
+			loadLanguagePacks: async () => ({ packs: [], disabled: [], errors: [] }),
+			startSession: async (folder: string) =>
+				({
+					workspace: { id: `id-${folder}`, root: folder, name: folder },
+					restore: async () => [],
+					reloadLanguagePacks: async () => {
+						if (folder === first) {
+							throw new Error('First session exited during pack reload');
+						}
+						reloadedSecond = true;
+					},
+					stop: async () => {}
+				}) as unknown as Session
+		} as unknown as WorkspaceContext,
+		layoutPath
+	);
+
+	const restored = await startup.restore('auto');
+	assert.equal(restored.workspaces.length, 2);
+	assert.equal(reloadedSecond, true);
+	assert.equal(startLayout.mock.callCount(), 1);
+	assert.match(restored.errors.join('\n'), /First session exited during pack reload/);
+});
+
 test('update recovery clears sleeping tabs and pauses checkpoints until reload restores', async (context) => {
 	context.mock.timers.enable({ apis: ['setInterval'] });
 	const {
