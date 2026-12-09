@@ -55,6 +55,7 @@ export function bufferedEmitter(send: (event: NidoEvent) => void): {
  */
 export class WorkspaceStartup {
 	private prestart: Promise<PrestartedLayout> | undefined;
+	private unclaimedStop: Promise<void> | undefined;
 
 	constructor(
 		private readonly context: WorkspaceContext,
@@ -102,18 +103,30 @@ export class WorkspaceStartup {
 		};
 	}
 
-	/** Stop processes the renderer never claimed, such as when it failed to load. */
-	private async stopUnclaimed(): Promise<void> {
+	/** Stop processes the renderer never claimed, such as when the window closes before restore. */
+	stopUnclaimed(): Promise<void> {
 		const unclaimed = this.prestart;
 		this.prestart = undefined;
-		// The window is gone. Earlier startup errors and failed stops have nowhere to report.
-		const early = await unclaimed?.catch(() => undefined);
-		await Promise.allSettled(
-			early?.starts.map(async (start) => {
-				const session = await start?.created;
-				await session?.stop();
-			}) ?? []
-		);
+		if (!unclaimed) {
+			return this.unclaimedStop ?? Promise.resolve();
+		}
+		const current = (this.unclaimedStop ?? Promise.resolve()).then(async () => {
+			// The window is gone or closing. Earlier startup errors and failed stops have nowhere to report.
+			const early = await unclaimed.catch(() => undefined);
+			await Promise.allSettled(
+				early?.starts.map(async (start) => {
+					const session = await start?.created;
+					await session?.stop();
+				}) ?? []
+			);
+		});
+		const tracked = current.finally(() => {
+			if (this.unclaimedStop === tracked) {
+				this.unclaimedStop = undefined;
+			}
+		});
+		this.unclaimedStop = tracked;
+		return tracked;
 	}
 
 	/** Take over the early start, or read the layout now if there was none. */
