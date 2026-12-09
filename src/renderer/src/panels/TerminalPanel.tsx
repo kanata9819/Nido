@@ -63,7 +63,7 @@ export default function TerminalPanel({
 	useLayoutEffect(() => {
 		restoreRef.current = restoreSize;
 	}, [restoreSize]);
-	const { fontWeight, fontFamily, smoothCursor, smoothBlink } = settings;
+	const { fontWeight, fontFamily, letterSpacing, smoothCursor, smoothBlink } = settings;
 	const { fontSize, lineHeight } = terminalFont(settings);
 	const { names, jobs, current } = shells ?? { names: [], jobs: [], current: 0 };
 	useEffect(() => {
@@ -180,6 +180,7 @@ export default function TerminalPanel({
 				fontSize={fontSize}
 				fontWeight={fontWeight}
 				lineHeight={lineHeight}
+				letterSpacing={letterSpacing}
 				animations={false}
 				smoothCursor={smoothCursor}
 				smoothBlink={smoothBlink}

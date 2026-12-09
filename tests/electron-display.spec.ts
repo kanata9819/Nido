@@ -989,6 +989,8 @@ test('settings can be navigated and changed entirely with the keyboard', async (
 			.toBe('400');
 		await page.keyboard.press('j');
 		await expect(page.getByRole('spinbutton', { name: 'Editor line height' })).toBeFocused();
+		await page.keyboard.press('j');
+		await expect(page.getByRole('spinbutton', { name: 'Editor letter spacing' })).toBeFocused();
 		for (const name of [
 			'Relative line numbers',
 			'Word wrap',

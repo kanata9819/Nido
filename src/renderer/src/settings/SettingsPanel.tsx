@@ -318,6 +318,23 @@ function AppearanceSettings(s: SectionProps): React.JSX.Element | null {
 					)
 				},
 				{
+					keywords: ['Editor letter spacing'],
+					node: (
+						<>
+							<NumberField
+								label="Editor letter spacing"
+								value={s.letterSpacing}
+								min={-4}
+								max={10}
+								step={0.5}
+								unit="px"
+								onChange={s.setLetterSpacing}
+							/>
+							<Hint text="Extra horizontal space between characters in pixels. 0 uses the font's natural width." />
+						</>
+					)
+				},
+				{
 					keywords: ['Relative line numbers'],
 					node: (
 						<>

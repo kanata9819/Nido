@@ -151,6 +151,7 @@ function WorkspaceEditors({
 			fontSize={w.kind === 'terminal' ? terminalMetrics.fontSize : settings.fontSize}
 			fontWeight={settings.fontWeight}
 			lineHeight={w.kind === 'terminal' ? terminalMetrics.lineHeight : settings.lineHeight}
+			letterSpacing={settings.letterSpacing}
 			animations={settings.animations}
 			smoothCursor={settings.smoothCursor}
 			smoothBlink={settings.smoothBlink}

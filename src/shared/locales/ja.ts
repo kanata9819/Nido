@@ -295,6 +295,9 @@ export const japanese: Record<string, string> = {
 		'ダークモダンの配色に、すりガラス効果、またはパネルの階層と補助テキストを見やすくしたコンフォートを選べます。ネオンノワールは、シアンからバイオレットへ光るデザインです。ネオングラスは、その光をすりガラス越しの透ける窓で見せます。墨と朱は、墨色のマットな地に朱色が映える、光らないデザインです。ミッドナイトは、暗い部屋向けにエディターまで黒に近づけた、まぶしさを抑えたデザインです。選択は保存されます。',
 	'Editor font size': 'エディターの文字サイズ',
 	'Editor line height': 'エディターの行の高さ',
+	'Editor letter spacing': 'エディターの文字間隔',
+	"Extra horizontal space between characters in pixels. 0 uses the font's natural width.":
+		'文字と文字の横方向の間隔（px）。0 でフォント本来の幅になります。負の値で狭く、正の値で広くなります。',
 	'Editor font weight': 'エディターの文字の太さ',
 	'350 is lighter; 400 is standard. Supported weights depend on the font.':
 		'350はやや細め、400は標準です。対応する太さはフォントによって異なります。',

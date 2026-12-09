@@ -14,6 +14,7 @@ interface UseEditorRenderingOptions {
 	fontSize: number;
 	fontWeight: number;
 	lineHeight: number;
+	letterSpacing: number;
 	blocked: boolean;
 	active: boolean;
 	focusTick: number;
@@ -51,6 +52,7 @@ export function useEditorRendering({
 	fontSize,
 	fontWeight,
 	lineHeight,
+	letterSpacing,
 	blocked,
 	active,
 	focusTick,
@@ -105,6 +107,7 @@ export function useEditorRendering({
 				fontFamily,
 				fontWeight,
 				lineHeight,
+				letterSpacing,
 				onReady,
 				animationsRef,
 				smoothCursorRef,
@@ -131,6 +134,7 @@ export function useEditorRendering({
 		fontSize,
 		fontWeight,
 		lineHeight,
+		letterSpacing,
 		fontFamily,
 		smoothBlink,
 		pixelScroll,

@@ -226,6 +226,11 @@ export function useEditorSettings(): EditorSettings {
 		18,
 		(value) => Number.isInteger(value) && value >= 8 && value <= 80
 	);
+	const [letterSpacing, setLetterSpacing] = useStoredNumber(
+		'nido.letterSpacing',
+		0,
+		(value) => value >= -4 && value <= 10 && Number.isInteger(value * 2)
+	);
 	// 0 follows the editor font size; otherwise the terminal's own size, in the same steps.
 	const [terminalFontSize, setTerminalFontSize] = useStoredNumber(
 		'nido.terminalFontSize',
@@ -288,6 +293,8 @@ export function useEditorSettings(): EditorSettings {
 		setFontSize,
 		lineHeight,
 		setLineHeight,
+		letterSpacing,
+		setLetterSpacing,
 		terminalFontSize,
 		setTerminalFontSize,
 		sidebarWidth,
@@ -352,6 +359,9 @@ export interface EditorSettings {
 	setFontSize: Dispatch<SetStateAction<number>>;
 	lineHeight: number;
 	setLineHeight: Dispatch<SetStateAction<number>>;
+	/** Extra horizontal space between characters in px. */
+	letterSpacing: number;
+	setLetterSpacing: Dispatch<SetStateAction<number>>;
 	/** The terminal's font size in px, or 0 to use the editor font size. */
 	terminalFontSize: number;
 	setTerminalFontSize: Dispatch<SetStateAction<number>>;

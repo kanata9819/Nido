@@ -33,6 +33,7 @@ interface Props {
 	fontSize: number;
 	fontWeight?: number;
 	lineHeight: number;
+	letterSpacing?: number;
 	animations: boolean;
 	smoothCursor: boolean;
 	smoothBlink: boolean;
@@ -58,6 +59,7 @@ function Editor({
 	fontSize,
 	fontWeight = defaultFontWeight,
 	lineHeight,
+	letterSpacing = 0,
 	animations,
 	smoothCursor,
 	smoothBlink,
@@ -97,7 +99,7 @@ function Editor({
 		gridRef: grid,
 		scrollRef: scroll,
 		send,
-		reset: [active, blocked, lineHeight, fontSize, fontFamily]
+		reset: [active, blocked, lineHeight, fontSize, fontFamily, letterSpacing]
 	});
 	useCompositionReset(input, composing, active && !blocked);
 
@@ -114,6 +116,7 @@ function Editor({
 		fontSize,
 		fontWeight,
 		lineHeight,
+		letterSpacing,
 		blocked,
 		active,
 		focusTick,

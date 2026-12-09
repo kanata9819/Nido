@@ -39,6 +39,7 @@ export interface EditorRendererOptions {
 	fontFamily: string;
 	fontWeight: number;
 	lineHeight: number;
+	letterSpacing: number;
 	onReady?: (id: string) => void;
 	/** Settings that can change without replacing the renderer. */
 	animationsRef: RefObject<boolean>;
@@ -370,7 +371,8 @@ export class EditorRenderer {
 				focused,
 				cursorPosition,
 				this.options.lineHeight,
-				this.options.fontWeight
+				this.options.fontWeight,
+				this.options.letterSpacing
 			);
 			this.paintedFocus = focused;
 			this.paintedCursorVisible = grid.cursorVisible;

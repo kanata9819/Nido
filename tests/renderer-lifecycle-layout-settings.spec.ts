@@ -836,6 +836,7 @@ test('number settings can be cleared and retyped', async ({ page }) => {
 		['Editor font size', 'nido.fontSize', '18'],
 		['Editor font weight', 'nido.fontWeight', '400'],
 		['Editor line height', 'nido.lineHeight', '22'],
+		['Editor letter spacing', 'nido.letterSpacing', '1.5'],
 		['Sticky Scroll maximum lines', 'nido.stickyScrollMaxLines', '8']
 	]) {
 		const input = page.getByRole('spinbutton', { name });
@@ -853,6 +854,29 @@ test('number settings can be cleared and retyped', async ({ page }) => {
 	await lines.fill('11');
 	await lines.blur();
 	await expect(lines).toHaveValue('8');
+});
+
+test('editor letter spacing adjusts character cell spacing and persists', async ({ page }) => {
+	await page.goto(`${origin}?view=app`);
+	await page.getByRole('button', { name: 'Settings', exact: true }).click();
+	const spacing = page.getByRole('spinbutton', { name: 'Editor letter spacing' });
+	await expect(spacing).toHaveValue('0');
+	await spacing.fill('2.5');
+	await expect
+		.poll(() => page.evaluate(() => localStorage.getItem('nido.letterSpacing')))
+		.toBe('2.5');
+	await spacing.fill('-1.5');
+	await expect
+		.poll(() => page.evaluate(() => localStorage.getItem('nido.letterSpacing')))
+		.toBe('-1.5');
+	await spacing.fill('1.2');
+	await spacing.blur();
+	await expect(spacing).toHaveValue('-1.5');
+	await page.reload();
+	await page.getByRole('button', { name: 'Settings', exact: true }).click();
+	await expect(page.getByRole('spinbutton', { name: 'Editor letter spacing' })).toHaveValue(
+		'-1.5'
+	);
 });
 
 test('Indentation shows in the status bar and changes from the palette by mouse or keyboard', async ({
