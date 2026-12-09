@@ -11,6 +11,7 @@ import type { SessionInteraction } from './sessionInteraction';
 export class SessionNavigation {
 	// Resolved host paths returned by the latest workspace/symbol query, keyed by display path.
 	private readonly workspaceSymbolTargets = new Map<string, string>();
+	private workspaceSymbolQuery = 0;
 
 	constructor(
 		private readonly client: SessionClient,
@@ -38,6 +39,7 @@ export class SessionNavigation {
 
 	/** Request symbols across the workspace from attached LSP servers via workspace/symbol. */
 	async findWorkspaceSymbols(query: string): Promise<WorkspaceSymbolItem[]> {
+		const generation = ++this.workspaceSymbolQuery;
 		const raw = (await this.client.request('nvim_exec_lua', [
 			`local query = ...
 local results = vim.lsp.buf_request_sync(0, 'workspace/symbol', { query = query }, 2500)
@@ -99,6 +101,9 @@ end
 return items`,
 			[query]
 		])) as WorkspaceSymbolItem[];
+		if (generation !== this.workspaceSymbolQuery) {
+			return [];
+		}
 		this.workspaceSymbolTargets.clear();
 		return (raw || []).map((item) => {
 			const host = hostPath(this.workspace.root, item.path);
