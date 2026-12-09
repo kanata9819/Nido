@@ -137,15 +137,25 @@ export class WorkspaceStartup {
 			);
 			// A preference may change while independent sessions are starting.
 			// Register first so subsequent updates also include these sessions.
-			if (restored.some((id) => id && registry.sessions.has(id))) {
-				const packs = await this.context.loadLanguagePacks();
-				await Promise.all(
-					restored.map((id) =>
-						id
-							? registry.sessions.get(id)?.reloadLanguagePacks(packs, false)
-							: undefined
-					)
-				);
+			const running = restored.filter(
+				(id): id is string => !!id && registry.sessions.has(id)
+			);
+			if (running.length) {
+				try {
+					const packs = await this.context.loadLanguagePacks();
+					const results = await Promise.allSettled(
+						running.map((id) =>
+							registry.sessions.get(id)?.reloadLanguagePacks(packs, false)
+						)
+					);
+					for (const result of results) {
+						if (result.status === 'rejected') {
+							errors.push(`Language pack restore failed: ${String(result.reason)}`);
+						}
+					}
+				} catch (error) {
+					errors.push(`Language pack restore failed: ${String(error)}`);
+				}
 			}
 			state.order = restored.filter((id): id is string => !!id);
 			layout.start(
