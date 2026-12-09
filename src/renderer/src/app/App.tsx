@@ -68,8 +68,17 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 	}, [dismissError, requestEditorFocus]);
 
 	// Open workspaces, the active workspace ID, and per-workspace state such as the cursor and buffers.
-	const { workspaces, setWorkspaces, active, setActive, states, positions, mode, restoring } =
-		useWorkspaceSessions(report);
+	const {
+		workspaces,
+		setWorkspaces,
+		active,
+		setActive,
+		states,
+		positions,
+		mode,
+		restoring,
+		forgetSession
+	} = useWorkspaceSessions(report);
 	const { initializedEditors, finishEditorLoading, forgetEditor } = useInitializedEditors();
 	const sleep = useWorkspaceSleep({
 		workspaces,
@@ -77,6 +86,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		active,
 		restoring,
 		forgetEditor,
+		forgetSession,
 		report
 	});
 	// Sleeping workspaces have no Neovim, so they get no editor, explorer or settings yet.
