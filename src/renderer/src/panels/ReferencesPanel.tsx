@@ -375,7 +375,7 @@ export default function ReferencesPanel({
 							: path;
 						return (
 							<div
-								key={`${item.path}:${item.line}:${item.column}`}
+								key={`${item.path}:${item.line}:${item.column}:${index}`}
 								id={`reference-${index}`}
 								role="option"
 								aria-posinset={index + 1}
