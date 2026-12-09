@@ -281,6 +281,37 @@ test('file mutations serialize and retain edits arriving during OS operations', 
 	}
 });
 
+test('deleting a folder closes remaining unmodified buffers even if one buffer was edited during trash', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-folder-delete-race-'));
+	const session = await Session.create(root, () => {});
+	try {
+		await mkdir(join(root, 'dir'));
+		await writeFile(join(root, 'dir/first.txt'), 'first\n');
+		await writeFile(join(root, 'dir/second.txt'), 'second\n');
+		await session.openFile('dir/first.txt');
+		const firstBuffer = (await session.client.request('nvim_get_current_buf', [])) as number;
+		await session.openFile('dir/second.txt');
+		const secondBuffer = (await session.client.request('nvim_get_current_buf', [])) as number;
+
+		await assert.rejects(
+			session.fileAction('delete', 'dir', '', async (source) => {
+				await session.client.request('nvim_exec_lua', [
+					`local id = ...
+vim.api.nvim_buf_set_lines(id, 0, -1, false, {'edited during folder trash'})`,
+					[firstBuffer]
+				]);
+				await rm(source, { recursive: true, force: true });
+			}),
+			/Failed to unload buffer/
+		);
+		assert.equal(await session.client.request('nvim_buf_is_valid', [firstBuffer]), true);
+		assert.equal(await session.client.request('nvim_buf_is_valid', [secondBuffer]), false);
+	} finally {
+		await session.stop();
+		await removeSessionWorkspace(root);
+	}
+});
+
 test('a buffer rename error rolls back the disk move and earlier buffer renames', async () => {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'nido-rename-error-')));
 	let session: Session | undefined;

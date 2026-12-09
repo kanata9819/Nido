@@ -260,11 +260,16 @@ end`,
 			if (ids.length > 0) {
 				// Edits or closes can arrive while the OS is moving the file to the trash.
 				await this.client.request('nvim_exec_lua', [
-					`for _, id in ipairs(...) do
+					`local failure
+for _, id in ipairs(...) do
   if vim.api.nvim_buf_is_valid(id) then
-    vim.api.nvim_buf_delete(id, { force = false })
+    local ok, err = pcall(vim.api.nvim_buf_delete, id, { force = false })
+    if not ok and not failure then
+      failure = err
+    end
   end
-end`,
+end
+if failure then error(failure) end`,
 					[ids]
 				]);
 			}
