@@ -160,6 +160,8 @@ app.whenReady()
 				}
 				state.closing = false;
 				state.restoration = undefined;
+				state.active = '';
+				state.order = [];
 				sessions.clear();
 				window.reload();
 			}
