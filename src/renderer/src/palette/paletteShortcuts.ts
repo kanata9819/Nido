@@ -10,7 +10,12 @@ const shortcutPattern = /^(?:(?:Ctrl|Alt|Shift)\+\S+|Space then \S+)$/;
  * no longer hide inside its description. A "Space then …" shortcut already names the leader
  * key, so the leader key is not shown twice.
  */
-export function commandKeys(detail: string, key?: string): { text: string; keys: string[] } {
+export function commandKeys(
+	detail: string,
+	key?: string,
+	leaderKey = ' '
+): { text: string; keys: string[] } {
+	const leaderLabel = leaderKey === ' ' ? 'Space' : leaderKey;
 	const parts = detail.split(' · ');
 	const shortcuts: string[] = [];
 	while (parts.length && shortcutPattern.test(parts[parts.length - 1].trim())) {
@@ -18,9 +23,13 @@ export function commandKeys(detail: string, key?: string): { text: string; keys:
 			parts
 				.pop()!
 				.trim()
-				.replace(/^Space then /, 'Space ')
+				.replace(/^Space then /, `${leaderLabel} `)
 		);
 	}
-	const leader = key && !shortcuts.some((shortcut) => shortcut.startsWith('Space '));
-	return { text: parts.join(' · '), keys: [...(leader ? [`Space ${key}`] : []), ...shortcuts] };
+	const leader = key && !shortcuts.some((shortcut) => shortcut.startsWith(`${leaderLabel} `));
+	const subkey = key && /^[A-Z]$/.test(key) ? `Shift+${key}` : key;
+	return {
+		text: parts.join(' · '),
+		keys: [...(leader ? [`${leaderLabel} ${subkey}`] : []), ...shortcuts]
+	};
 }
