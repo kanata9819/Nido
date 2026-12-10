@@ -40,7 +40,7 @@ import { useOverlayState } from './useOverlayState';
 import { useAutoSave } from './useAutoSave';
 import { useRequests } from './useRequests';
 import { seedWorkspaceSearch, stepLastSearchMatch } from '../search/lastSearchState';
-import { useGitHubTabs } from '../github/useGitHubTabs';
+import type { GitHubTabActions } from '../github/githubModel';
 
 // Provide the language and animation settings to every component.
 export default function App(): React.JSX.Element {
@@ -77,6 +77,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		states,
 		positions,
 		mode,
+		githubTabs,
 		restoring,
 		forgetSession
 	} = useWorkspaceSessions(report);
@@ -107,8 +108,16 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 
 	const modal = useRef<HTMLDivElement>(null);
 	const state = states[active] || initialSessionState;
-	const githubTabs = useGitHubTabs(workspaces, active, state.current);
-	const { showFile } = githubTabs;
+	const { showFile, showTab, closeTab } = githubTabs;
+	const selectedGitHubUrl = settings.githubEnabled ? githubTabs.selectedUrl : undefined;
+	const githubTabActionsRef = useRef<GitHubTabActions>(null);
+	const githubTabActions = useMemo<GitHubTabActions>(
+		() => ({
+			refresh: () => githubTabActionsRef.current?.refresh(),
+			openInBrowser: () => githubTabActionsRef.current?.openInBrowser()
+		}),
+		[]
+	);
 	const workspace = workspaces.find((w) => w.id === active);
 	const { decorations: gitFiles, branch } = useGitFileStatus(
 		workspace?.sleeping ? '' : active,
@@ -141,6 +150,41 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		focusEditor();
 	}, [setMarkdownVisible, focusEditor]);
 	const { run, runThenFocus } = useRequests({ report, captureFocus, focusEditor: focusFile });
+	const closeSelectedGitHubTab = useCallback((): void => {
+		if (selectedGitHubUrl) {
+			closeTab(selectedGitHubUrl);
+		}
+	}, [selectedGitHubUrl, closeTab]);
+
+	/** Follow the displayed order while leaving file-to-file moves to Neovim. */
+	function stepGitHubTab(offset: -1 | 1): boolean {
+		const { buffers, current } = state;
+		const { tabs } = githubTabs;
+		const fileCount = buffers.length;
+		const total = fileCount + tabs.length;
+		const index = selectedGitHubUrl
+			? fileCount + tabs.findIndex(({ url }) => url === selectedGitHubUrl)
+			: buffers.findIndex(({ id }) => id === current);
+		if (index < 0 || !total) {
+			return false;
+		}
+		const target = (index + offset + total) % total;
+		const tab = tabs[target - fileCount];
+		if (tab) {
+			showTab(tab);
+			focusEditor();
+			return true;
+		}
+		if (selectedGitHubUrl) {
+			const file = buffers[target];
+			if (file.id !== current) {
+				run(window.nido.selectBuffer(active, file.id));
+			}
+			focusFile();
+			return true;
+		}
+		return false;
+	}
 
 	const panels = useBottomPanels({
 		active,
@@ -310,6 +354,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			run,
 			focusEditor,
 			focusFile,
+			closeGitHubTab: selectedGitHubUrl ? closeSelectedGitHubTab : undefined,
+			githubTabActions: selectedGitHubUrl ? githubTabActions : undefined,
 			captureFocus,
 			showExplorer,
 			openDebugger: panels.openDebugger,
@@ -335,6 +381,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			run,
 			focusEditor,
 			focusFile,
+			selectedGitHubUrl,
+			closeSelectedGitHubTab,
+			githubTabActions,
 			captureFocus,
 			showExplorer,
 			panels.openDebugger,
@@ -366,6 +415,15 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 	const terminalId = workspace?.kind === 'terminal' ? active : workspace?.terminalId;
 	const keydown = useKeyboardShortcuts({
 		save,
+		githubTabs:
+			settings.githubEnabled && githubTabs.tabs.length
+				? {
+						selected: !!selectedGitHubUrl,
+						step: stepGitHubTab,
+						captureFocus,
+						actions: githubTabActions
+					}
+				: undefined,
 		restartShell: () => {
 			if (terminalId) {
 				panels.restartShell(terminalId);
@@ -520,6 +578,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 					focusEditor={focusEditor}
 					focusFile={focusFile}
 					githubTabs={githubTabs}
+					githubTabActionsRef={githubTabActionsRef}
 					run={run}
 					report={report}
 				/>

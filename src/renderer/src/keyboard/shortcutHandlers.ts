@@ -13,6 +13,7 @@ export interface Shortcut {
 	consume: () => void;
 	/** 'editor' or 'terminal' when Neovim's input has focus. */
 	focusedInput: string | null | undefined;
+	githubFocused: boolean;
 	terminalFocused: boolean;
 	isNormalMode: boolean;
 	/** The active workspace is an editor rather than a standalone terminal. */
@@ -152,8 +153,9 @@ export function handlePanelToggles(context: ShortcutContext, shortcut: Shortcut)
  * editors and terminals alike. Returns whether the key was handled.
  */
 export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Shortcut): boolean {
-	const { event, key, consume, focusedInput, terminalFocused, editorWorkspace } = shortcut;
-	const { active, workspaces, run, focusEditor, showPanel } = context;
+	const { event, key, consume, focusedInput, githubFocused, terminalFocused, editorWorkspace } =
+		shortcut;
+	const { active, workspaces, run, focusEditor, showPanel, githubTabs } = context;
 	if (
 		active &&
 		event.altKey &&
@@ -216,7 +218,13 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 	) {
 		consume();
 		const dir = key as 'h' | 'j' | 'k' | 'l';
-		if (focusedInput === 'editor') {
+		if (githubFocused && (dir === 'h' || dir === 'l')) {
+			githubTabs?.step(dir === 'h' ? -1 : 1);
+		} else if (focusedInput === 'editor') {
+			const canEnterGitHub =
+				dir === 'l' && context.state.buffers.at(-1)?.id === context.state.current
+					? githubTabs?.captureFocus()
+					: undefined;
 			context.run(
 				window.nido.navigateWindow(active, dir).then((moved) => {
 					if (moved) {
@@ -226,6 +234,8 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 						context.showExplorer();
 					} else if (dir === 'j') {
 						context.showDebugger();
+					} else if (canEnterGitHub?.()) {
+						githubTabs?.step(1);
 					}
 				})
 			);
@@ -288,8 +298,10 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 
 /** Shortcuts while an editor, not a terminal, has focus. */
 export function handleEditorShortcuts(context: ShortcutContext, shortcut: Shortcut): void {
-	const { event, key, consume, focusedInput, isNormalMode, editorWorkspace } = shortcut;
+	const { event, key, consume, focusedInput, githubFocused, isNormalMode, editorWorkspace } =
+		shortcut;
 	const { active, leader, leaderKey, commands, state, showPanel } = context;
+	const normalEditor = focusedInput === 'editor' && isNormalMode;
 	if (
 		editorWorkspace &&
 		event.ctrlKey &&
@@ -298,7 +310,7 @@ export function handleEditorShortcuts(context: ShortcutContext, shortcut: Shortc
 		!event.metaKey &&
 		key === 'p' &&
 		active &&
-		isNormalMode
+		(isNormalMode || githubFocused)
 	) {
 		consume();
 		showPanel('files');
@@ -336,12 +348,13 @@ export function handleEditorShortcuts(context: ShortcutContext, shortcut: Shortc
 		event.shiftKey &&
 		isUnmodified(event) &&
 		['H', 'L'].includes(event.key) &&
-		focusedInput === 'editor' &&
-		isNormalMode &&
-		state.buffers.length > 0
+		(githubFocused || (normalEditor && state.buffers.length > 0))
 	) {
 		consume();
-		context.run(window.nido.selectAdjacentBuffer(active, event.key === 'H' ? -1 : 1));
+		const offset = event.key === 'H' ? -1 : 1;
+		if (!context.githubTabs?.step(offset) && !githubFocused) {
+			context.run(window.nido.selectAdjacentBuffer(active, offset));
+		}
 		return;
 	}
 	if (
@@ -349,8 +362,8 @@ export function handleEditorShortcuts(context: ShortcutContext, shortcut: Shortc
 		!event.ctrlKey &&
 		!event.altKey &&
 		!event.metaKey &&
-		focusedInput === 'editor' &&
-		isNormalMode
+		(normalEditor ||
+			(githubFocused && (!document.activeElement?.matches('button') || leaderKey !== ' ')))
 	) {
 		consume();
 		context.setLeader(true);

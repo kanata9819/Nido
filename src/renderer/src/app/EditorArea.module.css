@@ -38,6 +38,10 @@
 .editorBody[hidden] {
 	display: none;
 }
+.editorBody[inert] {
+	/* Keep the Neovim grid at its current size while a GitHub tab covers it. */
+	visibility: hidden;
+}
 :global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .main {
 	background: var(--surface-editor);
 }

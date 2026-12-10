@@ -941,7 +941,10 @@ test('the GitHub extension is off until enabled, then opens from the activity ba
 });
 
 test('GitHub issues and pull requests stay open beside file tabs', async ({ page }) => {
-	await page.addInitScript(() => localStorage.setItem('nido.githubEnabled', 'true'));
+	await page.addInitScript(() => {
+		localStorage.setItem('nido.githubEnabled', 'true');
+		localStorage.setItem('nido.stickyScroll', 'true');
+	});
 	await page.goto(`${origin}?view=app`);
 	const editor = page.getByRole('textbox', { name: 'Neovim input' });
 	await expect(editor).toBeFocused();
@@ -961,6 +964,44 @@ test('GitHub issues and pull requests stay open beside file tabs', async ({ page
 	const issue = tabs.getByRole('tab', { name: '#3 Crash on start' });
 	const file = tabs.getByRole('tab', { name: 'first.ts' });
 	const content = page.getByRole('tabpanel');
+	const stickyHeader = page.locator('[data-sticky-scroll="alpha"]');
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'redraw',
+			id: 'alpha',
+			events: [
+				[
+					'nido_sticky_scroll',
+					[
+						{
+							window: 1,
+							buffer: 11,
+							top: 0,
+							left: 0,
+							width: 60,
+							height: 24,
+							gutter: 4,
+							tabstop: 8,
+							leftcol: 0,
+							scopes: [
+								{
+									line: 27,
+									ending: 90,
+									top: 0,
+									bottom: 14,
+									text: [{ text: 'scope', color: '#ffffff', cells: 5 }],
+									endText: []
+								}
+							]
+						}
+					]
+				],
+				['nido_pixel_scroll', [0.5, false]],
+				['flush']
+			]
+		})
+	);
+	await expect(stickyHeader.getByRole('button', { name: 'Go to line 27' })).toBeVisible();
 
 	await github.click();
 	await expect(dialog.getByRole('listbox', { name: 'Pull requests' })).toBeFocused();
@@ -968,6 +1009,8 @@ test('GitHub issues and pull requests stay open beside file tabs', async ({ page
 	await expect(dialog).toHaveCount(0);
 	await expect(pr).toHaveAttribute('aria-selected', 'true');
 	await expect(content).toBeFocused();
+	await expect(content).toHaveCSS('outline-style', 'none');
+	await expect(stickyHeader).toHaveCSS('visibility', 'hidden');
 	await expect(content).toContainText('Adds sign-in.');
 	await expect(content).toContainText('Looks close.');
 	await expect(content.getByText('e2e')).toBeVisible();
@@ -982,12 +1025,29 @@ test('GitHub issues and pull requests stay open beside file tabs', async ({ page
 	await expect(content).toContainText('Can you share the log?');
 	await content.getByRole('button', { name: 'Refresh' }).click();
 	await expect.poll(() => calls(page, 'githubIssue')).toHaveLength(2);
+	await expect(content.getByRole('button', { name: 'Refresh' })).toBeEnabled();
+	await content.focus();
+	await page.keyboard.press('r');
+	await expect.poll(() => calls(page, 'githubIssue')).toHaveLength(3);
+	await page.keyboard.press('b');
+	await expect
+		.poll(() => calls(page, 'openDocumentation'))
+		.toEqual([['https://github.com/octo/alpha/issues/3']]);
 
-	await file.click();
+	await content.focus();
+	await page.keyboard.press('Control+h');
+	await expect(pr).toHaveAttribute('aria-selected', 'true');
+	await page.keyboard.press('Control+h');
 	await expect(editor).toBeFocused();
 	await expect(file).toHaveAttribute('aria-selected', 'true');
 	await expect(content).toHaveCount(0);
-	await pr.click();
+	await expect(stickyHeader).toHaveCSS('visibility', 'visible');
+	await page.keyboard.press('Control+l');
+	await expect(pr).toHaveAttribute('aria-selected', 'true');
+	await page.keyboard.press('Control+l');
+	await expect(issue).toHaveAttribute('aria-selected', 'true');
+	await page.keyboard.press('Shift+H');
+	await expect(pr).toHaveAttribute('aria-selected', 'true');
 	await expect(content).toContainText('Looks close.');
 	expect(await calls(page, 'githubPullRequest')).toHaveLength(1);
 
@@ -995,11 +1055,159 @@ test('GitHub issues and pull requests stay open beside file tabs', async ({ page
 	await expect(dialog.getByRole('listbox', { name: 'Pull requests' })).toBeFocused();
 	await page.keyboard.press('t');
 	await expect(tabs.getByRole('tab')).toHaveCount(3);
-	await tabs.getByRole('button', { name: 'Close tab #7 Add sign-in' }).click();
+	await expect(content).toBeFocused();
+	await page.keyboard.press('Space');
+	await page.keyboard.press('Space');
+	const commands = page.getByRole('dialog', { name: 'commands palette' });
+	await commands.getByRole('button', { name: /Refresh GitHub tab/ }).click();
+	await expect.poll(() => calls(page, 'githubPullRequest')).toHaveLength(2);
+	await expect(content).toBeFocused();
+	await page.keyboard.press('Control+Shift+p');
+	await commands.getByRole('button', { name: /Open on GitHub/ }).click();
+	await expect
+		.poll(() => calls(page, 'openDocumentation'))
+		.toEqual([
+			['https://github.com/octo/alpha/issues/3'],
+			['https://github.com/octo/alpha/pull/7']
+		]);
+	await expect(content).toBeFocused();
+	await page.keyboard.press('Space');
+	await page.keyboard.press('d');
 	await expect(editor).toBeFocused();
 	await expect(pr).toHaveCount(0);
 	await expect(issue).toBeVisible();
 	expect(await calls(page, 'closeBuffer')).toEqual([]);
+});
+
+test('GitHub tabs restore in workspace order and load their content when selected', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('nido.githubEnabled', 'true'));
+	await page.goto(`${origin}?view=app&defer=restoreWorkspaces`);
+	const pr = {
+		kind: 'pr',
+		number: 7,
+		title: 'Add sign-in',
+		url: 'https://github.com/octo/alpha/pull/7'
+	} as const;
+	const issue = {
+		kind: 'issue',
+		number: 3,
+		title: 'Crash on start',
+		url: 'https://github.com/octo/alpha/issues/3'
+	} as const;
+	await expect.poll(() => calls(page, 'restoreWorkspaces')).toHaveLength(1);
+	await page.evaluate(
+		({ pr, issue }) =>
+			window.rendererTest.settle('restoreWorkspaces', 0, {
+				workspaces: [
+					{
+						id: 'restored',
+						root: '/alpha',
+						name: 'Alpha',
+						githubTabs: { tabs: [pr, issue], selectedUrl: issue.url }
+					},
+					{ id: 'other', root: '/alpha', name: 'Other' }
+				],
+				active: 'restored',
+				errors: []
+			}),
+		{ pr, issue }
+	);
+	const tabs = page.getByRole('tablist', { name: 'Editor tabs' });
+	await expect(tabs.getByRole('tab')).toHaveText(['#7 Add sign-in', '#3 Crash on start']);
+	await expect(tabs.getByRole('tab', { name: '#3 Crash on start' })).toHaveAttribute(
+		'aria-selected',
+		'true'
+	);
+	await expect(page.getByRole('tabpanel')).toContainText('It crashes.');
+	expect(await calls(page, 'githubPullRequest')).toEqual([]);
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'statePatch',
+			id: 'restored',
+			state: {
+				buffers: [{ id: 99, name: '/alpha/restored.ts', modified: false }],
+				current: 99
+			}
+		})
+	);
+	await expect(tabs.getByRole('tab', { name: 'restored.ts' })).toHaveAttribute(
+		'aria-selected',
+		'false'
+	);
+	await expect(page.getByRole('tabpanel')).toBeFocused();
+	await page.keyboard.press('Alt+2');
+	await expect(tabs).toHaveCount(0);
+	await page.keyboard.press('Alt+1');
+	await expect(tabs.getByRole('tab', { name: '#3 Crash on start' })).toHaveAttribute(
+		'aria-selected',
+		'true'
+	);
+	await tabs.getByRole('tab', { name: '#7 Add sign-in' }).click();
+	await expect(page.getByRole('tabpanel')).toContainText('Adds sign-in.');
+	await tabs.getByRole('button', { name: 'Close tab #3 Crash on start' }).click();
+	await expect
+		.poll(async () => (await calls(page, 'workspaceLayout')).at(-1))
+		.toEqual([
+			['restored', 'other'],
+			'restored',
+			{ restored: { tabs: [pr], selectedUrl: pr.url } }
+		]);
+});
+
+test('GitHub tabs scroll long issue content with Vim keys', async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem('nido.githubEnabled', 'true'));
+	await page.goto(`${origin}?view=app&defer=githubIssue`);
+	await page
+		.getByRole('navigation', { name: 'Navigation' })
+		.getByRole('button', { name: 'GitHub' })
+		.click();
+	const dialog = page.getByRole('dialog', { name: 'github palette' });
+	await dialog.getByRole('button', { name: /^Issues/ }).click();
+	await dialog.getByRole('button', { name: /Open in editor tab/ }).click();
+	await expect.poll(() => calls(page, 'githubIssue')).toHaveLength(1);
+	const issue: IssueDetails = {
+		number: 3,
+		title: 'Crash on start',
+		author: 'user',
+		state: 'OPEN',
+		url: 'https://github.com/octo/alpha/issues/3',
+		createdAt: '2026-11-13T10:00:00Z',
+		updatedAt: '2026-11-14T10:00:00Z',
+		labels: [],
+		assignees: [],
+		comments: 0,
+		body: 'A long issue description.\n\n'.repeat(150),
+		timeline: []
+	};
+	await page.evaluate((details) => window.rendererTest.settle('githubIssue', 0, details), issue);
+	const tab = page.getByRole('tabpanel', { name: '#3 Crash on start' });
+	await expect(tab.getByRole('heading', { name: 'Crash on start' })).toBeVisible();
+	await expect(tab).toBeFocused();
+	const scrollTop = (): Promise<number> => tab.evaluate((element) => element.scrollTop);
+	const { height, bottom } = await tab.evaluate((element) => ({
+		height: element.clientHeight,
+		bottom: element.scrollHeight - element.clientHeight
+	}));
+	await page.keyboard.press('j');
+	expect(await scrollTop()).toBeGreaterThan(0);
+	await page.keyboard.press('k');
+	expect(await scrollTop()).toBe(0);
+	// Refresh can temporarily blur its disabled button, leaving the active tab selected.
+	await tab.evaluate((element) => element.blur());
+	await page.keyboard.press('Control+d');
+	expect(await scrollTop()).toBe(Math.round(height / 2));
+	await page.keyboard.press('Control+u');
+	expect(await scrollTop()).toBe(0);
+	await page.keyboard.press('Control+f');
+	expect(await scrollTop()).toBe(height);
+	await page.keyboard.press('Control+b');
+	expect(await scrollTop()).toBe(0);
+	await page.keyboard.press('Shift+G');
+	expect(await scrollTop()).toBe(bottom);
+	await page.keyboard.press('g');
+	expect(await scrollTop()).toBe(0);
 });
 
 test('the overview and the issue preview take focus and their keys work there', async ({

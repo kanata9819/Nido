@@ -634,7 +634,7 @@ test('workspace tabs move by keyboard and drag while keeping their colors and se
 	await expect(tabs.getByRole('tab')).toHaveText([/Gamma/, /Alpha/, /Beta/]);
 	await expect(beta).toHaveAttribute('aria-selected', 'true');
 	expect(await colors()).toEqual(initialColors);
-	await expect.poll(layout).toEqual([['gamma', 'alpha', 'beta'], 'beta']);
+	await expect.poll(layout).toEqual([['gamma', 'alpha', 'beta'], 'beta', {}]);
 });
 
 test('workspace palette reorders the highlighted session without switching sessions', async ({
@@ -669,13 +669,13 @@ test('workspace palette reorders the highlighted session without switching sessi
 	await page.keyboard.press('Shift+K');
 	await expect(list.getByRole('button').first()).toContainText('Beta');
 	await expect(selected).toContainText('Beta');
-	await expect.poll(layout).toEqual([['beta', 'alpha'], 'alpha']);
+	await expect.poll(layout).toEqual([['beta', 'alpha'], 'alpha', {}]);
 	await expect(list).toBeFocused();
 
 	await page.keyboard.press('Shift+J');
 	await expect(list.getByRole('button').first()).toContainText('Alpha');
 	await expect(selected).toContainText('Beta');
-	await expect.poll(layout).toEqual([['alpha', 'beta'], 'alpha']);
+	await expect.poll(layout).toEqual([['alpha', 'beta'], 'alpha', {}]);
 });
 
 test('sleeping workspaces start nothing until selected, then load behind the indicator', async ({

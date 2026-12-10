@@ -1,4 +1,5 @@
 import type { NeovimUIPatch, NeovimUIState } from './neovimUI';
+import type { GitHubTabLayout } from './github';
 
 // Types shared by the main process, the preload script and the renderer. NidoAPI, the API the
 // preload script exposes to the renderer as `window.nido`, is in nidoApi.ts.
@@ -56,6 +57,7 @@ export interface Workspace {
 	name: string;
 	/** Neovim is stopped to save resources; waking restores the saved files and cursors. */
 	sleeping?: boolean;
+	githubTabs?: GitHubTabLayout;
 }
 /** A folder the user pinned in the workspace list. */
 /**
@@ -80,6 +82,7 @@ export interface SavedWorkspace {
 	root: string;
 	files: { path: string; line: number; column: number }[];
 	current: string;
+	githubTabs?: GitHubTabLayout;
 	/** Unsaved untitled buffers, kept so their text survives a restart. */
 	untitled?: {
 		id?: string;

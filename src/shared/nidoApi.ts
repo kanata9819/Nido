@@ -3,6 +3,7 @@
 import type { Language } from './i18n';
 import type {
 	GitHubStatus,
+	GitHubTabLayout,
 	IssueDetails,
 	IssueFilter,
 	IssueSummary,
@@ -98,7 +99,11 @@ export interface WorkspaceAPI {
 	restoreWorkspaces(
 		shell?: TerminalShell
 	): Promise<{ workspaces: Workspace[]; active: string; errors: string[] }>;
-	workspaceLayout(ids: string[], active: string): Promise<void>;
+	workspaceLayout(
+		ids: string[],
+		active: string,
+		githubTabs?: Record<string, GitHubTabLayout>
+	): Promise<void>;
 	favoriteWorkspaces(): Promise<FavoriteWorkspace[]>;
 	setWorkspaceFavorite(
 		path: string,

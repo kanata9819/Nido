@@ -8,7 +8,8 @@ import { registerFolderBrowserHandlers } from './folderBrowserHandlers';
 import type { TerminalShell } from '../../shared/types';
 import type { HandlerDeps } from './handlers';
 import type { LanguagePacks } from '../languagePacks/languagePacks';
-import type { SavedLayout } from '../workspace/persistence';
+import { validGitHubTabLayout, type SavedLayout } from '../workspace/persistence';
+import type { GitHubTabLayout } from '../../shared/github';
 import { LayoutCheckpoints } from '../workspace/layoutCheckpoints';
 import { WorkspaceRegistry } from '../workspace/workspaceRegistry';
 import type { WorkspaceContext } from '../workspace/workspaceContext';
@@ -79,16 +80,27 @@ export function registerWorkspaceHandlers({
 
 	handle('restore', async (shell) => startup.restore(shellChoice(shell)));
 
-	handle('layout', (ids, selected) => {
+	handle('layout', (ids, selected, githubTabs = {}) => {
 		if (
 			!Array.isArray(ids) ||
 			!ids.every((id) => typeof id === 'string' && registry.known(id)) ||
 			new Set(ids).size !== ids.length ||
 			typeof selected !== 'string' ||
-			(selected !== '' && !ids.includes(selected))
+			(selected !== '' && !ids.includes(selected)) ||
+			!githubTabs ||
+			typeof githubTabs !== 'object' ||
+			Array.isArray(githubTabs)
 		) {
 			throw new Error('Invalid workspace layout.');
 		}
+		const layouts = new Map<string, GitHubTabLayout>();
+		for (const [id, tabs] of Object.entries(githubTabs)) {
+			if (!ids.includes(id) || !validGitHubTabLayout(tabs)) {
+				throw new Error('Invalid workspace layout.');
+			}
+			layouts.set(id, tabs);
+		}
+		state.githubTabs = layouts;
 		state.order = ids;
 		state.active = selected;
 		syncFocus();
@@ -131,6 +143,7 @@ export function registerWorkspaceHandlers({
 		state.restoration = undefined;
 		state.active = '';
 		state.order = [];
+		state.githubTabs = undefined;
 		registry.clear();
 		context.layout.reset();
 	};

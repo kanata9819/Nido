@@ -2,6 +2,7 @@ import { onNidoEvent } from '../nidoEvents';
 import {
 	useCallback,
 	useEffect,
+	useMemo,
 	useRef,
 	useState,
 	useSyncExternalStore,
@@ -16,6 +17,7 @@ import {
 	type Workspace
 } from '../../../shared/types';
 import type { WorkspacePosition, WorkspaceState } from '../types';
+import { useGitHubTabs } from '../github/useGitHubTabs';
 
 /** The open workspaces, the selected one, and each workspace's session state. */
 interface WorkspaceSessions {
@@ -29,6 +31,7 @@ interface WorkspaceSessions {
 	mode: RefObject<Record<string, string>>;
 	restoring: boolean;
 	forgetSession: (id: string) => void;
+	githubTabs: ReturnType<typeof useGitHubTabs>;
 }
 
 /** The state of a workspace before Neovim has reported any. */
@@ -98,6 +101,14 @@ export function useWorkspaceSessions(report: (message: string) => void): Workspa
 	const active = workspaces.some((w) => w.id === selectedWorkspace)
 		? selectedWorkspace
 		: workspaces[0]?.id || '';
+	const sleeping = workspaces.some((w) => w.id === active && w.sleeping);
+	const githubTabs = useGitHubTabs(
+		workspaces,
+		active,
+		restoring || sleeping ? undefined : states[active]?.current || undefined
+	);
+	const githubLayout = githubTabs.layout;
+	const githubLayoutKey = useMemo(() => JSON.stringify(githubLayout), [githubLayout]);
 	// Exit events arrive outside render; they read the tab order from here.
 	const latestWorkspaces = useRef(workspaces);
 	useEffect(() => {
@@ -254,7 +265,7 @@ export function useWorkspaceSessions(report: (message: string) => void): Workspa
 	}, [report]);
 
 	// Tell the main process the tab order and the selected workspace, to save them.
-	const layoutKey = `${workspaces.map((w) => w.id).join('\0')}\0${active}`;
+	const layoutKey = `${workspaces.map((w) => w.id).join('\0')}\0${active}\0${githubLayoutKey}`;
 	const lastLayoutKey = useRef<string | undefined>(undefined);
 	useEffect(() => {
 		if (!restoring && lastLayoutKey.current !== layoutKey) {
@@ -262,11 +273,12 @@ export function useWorkspaceSessions(report: (message: string) => void): Workspa
 			void window.nido
 				.workspaceLayout(
 					workspaces.map((w) => w.id),
-					active
+					active,
+					githubLayout
 				)
 				.catch((e) => report(String(e)));
 		}
-	}, [layoutKey, workspaces, active, restoring, report]);
+	}, [layoutKey, workspaces, active, githubLayout, restoring, report]);
 
 	const forgetSession = useCallback(
 		(id: string): void => {
@@ -292,6 +304,7 @@ export function useWorkspaceSessions(report: (message: string) => void): Workspa
 		states,
 		positions,
 		mode,
+		githubTabs,
 		restoring,
 		forgetSession
 	};

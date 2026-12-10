@@ -1,15 +1,13 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { Workspace } from '../../../shared/types';
-import type { GitHubTab } from './githubModel';
+import type { GitHubTab, GitHubTabLayout } from '../../../shared/github';
 
-type WorkspaceTabs = {
-	tabs: readonly GitHubTab[];
-	selected?: { url: string; buffer: number };
-};
+type WorkspaceTabs = GitHubTabLayout & { buffer?: number };
 
 const emptyTabs: readonly GitHubTab[] = [];
 
 interface GitHubTabs {
+	layout: Record<string, GitHubTabLayout>;
 	tabs: readonly GitHubTab[];
 	selectedUrl?: string;
 	showTab: (tab: GitHubTab) => void;
@@ -21,27 +19,51 @@ interface GitHubTabs {
 export function useGitHubTabs(
 	workspaces: Workspace[],
 	workspaceId: string,
-	buffer: number
+	buffer: number | undefined
 ): GitHubTabs {
+	const [knownWorkspaces, setKnownWorkspaces] = useState<Workspace[]>();
 	const [byWorkspace, setByWorkspace] = useState<Record<string, WorkspaceTabs>>({});
 	const current = byWorkspace[workspaceId];
-	const selected = current?.selected;
 
-	const entries = Object.entries(byWorkspace);
-	const openEntries = entries.filter(([id]) =>
-		workspaces.some((workspace) => workspace.id === id)
-	);
-	if (openEntries.length !== entries.length) {
-		setByWorkspace(Object.fromEntries(openEntries));
-	} else if (current && selected && selected.buffer !== buffer) {
-		// Explorer and Neovim navigation can change the current buffer directly.
-		setByWorkspace({ ...byWorkspace, [workspaceId]: { tabs: current.tabs } });
+	if (knownWorkspaces !== workspaces) {
+		setKnownWorkspaces(workspaces);
+		setByWorkspace(
+			Object.fromEntries(
+				workspaces.flatMap((workspace) => {
+					const entry = byWorkspace[workspace.id] ?? workspace.githubTabs;
+					if (!entry) {
+						return [];
+					}
+					return [
+						[workspace.id, workspace.sleeping ? { ...entry, buffer: undefined } : entry]
+					];
+				})
+			)
+		);
+	} else if (current?.selectedUrl && buffer !== undefined && current.buffer !== buffer) {
+		// Buffer IDs are assigned by Neovim on startup and wake. Attach a restored selection
+		// to the current buffer before treating subsequent buffer changes as file navigation.
+		setByWorkspace({
+			...byWorkspace,
+			[workspaceId]:
+				current.buffer === undefined ? { ...current, buffer } : { tabs: current.tabs }
+		});
 	}
+
+	const layout = useMemo(
+		() =>
+			Object.fromEntries(
+				Object.entries(byWorkspace).flatMap(([id, { tabs, selectedUrl }]) =>
+					tabs.length ? [[id, { tabs, selectedUrl }]] : []
+				)
+			),
+		[byWorkspace]
+	);
 
 	const showFile = useCallback(() => {
 		setByWorkspace((previous) => {
 			const entry = previous[workspaceId];
-			return entry?.selected
+			return entry?.selectedUrl
 				? { ...previous, [workspaceId]: { tabs: entry.tabs } }
 				: previous;
 		});
@@ -55,7 +77,8 @@ export function useGitHubTabs(
 					...previous,
 					[workspaceId]: {
 						tabs: tabs.some(({ url }) => url === tab.url) ? tabs : [...tabs, tab],
-						selected: { url: tab.url, buffer }
+						selectedUrl: tab.url,
+						buffer
 					}
 				};
 			});
@@ -74,7 +97,8 @@ export function useGitHubTabs(
 					...previous,
 					[workspaceId]: {
 						tabs: entry.tabs.filter((tab) => tab.url !== url),
-						selected: entry.selected?.url === url ? undefined : entry.selected
+						selectedUrl: entry.selectedUrl === url ? undefined : entry.selectedUrl,
+						buffer: entry.buffer
 					}
 				};
 			});
@@ -83,8 +107,9 @@ export function useGitHubTabs(
 	);
 
 	return {
+		layout,
 		tabs: current?.tabs ?? emptyTabs,
-		selectedUrl: selected?.buffer === buffer ? selected.url : undefined,
+		selectedUrl: current?.selectedUrl,
 		showTab,
 		showFile,
 		closeTab

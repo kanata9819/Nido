@@ -1,5 +1,6 @@
 import type { useGitAction } from '../git/browser/useGitAction';
-import type { GitHubStatus, IssueSummary, PullRequestSummary } from '../../../shared/github';
+import type { GitHubStatus, GitHubTab, PullRequestSummary } from '../../../shared/github';
+export type { GitHubTab } from '../../../shared/github';
 
 // Values and types shared by the GitHub page's components.
 
@@ -7,11 +8,12 @@ import type { GitHubStatus, IssueSummary, PullRequestSummary } from '../../../sh
 export const githubViews = ['pulls', 'issues', 'create'] as const;
 export type GitHubView = (typeof githubViews)[number];
 
-export type GitHubTab = Pick<IssueSummary | PullRequestSummary, 'url' | 'number' | 'title'> & {
-	kind: 'issue' | 'pr';
-};
-
 export type OpenGitHubTab = (kind: GitHubTab['kind'], item: Omit<GitHubTab, 'kind'>) => void;
+
+export interface GitHubTabActions {
+	refresh: () => void;
+	openInBrowser: () => void;
+}
 
 export function canReviewPullRequest(pr: PullRequestSummary): boolean {
 	return pr.state === 'OPEN';

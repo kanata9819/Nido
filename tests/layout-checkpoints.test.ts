@@ -10,6 +10,7 @@ import { readLayout, writeLayout } from '../src/main/workspace/persistence';
 import type { WorkspaceRegistry } from '../src/main/workspace/workspaceRegistry';
 import type { AppState } from '../src/main/ipc/handlers';
 import type { SavedWorkspace } from '../src/shared/types';
+import type { GitHubTabLayout } from '../src/shared/github';
 
 test('the final layout keeps the window as it was when quitting began', async (context) => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-layout-'));
@@ -55,6 +56,60 @@ test('the final layout keeps the window as it was when quitting began', async (c
 	const layout = await readLayout(path);
 	assert.deepEqual(layout.window, { width: 1000, height: 700, maximized: false });
 	assert.equal(layout.workspaces.length, 1);
+});
+
+test('the shutdown checkpoint saves the latest GitHub tab order and selection', async (context) => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-github-layout-'));
+	context.after(() => rm(root, { recursive: true, force: true }));
+	const window = Object.assign(new EventEmitter(), {
+		getNormalBounds: () => ({ width: 1000, height: 700 }),
+		isMaximized: () => false
+	});
+	context.after(() => void window.emit('closed'));
+	const issue = {
+		kind: 'issue',
+		number: 3,
+		title: 'Crash on start',
+		url: 'https://github.com/octo/nido/issues/3'
+	} as const;
+	const pr = {
+		kind: 'pr',
+		number: 7,
+		title: 'Add sign-in',
+		url: 'https://github.com/octo/nido/pull/7'
+	} as const;
+	const previous: SavedWorkspace = {
+		root,
+		current: '',
+		files: [],
+		githubTabs: { tabs: [issue, pr], selectedUrl: issue.url }
+	};
+	const registry = {
+		orderedIds: () => ['restored'],
+		snapshotOf: async (): Promise<SavedWorkspace> => previous
+	} as unknown as WorkspaceRegistry;
+	const state: AppState = {
+		order: ['restored'],
+		active: 'restored',
+		restoration: undefined,
+		prompting: true,
+		closing: false
+	};
+	const path = join(root, 'workspaces.json');
+	const checkpoints = new LayoutCheckpoints(window as never, state, registry, path, () => {});
+	checkpoints.start([['restored', previous]]);
+	assert.deepEqual(state.githubTabs?.get('restored'), previous.githubTabs);
+	const latest: GitHubTabLayout = { tabs: [pr], selectedUrl: pr.url };
+	state.githubTabs?.set('restored', latest);
+	await checkpoints.saveFinal();
+	assert.deepEqual((await readLayout(path)).workspaces[0].githubTabs, latest);
+	state.githubTabs?.clear();
+	await checkpoints.saveFinal();
+	assert.equal((await readLayout(path)).workspaces[0].githubTabs, undefined);
+	assert.equal(
+		JSON.parse(await readFile(`${path}.bak`, 'utf8')).workspaces[0].githubTabs,
+		undefined
+	);
 });
 
 test('a close refreshes the backup even when a background checkpoint already saved the layout', async (context) => {

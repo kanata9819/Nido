@@ -54,6 +54,13 @@ export class LayoutCheckpoints {
 
 	/** Allow background saves: there is a layout worth keeping now. */
 	start(restored: [string, SavedWorkspace][] = []): void {
+		if (restored.length) {
+			this.state.githubTabs = new Map(
+				restored.flatMap(([id, saved]) =>
+					saved.githubTabs ? [[id, saved.githubTabs]] : []
+				)
+			);
+		}
 		for (const [id, saved] of restored) {
 			this.lastSnapshots.set(id, saved);
 		}
@@ -121,7 +128,15 @@ export class LayoutCheckpoints {
 		workspaces: SavedWorkspace[],
 		window = this.windowLayout()
 	): SavedLayout {
-		return { version: 1, window, workspaces, active: Math.max(0, ids.indexOf(active)) };
+		return {
+			version: 1,
+			window,
+			workspaces: workspaces.map((workspace, index) => ({
+				...workspace,
+				githubTabs: this.state.githubTabs?.get(ids[index])
+			})),
+			active: Math.max(0, ids.indexOf(active))
+		};
 	}
 
 	/** The current layout, or undefined when it should not be saved right now. */

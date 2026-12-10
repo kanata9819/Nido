@@ -98,9 +98,11 @@ export class WorkspaceRegistry {
 
 	/** The workspace as the renderer shows it; a sleeping one is marked so. */
 	describe(id: string): Workspace {
-		return this.sessions.has(id)
+		const workspace = this.sessions.has(id)
 			? this.session(id).workspace
 			: { ...this.sleeping.get(id)!.workspace, sleeping: true };
+		const githubTabs = this.state.githubTabs?.get(id);
+		return githubTabs ? { ...workspace, githubTabs } : workspace;
 	}
 
 	/** What a workspace restores from: a running one is asked, a sleeping one has it already. */

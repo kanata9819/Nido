@@ -18,6 +18,7 @@ import { integer, sessionFinder, shellChoice, text } from './validation';
 import type { NidoEvent, Workspace } from '../../shared/types';
 import type { Updates } from '../platform/updater';
 import type { Language } from '../../shared/i18n';
+import type { GitHubTabLayout } from '../../shared/github';
 import { LanguagePacks } from '../languagePacks/languagePacks';
 import type { SavedLayout } from '../workspace/persistence';
 
@@ -26,6 +27,7 @@ export interface AppState {
 	language?: Language;
 	order: string[];
 	active: string;
+	githubTabs?: Map<string, GitHubTabLayout>;
 	restoration: Promise<{ workspaces: Workspace[]; active: string; errors: string[] }> | undefined;
 	prompting: boolean;
 	closing: boolean;
