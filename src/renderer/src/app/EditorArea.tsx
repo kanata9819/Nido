@@ -80,6 +80,16 @@ export default function EditorArea(props: Props): React.JSX.Element {
 	const githubTabs = githubAvailable ? props.githubTabs.tabs : noGitHubTabs;
 	const selectedGitHubUrl = githubAvailable ? props.githubTabs.selectedUrl : undefined;
 	const githubVisible = !!selectedGitHubUrl;
+	// Keep loaded previews mounted while their workspace is in the background.
+	const githubPreviews = props.settings.githubEnabled
+		? Object.entries(props.githubTabs.layout).flatMap(([workspaceId, { tabs }]) =>
+				tabs.map((tab) => ({
+					workspaceId,
+					tab,
+					selected: workspaceId === active && tab.url === selectedGitHubUrl
+				}))
+			)
+		: [];
 	const editorBody = useRef<HTMLDivElement>(null);
 	useLayoutEffect(() => {
 		if (selectedGitHubUrl && !props.blocked) {
@@ -119,17 +129,13 @@ export default function EditorArea(props: Props): React.JSX.Element {
 						<div className={styles.editorBody} inert={githubVisible}>
 							<WorkspaceEditors {...props} blocked={props.blocked || githubVisible} />
 						</div>
-						{githubTabs.map((tab) => (
+						{githubPreviews.map(({ workspaceId, tab, selected }) => (
 							<GitHubTabContent
-								key={`${active}:${tab.url}`}
-								workspaceId={active}
+								key={`${workspaceId}:${tab.url}`}
+								workspaceId={workspaceId}
 								tab={tab}
-								selected={tab.url === selectedGitHubUrl}
-								actionsRef={
-									tab.url === selectedGitHubUrl
-										? props.githubTabActionsRef
-										: undefined
-								}
+								selected={selected}
+								actionsRef={selected ? props.githubTabActionsRef : undefined}
 							/>
 						))}
 					</div>
