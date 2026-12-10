@@ -99,17 +99,34 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 	const { sidebar, setSidebar, formatOnSave } = settings;
 	useNativePreferences(settings, report);
 	useSessionSettings(awakeWorkspaces, settings, report);
+	const { showFile, showTab, closeTab } = githubTabs;
+	const { setMarkdownVisible, toggleMarkdown } = overlays;
+	const toggleMarkdownPreview = useCallback((): void => {
+		if (settings.githubEnabled && githubTabs.selectedUrl) {
+			showFile();
+			setMarkdownVisible(true);
+			requestEditorFocus();
+		} else {
+			toggleMarkdown();
+		}
+	}, [
+		settings.githubEnabled,
+		githubTabs.selectedUrl,
+		showFile,
+		setMarkdownVisible,
+		requestEditorFocus,
+		toggleMarkdown
+	]);
 	const palette = usePalette({
 		active,
 		report,
 		onShow: dismissLeader,
-		toggleMarkdown: overlays.toggleMarkdown
+		toggleMarkdown: toggleMarkdownPreview
 	});
 	const { panel, closePanel, showPanel, query } = palette;
 
 	const modal = useRef<HTMLDivElement>(null);
 	const state = states[active] || initialSessionState;
-	const { showFile, showTab, closeTab } = githubTabs;
 	const selectedGitHubUrl = settings.githubEnabled ? githubTabs.selectedUrl : undefined;
 	const githubTabActionsRef = useRef<GitHubTabActions>(null);
 	const githubTabActions = useMemo<GitHubTabActions>(
@@ -145,7 +162,6 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		showFile();
 		focusEditor();
 	}, [showFile, focusEditor]);
-	const { setMarkdownVisible } = overlays;
 	const closeMarkdown = useCallback((): void => {
 		setMarkdownVisible(false);
 		focusEditor();
