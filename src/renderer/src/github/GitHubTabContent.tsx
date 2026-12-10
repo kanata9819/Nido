@@ -13,11 +13,13 @@ export default memo(function GitHubTabContent({
 	workspaceId,
 	tab,
 	selected,
+	onTitleChange,
 	actionsRef
 }: {
 	workspaceId: string;
 	tab: GitHubTab;
 	selected: boolean;
+	onTitleChange: (workspaceId: string, url: string, title: string) => void;
 	actionsRef?: Ref<GitHubTabActions>;
 }): React.JSX.Element {
 	const t = useI18n();
@@ -58,6 +60,11 @@ export default memo(function GitHubTabContent({
 			(next) => {
 				if (alive) {
 					setDetails(next);
+					onTitleChange(
+						workspaceId,
+						url,
+						next.kind === 'issue' ? next.issue.title : next.pr.title
+					);
 					setResult({ revision });
 				}
 			},
@@ -70,7 +77,7 @@ export default memo(function GitHubTabContent({
 		return () => {
 			alive = false;
 		};
-	}, [workspaceId, kind, number, url, revision, visited]);
+	}, [workspaceId, kind, number, url, revision, visited, onTitleChange]);
 
 	return (
 		<section

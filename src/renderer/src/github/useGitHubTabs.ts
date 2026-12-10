@@ -13,6 +13,7 @@ interface GitHubTabs {
 	showTab: (tab: GitHubTab) => void;
 	showFile: () => void;
 	closeTab: (url: string) => void;
+	updateTitle: (workspaceId: string, url: string, title: string) => void;
 }
 
 /** GitHub tabs belong to a workspace and never enter Neovim's buffer list. */
@@ -106,12 +107,32 @@ export function useGitHubTabs(
 		[workspaceId]
 	);
 
+	const updateTitle = useCallback((id: string, url: string, title: string): void => {
+		setByWorkspace((previous) => {
+			const entry = previous[id];
+			const tab = entry?.tabs.find((tab) => tab.url === url);
+			if (!entry || !tab || tab.title === title) {
+				return previous;
+			}
+			return {
+				...previous,
+				[id]: {
+					...entry,
+					tabs: entry.tabs.map((existing) =>
+						existing === tab ? { ...tab, title } : existing
+					)
+				}
+			};
+		});
+	}, []);
+
 	return {
 		layout,
 		tabs: current?.tabs ?? emptyTabs,
 		selectedUrl: current?.selectedUrl,
 		showTab,
 		showFile,
-		closeTab
+		closeTab,
+		updateTitle
 	};
 }
