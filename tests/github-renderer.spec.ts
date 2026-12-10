@@ -1251,6 +1251,68 @@ test('the overview and the issue preview take focus and their keys work there', 
 	await expect(page.getByRole('status')).toHaveText('Issue closed.');
 });
 
+test('refreshing a renamed issue updates its tab label and saved layout', async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem('nido.githubEnabled', 'true'));
+	await page.goto(`${origin}?view=app&defer=githubIssue`);
+	await page
+		.getByRole('navigation', { name: 'Navigation' })
+		.getByRole('button', { name: 'GitHub' })
+		.click();
+	const dialog = page.getByRole('dialog', { name: 'github palette' });
+	await dialog.getByRole('button', { name: /^Issues/ }).click();
+	await dialog.getByRole('button', { name: /Open in editor tab/ }).click();
+	const issue: IssueDetails = {
+		number: 3,
+		title: 'Crash on start',
+		author: 'user',
+		state: 'OPEN',
+		url: 'https://github.com/octo/alpha/issues/3',
+		createdAt: '2026-11-13T10:00:00Z',
+		updatedAt: '2026-11-14T10:00:00Z',
+		labels: [],
+		assignees: [],
+		comments: 0,
+		body: 'It crashes.',
+		timeline: []
+	};
+	await expect.poll(() => calls(page, 'githubIssue')).toHaveLength(1);
+	await page.evaluate((details) => window.rendererTest.settle('githubIssue', 0, details), issue);
+	const content = page.getByRole('tabpanel');
+	await expect(content.getByRole('heading', { name: issue.title })).toBeVisible();
+	await page.keyboard.press('r');
+	await expect.poll(() => calls(page, 'githubIssue')).toHaveLength(2);
+	const renamed = { ...issue, title: 'Renamed startup issue' };
+	await page.evaluate(
+		(details) => window.rendererTest.settle('githubIssue', 0, details),
+		renamed
+	);
+	await expect(content.getByRole('heading', { name: renamed.title })).toBeVisible();
+	await expect(page.getByRole('tab', { name: '#3 Renamed startup issue' })).toHaveAttribute(
+		'aria-selected',
+		'true'
+	);
+	await expect
+		.poll(async () => (await calls(page, 'workspaceLayout')).at(-1))
+		.toEqual([
+			['alpha'],
+			'alpha',
+			{
+				alpha: {
+					tabs: [
+						{
+							kind: 'issue',
+							number: issue.number,
+							title: renamed.title,
+							url: issue.url
+						}
+					],
+					selectedUrl: issue.url
+				}
+			}
+		]);
+	expect(await calls(page, 'githubIssue')).toHaveLength(2);
+});
+
 test('a merge refreshes the list behind the pull request and reports a branch it could not delete', async ({
 	page
 }) => {

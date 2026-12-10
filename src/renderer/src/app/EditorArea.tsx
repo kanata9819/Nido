@@ -130,6 +130,7 @@ export default function EditorArea(props: Props): React.JSX.Element {
 										? props.githubTabActionsRef
 										: undefined
 								}
+								onTitleChange={props.githubTabs.updateTitle}
 							/>
 						))}
 					</div>
