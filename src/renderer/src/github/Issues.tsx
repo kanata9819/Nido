@@ -3,9 +3,9 @@ import { useErrorMessage, useI18n } from '../i18n';
 import type { IssueDetails, IssueFilter, IssueSummary } from '../../../shared/github';
 import GitHubList, { type GitHubRow } from './GitHubList';
 import { Composer } from './Composer';
-import { GitHubMarkdown } from './GitHubMarkdown';
-import { Timeline } from './Timeline';
-import { FormattedDate, IssueState } from './format';
+import { IssueState } from './format';
+import IssueOverview from './IssueOverview';
+import OpenGitHubTabButton from './OpenGitHubTabButton';
 import type { GitHubViewProps } from './githubModel';
 import gitStyles from '../git/Git.module.css';
 import styles from './GitHub.module.css';
@@ -28,7 +28,8 @@ export default function Issues({
 	action,
 	notify,
 	backRef,
-	keysRef
+	keysRef,
+	openTab
 }: GitHubViewProps): React.JSX.Element {
 	const t = useI18n();
 	const errorMessage = useErrorMessage();
@@ -85,6 +86,7 @@ export default function Issues({
 
 	// A different selection closes the opened issue.
 	const selected = issues[index];
+	const openSelectedTab = openTab && selected ? () => openTab('issue', selected) : undefined;
 	const shown = opened && opened.url === selected?.url ? opened : undefined;
 	const commenting = commentTarget !== undefined && commentTarget === selected?.url;
 
@@ -187,6 +189,13 @@ export default function Issues({
 				}
 			},
 			c: comment,
+			...(openSelectedTab && {
+				t: () => {
+					if (!busy) {
+						openSelectedTab();
+					}
+				}
+			}),
 			x: toggleOpen,
 			b: () => {
 				if (!busy && selected) {
@@ -244,6 +253,7 @@ export default function Issues({
 				<button disabled={busy} onClick={refresh}>
 					{t('Refresh (r)')}
 				</button>
+				<OpenGitHubTabButton open={openSelectedTab} busy={busy} />
 			</div>
 			<div className={gitStyles.content}>
 				<GitHubList
@@ -264,48 +274,11 @@ export default function Issues({
 				<div className={`${gitStyles.preview} ${styles.preview}`} data-git-preview>
 					{selected ? (
 						<div className={styles.overview}>
-							<section
-								className={`${gitStyles.commitSummary} ${styles.summary}`}
-								data-git-summary
-								tabIndex={0}
-								aria-label={t('Issue')}
-							>
-								<span className={gitStyles.summaryLabel}>
-									{t('ISSUE #{number}', { number: selected.number })}
-								</span>
-								<h2>{selected.title}</h2>
-								<div className={styles.badges}>
-									<IssueState state={selected.state} />
-									{selected.labels.map((label) => (
-										<span key={label} className={styles.label}>
-											{label}
-										</span>
-									))}
-								</div>
-								<p className={styles.dim}>
-									{t('Opened by {author}', { author: selected.author })} ·{' '}
-									<FormattedDate value={shown?.createdAt ?? selected.updatedAt} />
-									{shown && shown.assignees.length > 0 && (
-										<>
-											{' · '}
-											{t('Assigned to {names}', {
-												names: shown.assignees.join(', ')
-											})}
-										</>
-									)}
-								</p>
-								{shown ? (
-									<>
-										<GitHubMarkdown source={shown.body} baseUrl={shown.url} />
-										<h3 className={styles.sectionTitle}>{t('Comments')}</h3>
-										<Timeline comments={shown.timeline} baseUrl={shown.url} />
-									</>
-								) : (
-									<button disabled={busy} onClick={() => void open()}>
-										{t('Show description and comments')} <kbd>Enter</kbd>
-									</button>
-								)}
-							</section>
+							<IssueOverview selected={selected} shown={shown}>
+								<button disabled={busy} onClick={() => void open()}>
+									{t('Show description and comments')} <kbd>Enter</kbd>
+								</button>
+							</IssueOverview>
 							{commenting ? (
 								<Composer
 									key={selected.number}

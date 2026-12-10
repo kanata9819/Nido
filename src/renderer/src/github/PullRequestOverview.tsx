@@ -36,78 +36,12 @@ export default function PullRequestOverview({
 	openInBrowser: () => void;
 }): React.JSX.Element {
 	const t = useI18n();
-	const decision = reviewDecisionTitle(pr.reviewDecision);
 	const open = pr.state === 'OPEN';
 	const canMerge = canMergePullRequest(pr);
 	const canReview = canReviewPullRequest(pr);
 	return (
 		<div className={styles.overview}>
-			<section
-				className={`${gitStyles.commitSummary} ${styles.summary}`}
-				data-git-summary
-				tabIndex={0}
-				aria-label={t('Pull request overview')}
-			>
-				<span className={gitStyles.summaryLabel}>
-					{t('PULL REQUEST #{number}', { number: pr.number })}
-				</span>
-				<h2>{pr.title}</h2>
-				<div className={styles.badges}>
-					<PullRequestState pr={pr} />
-					{decision && <span className={styles.label}>{t(decision)}</span>}
-					{pr.mergeable === 'CONFLICTING' && (
-						<span className={styles.label} data-tone="danger">
-							{t('Has conflicts')}
-						</span>
-					)}
-					{pr.labels.map((label) => (
-						<span key={label} className={styles.label}>
-							{label}
-						</span>
-					))}
-				</div>
-				<p className={styles.dim}>
-					{t('{author} wants to merge {head} into {base}', {
-						author: pr.author,
-						head: pr.headRefName,
-						base: pr.baseRefName
-					})}{' '}
-					· <FormattedDate value={pr.createdAt} /> ·{' '}
-					<span className={styles.added}>+{pr.additions}</span>{' '}
-					<span className={styles.removed}>−{pr.deletions}</span>
-				</p>
-				<GitHubMarkdown source={pr.body} baseUrl={pr.url} />
-				{pr.checkRuns.length > 0 && (
-					<>
-						<h3 className={styles.sectionTitle}>
-							{t('Checks')} <ChecksIcon state={pr.checks} />
-						</h3>
-						<ul className={styles.checkList}>
-							{pr.checkRuns.map((check, position) => (
-								<li key={`${check.name}:${position}`} data-check={check.state}>
-									<span className={styles.checkDot} aria-hidden="true" />
-									{check.url ? (
-										<a
-											href={check.url}
-											onClick={(event) => {
-												event.preventDefault();
-												void window.nido.openDocumentation(check.url!);
-											}}
-										>
-											{check.name}
-										</a>
-									) : (
-										<span>{check.name}</span>
-									)}
-									<small>{t(checkStateTitles[check.state])}</small>
-								</li>
-							))}
-						</ul>
-					</>
-				)}
-				<h3 className={styles.sectionTitle}>{t('Conversation')}</h3>
-				<Timeline comments={pr.timeline} baseUrl={pr.url} />
-			</section>
+			<PullRequestDescription pr={pr} />
 			{form === 'comment' ? (
 				<Composer
 					label={t('Comment on the pull request')}
@@ -165,6 +99,79 @@ export default function PullRequestOverview({
 				</div>
 			)}
 		</div>
+	);
+}
+
+export function PullRequestDescription({ pr }: { pr: PullRequestDetails }): React.JSX.Element {
+	const t = useI18n();
+	const decision = reviewDecisionTitle(pr.reviewDecision);
+	return (
+		<section
+			className={`${gitStyles.commitSummary} ${styles.summary}`}
+			data-git-summary
+			tabIndex={0}
+			aria-label={t('Pull request overview')}
+		>
+			<span className={gitStyles.summaryLabel}>
+				{t('PULL REQUEST #{number}', { number: pr.number })}
+			</span>
+			<h2>{pr.title}</h2>
+			<div className={styles.badges}>
+				<PullRequestState pr={pr} />
+				{decision && <span className={styles.label}>{t(decision)}</span>}
+				{pr.mergeable === 'CONFLICTING' && (
+					<span className={styles.label} data-tone="danger">
+						{t('Has conflicts')}
+					</span>
+				)}
+				{pr.labels.map((label) => (
+					<span key={label} className={styles.label}>
+						{label}
+					</span>
+				))}
+			</div>
+			<p className={styles.dim}>
+				{t('{author} wants to merge {head} into {base}', {
+					author: pr.author,
+					head: pr.headRefName,
+					base: pr.baseRefName
+				})}{' '}
+				· <FormattedDate value={pr.createdAt} /> ·{' '}
+				<span className={styles.added}>+{pr.additions}</span>{' '}
+				<span className={styles.removed}>−{pr.deletions}</span>
+			</p>
+			<GitHubMarkdown source={pr.body} baseUrl={pr.url} />
+			{pr.checkRuns.length > 0 && (
+				<>
+					<h3 className={styles.sectionTitle}>
+						{t('Checks')} <ChecksIcon state={pr.checks} />
+					</h3>
+					<ul className={styles.checkList}>
+						{pr.checkRuns.map((check, position) => (
+							<li key={`${check.name}:${position}`} data-check={check.state}>
+								<span className={styles.checkDot} aria-hidden="true" />
+								{check.url ? (
+									<a
+										href={check.url}
+										onClick={(event) => {
+											event.preventDefault();
+											void window.nido.openDocumentation(check.url!);
+										}}
+									>
+										{check.name}
+									</a>
+								) : (
+									<span>{check.name}</span>
+								)}
+								<small>{t(checkStateTitles[check.state])}</small>
+							</li>
+						))}
+					</ul>
+				</>
+			)}
+			<h3 className={styles.sectionTitle}>{t('Conversation')}</h3>
+			<Timeline comments={pr.timeline} baseUrl={pr.url} />
+		</section>
 	);
 }
 

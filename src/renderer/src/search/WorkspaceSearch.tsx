@@ -19,10 +19,12 @@ const optionShortcuts = { c: 'caseSensitive', w: 'wholeWord', r: 'regex' } as co
  */
 export default function WorkspaceSearch({
 	workspaceId,
-	onClose
+	onClose,
+	onOpenMatch = onClose
 }: {
 	workspaceId: string;
 	onClose: () => void;
+	onOpenMatch?: () => void;
 }): React.JSX.Element {
 	const t = useI18n();
 	useEffect(() => {
@@ -126,7 +128,7 @@ export default function WorkspaceSearch({
 						// Closing can unmount before a selection state update is committed.
 						lastSearches.set(workspaceId, { ...saved, selection: { index, match } });
 					}
-					onClose();
+					onOpenMatch();
 				}
 			})
 			.catch(failure);

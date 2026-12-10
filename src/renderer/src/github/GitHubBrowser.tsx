@@ -6,7 +6,12 @@ import { PanelHeadingSlot } from '../ui/panelHeading';
 import { useGitAction } from '../git/browser/useGitAction';
 import { useGitBrowserKeyboard } from '../git/useGitBrowserKeyboard';
 import type { GitHubStatus } from '../../../shared/github';
-import { githubViews, type GitHubView, type GitHubViewProps } from './githubModel';
+import {
+	githubViews,
+	type GitHubView,
+	type GitHubViewProps,
+	type OpenGitHubTab
+} from './githubModel';
 import PullRequests from './PullRequests';
 import Issues from './Issues';
 import NewPullRequest from './NewPullRequest';
@@ -22,6 +27,7 @@ export default function GitHubBrowser(props: {
 	workspaceId: string;
 	onClose: () => void;
 	initialView?: GitHubView;
+	onOpenTab?: OpenGitHubTab;
 }): React.JSX.Element {
 	return <GitHubBrowserContent key={props.workspaceId} {...props} />;
 }
@@ -29,11 +35,13 @@ export default function GitHubBrowser(props: {
 function GitHubBrowserContent({
 	workspaceId,
 	onClose,
-	initialView = 'pulls'
+	initialView = 'pulls',
+	onOpenTab
 }: {
 	workspaceId: string;
 	onClose: () => void;
 	initialView?: GitHubView;
+	onOpenTab?: OpenGitHubTab;
 }): React.JSX.Element {
 	const t = useI18n();
 	const errorMessage = useErrorMessage();
@@ -133,7 +141,8 @@ function GitHubBrowserContent({
 		notify: setNotice,
 		backRef,
 		keysRef,
-		refreshStatus
+		refreshStatus,
+		openTab: onOpenTab
 	};
 	return (
 		<div className={`${gitStyles.panel} ${styles.page}`}>

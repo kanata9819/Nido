@@ -16,6 +16,7 @@ import WorkspaceSymbolPalette from '../palette/WorkspaceSymbolPalette';
 import OverlayPresence from '../ui/OverlayPresence';
 import { useState } from 'react';
 import { PanelHeadingSlot } from '../ui/panelHeading';
+import type { OpenGitHubTab } from '../github/githubModel';
 
 // The modal panel over the editor that hosts the palettes, Git, Time Machine, search and settings.
 interface PanelProps {
@@ -39,6 +40,8 @@ interface PanelProps {
 	loading: boolean;
 	modal: React.RefObject<HTMLDivElement | null>;
 	focusEditor: () => void;
+	focusFile: () => void;
+	openGitHubTab: OpenGitHubTab;
 	setQuery: (value: string) => void;
 	setSelection: React.Dispatch<React.SetStateAction<number>>;
 	/** A pending action in the workspace list that Enter confirms. */
@@ -86,6 +89,8 @@ export function Panel({
 	loading,
 	modal,
 	focusEditor,
+	focusFile,
+	openGitHubTab,
 	setQuery,
 	setSelection,
 	confirmation
@@ -132,6 +137,7 @@ export function Panel({
 					key={workspaceId}
 					workspaceId={workspaceId}
 					onClose={focusEditor}
+					onOpenMatch={focusFile}
 				/>
 			);
 			break;
@@ -147,7 +153,12 @@ export function Panel({
 			break;
 		case 'github':
 			content = (
-				<GitHubBrowser key={workspaceId} workspaceId={workspaceId} onClose={focusEditor} />
+				<GitHubBrowser
+					key={workspaceId}
+					workspaceId={workspaceId}
+					onClose={focusEditor}
+					onOpenTab={openGitHubTab}
+				/>
 			);
 			break;
 		case 'folders':

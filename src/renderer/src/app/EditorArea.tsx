@@ -1,5 +1,6 @@
 // The area beside the explorer: the file tabs, each workspace's editor and terminal, the
 // Markdown preview and the Extensions page.
+import { useLayoutEffect, useRef } from 'react';
 import WorkspaceEditor from '../editor/WorkspaceEditor';
 import TerminalPanel from '../panels/TerminalPanel';
 import MarkdownPreview from '../panels/MarkdownPreview';
@@ -18,7 +19,12 @@ import type { Decoration } from '../explorer/fileDecorations';
 import type { BottomPanels } from '../panels/useBottomPanels';
 import type { Item, Panel, WorkspaceState } from '../types';
 import type { Workspace } from '../../../shared/types';
+import GitHubTabContent from '../github/GitHubTabContent';
+import type { GitHubTab } from '../github/githubModel';
+import type { useGitHubTabs } from '../github/useGitHubTabs';
 import styles from './EditorArea.module.css';
+
+const noGitHubTabs: readonly GitHubTab[] = [];
 
 /** The workspace editors' startup: which drew a frame, and which failed to wake. */
 export interface EditorStartup {
@@ -54,6 +60,8 @@ interface Props {
 	closeMarkdown: () => void;
 	openFiles: () => void;
 	focusEditor: () => void;
+	focusFile: () => void;
+	githubTabs: ReturnType<typeof useGitHubTabs>;
 	run: (promise: Promise<unknown>) => void;
 	report: (message: string) => void;
 }
@@ -63,6 +71,22 @@ export default function EditorArea(props: Props): React.JSX.Element {
 	const loading =
 		restoring ||
 		(!!workspace && !startup.initialized.has(active) && !startup.wakeFailed.has(active));
+	const githubAvailable =
+		props.settings.githubEnabled &&
+		!!workspace &&
+		workspace.kind !== 'terminal' &&
+		!workspace.sleeping;
+	const githubTabs = githubAvailable ? props.githubTabs.tabs : noGitHubTabs;
+	const selectedGitHubUrl = githubAvailable ? props.githubTabs.selectedUrl : undefined;
+	const githubVisible = !!selectedGitHubUrl;
+	const editorBody = useRef<HTMLDivElement>(null);
+	useLayoutEffect(() => {
+		if (selectedGitHubUrl && !props.blocked) {
+			editorBody.current
+				?.querySelector<HTMLElement>('[data-github-tab-content]:not([hidden])')
+				?.focus({ preventScroll: true });
+		}
+	}, [active, selectedGitHubUrl, props.blocked, props.focusTick]);
 	return (
 		<main id="editor-preview-host" className={styles.main}>
 			<div className={styles.editorSplit}>
@@ -79,13 +103,30 @@ export default function EditorArea(props: Props): React.JSX.Element {
 							copyMode={state.copyMode}
 							decorations={props.decorations}
 							focusEditor={props.focusEditor}
+							focusFile={props.focusFile}
+							githubTabs={githubTabs}
+							selectedGitHubUrl={selectedGitHubUrl}
+							selectGitHubTab={props.githubTabs.showTab}
+							closeGitHubTab={props.githubTabs.closeTab}
 							restartShell={props.panels.restartShell}
 							run={props.run}
 						/>
 					) : !restoring ? (
 						<Welcome creating={creating} create={props.create} />
 					) : null}
-					<WorkspaceEditors {...props} />
+					<div className={styles.editorBody} ref={editorBody} hidden={!workspace}>
+						<div className={styles.editorBody} inert={githubVisible}>
+							<WorkspaceEditors {...props} blocked={props.blocked || githubVisible} />
+						</div>
+						{githubTabs.map((tab) => (
+							<GitHubTabContent
+								key={`${active}:${tab.url}`}
+								workspaceId={active}
+								tab={tab}
+								selected={tab.url === selectedGitHubUrl}
+							/>
+						))}
+					</div>
 					{loading && <WorkspaceLoading />}
 					{workspace && startup.wakeFailed.has(active) && (
 						<WorkspaceWakeError
@@ -104,7 +145,8 @@ export default function EditorArea(props: Props): React.JSX.Element {
 					/>
 					<TerminalPanels {...props} />
 				</div>
-				{props.markdownVisible &&
+				{!githubVisible &&
+					props.markdownVisible &&
 					workspace?.kind !== 'terminal' &&
 					state.filetype === 'markdown' && (
 						<MarkdownPreview

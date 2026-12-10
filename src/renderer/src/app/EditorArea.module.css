@@ -27,6 +27,17 @@
 	min-height: 0;
 	min-width: 0;
 }
+.editorBody {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+	min-width: 0;
+}
+.editorBody[hidden] {
+	display: none;
+}
 :global(:root:is([data-theme='neon'], [data-theme='neon-glass'])) .main {
 	background: var(--surface-editor);
 }
