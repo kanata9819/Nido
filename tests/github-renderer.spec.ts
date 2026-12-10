@@ -940,6 +940,68 @@ test('the GitHub extension is off until enabled, then opens from the activity ba
 	).toBeFocused();
 });
 
+test('GitHub issues and pull requests stay open beside file tabs', async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem('nido.githubEnabled', 'true'));
+	await page.goto(`${origin}?view=app`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input' });
+	await expect(editor).toBeFocused();
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'statePatch',
+			id: 'alpha',
+			state: { buffers: [{ id: 11, name: '/alpha/first.ts', modified: false }], current: 11 }
+		})
+	);
+	const github = page
+		.getByRole('navigation', { name: 'Navigation' })
+		.getByRole('button', { name: 'GitHub' });
+	const dialog = page.getByRole('dialog', { name: 'github palette' });
+	const tabs = page.getByRole('tablist', { name: 'Editor tabs' });
+	const pr = tabs.getByRole('tab', { name: '#7 Add sign-in' });
+	const issue = tabs.getByRole('tab', { name: '#3 Crash on start' });
+	const file = tabs.getByRole('tab', { name: 'first.ts' });
+	const content = page.getByRole('tabpanel');
+
+	await github.click();
+	await expect(dialog.getByRole('listbox', { name: 'Pull requests' })).toBeFocused();
+	await page.keyboard.press('t');
+	await expect(dialog).toHaveCount(0);
+	await expect(pr).toHaveAttribute('aria-selected', 'true');
+	await expect(content).toBeFocused();
+	await expect(content).toContainText('Adds sign-in.');
+	await expect(content).toContainText('Looks close.');
+	await expect(content.getByText('e2e')).toBeVisible();
+	expect(await calls(page, 'githubPullRequestDiff')).toEqual([]);
+
+	await github.click();
+	await dialog.getByRole('button', { name: /^Issues/ }).click();
+	await dialog.getByRole('button', { name: /Open in editor tab/ }).click();
+	await expect(issue).toHaveAttribute('aria-selected', 'true');
+	await expect(pr).toHaveAttribute('aria-selected', 'false');
+	await expect(content).toContainText('It crashes.');
+	await expect(content).toContainText('Can you share the log?');
+	await content.getByRole('button', { name: 'Refresh' }).click();
+	await expect.poll(() => calls(page, 'githubIssue')).toHaveLength(2);
+
+	await file.click();
+	await expect(editor).toBeFocused();
+	await expect(file).toHaveAttribute('aria-selected', 'true');
+	await expect(content).toHaveCount(0);
+	await pr.click();
+	await expect(content).toContainText('Looks close.');
+	expect(await calls(page, 'githubPullRequest')).toHaveLength(1);
+
+	await github.click();
+	await expect(dialog.getByRole('listbox', { name: 'Pull requests' })).toBeFocused();
+	await page.keyboard.press('t');
+	await expect(tabs.getByRole('tab')).toHaveCount(3);
+	await tabs.getByRole('button', { name: 'Close tab #7 Add sign-in' }).click();
+	await expect(editor).toBeFocused();
+	await expect(pr).toHaveCount(0);
+	await expect(issue).toBeVisible();
+	expect(await calls(page, 'closeBuffer')).toEqual([]);
+});
+
 test('the overview and the issue preview take focus and their keys work there', async ({
 	page
 }) => {

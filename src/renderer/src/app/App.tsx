@@ -40,6 +40,7 @@ import { useOverlayState } from './useOverlayState';
 import { useAutoSave } from './useAutoSave';
 import { useRequests } from './useRequests';
 import { seedWorkspaceSearch, stepLastSearchMatch } from '../search/lastSearchState';
+import { useGitHubTabs } from '../github/useGitHubTabs';
 
 // Provide the language and animation settings to every component.
 export default function App(): React.JSX.Element {
@@ -106,6 +107,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 
 	const modal = useRef<HTMLDivElement>(null);
 	const state = states[active] || initialSessionState;
+	const githubTabs = useGitHubTabs(workspaces, active, state.current);
+	const { showFile } = githubTabs;
 	const workspace = workspaces.find((w) => w.id === active);
 	const { decorations: gitFiles, branch } = useGitFileStatus(
 		workspace?.sleeping ? '' : active,
@@ -128,12 +131,16 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			);
 		}
 	}, [panel, active, closePanel, setLeader, requestEditorFocus]);
+	const focusFile = useCallback((): void => {
+		showFile();
+		focusEditor();
+	}, [showFile, focusEditor]);
 	const { setMarkdownVisible } = overlays;
 	const closeMarkdown = useCallback((): void => {
 		setMarkdownVisible(false);
 		focusEditor();
 	}, [setMarkdownVisible, focusEditor]);
-	const { run, runThenFocus } = useRequests({ report, captureFocus, focusEditor });
+	const { run, runThenFocus } = useRequests({ report, captureFocus, focusEditor: focusFile });
 
 	const panels = useBottomPanels({
 		active,
@@ -238,12 +245,12 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			run(
 				stepLastSearchMatch(active, offset).then((jumped) => {
 					if (jumped && stillCurrent()) {
-						focusEditor();
+						focusFile();
 					}
 				})
 			);
 		},
-		[active, captureFocus, run, focusEditor]
+		[active, captureFocus, run, focusFile]
 	);
 	const toggleFavorite = useCallback((): void => {
 		if (workspace) {
@@ -302,6 +309,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			showPanel,
 			run,
 			focusEditor,
+			focusFile,
 			captureFocus,
 			showExplorer,
 			openDebugger: panels.openDebugger,
@@ -326,6 +334,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			showPanel,
 			run,
 			focusEditor,
+			focusFile,
 			captureFocus,
 			showExplorer,
 			panels.openDebugger,
@@ -509,6 +518,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 					closeMarkdown={closeMarkdown}
 					openFiles={openFiles}
 					focusEditor={focusEditor}
+					focusFile={focusFile}
+					githubTabs={githubTabs}
 					run={run}
 					report={report}
 				/>
@@ -575,6 +586,11 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 				loading={palette.loading}
 				modal={modal}
 				focusEditor={focusEditor}
+				focusFile={focusFile}
+				openGitHubTab={(kind, { url, number, title }) => {
+					githubTabs.showTab({ kind, url, number, title });
+					focusEditor();
+				}}
 				setQuery={palette.setQuery}
 				setSelection={palette.setSelection}
 				confirmation={confirmation}

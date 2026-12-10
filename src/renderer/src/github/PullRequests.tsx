@@ -10,6 +10,7 @@ import { ChecksIcon, PullRequestState } from './format';
 import PullRequestOverview, { type PullRequestForm } from './PullRequestOverview';
 import PullRequestFile from './PullRequestFile';
 import { PullRequestCard } from './PullRequestCard';
+import OpenGitHubTabButton from './OpenGitHubTabButton';
 import { canMergePullRequest, canReviewPullRequest, type GitHubViewProps } from './githubModel';
 import {
 	currentDiff,
@@ -39,7 +40,8 @@ export default function PullRequests({
 	notify,
 	backRef,
 	keysRef,
-	refreshStatus
+	refreshStatus,
+	openTab
 }: GitHubViewProps): React.JSX.Element {
 	const t = useI18n();
 	const errorMessage = useErrorMessage();
@@ -164,6 +166,7 @@ export default function PullRequests({
 	});
 
 	const selected = opened ?? prs[index];
+	const openSelectedTab = openTab && selected ? () => openTab('pr', selected) : undefined;
 	const openInBrowser = (): void => {
 		if (selected?.url) {
 			void window.nido.openDocumentation(selected.url);
@@ -289,7 +292,16 @@ export default function PullRequests({
 				}
 			};
 	useLayoutEffect(() => {
-		keysRef.current = keys;
+		keysRef.current = openSelectedTab
+			? {
+					...keys,
+					t: () => {
+						if (!busy) {
+							openSelectedTab();
+						}
+					}
+				}
+			: keys;
 	});
 
 	// Focus only after the loaded list and its key handlers have committed.
@@ -340,6 +352,7 @@ export default function PullRequests({
 				>
 					{t('Refresh (r)')}
 				</button>
+				<OpenGitHubTabButton open={openSelectedTab} busy={busy} />
 			</div>
 			<div className={gitStyles.content}>
 				<GitHubList

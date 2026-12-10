@@ -55,6 +55,10 @@
 .fileTab > button:first-child:active {
 	cursor: grabbing;
 }
+.githubTab > button:first-child,
+.githubTab > button:first-child:active {
+	cursor: pointer;
+}
 .fileTab[data-drop-target] {
 	outline: 1px solid var(--ui-accent, #a3cc94);
 	outline-offset: -2px;

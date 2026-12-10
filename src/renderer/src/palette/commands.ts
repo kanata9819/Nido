@@ -91,6 +91,7 @@ export function buildItems(
 	const {
 		run,
 		focusEditor,
+		focusFile = focusEditor,
 		captureFocus,
 		create,
 		openFile,
@@ -224,7 +225,7 @@ export function buildItems(
 				},
 				run: () => {
 					run(window.nido.selectBuffer(active, b.id));
-					focusEditor();
+					focusFile();
 				}
 			}));
 			break;

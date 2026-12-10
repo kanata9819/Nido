@@ -1,6 +1,6 @@
 import { useI18n } from '../i18n';
 import { memo, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronRight, Copy, X } from 'lucide-react';
+import { ChevronRight, CircleDot, Copy, GitPullRequest, X } from 'lucide-react';
 import type { Workspace, SessionState } from '../../../shared/types';
 import { gitFileKey, type Decoration } from '../explorer/fileDecorations';
 import { filename } from '../palette/commands';
@@ -9,6 +9,7 @@ import FileIcon from '../ui/FileIcon';
 import DiagnosticBadges from '../ui/DiagnosticBadges';
 import styles from './FileHeader.module.css';
 import decorationStyles from '../ui/FileDecoration.module.css';
+import type { GitHubTab } from '../github/githubModel';
 
 // The file tabs and breadcrumb above the editor.
 interface FileHeaderProps {
@@ -19,6 +20,11 @@ interface FileHeaderProps {
 	copyMode?: boolean;
 	decorations: Record<string, Decoration>;
 	focusEditor: () => void;
+	focusFile: () => void;
+	githubTabs: readonly GitHubTab[];
+	selectedGitHubUrl?: string;
+	selectGitHubTab: (tab: GitHubTab) => void;
+	closeGitHubTab: (url: string) => void;
 	restartShell: (id: string) => void;
 	run: (promise: Promise<unknown>) => void;
 }
@@ -34,6 +40,11 @@ function FileHeader({
 	copyMode = false,
 	decorations,
 	focusEditor,
+	focusFile,
+	githubTabs,
+	selectedGitHubUrl,
+	selectGitHubTab,
+	closeGitHubTab,
 	restartShell,
 	run
 }: FileHeaderProps): React.JSX.Element {
@@ -41,6 +52,8 @@ function FileHeader({
 	const active = workspace.id;
 	const currentIndex = buffers.findIndex((buffer) => buffer.id === currentId);
 	const current = buffers[currentIndex];
+	const selectedGitHubTab = githubTabs.find(({ url }) => url === selectedGitHubUrl);
+	const currentFile = selectedGitHubTab ? undefined : currentId;
 	// File names open more than once (index.ts in several folders) get their folder beside them.
 	const nameCounts = new Map<string, number>();
 	for (const buffer of buffers) {
@@ -56,6 +69,10 @@ function FileHeader({
 	/** Close a file's tab; the button that was clicked goes away, so focus returns to the editor. */
 	const closeTab = (buffer: number): void => {
 		run(window.nido.closeBuffer(active, buffer));
+		focusEditor();
+	};
+	const closeGitHub = (url: string): void => {
+		closeGitHubTab(url);
 		focusEditor();
 	};
 	const selectedTab = useRef<HTMLDivElement>(null);
@@ -76,14 +93,14 @@ function FileHeader({
 	// Keep the selected tab scrolled into view.
 	useLayoutEffect(() => {
 		selectedTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-	}, [active, current?.id, currentIndex]);
+	}, [active, current?.id, currentIndex, selectedGitHubUrl]);
 	return (
 		<>
 			{' '}
 			<div
 				className={styles.fileTabs}
 				role="tablist"
-				aria-label={t('Files')}
+				aria-label={t(githubTabs.length ? 'Editor tabs' : 'Files')}
 				hidden={workspace.kind === 'terminal'}
 			>
 				{buffers.map((buffer) => {
@@ -91,8 +108,8 @@ function FileHeader({
 					return (
 						<div
 							key={buffer.id}
-							ref={currentId === buffer.id ? selectedTab : undefined}
-							className={`${styles.fileTab} ${currentId === buffer.id ? styles.activeFile : ''}`}
+							ref={currentFile === buffer.id ? selectedTab : undefined}
+							className={`${styles.fileTab} ${currentFile === buffer.id ? styles.activeFile : ''}`}
 							data-drop-target={dropTarget === buffer.id || undefined}
 							onDragOver={(event) => {
 								if (draggedTab.current?.workspace !== active) {
@@ -141,7 +158,7 @@ function FileHeader({
 						>
 							<button
 								role="tab"
-								aria-selected={currentId === buffer.id}
+								aria-selected={currentFile === buffer.id}
 								aria-keyshortcuts="Control+Shift+PageUp Control+Shift+PageDown"
 								title={`${buffer.name || t('[Untitled]')} · ${t('Drag to reorder · Ctrl+Shift+PageUp / PageDown')}`}
 								draggable
@@ -156,7 +173,7 @@ function FileHeader({
 								}}
 								onClick={() => {
 									run(window.nido.selectBuffer(active, buffer.id));
-									focusEditor();
+									focusFile();
 								}}
 							>
 								<FileIcon path={buffer.name} />
@@ -201,6 +218,49 @@ function FileHeader({
 						</div>
 					);
 				})}
+				{githubTabs.map((tab) => {
+					const selected = tab.url === selectedGitHubUrl;
+					const label = `#${tab.number} ${tab.title}`;
+					const Icon = tab.kind === 'pr' ? GitPullRequest : CircleDot;
+					return (
+						<div
+							key={tab.url}
+							ref={selected ? selectedTab : undefined}
+							className={`${styles.fileTab} ${styles.githubTab} ${selected ? styles.activeFile : ''}`}
+							onMouseDown={(event) => {
+								if (event.button === 1) {
+									event.preventDefault();
+								}
+							}}
+							onAuxClick={(event) => {
+								if (event.button === 1) {
+									event.preventDefault();
+									closeGitHub(tab.url);
+								}
+							}}
+						>
+							<button
+								role="tab"
+								aria-selected={selected}
+								title={label}
+								onClick={() => {
+									selectGitHubTab(tab);
+									focusEditor();
+								}}
+							>
+								<Icon size={16} aria-hidden="true" />
+								<span>{label}</span>
+							</button>
+							<button
+								className={styles.tabClose}
+								aria-label={t('Close tab {name}', { name: label })}
+								onClick={() => closeGitHub(tab.url)}
+							>
+								<X size={12} />
+							</button>
+						</div>
+					);
+				})}
 			</div>
 			{/* The current file's path relative to the workspace, shown as "folder / file". */}
 			<div className={styles.breadcrumb}>
@@ -208,6 +268,11 @@ function FileHeader({
 				<ChevronRight size={13} />
 				{workspace.kind === 'terminal' ? (
 					<span>{workspace.root}</span>
+				) : selectedGitHubTab ? (
+					<span>
+						GitHub /{' '}
+						{selectedGitHubTab.kind === 'pr' ? t('Pull requests') : t('Issues')}
+					</span>
 				) : current?.name ? (
 					<button
 						type="button"
@@ -254,9 +319,9 @@ function FileHeader({
 							{t('Restart shell')} <kbd>Ctrl Shift R</kbd>
 						</button>
 					</>
-				) : (
+				) : !selectedGitHubTab ? (
 					<span className={styles.breadcrumbHint}>{t('SPACE for commands')}</span>
-				)}
+				) : null}
 			</div>
 		</>
 	);

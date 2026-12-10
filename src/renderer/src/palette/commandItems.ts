@@ -18,6 +18,7 @@ export interface CommandsCallbacks {
 	moveWorkspace: (offset: number) => void;
 	run: (promise: Promise<unknown>) => void;
 	focusEditor: () => void;
+	focusFile?: () => void;
 	captureFocus: () => () => boolean;
 	closeWorkspace: (id: string) => void;
 	create: () => Promise<void>;
