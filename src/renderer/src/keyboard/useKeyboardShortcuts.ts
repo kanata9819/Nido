@@ -1,9 +1,11 @@
 import { isAltGraph } from './keyboard';
 import { afterEditorClick } from '../editor/editorClick';
-import { isCtrl, isOwnedByFocusedElement, trapTabFocus } from './shortcutKeys';
+import { isCtrl, isOwnedByFocusedElement, isUnmodified, trapTabFocus } from './shortcutKeys';
 import { useKeyboardModeQueue } from './useKeyboardModeQueue';
+import { scrollPreview } from '../ui/scrollPreview';
 import type { Panel, Item } from '../types';
 import type { Workspace } from '../../../shared/types';
+import type { GitHubTabActions } from '../github/githubModel';
 import {
 	handleEditorShortcuts,
 	handleEscape,
@@ -24,6 +26,12 @@ export interface UseKeyboardShortcutsParams {
 	/** Clears the error notice and hands focus back to the editor. */
 	dismissError: () => void;
 	focusEditor: () => void;
+	githubTabs?: {
+		selected: boolean;
+		step: (offset: -1 | 1) => boolean;
+		captureFocus: () => () => boolean;
+		actions: GitHubTabActions;
+	};
 	modal: React.RefObject<HTMLDivElement | null>;
 	mode: React.MutableRefObject<Record<string, string>>;
 	active: string;
@@ -81,7 +89,8 @@ export function useKeyboardShortcuts(
 		if (isAltGraph(event) && !modePending) {
 			return;
 		}
-		const focusedInput = document.activeElement?.getAttribute('data-editor-input');
+		const focusedElement = document.activeElement;
+		const focusedInput = focusedElement?.getAttribute('data-editor-input');
 		if (defer(event, focusedInput)) {
 			return;
 		}
@@ -96,6 +105,10 @@ export function useKeyboardShortcuts(
 				event.stopPropagation();
 			},
 			focusedInput,
+			githubFocused:
+				!!params.githubTabs?.selected &&
+				(!!focusedElement?.closest('[data-github-tab-content]') ||
+					focusedElement === document.body),
 			terminalFocused: focusedInput === 'terminal',
 			isNormalMode: (mode.current[active] || 'normal') === 'normal',
 			editorWorkspace: workspace?.kind !== 'terminal'
@@ -125,5 +138,21 @@ export function useKeyboardShortcuts(
 			return;
 		}
 		handleEditorShortcuts(context, shortcut);
+		if (shortcut.githubFocused && !event.defaultPrevented) {
+			if (isUnmodified(event) && (event.key === 'r' || event.key === 'b')) {
+				shortcut.consume();
+				if (!event.repeat) {
+					const actions = params.githubTabs?.actions;
+					(event.key === 'r' ? actions?.refresh : actions?.openInBrowser)?.();
+				}
+				return;
+			}
+			const preview = document.querySelector<HTMLElement>(
+				'[data-github-tab-content]:not([hidden])'
+			);
+			if (preview && scrollPreview(event, preview)) {
+				event.stopPropagation();
+			}
+		}
 	};
 }

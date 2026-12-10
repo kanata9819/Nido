@@ -1,6 +1,7 @@
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import type { FavoriteWorkspace, SavedWorkspace } from '../../shared/types';
+import type { GitHubTab, GitHubTabLayout } from '../../shared/github';
 
 // Reading and writing the JSON files that Nido keeps in its user data folder: the workspace
 // layout (restored on the next launch) and the favorite workspaces. Every file is validated
@@ -103,6 +104,41 @@ function validFile(file: SavedWorkspace['files'][number]): boolean {
 	);
 }
 
+function validGitHubTab(tab: GitHubTab): boolean {
+	if (
+		!tab ||
+		(tab.kind !== 'issue' && tab.kind !== 'pr') ||
+		!Number.isSafeInteger(tab.number) ||
+		tab.number < 1 ||
+		typeof tab.title !== 'string' ||
+		typeof tab.url !== 'string'
+	) {
+		return false;
+	}
+	const url = URL.parse(tab.url);
+	return (
+		!!url &&
+		(url.protocol === 'https:' || url.protocol === 'http:') &&
+		!url.username &&
+		!url.password
+	);
+}
+
+/** Validate the metadata shared by layout checkpoints and layout updates from the renderer. */
+export function validGitHubTabLayout(value: unknown): value is GitHubTabLayout {
+	if (!value || typeof value !== 'object') {
+		return false;
+	}
+	const layout = value as GitHubTabLayout;
+	return (
+		Array.isArray(layout.tabs) &&
+		layout.tabs.every(validGitHubTab) &&
+		new Set(layout.tabs.map(({ url }) => url)).size === layout.tabs.length &&
+		(layout.selectedUrl === undefined ||
+			layout.tabs.some(({ url }) => url === layout.selectedUrl))
+	);
+}
+
 /** Whether a saved workspace is well formed. */
 function validWorkspace(w: SavedWorkspace): boolean {
 	return (
@@ -112,6 +148,7 @@ function validWorkspace(w: SavedWorkspace): boolean {
 		typeof w.root === 'string' &&
 		isAbsolute(w.root) &&
 		typeof w.current === 'string' &&
+		(w.githubTabs === undefined || validGitHubTabLayout(w.githubTabs)) &&
 		validDrafts(w.untitled) &&
 		(w.currentUntitled === undefined ||
 			(Number.isSafeInteger(w.currentUntitled) &&

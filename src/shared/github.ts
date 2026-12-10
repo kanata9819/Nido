@@ -1,6 +1,19 @@
 // Types of the GitHub integration (pull requests and issues), which runs the GitHub CLI (gh)
 // in the main process with the user's own `gh auth login`.
 
+/** The information needed to reopen an Issue or PR tab. */
+export interface GitHubTab {
+	kind: 'issue' | 'pr';
+	number: number;
+	title: string;
+	url: string;
+}
+
+export interface GitHubTabLayout {
+	tabs: readonly GitHubTab[];
+	selectedUrl?: string;
+}
+
 /** Whether gh can be used for a workspace, and which repository and account it uses. */
 export interface GitHubStatus {
 	/** gh is installed and runs. */

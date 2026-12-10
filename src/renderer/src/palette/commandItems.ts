@@ -1,6 +1,7 @@
 import type { Panel, Item, WorkspaceState } from '../types';
 import type { DebugAction, Indentation, Workspace } from '../../../shared/types';
 import type { Translator } from '../../../shared/i18n';
+import type { GitHubTabActions } from '../github/githubModel';
 import { rememberCommand } from './recentCommands';
 import {
 	otherBufferIds,
@@ -19,6 +20,8 @@ export interface CommandsCallbacks {
 	run: (promise: Promise<unknown>) => void;
 	focusEditor: () => void;
 	focusFile?: () => void;
+	closeGitHubTab?: () => void;
+	githubTabActions?: GitHubTabActions;
 	captureFocus: () => () => boolean;
 	closeWorkspace: (id: string) => void;
 	create: () => Promise<void>;
@@ -202,7 +205,7 @@ function launchCommands({ callbacks }: CommandContext): Item[] {
 
 /** Favorites, Problems, Git, Time Machine and the Markdown preview of the active workspace. */
 function overviewCommands({ state, callbacks, editor }: CommandContext): Item[] {
-	const { showPanel, focusEditor } = callbacks;
+	const { showPanel, focusEditor, githubTabActions } = callbacks;
 	const namedFile = state.buffers.some((buffer) => buffer.id === state.current && buffer.name);
 	return [
 		{
@@ -238,6 +241,28 @@ function overviewCommands({ state, callbacks, editor }: CommandContext): Item[] 
 				run: () => showPanel('github')
 			}
 		]),
+		...(githubTabActions
+			? [
+					{
+						key: '',
+						title: 'Refresh GitHub tab',
+						detail: 'Reload the issue or pull request in the current tab',
+						run: () => {
+							githubTabActions.refresh();
+							focusEditor();
+						}
+					},
+					{
+						key: '',
+						title: 'Open on GitHub',
+						detail: 'Open the current issue or pull request in the browser',
+						run: () => {
+							githubTabActions.openInBrowser();
+							focusEditor();
+						}
+					}
+				]
+			: []),
 		...when(namedFile && editor, () => [
 			{
 				key: 'h',
@@ -501,7 +526,7 @@ function workspaceCommands({
 	callbacks,
 	editor
 }: CommandContext): Item[] {
-	const { run, focusEditor, moveWorkspace } = callbacks;
+	const { run, focusEditor, moveWorkspace, closeGitHubTab } = callbacks;
 	const currentBuffer = state.buffers.find((buffer) => buffer.id === state.current);
 	const closeMany = (ids: number[]): void => {
 		run(
@@ -585,10 +610,15 @@ function workspaceCommands({
 		},
 		{
 			key: 'd',
-			title: 'Close file',
-			detail: 'Prompts for unsaved changes',
+			id: 'Close file',
+			title: closeGitHubTab ? 'Close tab' : 'Close file',
+			detail: closeGitHubTab ? 'Close the current GitHub tab' : 'Prompts for unsaved changes',
 			run: () => {
-				run(window.nido.closeBuffer(active, state.current));
+				if (closeGitHubTab) {
+					closeGitHubTab();
+				} else {
+					run(window.nido.closeBuffer(active, state.current));
+				}
 				focusEditor();
 			}
 		},

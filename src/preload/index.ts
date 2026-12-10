@@ -80,7 +80,8 @@ const api: NidoAPI = {
 	githubSetIssueOpen: (id, number, open, url) =>
 		ipcRenderer.invoke('nido:githubSetIssueOpen', id, number, open, url),
 	restoreWorkspaces: (shell) => ipcRenderer.invoke('nido:restore', shell),
-	workspaceLayout: (ids, active) => ipcRenderer.invoke('nido:layout', ids, active),
+	workspaceLayout: (ids, active, githubTabs) =>
+		ipcRenderer.invoke('nido:layout', ids, active, githubTabs),
 	favoriteWorkspaces: () => ipcRenderer.invoke('nido:favorites'),
 	setWorkspaceFavorite: (path, kind, enabled) =>
 		ipcRenderer.invoke('nido:favorite', path, kind, enabled),

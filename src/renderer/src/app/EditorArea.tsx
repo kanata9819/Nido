@@ -1,6 +1,6 @@
 // The area beside the explorer: the file tabs, each workspace's editor and terminal, the
 // Markdown preview and the Extensions page.
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type Ref } from 'react';
 import WorkspaceEditor from '../editor/WorkspaceEditor';
 import TerminalPanel from '../panels/TerminalPanel';
 import MarkdownPreview from '../panels/MarkdownPreview';
@@ -20,7 +20,7 @@ import type { BottomPanels } from '../panels/useBottomPanels';
 import type { Item, Panel, WorkspaceState } from '../types';
 import type { Workspace } from '../../../shared/types';
 import GitHubTabContent from '../github/GitHubTabContent';
-import type { GitHubTab } from '../github/githubModel';
+import type { GitHubTab, GitHubTabActions } from '../github/githubModel';
 import type { useGitHubTabs } from '../github/useGitHubTabs';
 import styles from './EditorArea.module.css';
 
@@ -62,6 +62,7 @@ interface Props {
 	focusEditor: () => void;
 	focusFile: () => void;
 	githubTabs: ReturnType<typeof useGitHubTabs>;
+	githubTabActionsRef: Ref<GitHubTabActions>;
 	run: (promise: Promise<unknown>) => void;
 	report: (message: string) => void;
 }
@@ -124,6 +125,11 @@ export default function EditorArea(props: Props): React.JSX.Element {
 								workspaceId={active}
 								tab={tab}
 								selected={tab.url === selectedGitHubUrl}
+								actionsRef={
+									tab.url === selectedGitHubUrl
+										? props.githubTabActionsRef
+										: undefined
+								}
 							/>
 						))}
 					</div>
