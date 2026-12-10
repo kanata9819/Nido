@@ -882,6 +882,54 @@ test('typing while a workspace wakes reaches that workspace, not the previous on
 	]);
 });
 
+test('typing during workspace wake does not edit the file behind a restored GitHub tab', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('nido.githubEnabled', 'true'));
+	await page.goto(`${origin}?view=app&defer=restoreWorkspaces,wakeWorkspace`);
+	await expect.poll(() => page.evaluate(() => window.rendererTest.pending.length)).toBe(1);
+	await page.evaluate(() => {
+		const issue = {
+			kind: 'issue',
+			number: 3,
+			title: 'Crash on start',
+			url: 'https://github.com/octo/alpha/issues/3'
+		};
+		window.rendererTest.settle('restoreWorkspaces', 0, {
+			workspaces: [
+				{ id: 'alpha', root: '/alpha', name: 'Alpha' },
+				{
+					id: 'beta',
+					root: '/beta',
+					name: 'Beta',
+					sleeping: true,
+					githubTabs: { tabs: [issue], selectedUrl: issue.url }
+				}
+			],
+			active: 'alpha',
+			errors: []
+		});
+	});
+	await expect(page.getByRole('textbox', { name: 'Neovim input' })).toBeFocused();
+	await page.keyboard.press('Alt+2');
+	await expect
+		.poll(() => page.evaluate(() => window.rendererTest.pending.map(({ method }) => method)))
+		.toEqual(['wakeWorkspace']);
+	await page.keyboard.type('dd');
+	await page.evaluate(() =>
+		window.rendererTest.settle('wakeWorkspace', 0, {
+			workspace: { id: 'beta', root: '/beta', name: 'Beta' },
+			errors: []
+		})
+	);
+	await expect(page.getByRole('tabpanel', { name: '#3 Crash on start' })).toBeFocused();
+	expect(
+		await page.evaluate(() =>
+			window.rendererTest.calls.some(({ method }) => method === 'input')
+		)
+	).toBe(false);
+});
+
 test('retrying a failed wake only delivers input typed during the new attempt', async ({
 	page
 }) => {
