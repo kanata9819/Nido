@@ -78,26 +78,26 @@ export default function EditorArea(props: Props): React.JSX.Element {
 		workspace.kind !== 'terminal' &&
 		!workspace.sleeping;
 	const githubTabs = githubAvailable ? props.githubTabs.tabs : noGitHubTabs;
-	const selectedGitHubUrl = githubAvailable ? props.githubTabs.selectedUrl : undefined;
-	const githubVisible = !!selectedGitHubUrl;
+	const activeGitHubUrl = githubAvailable ? props.githubTabs.selectedUrl : undefined;
+	const githubVisible = !!activeGitHubUrl;
 	// Keep loaded previews mounted while their workspace is in the background.
 	const githubPreviews = props.settings.githubEnabled
 		? Object.entries(props.githubTabs.layout).flatMap(([workspaceId, { tabs }]) =>
 				tabs.map((tab) => ({
 					workspaceId,
 					tab,
-					selected: workspaceId === active && tab.url === selectedGitHubUrl
+					selectedGitHubUrl: workspaceId === active ? activeGitHubUrl : undefined
 				}))
 			)
 		: [];
 	const editorBody = useRef<HTMLDivElement>(null);
 	useLayoutEffect(() => {
-		if (selectedGitHubUrl && !props.blocked) {
+		if (activeGitHubUrl && !props.blocked) {
 			editorBody.current
 				?.querySelector<HTMLElement>('[data-github-tab-content]:not([hidden])')
 				?.focus({ preventScroll: true });
 		}
-	}, [active, selectedGitHubUrl, props.blocked, props.focusTick]);
+	}, [active, activeGitHubUrl, props.blocked, props.focusTick]);
 	return (
 		<main id="editor-preview-host" className={styles.main}>
 			<div className={styles.editorSplit}>
@@ -116,7 +116,7 @@ export default function EditorArea(props: Props): React.JSX.Element {
 							focusEditor={props.focusEditor}
 							focusFile={props.focusFile}
 							githubTabs={githubTabs}
-							selectedGitHubUrl={selectedGitHubUrl}
+							selectedGitHubUrl={activeGitHubUrl}
 							selectGitHubTab={props.githubTabs.showTab}
 							closeGitHubTab={props.githubTabs.closeTab}
 							restartShell={props.panels.restartShell}
@@ -129,13 +129,17 @@ export default function EditorArea(props: Props): React.JSX.Element {
 						<div className={styles.editorBody} inert={githubVisible}>
 							<WorkspaceEditors {...props} blocked={props.blocked || githubVisible} />
 						</div>
-						{githubPreviews.map(({ workspaceId, tab, selected }) => (
+						{githubPreviews.map(({ workspaceId, tab, selectedGitHubUrl }) => (
 							<GitHubTabContent
 								key={`${workspaceId}:${tab.url}`}
 								workspaceId={workspaceId}
 								tab={tab}
-								selected={selected}
-								actionsRef={selected ? props.githubTabActionsRef : undefined}
+								selected={tab.url === selectedGitHubUrl}
+								actionsRef={
+									tab.url === selectedGitHubUrl
+										? props.githubTabActionsRef
+										: undefined
+								}
 							/>
 						))}
 					</div>
