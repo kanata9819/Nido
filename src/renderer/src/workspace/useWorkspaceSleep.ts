@@ -1,6 +1,7 @@
 import {
 	useCallback,
 	useEffect,
+	useLayoutEffect,
 	useRef,
 	useState,
 	type Dispatch,
@@ -30,6 +31,7 @@ export function useWorkspaceSleep({
 	setWorkspaces,
 	active,
 	restoring,
+	replayInput,
 	forgetEditor,
 	forgetSession,
 	report
@@ -38,6 +40,8 @@ export function useWorkspaceSleep({
 	setWorkspaces: Dispatch<SetStateAction<Workspace[]>>;
 	active: string;
 	restoring: boolean;
+	/** Whether Neovim will receive focus when the selected workspace wakes. */
+	replayInput: boolean;
 	/** Forget a slept editor's loaded state so waking shows the loading indicator. */
 	forgetEditor: (id: string) => void;
 	/** Forget a slept workspace's previous session state so waking starts clean. */
@@ -58,9 +62,9 @@ export function useWorkspaceSleep({
 	const awakened = useRef(new Set<string>());
 	const [failed, setFailed] = useState<ReadonlyMap<string, string>>(() => new Map());
 	const previous = useRef(active);
-	const latest = useRef({ workspaces, active });
-	useEffect(() => {
-		latest.current = { workspaces, active };
+	const latest = useRef({ workspaces, active, replayInput });
+	useLayoutEffect(() => {
+		latest.current = { workspaces, active, replayInput };
 	});
 
 	useEffect(() => {
@@ -220,8 +224,13 @@ export function useWorkspaceSleep({
 			window.removeEventListener('keydown', keydown);
 			const keys = pending.get(id);
 			pending.delete(id);
-			// Runs before the woken editor mounts and takes focus, so typing stays in order.
-			if (woken.delete(id) && keys?.length) {
+			// A restored GitHub tab receives focus instead of the editor.
+			if (
+				woken.delete(id) &&
+				keys?.length &&
+				latest.current.active === id &&
+				latest.current.replayInput
+			) {
 				void window.nido.input(id, keys.join('')).catch((error) => report(String(error)));
 			}
 		};

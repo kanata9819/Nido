@@ -87,6 +87,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		setWorkspaces,
 		active,
 		restoring,
+		replayInput: !settings.githubEnabled || !githubTabs.selectedUrl,
 		forgetEditor,
 		forgetSession,
 		report
