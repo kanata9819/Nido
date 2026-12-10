@@ -1201,9 +1201,22 @@ test('GitHub tabs restore in workspace order and load their content when selecte
 		]);
 });
 
-test('GitHub tabs scroll long issue content with Vim keys', async ({ page }) => {
+test('GitHub tabs preserve their Vim scroll position across workspace switches', async ({
+	page
+}) => {
 	await page.addInitScript(() => localStorage.setItem('nido.githubEnabled', 'true'));
-	await page.goto(`${origin}?view=app&defer=githubIssue`);
+	await page.goto(`${origin}?view=app&defer=restoreWorkspaces,githubIssue`);
+	await expect.poll(() => calls(page, 'restoreWorkspaces')).toHaveLength(1);
+	await page.evaluate(() =>
+		window.rendererTest.settle('restoreWorkspaces', 0, {
+			workspaces: [
+				{ id: 'alpha', root: '/alpha', name: 'Alpha' },
+				{ id: 'beta', root: '/beta', name: 'Beta' }
+			],
+			active: 'alpha',
+			errors: []
+		})
+	);
 	await page
 		.getByRole('navigation', { name: 'Navigation' })
 		.getByRole('button', { name: 'GitHub' })
@@ -1251,6 +1264,13 @@ test('GitHub tabs scroll long issue content with Vim keys', async ({ page }) => 
 	expect(await scrollTop()).toBe(0);
 	await page.keyboard.press('Shift+G');
 	expect(await scrollTop()).toBe(bottom);
+	await page.keyboard.press('Alt+2');
+	await expect(tab).toHaveCount(0);
+	await page.keyboard.press('Alt+1');
+	await expect(tab).toBeFocused();
+	await expect(tab.getByRole('heading', { name: 'Crash on start' })).toBeVisible();
+	expect(await scrollTop()).toBe(bottom);
+	expect(await calls(page, 'githubIssue')).toHaveLength(1);
 	await page.keyboard.press('g');
 	expect(await scrollTop()).toBe(0);
 });
