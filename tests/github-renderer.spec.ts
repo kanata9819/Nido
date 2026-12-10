@@ -1079,6 +1079,51 @@ test('GitHub issues and pull requests stay open beside file tabs', async ({ page
 	expect(await calls(page, 'closeBuffer')).toEqual([]);
 });
 
+test('closing the file behind a GitHub tab keeps the GitHub tab selected', async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem('nido.githubEnabled', 'true'));
+	await page.goto(`${origin}?view=app`);
+	const first = { id: 11, name: '/alpha/first.ts', modified: false };
+	const second = { id: 12, name: '/alpha/second.ts', modified: false };
+	await page.evaluate(
+		(buffers) =>
+			window.rendererTest.emit({
+				type: 'statePatch',
+				id: 'alpha',
+				state: { buffers, current: buffers[0].id }
+			}),
+		[first, second]
+	);
+	await expect(page.getByRole('tab', { name: 'first.ts' })).toBeVisible();
+	await page
+		.getByRole('navigation', { name: 'Navigation' })
+		.getByRole('button', { name: 'GitHub' })
+		.click();
+	const dialog = page.getByRole('dialog', { name: 'github palette' });
+	await dialog.getByRole('button', { name: /Open in editor tab/ }).click();
+	const preview = page.getByRole('tabpanel', { name: '#7 Add sign-in' });
+	await expect(preview).toBeFocused();
+	await page.getByRole('button', { name: 'Close file first.ts' }).click();
+	expect(await calls(page, 'closeBuffer')).toEqual([['alpha', first.id]]);
+	await page.evaluate(
+		(buffer) =>
+			window.rendererTest.emit({
+				type: 'statePatch',
+				id: 'alpha',
+				state: { buffers: [buffer], current: buffer.id }
+			}),
+		second
+	);
+	await expect(page.getByRole('tab', { name: 'first.ts' })).toHaveCount(0);
+	await expect(preview).toBeFocused();
+	await expect(page.getByRole('tab', { name: '#7 Add sign-in' })).toHaveAttribute(
+		'aria-selected',
+		'true'
+	);
+	await page.getByRole('tab', { name: 'second.ts' }).click();
+	await expect(page.getByRole('textbox', { name: 'Neovim input' })).toBeFocused();
+	await expect(preview).toHaveCount(0);
+});
+
 test('GitHub tabs restore in workspace order and load their content when selected', async ({
 	page
 }) => {

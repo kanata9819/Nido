@@ -102,10 +102,12 @@ export function useWorkspaceSessions(report: (message: string) => void): Workspa
 		? selectedWorkspace
 		: workspaces[0]?.id || '';
 	const sleeping = workspaces.some((w) => w.id === active && w.sleeping);
+	const activeState = states[active] ?? initialSessionState;
 	const githubTabs = useGitHubTabs(
 		workspaces,
 		active,
-		restoring || sleeping ? undefined : states[active]?.current || undefined
+		restoring || sleeping ? undefined : activeState.current || undefined,
+		activeState.buffers
 	);
 	const githubLayout = githubTabs.layout;
 	const githubLayoutKey = useMemo(() => JSON.stringify(githubLayout), [githubLayout]);
