@@ -19,7 +19,8 @@ interface GitHubTabs {
 export function useGitHubTabs(
 	workspaces: Workspace[],
 	workspaceId: string,
-	buffer: number | undefined
+	buffer: number | undefined,
+	buffers: readonly { id: number }[]
 ): GitHubTabs {
 	const [knownWorkspaces, setKnownWorkspaces] = useState<Workspace[]>();
 	const [byWorkspace, setByWorkspace] = useState<Record<string, WorkspaceTabs>>({});
@@ -41,12 +42,11 @@ export function useGitHubTabs(
 			)
 		);
 	} else if (current?.selectedUrl && buffer !== undefined && current.buffer !== buffer) {
-		// Buffer IDs are assigned by Neovim on startup and wake. Attach a restored selection
-		// to the current buffer before treating subsequent buffer changes as file navigation.
+		// Restore and buffer removal both assign a new backing buffer to the open preview.
+		const previousBufferStillOpen = buffers.some(({ id }) => id === current.buffer);
 		setByWorkspace({
 			...byWorkspace,
-			[workspaceId]:
-				current.buffer === undefined ? { ...current, buffer } : { tabs: current.tabs }
+			[workspaceId]: previousBufferStillOpen ? { tabs: current.tabs } : { ...current, buffer }
 		});
 	}
 
