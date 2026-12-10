@@ -1630,6 +1630,47 @@ test('GitHubList ignores mouse double-clicks while busy loading a new filter', a
 	expect(await calls(page, 'githubPullRequest')).toEqual([]);
 });
 
+test('opening the Markdown preview from a GitHub tab shows the backing file immediately', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('nido.githubEnabled', 'true'));
+	await page.goto(`${origin}?view=app`);
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'statePatch',
+			id: 'alpha',
+			state: {
+				buffers: [{ id: 11, name: '/alpha/notes.md', modified: false }],
+				current: 11,
+				filetype: 'markdown'
+			}
+		})
+	);
+	const notes = page.getByRole('tab', { name: 'notes.md' });
+	await expect(notes).toBeVisible();
+	await page
+		.getByRole('navigation', { name: 'Navigation' })
+		.getByRole('button', { name: 'GitHub' })
+		.click();
+	await page
+		.getByRole('dialog', { name: 'github palette' })
+		.getByRole('button', { name: /Open in editor tab/ })
+		.click();
+
+	const githubTab = page.getByRole('tab', { name: '#7 Add sign-in' });
+	const markdown = page.locator('[data-markdown-preview]');
+	for (let attempt = 0; attempt < 2; attempt++) {
+		await githubTab.click();
+		await expect(page.getByRole('tabpanel')).toBeFocused();
+		await expect(markdown).toHaveCount(0);
+		await page.keyboard.press('Control+Shift+v');
+		await expect(notes).toHaveAttribute('aria-selected', 'true');
+		await expect(markdown).toContainText('Preview');
+	}
+	await page.keyboard.press('Control+Shift+v');
+	await expect(markdown).toHaveCount(0);
+});
+
 test('SignIn disables Refresh while busy and shows errors when refresh fails', async ({ page }) => {
 	await page.goto(`${origin}?view=github&defer=githubStatus`);
 	await page.evaluate(() =>
