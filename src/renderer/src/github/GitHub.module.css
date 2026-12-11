@@ -8,7 +8,9 @@
 	inset: 0;
 	display: block;
 	overflow: auto;
-	padding: 24px clamp(16px, 4vw, 60px);
+	container-type: inline-size;
+	padding: 0 clamp(16px, 4vw, 60px) 24px;
+	scroll-padding-block-start: 64px;
 	background: var(--surface-editor, #141414);
 }
 .editorTab[hidden] {
@@ -20,13 +22,82 @@
 .editorTab > * {
 	box-sizing: border-box;
 	width: 100%;
-	max-width: 920px;
+	max-width: 1160px;
 	margin-inline: auto;
 }
 .editorTabToolbar {
+	position: sticky;
+	top: 0;
+	z-index: 1;
 	display: flex;
+	flex-wrap: wrap;
 	gap: 8px;
+	padding: 12px 0;
 	margin-bottom: 12px;
+	background: var(--surface-editor, #141414);
+	border-bottom: 1px solid #30363d;
+}
+.editorTabOverview {
+	display: grid;
+	gap: 20px;
+}
+.editorTabOverview > .summary {
+	min-width: 0;
+	padding-inline: 0;
+}
+.editorTabMetadata {
+	margin: 0;
+	padding: 0;
+	font-size: 12px;
+	overflow-wrap: anywhere;
+}
+.editorTabMetadata > div {
+	padding: 12px 0;
+	border-top: 1px solid #30363d;
+}
+.editorTabMetadata dt {
+	font-weight: 600;
+}
+.editorTabMetadata dd {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 8px 0 0;
+}
+.editorTabMetadata .label {
+	white-space: normal;
+}
+@container (min-width: 700px) {
+	.editorTabOverview:has(.editorTabMetadata) {
+		grid-template-columns: minmax(0, 1fr) minmax(160px, 23%);
+		gap: 24px;
+	}
+	.editorTabMetadata {
+		padding-top: 28px;
+	}
+}
+.editorTab .description {
+	box-sizing: border-box;
+	min-width: 0;
+	padding: 16px;
+	border: 1px solid #30363d;
+	border-radius: 6px;
+}
+.editorTab > .composer {
+	gap: 12px;
+	margin-top: 20px;
+	padding: 0;
+	border-top: 0;
+}
+.editorTab .composer textarea {
+	min-height: 112px;
+	padding: 12px;
+	font-size: 13px;
+	background: var(--surface-input, #202326);
+}
+.editorTabNotice {
+	padding-top: 8px;
+	overflow-wrap: anywhere;
 }
 .list {
 	width: clamp(240px, 26vw, 380px);
@@ -274,7 +345,8 @@
 .primary {
 	font-weight: 600;
 }
-.page .primary:not(:disabled) {
+.page .primary:not(:disabled),
+.editorTab .primary:not(:disabled) {
 	background: var(--ui-accent, #a5ce91);
 	border-color: var(--ui-accent, #a5ce91);
 	color: #182017;

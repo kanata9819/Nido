@@ -102,7 +102,13 @@ export default function PullRequestOverview({
 	);
 }
 
-export function PullRequestDescription({ pr }: { pr: PullRequestDetails }): React.JSX.Element {
+export function PullRequestDescription({
+	pr,
+	showLabels = true
+}: {
+	pr: PullRequestDetails;
+	showLabels?: boolean;
+}): React.JSX.Element {
 	const t = useI18n();
 	const decision = reviewDecisionTitle(pr.reviewDecision);
 	return (
@@ -124,11 +130,12 @@ export function PullRequestDescription({ pr }: { pr: PullRequestDetails }): Reac
 						{t('Has conflicts')}
 					</span>
 				)}
-				{pr.labels.map((label) => (
-					<span key={label} className={styles.label}>
-						{label}
-					</span>
-				))}
+				{showLabels &&
+					pr.labels.map((label) => (
+						<span key={label} className={styles.label}>
+							{label}
+						</span>
+					))}
 			</div>
 			<p className={styles.dim}>
 				{t('{author} wants to merge {head} into {base}', {
@@ -140,7 +147,7 @@ export function PullRequestDescription({ pr }: { pr: PullRequestDetails }): Reac
 				<span className={styles.added}>+{pr.additions}</span>{' '}
 				<span className={styles.removed}>−{pr.deletions}</span>
 			</p>
-			<GitHubMarkdown source={pr.body} baseUrl={pr.url} />
+			<GitHubMarkdown source={pr.body} baseUrl={pr.url} className={styles.description} />
 			{pr.checkRuns.length > 0 && (
 				<>
 					<h3 className={styles.sectionTitle}>

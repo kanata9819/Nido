@@ -90,6 +90,15 @@ export function useKeyboardShortcuts(
 			return;
 		}
 		const focusedElement = document.activeElement;
+		const githubContent = focusedElement?.closest('[data-github-tab-content]');
+		if (
+			githubContent &&
+			(focusedElement instanceof HTMLTextAreaElement ||
+				(focusedElement?.closest('form') &&
+					(event.key === 'Escape' || isCtrl(event, 'Enter'))))
+		) {
+			return;
+		}
 		const focusedInput = focusedElement?.getAttribute('data-editor-input');
 		if (defer(event, focusedInput)) {
 			return;
@@ -107,8 +116,7 @@ export function useKeyboardShortcuts(
 			focusedInput,
 			githubFocused:
 				!!params.githubTabs?.selected &&
-				(!!focusedElement?.closest('[data-github-tab-content]') ||
-					focusedElement === document.body),
+				(!!githubContent || focusedElement === document.body),
 			terminalFocused: focusedInput === 'terminal',
 			isNormalMode: (mode.current[active] || 'normal') === 'normal',
 			editorWorkspace: workspace?.kind !== 'terminal'
@@ -139,11 +147,11 @@ export function useKeyboardShortcuts(
 		}
 		handleEditorShortcuts(context, shortcut);
 		if (shortcut.githubFocused && !event.defaultPrevented) {
-			if (isUnmodified(event) && (event.key === 'r' || event.key === 'b')) {
+			const action = { r: 'refresh', b: 'openInBrowser', c: 'focusComment' } as const;
+			if (isUnmodified(event) && Object.hasOwn(action, event.key)) {
 				shortcut.consume();
 				if (!event.repeat) {
-					const actions = params.githubTabs?.actions;
-					(event.key === 'r' ? actions?.refresh : actions?.openInBrowser)?.();
+					params.githubTabs?.actions[action[event.key as keyof typeof action]]();
 				}
 				return;
 			}

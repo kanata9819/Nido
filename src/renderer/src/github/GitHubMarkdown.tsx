@@ -10,17 +10,20 @@ import prose from '../ui/Prose.module.css';
  */
 export const GitHubMarkdown = memo(function GitHubMarkdown({
 	source,
-	baseUrl
+	baseUrl,
+	className
 }: {
 	source: string;
 	baseUrl?: string;
+	className?: string;
 }): React.JSX.Element {
 	const t = useI18n();
+	const classes = className ? `${prose.prose} ${className}` : prose.prose;
 	if (!source.trim()) {
-		return <p className={prose.prose}>{t('No description provided.')}</p>;
+		return <p className={classes}>{t('No description provided.')}</p>;
 	}
 	return (
-		<div className={prose.prose}>
+		<div className={classes}>
 			<Markdown
 				remarkPlugins={[remarkGfm]}
 				skipHtml
