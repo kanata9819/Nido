@@ -10,11 +10,13 @@ import styles from './GitHub.module.css';
 export default function IssueOverview({
 	selected,
 	shown,
-	children
+	children,
+	showMetadata = true
 }: {
 	selected: IssueSummary;
 	shown?: IssueDetails;
 	children?: ReactNode;
+	showMetadata?: boolean;
 }): React.JSX.Element {
 	const t = useI18n();
 	return (
@@ -30,16 +32,17 @@ export default function IssueOverview({
 			<h2>{selected.title}</h2>
 			<div className={styles.badges}>
 				<IssueState state={selected.state} />
-				{selected.labels.map((label) => (
-					<span key={label} className={styles.label}>
-						{label}
-					</span>
-				))}
+				{showMetadata &&
+					selected.labels.map((label) => (
+						<span key={label} className={styles.label}>
+							{label}
+						</span>
+					))}
 			</div>
 			<p className={styles.dim}>
 				{t('Opened by {author}', { author: selected.author })} ·{' '}
 				<FormattedDate value={shown?.createdAt ?? selected.updatedAt} />
-				{shown && shown.assignees.length > 0 && (
+				{showMetadata && shown && shown.assignees.length > 0 && (
 					<>
 						{' · '}
 						{t('Assigned to {names}', {
@@ -50,7 +53,11 @@ export default function IssueOverview({
 			</p>
 			{shown ? (
 				<>
-					<GitHubMarkdown source={shown.body} baseUrl={shown.url} />
+					<GitHubMarkdown
+						source={shown.body}
+						baseUrl={shown.url}
+						className={styles.description}
+					/>
 					<h3 className={styles.sectionTitle}>{t('Comments')}</h3>
 					<Timeline comments={shown.timeline} baseUrl={shown.url} />
 				</>

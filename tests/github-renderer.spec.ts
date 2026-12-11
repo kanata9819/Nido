@@ -1079,6 +1079,78 @@ test('GitHub issues and pull requests stay open beside file tabs', async ({ page
 	expect(await calls(page, 'closeBuffer')).toEqual([]);
 });
 
+test('GitHub editor tabs accept comments and issue actions from the keyboard', async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem('nido.githubEnabled', 'true'));
+	await page.goto(`${origin}?view=app&defer=githubComment`);
+	const github = page
+		.getByRole('navigation', { name: 'Navigation' })
+		.getByRole('button', { name: 'GitHub' });
+	const dialog = page.getByRole('dialog', { name: 'github palette' });
+	const content = page.getByRole('tabpanel');
+
+	await github.click();
+	await expect(dialog.getByRole('listbox', { name: 'Pull requests' })).toBeFocused();
+	await page.keyboard.press('t');
+	const prComment = content.getByRole('textbox', { name: 'Comment on the pull request' });
+	await expect(prComment).toBeVisible();
+	await expect(content).toBeFocused();
+	await page.keyboard.press('c');
+	await expect(prComment).toBeFocused();
+	await page.keyboard.type('Review looks good');
+	await page.keyboard.press('Escape');
+	await expect(content).toBeFocused();
+	await expect(prComment).toHaveValue('Review looks good');
+	await page.keyboard.press('c');
+	await page.keyboard.press('Control+Enter');
+	await expect.poll(() => calls(page, 'githubComment')).toHaveLength(1);
+	await page.keyboard.press('Control+Enter');
+	await page.evaluate(() =>
+		window.rendererTest.settle('githubComment', 0, new Error('HTTP 502: Bad gateway'), true)
+	);
+	await expect(content.getByRole('alert')).toContainText('HTTP 502');
+	await expect(prComment).toHaveValue('Review looks good');
+	await page.keyboard.press('Control+Enter');
+	await expect.poll(() => calls(page, 'githubComment')).toHaveLength(2);
+	await page.evaluate(() => window.rendererTest.settle('githubComment', 0, undefined));
+	await expect(prComment).toHaveValue('');
+	await expect.poll(() => calls(page, 'githubPullRequest')).toHaveLength(2);
+	await expect(content.getByText('Comment posted.')).toBeVisible();
+	expect(await calls(page, 'githubComment')).toEqual([
+		['alpha', 'pr', 7, 'Review looks good', 'https://github.com/octo/alpha/pull/7'],
+		['alpha', 'pr', 7, 'Review looks good', 'https://github.com/octo/alpha/pull/7']
+	]);
+
+	await github.click();
+	await dialog.getByRole('button', { name: /^Issues/ }).click();
+	await dialog.getByRole('button', { name: /Open in editor tab/ }).click();
+	const issueComment = content.getByRole('textbox', { name: 'Comment on the issue' });
+	await expect(issueComment).toBeVisible();
+	await page.keyboard.press('c');
+	await expect(issueComment).toBeFocused();
+	await page.keyboard.type('Crash logs attached');
+	await page.keyboard.press('Control+Enter');
+	await expect.poll(() => calls(page, 'githubComment')).toHaveLength(3);
+	await page.evaluate(() => window.rendererTest.settle('githubComment', 0, undefined));
+	await expect(issueComment).toHaveValue('');
+	await expect.poll(() => calls(page, 'githubIssue')).toHaveLength(2);
+	expect((await calls(page, 'githubComment')).at(-1)).toEqual([
+		'alpha',
+		'issue',
+		3,
+		'Crash logs attached',
+		'https://github.com/octo/alpha/issues/3'
+	]);
+	const closeIssue = content.getByRole('button', { name: 'Close issue' });
+	await expect(closeIssue).toBeEnabled();
+	await page.keyboard.press('Tab');
+	await expect(closeIssue).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect
+		.poll(() => calls(page, 'githubSetIssueOpen'))
+		.toEqual([['alpha', 3, false, 'https://github.com/octo/alpha/issues/3']]);
+	await expect(content.getByText('Issue closed.')).toBeVisible();
+});
+
 test('closing the file behind a GitHub tab keeps the GitHub tab selected', async ({ page }) => {
 	await page.addInitScript(() => localStorage.setItem('nido.githubEnabled', 'true'));
 	await page.goto(`${origin}?view=app`);

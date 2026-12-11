@@ -13,6 +13,7 @@ export type OpenGitHubTab = (kind: GitHubTab['kind'], item: Omit<GitHubTab, 'kin
 export interface GitHubTabActions {
 	refresh: () => void;
 	openInBrowser: () => void;
+	focusComment: () => void;
 }
 
 export function canReviewPullRequest(pr: PullRequestSummary): boolean {

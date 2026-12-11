@@ -1156,6 +1156,8 @@ export const japanese: Record<string, string> = {
 	'Cancel (Esc)': 'キャンセル (Esc)',
 	'No description provided.': '説明はありません。',
 	'No comments yet.': 'まだコメントはありません。',
+	Assignees: '担当者',
+	Labels: 'ラベル',
 	'Refresh (r)': '更新 (r)',
 	Show: '表示',
 	'Open on GitHub': 'GitHubで開く',

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useI18n } from '../i18n';
 import styles from './GitHub.module.css';
 
@@ -14,7 +14,10 @@ export function Composer({
 	ready = true,
 	controls,
 	onSubmit,
-	onCancel
+	onCancel,
+	onEscape = onCancel,
+	autoFocus = true,
+	textareaRef
 }: {
 	label: string;
 	submitLabel: string;
@@ -26,12 +29,20 @@ export function Composer({
 	controls?: ReactNode;
 	/** Send the text; resolves to whether it was sent, so a failed send keeps the text. */
 	onSubmit: (body: string) => Promise<boolean>;
-	onCancel: () => void;
+	onCancel?: () => void;
+	onEscape?: () => void;
+	autoFocus?: boolean;
+	textareaRef?: RefObject<HTMLTextAreaElement | null>;
 }): React.JSX.Element {
 	const t = useI18n();
 	const [body, setBody] = useState('');
-	const area = useRef<HTMLTextAreaElement>(null);
-	useEffect(() => area.current?.focus(), []);
+	const localArea = useRef<HTMLTextAreaElement>(null);
+	const area = textareaRef ?? localArea;
+	useEffect(() => {
+		if (autoFocus) {
+			area.current?.focus();
+		}
+	}, [area, autoFocus]);
 	const canSend = !busy && ready && (allowEmpty || !!body.trim());
 	const send = (): void => {
 		if (canSend) {
@@ -47,18 +58,19 @@ export function Composer({
 				send();
 			}}
 			onKeyDown={(event) => {
-				if (event.nativeEvent.isComposing) {
+				if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
 					return;
 				}
-				if (event.key === 'Enter' && event.ctrlKey) {
+				if (event.key === 'Enter' && event.ctrlKey && !event.altKey && !event.metaKey) {
 					event.preventDefault();
-					send();
-				} else if (event.key === 'Escape') {
-					// Esc cancels this form only, not the view behind it.
+					if (!event.repeat) {
+						send();
+					}
+				} else if (event.key === 'Escape' && onEscape) {
 					event.preventDefault();
 					event.stopPropagation();
-					if (!busy) {
-						onCancel();
+					if (!busy || onEscape !== onCancel) {
+						onEscape();
 					}
 				}
 			}}
@@ -74,10 +86,17 @@ export function Composer({
 			<div className={styles.composerControls}>
 				{controls}
 				<span />
-				<button type="button" disabled={busy} onClick={onCancel}>
-					{t('Cancel (Esc)')}
-				</button>
-				<button type="submit" className={styles.primary} disabled={!canSend}>
+				{onCancel && (
+					<button type="button" disabled={busy} onClick={onCancel}>
+						{t('Cancel (Esc)')}
+					</button>
+				)}
+				<button
+					type="submit"
+					className={styles.primary}
+					disabled={!canSend}
+					aria-keyshortcuts="Control+Enter"
+				>
 					{submitLabel} <kbd>Ctrl+Enter</kbd>
 				</button>
 			</div>

@@ -132,7 +132,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 	const githubTabActions = useMemo<GitHubTabActions>(
 		() => ({
 			refresh: () => githubTabActionsRef.current?.refresh(),
-			openInBrowser: () => githubTabActionsRef.current?.openInBrowser()
+			openInBrowser: () => githubTabActionsRef.current?.openInBrowser(),
+			focusComment: () => githubTabActionsRef.current?.focusComment()
 		}),
 		[]
 	);
