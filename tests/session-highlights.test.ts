@@ -74,6 +74,34 @@ vim.api.nvim_create_autocmd('FileType', {callback=function() vim.g.preview_filet
 	}
 });
 
+test('Rust byte literals use the numeric color and retain escape highlighting', async () => {
+	const session = await Session.create(process.cwd(), () => {});
+	try {
+		const source = String.raw`[b'H', b'f', b'\x1b', b'\'', 'H', b"H", 72]`;
+		const [[spans]] = await session.highlightSources('sample.rs', source, '');
+		const colorAt = (token: string, offset = 0): string | undefined => {
+			let index = source.indexOf(token) + offset;
+			for (const span of spans) {
+				if (index < span.text.length) return span.color;
+				index -= span.text.length;
+			}
+			return undefined;
+		};
+		for (const literal of ["b'H'", "b'f'"]) {
+			for (let offset = 0; offset < literal.length; offset++) {
+				assert.equal(colorAt(literal, offset), '#b5cea8', literal);
+			}
+		}
+		assert.equal(colorAt(String.raw`\x1b`), '#d7ba7d');
+		assert.equal(colorAt(String.raw`\'`), '#d7ba7d');
+		assert.equal(colorAt(", 'H'", 3), '#ce9178');
+		assert.equal(colorAt('b"H"', 2), '#ce9178');
+		assert.equal(colorAt('72'), '#b5cea8');
+	} finally {
+		await session.stop();
+	}
+});
+
 test('TypeScript import bindings and type-only keywords use the reference theme colors', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-import-colors-'));
 	let session: Session | undefined;
