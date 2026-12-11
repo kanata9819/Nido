@@ -450,6 +450,13 @@ test('Git that exits before reading a long path list reports its failure without
 	}
 });
 
+test('splitDiff flushes the last replacement with or without a trailing newline', () => {
+	const diff = '@@ -1 +1 @@\n-old\n+新しい';
+	assert.deepEqual(splitDiff(''), []);
+	assert.deepEqual(splitDiff(diff), splitDiff(diff + '\n'));
+	assert.equal(splitDiff(diff)[0].after?.text, '新しい');
+});
+
 test('side-by-side diffs align replacements, additions, deletions and source line numbers', () => {
 	const rows = splitDiff(
 		'diff --git a/file b/file\n--- a/file\n+++ b/file\n@@ -1,4 +1,5 @@\n context\n-old\n+new\n+extra\n tail\n-last\n+end\n+final\n\\ No newline at end of file\n'
