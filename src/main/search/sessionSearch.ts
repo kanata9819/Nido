@@ -5,7 +5,7 @@ import { workspaceRelative as relative } from '../workspace/workspacePaths';
 import { gitIgnored, gitWorkTreeRoot } from '../git/git';
 import { GitIgnoreReader } from '../git/gitProcess';
 import type { FileEntry, SearchResults } from '../../shared/types';
-import { fuzzyMatchFile } from '../../shared/fuzzy';
+import { createFileMatcher } from '../../shared/fuzzy';
 import { matchesGlobFilter, parseGlobFilter } from '../../shared/glob';
 import { defaultSearchOptions, type SearchOptions } from '../../shared/search';
 import { SearchMatcher } from './searchMatcher';
@@ -448,6 +448,7 @@ export class SessionSearch {
 	async findFiles(query = ''): Promise<FileEntry[]> {
 		const generation = this.startSearch();
 		const needle = query.trim();
+		const matchFile = createFileMatcher(needle);
 		const maxCandidates = needle ? 500 : 100;
 		const scored: { entry: FileEntry; score: number }[] = [];
 		const directories = [''];
@@ -489,7 +490,7 @@ export class SessionSearch {
 					if (!needle) {
 						scored.push({ entry, score: 0 });
 					} else {
-						const match = fuzzyMatchFile(entry.name, entry.path, needle);
+						const match = matchFile(entry.name, entry.path);
 						if (match) {
 							scored.push({ entry, score: match.score });
 						}
