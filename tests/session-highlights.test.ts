@@ -85,6 +85,7 @@ test('Rust byte literals use the numeric color and retain escape highlighting', 
 				if (index < span.text.length) return span.color;
 				index -= span.text.length;
 			}
+			return undefined;
 		};
 		for (const literal of ["b'H'", "b'f'"]) {
 			for (let offset = 0; offset < literal.length; offset++) {
