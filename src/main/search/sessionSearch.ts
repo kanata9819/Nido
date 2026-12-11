@@ -9,7 +9,6 @@ import { fuzzyMatchFile } from '../../shared/fuzzy';
 import { matchesGlobFilter, parseGlobFilter } from '../../shared/glob';
 import { defaultSearchOptions, type SearchOptions } from '../../shared/search';
 import { SearchMatcher } from './searchMatcher';
-import { searchLineEnding } from './searchLines';
 import { WorkspaceReplacement } from './workspaceReplacement';
 
 /** Folders of dependencies and build output that text and file search never enter. */
@@ -89,18 +88,20 @@ function matchPreview(text: string, start: number, end: number, match: number): 
  * match on each line, up to 201 lines so the caller can tell that results were truncated.
  */
 function literalMatches(path: string, text: string, query: string): SearchResults['matches'] {
-	if (!text.includes(query)) {
+	let match = text.indexOf(query);
+	if (match < 0) {
 		return [];
 	}
 	const found: SearchResults['matches'] = [];
-	const ending = searchLineEnding(text);
-	let match = text.indexOf(query);
+	// LF and CRLF give identical line starts. Queries exclude CR and previews trim it,
+	// so we can skip checking the entire file for mixed endings before the first result.
+	const ending = text.includes('\n') ? '\n' : '\r';
 	// The query contains no line breaks. Walk boundaries up to the next match and skip
 	// any additional matches on that line. No line strings are needed for nonmatches.
 	for (let start = 0, line = 1; match >= 0; line++) {
 		const boundary = text.indexOf(ending, start);
 		const end = boundary < 0 ? text.length : boundary;
-		const next = end + ending.length;
+		const next = end + 1;
 		if (match < end) {
 			found.push({
 				path,

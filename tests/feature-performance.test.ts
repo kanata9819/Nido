@@ -91,6 +91,7 @@ test('workspace grep skips line inspection in large nonmatching files', async ()
 	const root = await mkdtemp(join(tmpdir(), 'nido-grep-performance-'));
 	const query = 'grep-performance-target';
 	const indexOf = String.prototype.indexOf;
+	const includes = String.prototype.includes;
 	let inspected = 0;
 	try {
 		for (let index = 0; index < 8; index++) {
@@ -102,13 +103,18 @@ test('workspace grep skips line inspection in large nonmatching files', async ()
 			if (search === query) inspected++;
 			return indexOf.call(this, search, position);
 		};
+		String.prototype.includes = function (search, position) {
+			if (search === query) inspected++;
+			return includes.call(this, search, position);
+		};
 		const result = await files.searchText(query);
 		assert.deepEqual(result, {
 			matches: [{ path: 'match.txt', line: 2, column: 11, text: `日本語 ${query}` }],
 			truncated: false
 		});
-		assert.ok(inspected <= 4, `${inspected} lines inspected for one matching file`);
+		assert.equal(inspected, 10, 'one search per file plus one after the matching line');
 	} finally {
+		String.prototype.includes = includes;
 		String.prototype.indexOf = indexOf;
 		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
@@ -129,7 +135,7 @@ test('literal search stops scanning dense files at the result limit without spli
 			return Reflect.apply(split, this, args);
 		} as typeof split;
 		String.prototype.indexOf = function (search, position) {
-			if (search === '\r\n' && String(this) === text) boundaries++;
+			if (search === '\n' && String(this) === text) boundaries++;
 			return indexOf.call(this, search, position);
 		};
 		const result = await files.searchText('needle');
