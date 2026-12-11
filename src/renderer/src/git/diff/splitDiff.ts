@@ -54,7 +54,12 @@ export function splitDiff(diff: string): DiffRow[] {
 		added.length = 0;
 	};
 
-	for (const line of diff.split('\n')) {
+	// Full-context diffs can span the entire file. Avoid allocating an array of all lines.
+	for (let start = 0; start < diff.length;) {
+		const boundary = diff.indexOf('\n', start);
+		const end = boundary < 0 ? diff.length : boundary;
+		const line = diff.slice(start, end);
+		start = end + 1;
 		// Git prefixes its localized missing-newline message with a backslash.
 		if (inHunk && line.startsWith('\\ ')) {
 			if (previousBefore) {
