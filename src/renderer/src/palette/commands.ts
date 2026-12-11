@@ -1,6 +1,6 @@
 import type { Panel, Item, WorkspaceState } from '../types';
 import type { FileEntry, SessionState, Workspace } from '../../../shared/types';
-import { fuzzyMatch } from '../../../shared/fuzzy';
+import { createFuzzyMatcher } from '../../../shared/fuzzy';
 import { createTranslator, type Translator } from '../../../shared/i18n';
 import { buildCommands, type CommandsCallbacks } from './commandItems';
 import { byRecentUse, recentCommandIds } from './recentCommands';
@@ -37,11 +37,12 @@ export function filterItems(items: Item[], query: string, limit = Infinity): Ite
 	if (!trimmed) {
 		return items.length <= limit ? items : items.slice(0, limit);
 	}
+	const match = createFuzzyMatcher(trimmed);
 	const scored: { item: Item; score: number; index: number }[] = [];
 	for (let index = 0; index < items.length; index++) {
 		const item = items[index];
-		const titleMatch = fuzzyMatch(item.title, trimmed);
-		const detailMatch = fuzzyMatch(item.detail, trimmed);
+		const titleMatch = match(item.title);
+		const detailMatch = match(item.detail);
 		if (!titleMatch && !detailMatch) {
 			continue;
 		}

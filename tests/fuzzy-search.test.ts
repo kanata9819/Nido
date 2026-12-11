@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fuzzyMatch, fuzzyMatchFile } from '../src/shared/fuzzy';
+import { createFuzzyMatcher, fuzzyMatch, fuzzyMatchFile } from '../src/shared/fuzzy';
 import { filterItems } from '../src/renderer/src/palette/commands';
 import { recentFilePaths, rememberFile } from '../src/renderer/src/palette/recentFiles';
 import type { Item } from '../src/renderer/src/types';
@@ -42,6 +42,14 @@ test('fuzzyMatch supports subsequence, camelCase, path boundaries and space-sepa
 	assert.ok(fuzzyMatch('foo/bar/foo.ts', 'foo bar'));
 	assert.ok(fuzzyMatch('src/app/App.tsx', 'app app'));
 	assert.ok(fuzzyMatch('src/a_b/c_a.ts', 'a b'));
+});
+
+test('prepared queries keep token bounds and highlights independent across candidates', () => {
+	const match = createFuzzyMatcher('  SRC/  日 ');
+	const first = match('src\\folder\\日.ts');
+	assert.equal(match('日/src/'), null);
+	assert.deepEqual(match('src/日')?.indices, [0, 1, 2, 3, 4]);
+	assert.deepEqual(first?.indices, [0, 1, 2, 3, 11]);
 });
 
 test('fuzzyMatchFile ranks filename matches above deeper directory matches', () => {

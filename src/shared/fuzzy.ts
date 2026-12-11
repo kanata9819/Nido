@@ -36,21 +36,16 @@ function isLower(char: string): boolean {
  */
 function matchToken(
 	text: string,
-	token: string,
+	normText: string,
+	normQuery: string,
+	qLen: number,
 	minStart = 0,
 	maxEnd = text.length
 ): FuzzyMatch | null {
 	const tLen = text.length;
-	const qLen = token.length;
-	if (qLen === 0) {
-		return { score: 0, indices: [] };
-	}
 	if (minStart + qLen > maxEnd) {
 		return null;
 	}
-
-	const normText = text.toLowerCase().replaceAll('\\', '/');
-	const normQuery = token.toLowerCase().replaceAll('\\', '/');
 
 	// Compute the rightmost valid index for each query char (also rejects non-matches in O(tLen)).
 	const maxPos = new Int32Array(qLen);
@@ -158,64 +153,94 @@ function matchToken(
  * left to right. Returns `null` when `text` does not match `query`.
  */
 export function fuzzyMatch(text: string, query: string): FuzzyMatch | null {
+	return createFuzzyMatcher(query)(text);
+}
+
+function normalize(value: string): string {
+	return value.toLowerCase().replaceAll('\\', '/');
+}
+
+/** Prepare the query once for all candidates in a palette or file search. */
+export function createFuzzyMatcher(query: string): (text: string) => FuzzyMatch | null {
 	const trimmed = query.trim();
 	if (!trimmed) {
-		return { score: 0, indices: [] };
+		return () => ({ score: 0, indices: [] });
 	}
 	const tokens = trimmed.split(/\s+/);
+	const normalized = tokens.map(normalize);
 	if (tokens.length === 1) {
-		return matchToken(text, tokens[0], 0);
+		const length = tokens[0].length;
+		return (text) =>
+			text.length < length ? null : matchToken(text, normalize(text), normalized[0], length);
 	}
-	// Reserve enough trailing text for each remaining token so an earlier token does not
-	// greedily jump into the basename and strand subsequent tokens.
-	const normText = text.toLowerCase().replaceAll('\\', '/');
 	const maxEnds = new Int32Array(tokens.length);
-	maxEnds[tokens.length - 1] = text.length;
-	let limit = text.length - 1;
-	for (let t = tokens.length - 1; t >= 1; t--) {
-		const normToken = tokens[t].toLowerCase().replaceAll('\\', '/');
-		for (let i = normToken.length - 1; i >= 0; i--) {
-			while (limit >= 0 && normText[limit] !== normToken[i]) {
+	return (text) => {
+		// Reserve enough trailing text for each remaining token so an earlier token does not
+		// greedily jump into the basename and strand subsequent tokens.
+		const normText = normalize(text);
+		maxEnds[tokens.length - 1] = text.length;
+		let limit = text.length - 1;
+		for (let t = tokens.length - 1; t >= 1; t--) {
+			const normToken = normalized[t];
+			for (let i = normToken.length - 1; i >= 0; i--) {
+				while (limit >= 0 && normText[limit] !== normToken[i]) {
+					limit--;
+				}
+				if (limit < 0) {
+					return null;
+				}
 				limit--;
 			}
-			if (limit < 0) {
+			maxEnds[t - 1] = limit + 1;
+		}
+
+		let totalScore = 0;
+		let cursor = 0;
+		const indices: number[] = [];
+		for (let i = 0; i < tokens.length; i++) {
+			const match = matchToken(
+				text,
+				normText,
+				normalized[i],
+				tokens[i].length,
+				cursor,
+				maxEnds[i]
+			);
+			if (!match) {
 				return null;
 			}
-			limit--;
+			totalScore += match.score;
+			for (const idx of match.indices) {
+				indices.push(idx);
+			}
+			cursor = match.indices[match.indices.length - 1] + 1;
 		}
-		maxEnds[t - 1] = limit + 1;
-	}
-
-	let totalScore = 0;
-	let cursor = 0;
-	const indices: number[] = [];
-	for (let i = 0; i < tokens.length; i++) {
-		const match = matchToken(text, tokens[i], cursor, maxEnds[i]);
-		if (!match) {
-			return null;
-		}
-		totalScore += match.score;
-		for (const idx of match.indices) {
-			indices.push(idx);
-		}
-		cursor = match.indices[match.indices.length - 1] + 1;
-	}
-	return { score: totalScore, indices };
+		return { score: totalScore, indices };
+	};
 }
 
 /**
  * Scores a file path for Quick Open, preferring filename matches over full-path matches.
  */
 export function fuzzyMatchFile(name: string, path: string, query: string): FuzzyMatch | null {
-	const pathMatch = fuzzyMatch(path, query);
-	const nameMatch = fuzzyMatch(name, query);
-	if (!pathMatch && !nameMatch) {
-		return null;
-	}
-	if (nameMatch && (!pathMatch || nameMatch.score + 20 >= pathMatch.score)) {
-		return { score: nameMatch.score + 20, indices: nameMatch.indices };
-	}
-	return pathMatch;
+	return createFileMatcher(query)(name, path);
+}
+
+export function createFileMatcher(
+	query: string
+): (name: string, path: string) => FuzzyMatch | null {
+	const match = createFuzzyMatcher(query);
+	return (name, path) => {
+		const pathMatch = match(path);
+		const nameMatch = match(name);
+		if (!pathMatch && !nameMatch) {
+			return null;
+		}
+		if (nameMatch && (!pathMatch || nameMatch.score + 20 >= pathMatch.score)) {
+			return { score: nameMatch.score + 20, indices: nameMatch.indices };
+		}
+		return pathMatch;
+	};
 }
 
 export { normalizeChar };
