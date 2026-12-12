@@ -432,6 +432,32 @@ test('file tab shortcuts leave a terminal session focused', async ({ page }) => 
 	).toEqual([]);
 });
 
+test('file tabs show enough parent folders to distinguish duplicate basenames', async ({
+	page
+}) => {
+	await showFileTabs(page);
+	const buffers = ['client/src/index.ts', 'server/src/index.ts', 'test/index.ts', 'plain.ts'].map(
+		(path, i) => ({ id: i + 1, name: '/alpha/' + path, modified: false })
+	);
+	await page.evaluate(
+		(buffers) =>
+			window.rendererTest.emit({
+				type: 'statePatch',
+				id: 'alpha',
+				state: { buffers, current: 1 }
+			}),
+		buffers
+	);
+	const tabs = page.getByRole('tablist', { name: 'Files', exact: true }).getByRole('tab');
+	await expect(tabs).toHaveCount(4);
+	expect(await tabs.allTextContents()).toEqual([
+		'index.tsclient/src',
+		'index.tsserver/src',
+		'index.tstest',
+		'plain.ts'
+	]);
+});
+
 test('closing a file tab returns focus to the editor, a middle click closes it, and same names show their folder', async ({
 	page
 }) => {
