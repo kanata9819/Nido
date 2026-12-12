@@ -32,7 +32,12 @@ export function buildProblemItems(
 }
 
 /** Fuzzy-filters `items` by `query` across title and detail, ranked by match score. */
-export function filterItems(items: Item[], query: string, limit = Infinity): Item[] {
+export function filterItems(
+	items: Item[],
+	query: string,
+	limit = Infinity,
+	preserveOrder = false
+): Item[] {
 	const trimmed = query.trim();
 	if (!trimmed) {
 		return items.length <= limit ? items : items.slice(0, limit);
@@ -67,7 +72,10 @@ export function filterItems(items: Item[], query: string, limit = Infinity): Ite
 			index
 		});
 	}
-	scored.sort((a, b) => b.score - a.score || a.index - b.index);
+	// Reorderable palettes must reflect the published tab positions even while filtered.
+	if (!preserveOrder) {
+		scored.sort((a, b) => b.score - a.score || a.index - b.index);
+	}
 	const capped = scored.length <= limit ? scored : scored.slice(0, limit);
 	return capped.map((entry) => entry.item);
 }
@@ -241,7 +249,12 @@ export function buildItems(
 	const filtered =
 		panel === 'problems' && preparedProblems
 			? preparedProblems.filtered
-			: filterItems(items, query, panel === 'problems' ? undefined : 100);
+			: filterItems(
+					items,
+					query,
+					panel === 'problems' ? undefined : 100,
+					panel === 'buffers' || panel === 'workspaces'
+				);
 
 	return { commands, items, filtered };
 }
