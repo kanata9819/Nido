@@ -125,9 +125,7 @@ export function SearchFooter({
 						? t(
 								'Esc Results/close · j/k Move · i / Search · r Replace · f Folder · Space Include · a All · Ctrl+Enter Preview'
 							)
-						: t(
-								'Esc Results/close · j/k Move · i a / Search · r Replace · f Folder · Ctrl+Enter Preview'
-							)}
+						: t('Esc Results/close · j/k Move · i a / Search · r Replace · f Folder')}
 			</div>
 		</>
 	);
