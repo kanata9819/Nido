@@ -48,8 +48,8 @@ export function recentFilePaths(workspaceRoot: string): string[] {
 	return readMap()[normalizeKey(workspaceRoot)] ?? [];
 }
 
-/** Record that `filePath` was opened in `workspaceRoot`. */
-export function rememberFile(workspaceRoot: string, filePath: string): void {
+/** Record a successful open or remove a failed path from Quick Open history. */
+export function rememberFile(workspaceRoot: string, filePath: string, opened = true): void {
 	if (!workspaceRoot || !filePath) {
 		return;
 	}
@@ -59,13 +59,18 @@ export function rememberFile(workspaceRoot: string, filePath: string): void {
 		const map = { ...readMap() };
 		const existing = map[key] ?? [];
 		const normalizedPath = filePath.replaceAll('\\', '/');
-		const next = [
-			filePath,
-			...existing.filter((other) => other.replaceAll('\\', '/') !== normalizedPath)
-		].slice(0, maxFilesPerWorkspace);
+		const remaining = existing.filter(
+			(other) => other.replaceAll('\\', '/') !== normalizedPath
+		);
+		if (!opened && remaining.length === existing.length) {
+			return;
+		}
+		const next = opened ? [filePath, ...remaining].slice(0, maxFilesPerWorkspace) : remaining;
 		// Re-insert key at the end so oldest workspaces can be pruned.
 		delete map[key];
-		map[key] = next;
+		if (next.length) {
+			map[key] = next;
+		}
 		const keys = Object.keys(map);
 		while (keys.length > maxWorkspaces) {
 			delete map[keys.shift()!];

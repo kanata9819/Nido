@@ -421,6 +421,51 @@ for (const outcome of ['inserted', 'removed', 'failed'] as const) {
 	});
 }
 
+test('a failed Quick Open does not become a recent file', async ({ page }) => {
+	await page.goto(`${origin}?view=app&defer=findFiles,openFile`);
+	const open = page.getByRole('button', { name: 'Find file', exact: true });
+	const list = page.getByRole('group', { name: 'Palette results' });
+	const show = async (name: string): Promise<void> => {
+		await open.click();
+		await expect
+			.poll(() =>
+				page.evaluate(() =>
+					window.rendererTest.pending.some((c) => c.method === 'findFiles')
+				)
+			)
+			.toBe(true);
+		await page.evaluate(
+			(name) =>
+				window.rendererTest.settle('findFiles', 0, [
+					{ name, path: name, directory: false }
+				]),
+			name
+		);
+		await expect(list.getByRole('button').filter({ hasText: name })).toBeVisible();
+	};
+	await show('old.txt');
+	await list.press('Enter');
+	await page.evaluate(() => window.rendererTest.settle('openFile', 0, 'file missing', true));
+	await expect(page.getByText('file missing', { exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Close palette', exact: true }).click();
+	await show('new.txt');
+	expect(await list.getByRole('button').count()).toBe(1);
+	await list.press('Enter');
+	await page.evaluate(() => window.rendererTest.settle('openFile', 0, undefined));
+	await expect(list).toBeHidden();
+	await show('other.txt');
+	await expect(list.getByRole('button').first()).toContainText('new.txt');
+	// A previously successful file may have since disappeared.
+	await list.press('Enter');
+	await page.evaluate(() =>
+		window.rendererTest.settle('openFile', 0, 'recent file missing', true)
+	);
+	await expect(page.getByText('recent file missing', { exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Close palette', exact: true }).click();
+	await show('other.txt');
+	await expect(list.getByRole('button')).toHaveCount(1);
+});
+
 test('opening a file cannot dismiss a newer command palette', async ({ page }) => {
 	await page.goto(`${origin}?view=app&defer=findFiles,openFile`);
 	await expect(page.getByRole('textbox', { name: 'Neovim input' })).toBeFocused();

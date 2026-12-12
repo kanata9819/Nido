@@ -172,8 +172,7 @@ export function buildItems(
 				recent.map((path, idx) => [path.replaceAll('\\', '/'), idx])
 			);
 			const openAndRemember = (path: string): void => {
-				rememberFile(workspaceRoot, path);
-				openFile(path);
+				openFile(path, (opened) => rememberFile(workspaceRoot, path, opened));
 			};
 			const mapped = fileList.map((f) => {
 				const rank = recentRank.get(f.path.replaceAll('\\', '/'));
