@@ -1211,6 +1211,10 @@ test('references stay accessible after jumping and can be closed with the keyboa
 test('Rust debugger keyboard controls stop, inspect and step in the packaged app', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-debug-ui-'));
 	let running: Awaited<ReturnType<typeof electron.launch>> | undefined;
+	const cleanup = async (): Promise<void> => {
+		await running?.close();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	};
 	const env = launchEnv();
 	delete env.ELECTRON_RUN_AS_NODE;
 	try {
@@ -1221,9 +1225,26 @@ test('Rust debugger keyboard controls stop, inspect and step in the packaged app
 			join(root, 'Cargo.toml'),
 			'[package]\nname="nido_debug_ui"\nversion="0.1.0"\nedition="2021"\n'
 		);
+		// A single real step over a call changes both the scalar and one array element.
+		// This avoids relying on CodeLLDB stopping at every adjacent assignment.
 		await writeFile(
 			join(root, 'src/main.rs'),
-			'fn main() {\n    let mut number = 21; let mut pair = [number; 20];\n    let answer = number * 2;\n    println!("answer={answer}");\n    number += 1;\n    pair[0] = number;\n    println!("{pair:?} {number}");\n}\n'
+			[
+				'fn main() {',
+				'    let mut number = 21; let mut pair = [number; 20];',
+				'    let answer = update(&mut number, &mut pair);',
+				'    let total = answer + pair[0];',
+				'    println!("{total} {pair:?} {number}");',
+				'}',
+				'#[inline(never)]',
+				'fn update(number: &mut i32, pair: &mut [i32; 20]) -> i32 {',
+				'    let answer = *number * 2;',
+				'    *number += 1;',
+				'    pair[0] = *number;',
+				'    answer',
+				'}',
+				''
+			].join('\n')
 		);
 		const executablePath = process.env.NIDO_PACKAGED_EXE;
 		running = await electron.launch({
@@ -1271,6 +1292,7 @@ test('Rust debugger keyboard controls stop, inspect and step in the packaged app
 		await page.keyboard.press('Enter');
 		await expect(page.getByRole('tab', { name: 'main.rs', exact: true })).toBeVisible();
 		await page.keyboard.type('3G');
+		await expect(page.getByText(/^Ln 3, Col /)).toBeVisible();
 		await page.keyboard.press('F9');
 		await expect(page.getByRole('region', { name: 'Debugger' })).toBeVisible();
 		await page.keyboard.press('F5');
@@ -1308,6 +1330,14 @@ test('Rust debugger keyboard controls stop, inspect and step in the packaged app
 		await expect(page.getByRole('textbox', { name: 'Neovim input' })).toBeFocused();
 		await page.keyboard.press('Control+j');
 		await expect(page.getByRole('treeitem', { name: /^number = 21/ })).toBeFocused();
+		await page.keyboard.press('j');
+		const pair = page.getByRole('treeitem', { name: /^pair = / });
+		await expect(pair).toBeFocused();
+		await page.keyboard.press('l');
+		await expect(pair).toHaveAttribute('aria-expanded', 'true');
+		const childVariables = page.locator('[data-debug-variable][aria-level="2"]');
+		await expect(childVariables).toHaveCount(20);
+		await expect(childVariables.first()).toContainText('21');
 		await page.keyboard.press('Space');
 		await page.keyboard.press('d');
 		await expect(page.getByRole('region', { name: 'Debugger' })).toHaveCount(0);
@@ -1320,14 +1350,16 @@ test('Rust debugger keyboard controls stop, inspect and step in the packaged app
 		await expect(page.getByRole('region', { name: 'Debugger' })).toHaveCount(0);
 		await page.keyboard.press('Control+j');
 		await expect(page.getByRole('treeitem', { name: /^answer = 42/ })).toBeVisible();
-		await expect(page.getByRole('treeitem', { name: /^number = 21/ })).toBeFocused();
-		await page.keyboard.press('j');
-		const pair = page.getByRole('treeitem', { name: /^pair = / });
-		await expect(pair).toBeFocused();
-		await page.keyboard.press('l');
+		const number = page.getByRole('treeitem', { name: /^number = 22.*changed/ });
+		await expect(number).toHaveAttribute('data-changed', 'true');
+		await expect(number).toBeFocused();
+		await expect(childVariables.first()).toHaveAttribute('data-changed', 'true');
+		await expect(
+			page.locator('[data-debug-variable][aria-level="2"][data-changed]')
+		).toHaveCount(1);
 		await expect(pair).toHaveAttribute('aria-expanded', 'true');
-		const childVariables = page.locator('[data-debug-variable][aria-level="2"]');
-		await expect(childVariables).toHaveCount(20);
+		await page.keyboard.press('j');
+		await expect(pair).toBeFocused();
 		await page.keyboard.press('l');
 		await expect(childVariables.first()).toBeFocused();
 		await page.keyboard.press('Control+d');
@@ -1364,18 +1396,7 @@ test('Rust debugger keyboard controls stop, inspect and step in the packaged app
 		await expect(childVariables).toHaveCount(0);
 		await page.keyboard.press('Enter');
 		await expect(pair).toHaveAttribute('aria-expanded', 'true');
-		await page.keyboard.press('F10');
-		await expect(page.getByRole('region', { name: 'Debugger' })).toContainText('main.rs:5');
-		await page.keyboard.press('F10');
-		await expect(page.getByRole('treeitem', { name: /^number = 22.*changed/ })).toHaveAttribute(
-			'data-changed',
-			'true'
-		);
-		await page.keyboard.press('F10');
-		await expect(
-			page.locator('[data-debug-variable][aria-level="2"][data-changed]')
-		).toHaveCount(1);
-		await expect(pair).toHaveAttribute('aria-expanded', 'true');
+		await expect(childVariables).toHaveCount(20);
 		const variablesBox = await page.getByLabel('Debug variables').boundingBox();
 		const consoleBox = await page.getByLabel('Debug output').boundingBox();
 		expect(consoleBox!.y).toBeGreaterThan(variablesBox!.y + variablesBox!.height);
@@ -1384,10 +1405,19 @@ test('Rust debugger keyboard controls stop, inspect and step in the packaged app
 		await expect(page.getByRole('region', { name: 'Debugger' })).toContainText(
 			'Debug · finished'
 		);
-	} finally {
-		await running?.close();
-		await rm(root, { recursive: true, force: true });
+	} catch (error) {
+		// A failed assertion can leave CodeLLDB paused before the normal Shift+F5.
+		await running
+			?.windows()[0]
+			?.keyboard.press('Shift+F5')
+			.catch(() => {});
+		// Keep the original failing step in the CI summary.
+		await cleanup().catch((closeError) =>
+			console.error('Rust debugger test cleanup also failed:', closeError)
+		);
+		throw error;
 	}
+	await cleanup();
 });
 
 test('g guide keeps editor focus, cancels with Escape and runs the selected suffix', async () => {
