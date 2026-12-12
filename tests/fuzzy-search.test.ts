@@ -97,3 +97,17 @@ test('recentFiles remembers files in MRU order per workspace', () => {
 		});
 	}
 });
+
+test('Quick Open keeps source offsets when lowercase expands a character', () => {
+	const name = 'İx.ts';
+	assert.deepEqual(fuzzyMatch(name, 'ix')?.indices, [0, 1]);
+	assert.deepEqual(fuzzyMatchFile(name, name, 's')?.indices, [4]);
+	assert.deepEqual(fuzzyMatch(name, 'İ x')?.indices, [0, 1]);
+	assert.equal(fuzzyMatch(name, 'İx.tx'), null);
+});
+
+test('fuzzy matching never combines surrogate halves across characters', () => {
+	assert.equal(fuzzyMatchFile('😁🈀.ts', '😁🈀.ts', '😀'), null);
+	assert.deepEqual(fuzzyMatch('a😀b.ts', '😀 b')?.indices, [1, 2, 3]);
+	assert.deepEqual(fuzzyMatch('𠮷野.ts', '野')?.indices, [2]);
+});

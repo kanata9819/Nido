@@ -8,6 +8,9 @@ export interface FuzzyMatch {
 
 /** Normalize path separators for matching so `/` matches `\` on Windows. */
 function normalizeChar(char: string): string {
+	if (char === 'İ') {
+		return 'i';
+	}
 	return char === '\\' ? '/' : char.toLowerCase();
 }
 
@@ -35,14 +38,14 @@ function isLower(char: string): boolean {
  * match or `null` if the characters of `token` do not appear in order.
  */
 function matchToken(
-	text: string,
-	normText: string,
-	normQuery: string,
-	qLen: number,
+	text: Characters,
+	normText: Characters,
+	normQuery: Characters,
 	minStart = 0,
 	maxEnd = text.length
 ): FuzzyMatch | null {
 	const tLen = text.length;
+	const qLen = normQuery.length;
 	if (minStart + qLen > maxEnd) {
 		return null;
 	}
@@ -125,13 +128,13 @@ function matchToken(
 		}
 
 		// Exact / prefix bonuses and slight preference for shorter candidates.
-		if (normText === normQuery) {
+		if (tLen === qLen) {
 			score += 60;
-		} else if (normText.slice(basenameStart) === normQuery) {
+		} else if (tLen - basenameStart === qLen && startsAt(normText, normQuery, basenameStart)) {
 			score += 50;
-		} else if (normText.startsWith(normQuery)) {
+		} else if (startsAt(normText, normQuery, 0)) {
 			score += 25;
-		} else if (normText.slice(basenameStart).startsWith(normQuery)) {
+		} else if (startsAt(normText, normQuery, basenameStart)) {
 			score += 28;
 		}
 		score -= Math.min(tLen, 200) * 0.05;
@@ -156,8 +159,29 @@ export function fuzzyMatch(text: string, query: string): FuzzyMatch | null {
 	return createFuzzyMatcher(query)(text);
 }
 
-function normalize(value: string): string {
-	return value.toLowerCase().replaceAll('\\', '/');
+// Keep the string fast path unless UTF-16 indexing or lowercasing would split a character.
+type Characters = string | string[];
+
+function characters(value: string): Characters {
+	return /[\u0130\uD800-\uDBFF]/.test(value) ? Array.from(value) : value;
+}
+
+function normalize(value: Characters): Characters {
+	return typeof value === 'string'
+		? value.toLowerCase().replaceAll('\\', '/')
+		: value.map(normalizeChar);
+}
+
+function startsAt(text: Characters, query: Characters, start: number): boolean {
+	if (typeof text === 'string' && typeof query === 'string') {
+		return text.startsWith(query, start);
+	}
+	for (let i = 0; i < query.length; i++) {
+		if (text[start + i] !== query[i]) {
+			return false;
+		}
+	}
+	return true;
 }
 
 /** Prepare the query once for all candidates in a palette or file search. */
@@ -166,22 +190,44 @@ export function createFuzzyMatcher(query: string): (text: string) => FuzzyMatch 
 	if (!trimmed) {
 		return () => ({ score: 0, indices: [] });
 	}
-	const tokens = trimmed.split(/\s+/);
-	const normalized = tokens.map(normalize);
-	if (tokens.length === 1) {
-		const length = tokens[0].length;
-		return (text) =>
-			text.length < length ? null : matchToken(text, normalize(text), normalized[0], length);
-	}
+	const tokens = trimmed.split(/\s+/).map((token) => normalize(characters(token)));
 	const maxEnds = new Int32Array(tokens.length);
-	return (text) => {
+	return (value) => {
+		const text = characters(value);
+		if (text.length < tokens[0].length) {
+			return null;
+		}
+		const match = score(text);
+		if (!match || typeof text === 'string') {
+			return match;
+		}
+		// Palette highlights slice the original string by UTF-16 offsets.
+		const indices: number[] = [];
+		let offset = 0;
+		let next = 0;
+		for (let i = 0; next < match.indices.length; i++) {
+			const end = offset + text[i].length;
+			if (match.indices[next] === i) {
+				for (; offset < end; offset++) {
+					indices.push(offset);
+				}
+				next++;
+			}
+			offset = end;
+		}
+		return { score: match.score, indices };
+	};
+	function score(text: Characters): FuzzyMatch | null {
+		if (tokens.length === 1) {
+			return matchToken(text, normalize(text), tokens[0]);
+		}
 		// Reserve enough trailing text for each remaining token so an earlier token does not
 		// greedily jump into the basename and strand subsequent tokens.
 		const normText = normalize(text);
 		maxEnds[tokens.length - 1] = text.length;
 		let limit = text.length - 1;
 		for (let t = tokens.length - 1; t >= 1; t--) {
-			const normToken = normalized[t];
+			const normToken = tokens[t];
 			for (let i = normToken.length - 1; i >= 0; i--) {
 				while (limit >= 0 && normText[limit] !== normToken[i]) {
 					limit--;
@@ -198,14 +244,7 @@ export function createFuzzyMatcher(query: string): (text: string) => FuzzyMatch 
 		let cursor = 0;
 		const indices: number[] = [];
 		for (let i = 0; i < tokens.length; i++) {
-			const match = matchToken(
-				text,
-				normText,
-				normalized[i],
-				tokens[i].length,
-				cursor,
-				maxEnds[i]
-			);
+			const match = matchToken(text, normText, tokens[i], cursor, maxEnds[i]);
 			if (!match) {
 				return null;
 			}
@@ -216,7 +255,7 @@ export function createFuzzyMatcher(query: string): (text: string) => FuzzyMatch 
 			cursor = match.indices[match.indices.length - 1] + 1;
 		}
 		return { score: totalScore, indices };
-	};
+	}
 }
 
 /**
