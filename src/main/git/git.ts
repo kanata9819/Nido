@@ -701,7 +701,8 @@ export async function gitDiff(
 		...(change.status === 'U' ? ['HEAD'] : staged ? ['--cached'] : []),
 		'--',
 		change.path,
-		...(change.original ? [change.original] : [])
+		// Only renames remove the source. A copy's source may have its own staged edits.
+		...(change.status === 'R' && change.original ? [change.original] : [])
 	]);
 }
 
@@ -711,7 +712,8 @@ export async function gitDiff(
  */
 export async function gitStage(cwd: string, path: string, staged: boolean): Promise<void> {
 	const { root, change } = await selectedChange(cwd, path, staged);
-	const paths = [change.path, ...(change.original ? [change.original] : [])];
+	const paths =
+		change.status === 'R' && change.original ? [change.path, change.original] : [change.path];
 	if (!staged) {
 		// A deleted file may now be a folder. Only update its tracked index entry.
 		await git(root, ['add', change.status === 'D' ? '-u' : '-A', '--', ...paths]);

@@ -1018,6 +1018,42 @@ test('Git stages literal paths, preserves working changes and commits only the i
 	}
 });
 
+test('a staged copy previews and unstages only the destination', async (t) => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-git-'));
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }));
+	const git = (...args: string[]): string =>
+		execFileSync(
+			'git',
+			[
+				'-c',
+				'user.name=Test',
+				'-c',
+				'user.email=test@example.com',
+				'-c',
+				'commit.gpgsign=false',
+				...args
+			],
+			{ cwd: root, encoding: 'utf8', windowsHide: true }
+		);
+	git('init', '-q', '-b', 'main');
+	git('config', 'status.renames', 'copies');
+	const original = 'one\ntwo\nthree\n';
+	await writeFile(join(root, 'source.txt'), original);
+	git('add', 'source.txt');
+	git('commit', '-qm', 'initial');
+	await writeFile(join(root, 'source.txt'), original + 'independent\n');
+	await writeFile(join(root, 'copy.txt'), original);
+	git('add', '-A');
+	const status = await gitStatus(root);
+	assert.equal(status.changes.find((change) => change.path === 'copy.txt')?.status, 'C');
+	const diff = await gitDiff(root, 'copy.txt', true, status);
+	assert.match(diff, /\+one/);
+	assert.doesNotMatch(diff, /independent/);
+	await gitStage(root, 'copy.txt', true);
+	assert.equal(git('diff', '--cached', '--name-only'), 'source.txt\n');
+	assert.equal(git('show', ':source.txt'), original + 'independent\n');
+});
+
 for (const recreateSource of [false, true]) {
 	test(`staging edits after a staged rename ${recreateSource ? 'leaves a recreated source untracked' : 'does not require the removed source'}`, async () => {
 		const root = await mkdtemp(join(tmpdir(), 'nido-stage-renamed-'));
