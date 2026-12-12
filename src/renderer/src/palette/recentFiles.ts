@@ -1,3 +1,5 @@
+import { explorerPathKey } from '../explorer/explorerPaths';
+
 // Recently opened files per workspace, so Quick Open lifts them to the top.
 // Saved in localStorage keyed by workspace root.
 
@@ -12,7 +14,7 @@ let cachedRaw: string | null | undefined;
 let cachedMap: RecentMap = {};
 
 function normalizeKey(root: string): string {
-	return root.toLowerCase().replaceAll('\\', '/').replace(/\/+$/, '');
+	return explorerPathKey(root).replace(/\/+$/, '');
 }
 
 function readMap(): RecentMap {

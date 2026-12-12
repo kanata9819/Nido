@@ -124,6 +124,16 @@ test('recentFiles remembers files in MRU order per workspace', () => {
 
 		assert.deepEqual(recentFilePaths('c:/work/nido/'), ['src\\a.ts', 'src/b.ts']);
 		assert.deepEqual(recentFilePaths('C:\\Work\\Other'), ['README.md']);
+
+		const upper = '\\\\wsl.localhost\\Ubuntu\\home\\me\\Repo';
+		const lower = '//wsl$/ubuntu/home/me/repo';
+		rememberFile(upper, 'upper.ts');
+		rememberFile(lower, 'lower.ts');
+		assert.deepEqual(recentFilePaths('//wsl$/UBUNTU/home/me/Repo/'), ['upper.ts']);
+		assert.deepEqual(recentFilePaths('//wsl.localhost/Ubuntu/home/me/repo'), ['lower.ts']);
+		rememberFile(upper, 'upper.ts', false);
+		assert.deepEqual(recentFilePaths(upper), []);
+		assert.deepEqual(recentFilePaths(lower), ['lower.ts']);
 	} finally {
 		Object.defineProperty(globalThis, 'localStorage', {
 			configurable: true,
