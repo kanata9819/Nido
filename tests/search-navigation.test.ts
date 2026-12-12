@@ -36,3 +36,9 @@ test('parseGlobFilter collapses repeated globstars to avoid ReDoS', () => {
 	assert.equal(matchesGlobFilter(`${'a/'.repeat(10)}target.ts`, repeated), true);
 	assert.ok(performance.now() - start < 200);
 });
+
+test('glob question mark counts Unicode code points in includes and excludes', () => {
+	assert.equal(matchesGlobFilter('src/😀.ts', parseGlobFilter('?.ts')), true);
+	assert.equal(matchesGlobFilter('src/😀.ts', parseGlobFilter('??.ts')), false);
+	assert.equal(matchesGlobFilter('src/𠮷.ts', parseGlobFilter('*.ts, !?.ts')), false);
+});
