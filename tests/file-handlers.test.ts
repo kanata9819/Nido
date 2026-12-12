@@ -286,3 +286,25 @@ test(
 		}
 	}
 );
+
+test('quick open ranks late exact matches above hundreds of earlier partial matches', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-quick-open-rank-'));
+	try {
+		const partials = Array.from({ length: 1100 }, (_, index) => {
+			const name = String(index).padStart(4, '0') + '-needle.ts';
+			return { name, path: name, directory: false };
+		});
+		const exact = { name: 'needle.ts', path: 'src/needle.ts', directory: false };
+		const search = new SessionSearch(
+			root,
+			async () => root,
+			async (path) =>
+				path ? [exact] : [...partials, { name: 'src', path: 'src', directory: true }],
+			{ clear: () => {} } as unknown as WorkspaceReplacement
+		);
+		assert.deepEqual(await search.findFiles(), partials.slice(0, 100));
+		assert.deepEqual(await search.findFiles('needle.ts'), [exact, ...partials.slice(0, 99)]);
+	} finally {
+		await rm(root, { recursive: true, force: true });
+	}
+});

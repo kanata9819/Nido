@@ -449,11 +449,21 @@ export class SessionSearch {
 		const generation = this.startSearch();
 		const needle = query.trim();
 		const matchFile = createFileMatcher(needle);
-		const maxCandidates = needle ? 500 : 100;
+		const limit = 100;
 		const scored: { entry: FileEntry; score: number }[] = [];
+		// Bound retained candidates, not the search. Stable sorting keeps earlier
+		// entries on ties, so later scores at or below the cutoff can be skipped.
+		let cutoff = -Infinity;
+		const keepBest = (): void => {
+			scored.sort((a, b) => b.score - a.score);
+			if (scored.length > limit) {
+				scored.length = limit;
+				cutoff = scored[limit - 1].score;
+			}
+		};
 		const directories = [''];
 		const pending = new Map<string, Promise<DirectoryRead>>();
-		while (directories.length && scored.length < maxCandidates) {
+		while (directories.length) {
 			if (generation !== this.searchGeneration) {
 				return [];
 			}
@@ -489,14 +499,17 @@ export class SessionSearch {
 				if (!entry.directory) {
 					if (!needle) {
 						scored.push({ entry, score: 0 });
+						if (scored.length === limit) {
+							return scored.map((item) => item.entry);
+						}
 					} else {
 						const match = matchFile(entry.name, entry.path);
-						if (match) {
+						if (match && match.score > cutoff) {
 							scored.push({ entry, score: match.score });
+							if (scored.length === 500) {
+								keepBest();
+							}
 						}
-					}
-					if (scored.length >= maxCandidates) {
-						break;
 					}
 				} else if (!skippedDirectories.includes(entry.name)) {
 					children.push(entry.path);
@@ -507,10 +520,9 @@ export class SessionSearch {
 			}
 		}
 		if (needle) {
-			// Stable sort by fuzzy score preserves directory traversal order on ties.
-			scored.sort((a, b) => b.score - a.score);
+			keepBest();
 		}
-		return scored.slice(0, 100).map((item) => item.entry);
+		return scored.map((item) => item.entry);
 	}
 
 	/** Limit directory I/O even while reads from an obsolete query are finishing. */
