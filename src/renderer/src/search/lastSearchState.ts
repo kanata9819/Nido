@@ -10,6 +10,7 @@ export interface LastSearchEntry {
 	replace: boolean;
 	selection: SavedSearchSelection;
 	hasOpened: boolean;
+	excluded: SearchMatch[];
 	matches: SearchMatch[];
 }
 
@@ -43,6 +44,7 @@ export function seedWorkspaceSearch(workspaceId: string, query: string): void {
 		replace: previous?.replace ?? false,
 		selection: { index: 0, match: undefined },
 		hasOpened: false,
+		excluded: [],
 		matches: []
 	});
 }

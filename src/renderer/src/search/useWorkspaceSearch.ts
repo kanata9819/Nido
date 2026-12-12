@@ -24,6 +24,7 @@ interface Options {
 	focus: (target: 'results' | 'files') => void;
 	/** The result to select when the first search finishes. */
 	restoreSelection?: SavedSearchSelection;
+	restoreExcluded?: SearchMatch[];
 }
 
 /** Search results, the replacement preview and the actions on them. */
@@ -80,12 +81,14 @@ export function useWorkspaceSearch({
 	options,
 	replacement,
 	focus,
-	restoreSelection
+	restoreSelection,
+	restoreExcluded
 }: Options): WorkspaceSearch {
 	const t = useI18n();
 	const [selection, setSelection] = useState(0);
 	// The result to select once the first search finishes, as when the panel reopens.
 	const restoring = useRef(restoreSelection);
+	const restoringExcluded = useRef(restoreExcluded);
 	const [excluded, setExcluded] = useState(new Set<number>());
 	// A query the panel opens with is searched at once.
 	const [loading, setLoading] = useState(() => !!query);
@@ -120,7 +123,21 @@ export function useWorkspaceSearch({
 				.then((result) => {
 					if (!cancelled) {
 						setResult(result);
-						setExcluded(new Set());
+						const omitted = new Set<number>();
+						for (const saved of restoringExcluded.current ?? []) {
+							const index = result.matches.findIndex(
+								(match) =>
+									match.path === saved.path &&
+									match.line === saved.line &&
+									match.column === saved.column &&
+									match.text === saved.text
+							);
+							if (index >= 0) {
+								omitted.add(index);
+							}
+						}
+						setExcluded(omitted);
+						restoringExcluded.current = undefined;
 						setSelection(restoredIndex(result.matches, restoring.current));
 						restoring.current = undefined;
 					}
@@ -156,6 +173,7 @@ export function useWorkspaceSearch({
 	const reset = (): void => {
 		// A changed search starts at its first result.
 		restoring.current = undefined;
+		restoringExcluded.current = undefined;
 		setResult({ matches: [], truncated: false });
 		setSelection(0);
 		setLoading(!!query);
