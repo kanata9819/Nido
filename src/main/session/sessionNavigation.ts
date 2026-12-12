@@ -108,7 +108,7 @@ return items`,
 		return (raw || []).map((item) => {
 			const host = hostPath(this.workspace.root, item.path);
 			const rel = workspaceRelative(this.workspace.root, host).replaceAll('\\', '/');
-			const path = rel && !rel.startsWith('..') ? rel : host;
+			const path = rel && rel !== '..' && !rel.startsWith('../') ? rel : host;
 			this.workspaceSymbolTargets.set(path, host);
 			return { ...item, path };
 		});
