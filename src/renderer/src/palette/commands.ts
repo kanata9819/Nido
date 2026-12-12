@@ -176,40 +176,27 @@ export function buildItems(
 		case 'files': {
 			const workspaceRoot = workspaces.find((w) => w.id === active)?.root ?? '';
 			const recent = recentFilePaths(workspaceRoot);
-			const recentRank = new Map(
-				recent.map((path, idx) => [path.replaceAll('\\', '/'), idx])
-			);
-			const openAndRemember = (path: string): void => {
-				openFile(path, (opened) => rememberFile(workspaceRoot, path, opened));
-			};
-			const mapped = fileList.map((f) => {
-				const rank = recentRank.get(f.path.replaceAll('\\', '/'));
-				return {
-					key: '',
-					title: f.name,
-					detail: f.path,
-					recent: rank !== undefined,
-					rank,
-					run: () => openAndRemember(f.path)
-				};
+			const recentPaths = new Set(recent.map((path) => path.replaceAll('\\', '/')));
+			const fileItem = (path: string, title: string): Item => ({
+				key: '',
+				title,
+				detail: path,
+				recent: recentPaths.has(path.replaceAll('\\', '/')),
+				run: () => openFile(path, (opened) => rememberFile(workspaceRoot, path, opened))
 			});
-			// When there is no query, lift recently opened files to the top in MRU order.
+			const mapped = fileList.map((file) => fileItem(file.path, file.name));
 			if (!query.trim() && recent.length > 0) {
-				const seen = new Set(mapped.map((m) => m.detail.replaceAll('\\', '/')));
-				const extraRecent: Item[] = recent
-					.filter((path) => !seen.has(path.replaceAll('\\', '/')))
-					.map((path) => ({
-						key: '',
-						title: filename(path),
-						detail: path,
-						recent: true,
-						run: () => openAndRemember(path)
-					}));
-				const recentInList = mapped
-					.filter((m) => m.rank !== undefined)
-					.sort((a, b) => a.rank! - b.rank!);
-				const others = mapped.filter((m) => m.rank === undefined);
-				items = [...recentInList, ...extraRecent, ...others];
+				// The initial directory walk stops at 100. Interleave missing files in history order.
+				const listed = new Map(
+					mapped.map((item) => [item.detail.replaceAll('\\', '/'), item])
+				);
+				items = [
+					...recent.map(
+						(path) =>
+							listed.get(path.replaceAll('\\', '/')) ?? fileItem(path, filename(path))
+					),
+					...mapped.filter((item) => !item.recent)
+				];
 			} else {
 				items = mapped;
 			}
