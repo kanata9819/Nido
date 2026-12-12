@@ -13,6 +13,8 @@ export interface FileRequest {
 	/** The initial text of the path field. */
 	value: string;
 	title: string;
+	/** Only a completed cut and paste consumes the clipboard. */
+	pasteCut?: boolean;
 }
 
 /**

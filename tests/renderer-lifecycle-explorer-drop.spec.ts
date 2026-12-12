@@ -185,6 +185,41 @@ test('moving and deleting folders updates the expanded tree paths', async ({ pag
 	expect(await requests(deletedAt)).toEqual(['', 'src-other']);
 });
 
+test('a copied file follows a rename and is forgotten on deletion', async ({ page }) => {
+	await page.goto(`${origin}?view=app&defer=files,fileAction`);
+	const folder = { name: 'src', path: 'src', directory: true };
+	await list(page, '', [folder, { name: 'old.txt', path: 'old.txt', directory: false }]);
+	const tree = page.getByRole('tree', { name: 'Project files' });
+	await tree.press('End');
+	await tree.press('Control+c');
+	await tree.press('F2');
+	const field = page.locator('#explorer-path');
+	await field.fill('new.txt');
+	await field.press('Enter');
+	await page.evaluate(() => window.rendererTest.settle('fileAction', 0, 'new.txt'));
+	await list(page, '', [folder, { name: 'new.txt', path: 'new.txt', directory: false }]);
+	await tree.press('Home');
+	await tree.press('Control+v');
+	await expect(field).toBeFocused();
+	expect(await field.inputValue()).toBe('src/new.txt');
+	await field.press('Enter');
+	expect(
+		await page.evaluate(
+			() => window.rendererTest.pending.find((c) => c.method === 'fileAction')?.args
+		)
+	).toEqual(['alpha', 'copy', 'new.txt', 'src/new.txt']);
+	await page.evaluate(() => window.rendererTest.settle('fileAction', 0, 'src/new.txt'));
+	await list(page, '', [folder, { name: 'new.txt', path: 'new.txt', directory: false }]);
+	await list(page, 'src', [{ name: 'new.txt', path: 'src/new.txt', directory: false }]);
+	await tree.press('End');
+	await tree.press('Delete');
+	await page.getByRole('button', { name: 'Move to recycle bin', exact: true }).click();
+	await page.evaluate(() => window.rendererTest.settle('fileAction', 0, ''));
+	await expect(page.getByText(/Copied: new.txt/)).toHaveCount(0);
+	await tree.press(':');
+	await expect(page.getByRole('button', { name: 'Paste p', exact: true })).toBeDisabled();
+});
+
 test('Files dragged from the computer go into the folder under the pointer, which is highlighted', async ({
 	page
 }) => {
