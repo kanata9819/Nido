@@ -49,6 +49,8 @@ function modeLabel(mode: string): string {
 			return 'TERMINAL';
 		case 'i':
 			return 'INSERT';
+		case 'R':
+			return mode.startsWith('Rv') ? 'V-REPLACE' : 'REPLACE';
 		case 'v':
 			return 'VISUAL';
 		case 'c':
