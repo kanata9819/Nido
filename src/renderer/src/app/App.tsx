@@ -247,7 +247,16 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 	});
 
 	const openFile = useCallback(
-		(path: string): void => runThenFocus(() => window.nido.openFile(active, path)),
+		(path: string, onResult?: (opened: boolean) => void): void =>
+			runThenFocus(async () => {
+				try {
+					await window.nido.openFile(active, path);
+				} catch (error) {
+					onResult?.(false);
+					throw error;
+				}
+				onResult?.(true);
+			}),
 		[active, runThenFocus]
 	);
 	const openFiles = useCallback((): void => showPanel('files'), [showPanel]);

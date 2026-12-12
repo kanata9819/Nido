@@ -29,7 +29,7 @@ export interface CommandsCallbacks {
 	showFavorites: () => Promise<void>;
 	showExplorer: () => void;
 	openDebugger: () => void;
-	openFile: (path: string) => void;
+	openFile: (path: string, onResult?: (opened: boolean) => void) => void;
 	activate: (id: string) => void;
 	toggleFavorite: () => void;
 	/** Put a background workspace to sleep, from the workspace list. */
