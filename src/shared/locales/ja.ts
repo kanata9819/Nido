@@ -62,8 +62,8 @@ export const japanese: Record<string, string> = {
 		'j/k ファイル選択 · Enter/l 差分へ · h 戻る · Ctrl+Enter 反映ボタンへ · Esc 戻る',
 	'Esc Results/close · j/k Move · i / Search · r Replace · f Folder · Space Include · a All · Ctrl+Enter Preview':
 		'Esc 結果へ／閉じる · j/k 移動 · i / 検索 · r 置換 · f フォルダー · Space 対象切替 · a 全選択切替 · Ctrl+Enter 確認',
-	'Esc Results/close · j/k Move · i a / Search · r Replace · f Folder · Ctrl+Enter Preview':
-		'Esc 結果へ／閉じる · j/k 移動 · i a / 検索 · r 置換 · f フォルダー · Ctrl+Enter 確認',
+	'Esc Results/close · j/k Move · i a / Search · r Replace · f Folder':
+		'Esc 結果へ／閉じる · j/k 移動 · i a / 検索 · r 置換 · f フォルダー',
 	'Saved UTF-8 files up to 1 MiB · Git ignores respected · Replacements stay unsaved':
 		'保存済みUTF-8・1 MiB以内 · Gitの除外設定を反映 · 置換は未保存の編集',
 	'Invalid regular expression.': '正規表現が正しくありません。',

@@ -419,6 +419,14 @@ test('search options, folder and focus trap are keyboard accessible, and stale r
 	await expect(page.getByRole('textbox', { name: 'Neovim input', exact: true })).toBeFocused();
 });
 
+test('only replacement mode advertises the preview shortcut', async ({ page }) => {
+	await open(page);
+	const hint = page.getByText(/Ctrl\+Enter Preview/);
+	await expect(hint).toHaveCount(0);
+	await page.getByRole('button', { name: 'Replace', exact: true }).click();
+	await expect(hint).toBeVisible();
+});
+
 test('Japanese search shows translated controls and regex errors within a small viewport', async ({
 	page
 }) => {
