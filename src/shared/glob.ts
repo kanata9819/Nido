@@ -41,7 +41,7 @@ function globToRegExp(raw: string): RegExp {
 		}
 	}
 	source += '$';
-	return new RegExp(source, 'i');
+	return new RegExp(source, 'iu');
 }
 
 /**
