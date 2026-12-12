@@ -146,15 +146,23 @@ async function commitFilesInRoot(root: string, hash: string): Promise<string[]> 
 		.filter(Boolean);
 }
 
+// Keep only the last explicitly opened commit. Opening it again refreshes the list.
+let listedCommit: { root: string; hash: string; paths: Set<string> } | undefined;
+
 /** Paths of the files a commit changed. */
 export async function gitCommitFiles(cwd: string, hash: string): Promise<string[]> {
-	return commitFilesInRoot(await gitWorkTreeRoot(cwd), hash);
+	const root = await gitWorkTreeRoot(cwd);
+	const files = await commitFilesInRoot(root, hash);
+	listedCommit = { root, hash, paths: new Set(files) };
+	return files;
 }
 
 /** The diff of one file in a commit, with the whole file as context for the preview. */
 export async function gitCommitDiff(cwd: string, hash: string, path: string): Promise<string> {
 	const root = await gitWorkTreeRoot(cwd);
-	if (!(await commitFilesInRoot(root, hash)).includes(path)) {
+	const listed =
+		listedCommit?.root === root && listedCommit.hash === hash && listedCommit.paths.has(path);
+	if (!listed && !(await commitFilesInRoot(root, hash)).includes(path)) {
 		throw new Error('File is not part of this commit.');
 	}
 	return git(root, [
