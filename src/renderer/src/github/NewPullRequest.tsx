@@ -48,8 +48,10 @@ export default function NewPullRequest({
 	}, [workspaceId]);
 
 	const branch = status.branch;
-	const sameBranch = !!branch && branch === base.trim();
-	const canCreate = !working && !!branch && !sameBranch && !!title.trim() && !!base.trim();
+	// Preserve Unicode spaces that are valid parts of a Git ref.
+	const baseName = base.replace(/^[ \t]+|[ \t]+$/g, '');
+	const sameBranch = !!branch && branch === baseName;
+	const canCreate = !working && !!branch && !sameBranch && !!title.trim() && !!baseName;
 	const create = (): void => {
 		if (!canCreate || !branch) {
 			return;
@@ -59,7 +61,7 @@ export default function NewPullRequest({
 				workspaceId,
 				title,
 				body,
-				base.trim(),
+				baseName,
 				draft,
 				branch
 			);
