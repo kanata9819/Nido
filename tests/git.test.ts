@@ -314,6 +314,35 @@ test('branch switches protect sessions in the same repository and leave other pr
 	}
 });
 
+test('staging a deletion leaves a replacement directory untracked', async (t) => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-git-'));
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }));
+	const git = (...args: string[]): string =>
+		execFileSync(
+			'git',
+			[
+				'-c',
+				'user.name=Test',
+				'-c',
+				'user.email=test@example.com',
+				'-c',
+				'commit.gpgsign=false',
+				...args
+			],
+			{ cwd: root, encoding: 'utf8', windowsHide: true }
+		);
+	git('init', '-q', '-b', 'main');
+	await writeFile(join(root, 'config'), 'old\n');
+	git('add', 'config');
+	git('commit', '-qm', 'initial');
+	await rm(join(root, 'config'));
+	await mkdir(join(root, 'config'));
+	await writeFile(join(root, 'config', 'new.txt'), 'new\n');
+	await gitStage(root, 'config', false);
+	assert.equal(git('diff', '--cached', '--name-status'), 'D\tconfig\n');
+	assert.equal(git('ls-files', '--others', '--exclude-standard'), 'config/new.txt\n');
+});
+
 test('stage all includes the whole repository, deletions and literal names but excludes ignored files', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-stage-all-'));
 	const git = (...args: string[]): string =>

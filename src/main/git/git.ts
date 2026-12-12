@@ -713,7 +713,8 @@ export async function gitStage(cwd: string, path: string, staged: boolean): Prom
 	const { root, change } = await selectedChange(cwd, path, staged);
 	const paths = [change.path, ...(change.original ? [change.original] : [])];
 	if (!staged) {
-		await git(root, ['add', '-A', '--', ...paths]);
+		// A deleted file may now be a folder. Only update its tracked index entry.
+		await git(root, ['add', change.status === 'D' ? '-u' : '-A', '--', ...paths]);
 		return;
 	}
 	let hasHead = true;
