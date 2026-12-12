@@ -53,8 +53,9 @@ export function useExplorerOperations({
 		action: FileRequest['action'],
 		title: string,
 		value: string,
-		path = selectedEntry?.path || ''
-	): void => setOperation({ request: { action, title, value, path } });
+		path = selectedEntry?.path || '',
+		pasteCut = false
+	): void => setOperation({ request: { action, title, value, path, pasteCut } });
 	const copySelectedEntry = (cut: boolean): void => {
 		if (!selectedEntry) {
 			return;
@@ -90,7 +91,8 @@ export function useExplorerOperations({
 			clipboard.cut ? 'rename' : 'copy',
 			clipboard.cut ? 'Move here' : 'Paste copy',
 			destinationName,
-			clipboard.path
+			clipboard.path,
+			clipboard.cut
 		);
 	};
 	const commands = [
@@ -153,8 +155,21 @@ export function useExplorerOperations({
 			}
 			return next;
 		});
-		if (clipboard?.cut && request?.action === 'rename' && request.path === clipboard.path) {
-			setClipboard(undefined);
+		if (clipboard && (request?.action === 'rename' || request?.action === 'delete')) {
+			const source = request.path;
+			if (clipboard.path === source || clipboard.path.startsWith(source + separator)) {
+				if (request.action === 'delete' || request.pasteCut) {
+					setClipboard(undefined);
+				} else {
+					// A rename may affect the copied entry itself or an ancestor.
+					const path = selected + clipboard.path.slice(source.length);
+					setClipboard({
+						...clipboard,
+						path,
+						name: path.slice(path.lastIndexOf(separator) + 1)
+					});
+				}
+			}
 		}
 	};
 
