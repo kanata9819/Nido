@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { installRowImageProbe, useRowImages } from './helpers/row-image-probe';
 import { electron } from './helpers/electron';
 import { readSavedFile } from './helpers/files';
 import { attachEditorDiagnostics, recordEditorDiagnostics } from './helpers/editor-diagnostics';
@@ -30,15 +31,33 @@ test('Rust Run and Debug work from shortcuts and the command menu without CodeLe
 	});
 	try {
 		const page = await running.firstWindow();
+		await useRowImages(page);
+		await page.evaluate(installRowImageProbe);
 		await recordEditorDiagnostics(page);
 		await expect(page.getByRole('heading', { name: 'Make yourself at home.' })).toBeVisible();
 		await page.keyboard.press('Control+Shift+n');
 		await chooseWorkspace(page, workspace);
 		const input = page.getByRole('textbox', { name: 'Neovim input' });
 		await expect(input).toBeFocused();
+		const canvas = page.locator('canvas:visible');
+		// Observe the first paint as later frames may reuse cached rows. Identify
+		// whole statements: std::fs::write also contains an f on the println! row.
+		await canvas.evaluate((node: HTMLCanvasElement) => {
+			const ctx = node.getContext('2d')!;
+			const draw = ctx.drawImage.bind(ctx);
+			ctx.drawImage = ((...args: unknown[]) => {
+				Reflect.apply(draw, ctx, args);
+				const source = args[0];
+				if (args.length !== 5 || !(source instanceof HTMLCanvasElement)) return;
+				const text = (source.dataset.rowText ?? '').replace(/\s/g, '');
+				const top = String(args[2]);
+				if (text.includes('fnmain()')) node.dataset.mainTop = top;
+				if (text.includes('println!("keyboard-run")')) node.dataset.bodyTop = top;
+				if (text.includes('fnkeyboard_test()')) node.dataset.testTop = top;
+			}) as typeof draw;
+		});
 		await page.keyboard.type(':edit src/main.rs');
 		await page.keyboard.press('Enter');
-		const canvas = page.locator('canvas:visible');
 		await expect(canvas).toHaveAttribute('aria-description', /fn main/);
 		const readyFile = join(root, 'runnables-ready');
 		const id = await page.evaluate(
@@ -66,71 +85,25 @@ end; ready()<CR>`.replaceAll('\n', ' ')
 			.toContain('ready');
 		await expect(canvas).not.toHaveAttribute('aria-description', /Run \(gR\)|Run Tests/);
 		await expect(canvas).toHaveAttribute('aria-description', /extra_3/);
-		await canvas.evaluate((node: HTMLCanvasElement) => {
-			const ctx = node.getContext('2d')!;
-			const clear = ctx.fillRect.bind(ctx);
-			ctx.fillRect = (x, y, width, height) => {
-				if (x === 0 && y === 0 && height === node.clientHeight) {
-					node.setAttribute('data-code-points', '[]');
-				}
-				clear(x, y, width, height);
-			};
-			const pointsByImage = new WeakMap<
-				HTMLCanvasElement,
-				{ value: string; x: number; y: number; font: number }[]
-			>();
-			const text = CanvasRenderingContext2D.prototype.fillText;
-			CanvasRenderingContext2D.prototype.fillText = function (value, x, y, ...rest) {
-				const points = pointsByImage.get(this.canvas) || [];
-				points.push({ value, x, y, font: parseFloat(this.font) });
-				pointsByImage.set(this.canvas, points);
-				text.call(this, value, x, y, ...rest);
-			};
-			const draw = ctx.drawImage.bind(ctx);
-			ctx.drawImage = ((...args: Parameters<typeof draw>) => {
-				draw(...args);
-				if ((args as unknown[]).length !== 5) return;
-				for (const { value, x, y: localY, font } of pointsByImage.get(
-					args[0] as HTMLCanvasElement
-				) || []) {
-					const y = localY + Number(args[2]);
-					if (value === 'f' || value === 'p') {
-						const points = JSON.parse(node.getAttribute('data-code-points') || '[]');
-						points.push({ value, x, y, font });
-						node.setAttribute('data-code-points', JSON.stringify(points));
-					}
-				}
-			}) as typeof draw;
-		});
-		const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
-		await page.setViewportSize({ ...viewport, width: viewport.width + 1 });
-		await expect
-			.poll(async () => {
-				const points = JSON.parse((await canvas.getAttribute('data-code-points')) || '[]');
-				return points.filter((point: { value: string }) => point.value === 'f').length;
-			})
-			.toBeGreaterThanOrEqual(2);
-		const points = JSON.parse((await canvas.getAttribute('data-code-points'))!) as {
-			value: string;
-			x: number;
-			y: number;
-			font: number;
-		}[];
-		const main = points.find((point) => point.value === 'f')!;
-		const testFunction = points.find(
-			(point) => point.value === 'f' && point.y > main.y && point.x === main.x
-		)!;
-		const body = points.find((point) => point.value === 'p')!;
+		const rowTop = async (name: string): Promise<number> => {
+			const attribute = 'data-' + name + '-top';
+			await expect(canvas).toHaveAttribute(attribute, /./);
+			return Number(await canvas.getAttribute(attribute));
+		};
+		const main = await rowTop('main');
+		const body = await rowTop('body');
+		const testFunction = await rowTop('test');
 		const lineHeight = await page.evaluate(() =>
 			Number(localStorage.getItem('nido.lineHeight'))
 		);
-		expect(body.y - main.y).toBeCloseTo(lineHeight, 0);
-		expect(testFunction.y - main.y).toBeCloseTo(4 * lineHeight, 0);
-		await canvas.click({ position: { x: testFunction.x + 2, y: testFunction.y - 4 } });
+		expect(body - main).toBeCloseTo(lineHeight, 0);
+		expect(testFunction - main).toBeCloseTo(4 * lineHeight, 0);
+		const firstColumn = await input.evaluate((node) => (node as HTMLElement).offsetLeft);
+		await canvas.click({ position: { x: firstColumn + 2, y: testFunction + lineHeight / 2 } });
 		await expect(page.getByText('Ln 5, Col 1', { exact: true })).toBeVisible();
 		await expect
 			.poll(() => input.evaluate((node) => (node as HTMLElement).offsetTop))
-			.toBeCloseTo(testFunction.y - (lineHeight + main.font) / 2 + 3, 0);
+			.toBeCloseTo(testFunction, 0);
 		await expect(input).toBeFocused();
 		await page.keyboard.type('gg');
 		await expect(page.getByText('Ln 1, Col 1', { exact: true })).toBeVisible();
