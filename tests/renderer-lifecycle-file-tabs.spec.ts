@@ -37,6 +37,36 @@ async function showFileTabs(page: Page): Promise<void> {
 	).toHaveCount(3);
 }
 
+test('path copy feedback waits for success and clears when switching tabs', async ({ page }) => {
+	await page.goto(`${origin}?view=app&defer=writeClipboard`);
+	await expect(page.getByRole('textbox', { name: 'Neovim input' })).toBeFocused();
+	await page.evaluate(
+		(buffers) =>
+			window.rendererTest.emit({
+				type: 'statePatch',
+				id: 'alpha',
+				state: { buffers, current: 11 }
+			}),
+		fileTabBuffers
+	);
+	const button = page.getByTitle('Click to copy relative file path');
+	await button.click();
+	await page.evaluate(() =>
+		window.rendererTest.settle('writeClipboard', 0, 'write failed', true)
+	);
+	await expect(page.getByText('write failed', { exact: true })).toBeVisible();
+	expect(await button.textContent()).not.toContain('Copied');
+	await button.click();
+	expect(await button.textContent()).not.toContain('Copied');
+	await page.evaluate(() => window.rendererTest.settle('writeClipboard', 0, undefined));
+	await expect(button).toContainText('Copied');
+	await page.evaluate(() =>
+		window.rendererTest.emit({ type: 'statePatch', id: 'alpha', state: { current: 22 } })
+	);
+	await expect(button).toContainText('second.ts');
+	expect(await button.textContent()).not.toContain('Copied');
+});
+
 test('saving an overflowing file tab preserves its width and scroll position', async ({ page }) => {
 	await page.goto(`${origin}?view=app`);
 	const buffers = Array.from({ length: 8 }, (_, index) => ({
