@@ -180,7 +180,9 @@ export function diffViewRows(rows: DiffRow[], layout: DiffLayout): DiffViewRow[]
 			}
 			return;
 		}
-		flush();
+		if (removed.length || added.length) {
+			flush();
+		}
 		if (row.after) {
 			view.push({
 				kind: 'line',

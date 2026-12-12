@@ -1151,6 +1151,26 @@ for (const recreateSource of [false, true]) {
 	});
 }
 
+test('unified diffs keep sparse additions and deletions in context order', () => {
+	const context = ' same\n'.repeat(1000);
+	const rows = splitDiff(
+		'@@ -1,3001 +1,3001 @@\n' + context + '-removed\n' + context + '+added\n' + context
+	);
+	const lines = diffViewRows(rows, 'unified');
+	assert.equal(lines.length, 3002);
+	assert.deepEqual(
+		lines.flatMap((entry, index) =>
+			entry.kind === 'line' && entry.side !== 'both'
+				? [[index, entry.side, entry.line.text]]
+				: []
+		),
+		[
+			[1000, 'before', 'removed'],
+			[2001, 'after', 'added']
+		]
+	);
+});
+
 test('large inline diff blocks render every deletion before the additions', () => {
 	const count = 75_000;
 	const diff = '@@ -1,75000 +1,75000 @@\n' + '-old\n'.repeat(count) + '+new\n'.repeat(count);
