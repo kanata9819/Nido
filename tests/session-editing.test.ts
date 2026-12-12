@@ -703,3 +703,43 @@ test('cursorWord preserves multibyte characters in visual selections', async () 
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('gR runs the target even after a pause to press Shift and leaves Normal mode active', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-run-keys-'));
+	const session = await Session.create(root, () => {});
+	const lua = (code: string): Promise<unknown> =>
+		session.client.request('nvim_exec_lua', [code, []]);
+	try {
+		await lua(`
+			vim.api.nvim_buf_set_lines(0, 0, -1, false, {'abcdef'})
+			vim.g.runs = 0
+			vim.g.debugs = 0
+			require('nido_runnables').execute = function(debug)
+				if debug then vim.g.debugs = vim.g.debugs + 1 else vim.g.runs = vim.g.runs + 1 end
+			end
+		`);
+		const delayed = async (keys: string): Promise<void> => {
+			await session.input('g');
+			await new Promise((resolve) => setTimeout(resolve, 450));
+			await session.input(keys);
+		};
+		await delayed('Rl');
+		assert.deepEqual(
+			await lua('return {vim.fn.mode(1), vim.g.runs, vim.api.nvim_get_current_line()}'),
+			['n', 1, 'abcdef']
+		);
+		await delayed('D');
+		assert.equal(await lua('return vim.g.debugs'), 1);
+		await delayed('<Esc>');
+		await session.input('R');
+		assert.equal(await lua('return vim.fn.mode(1)'), 'R');
+		await session.input('<Esc>oother<Esc>');
+		await delayed('g');
+		assert.equal(await lua('return vim.fn.line(".")'), 1);
+		await session.input('GgggR');
+		assert.deepEqual(await lua('return {vim.fn.line("."), vim.g.runs}'), [1, 2]);
+	} finally {
+		await session.stop();
+		await removeSessionWorkspace(root);
+	}
+});

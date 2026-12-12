@@ -465,6 +465,16 @@ vim.keymap.set('n', 'gO', function()
   if vim.g.nido_channel then vim.rpcnotify(vim.g.nido_channel, 'nido:showSymbols') end
 end)
 local runnables = require('nido_runnables')
+-- A lone g times out before a deliberate Shift+R. Native gR would start Virtual
+-- Replace. Keep the short gr timeout and handle a delayed second key here.
+vim.keymap.set('n', 'g', function()
+  if vim.fn.getchar(1) ~= 0 then return 'g' end
+  local key = vim.fn.getcharstr()
+  if key == 'R' or key == 'D' then
+    return vim.keycode("<Cmd>lua require('nido_runnables').execute(" .. tostring(key == 'D') .. ")<CR>")
+  end
+  return 'g' .. key
+end, {expr=true, replace_keycodes=false})
 vim.keymap.set('n', 'gR', function() runnables.execute(false) end)
 vim.keymap.set('n', 'gD', function() runnables.execute(true) end)
 vim.keymap.set('n', 'zz', function() require('nido_scroll').center(vim.v.count) end)
