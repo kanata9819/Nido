@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 
 /** Async actions may return focus only while their original interaction is still current. */
-export function useFocusGuard(workspaceId: string): () => () => boolean {
+export function useFocusGuard(workspaceId: string, query?: string): () => () => boolean {
 	const revision = useRef(0);
 	useLayoutEffect(() => {
 		const invalidate = (): void => {
@@ -14,6 +14,9 @@ export function useFocusGuard(workspaceId: string): () => () => boolean {
 			document.removeEventListener('focusin', invalidate);
 		};
 	}, [workspaceId]);
+	useLayoutEffect(() => {
+		revision.current++;
+	}, [query]);
 	return useCallback(() => {
 		const expected = ++revision.current;
 		const focused = document.activeElement;

@@ -728,6 +728,46 @@ test('Ctrl+D/U move half a palette list, from the list and while typing', async 
 	await expect(page.getByRole('textbox', { name: 'Filter items' })).toHaveValue('');
 });
 
+test('editing the Quick Open filter invalidates an earlier open in the same field', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app&defer=findFiles,openFile`);
+	await page.getByRole('button', { name: 'Find file', exact: true }).click();
+	const field = page.getByRole('textbox', { name: 'Filter items' });
+	const results = async (name: string): Promise<void> => {
+		await expect
+			.poll(() =>
+				page.evaluate(() =>
+					window.rendererTest.pending.some((c) => c.method === 'findFiles')
+				)
+			)
+			.toBe(true);
+		await page.evaluate(
+			(name) =>
+				window.rendererTest.settle('findFiles', 0, [
+					{ name, path: name, directory: false }
+				]),
+			name
+		);
+		await expect(page.getByRole('group', { name: 'Palette results' })).toContainText(name);
+	};
+	await results('first.txt');
+	await field.fill('first');
+	await results('first.txt');
+	await field.press('Enter');
+	await field.fill('second');
+	await results('second.txt');
+	await page.evaluate(() => window.rendererTest.settle('openFile', 0, undefined));
+	await page.evaluate(
+		() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+	);
+	expect(await field.isVisible()).toBe(true);
+	await expect(field).toBeFocused();
+	await field.press('Enter');
+	await page.evaluate(() => window.rendererTest.settle('openFile', 0, undefined));
+	await expect(field).toBeHidden();
+});
+
 test('file search pages through results from the list and the filter', async ({ page }) => {
 	await page.goto(`${origin}?view=app&defer=findFiles,openFile`);
 	await page.getByRole('button', { name: 'Find file', exact: true }).click();
