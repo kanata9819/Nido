@@ -533,3 +533,27 @@ test('Space s opens Search in files, and the Space menu lists it', async ({ page
 		)
 	).toBe(0);
 });
+
+for (const [key, first, second] of [
+	['Alt+n', 'src/first.txt', 'src/second.txt'],
+	['Alt+p', 'src/second.txt', 'src/first.txt']
+]) {
+	test(`${key} starts at the edge of an unopened search and wraps`, async ({ page }) => {
+		await open(page);
+		await page.getByRole('textbox', { name: 'Search in files', exact: true }).fill('joke');
+		await matches(page, 'joke');
+		await expect(page.getByRole('option')).toHaveCount(2);
+		await page.getByRole('button', { name: 'Close palette' }).click();
+		await expect(
+			page.getByRole('textbox', { name: 'Neovim input', exact: true })
+		).toBeFocused();
+
+		for (const path of [first, second, first]) {
+			await page.keyboard.press(key);
+			const opened = await page.evaluate(() =>
+				window.rendererTest.calls.filter((call) => call.method === 'openFile').at(-1)
+			);
+			expect(opened?.args[1]).toBe(path);
+		}
+	});
+}

@@ -82,8 +82,9 @@ export default function WorkspaceSearch({
 	});
 	useEffect(() => {
 		const previous = lastSearches.get(workspaceId);
+		const sameSearch = previous?.query === query && previous.options === options;
 		const savedSelection =
-			loading && previous?.query === query && previous.options === options
+			loading && sameSearch
 				? previous.selection
 				: { index: selection, match: result.matches[selection] };
 		lastSearches.set(workspaceId, {
@@ -92,10 +93,8 @@ export default function WorkspaceSearch({
 			replacement,
 			replace,
 			selection: savedSelection,
-			matches:
-				loading && previous?.query === query && previous.options === options
-					? previous.matches
-					: result.matches
+			hasOpened: sameSearch && previous.hasOpened,
+			matches: loading && sameSearch ? previous.matches : result.matches
 		});
 	}, [workspaceId, query, options, replacement, replace, selection, result.matches, loading]);
 	// Move focus to the requested element after each render.
@@ -126,7 +125,11 @@ export default function WorkspaceSearch({
 					const saved = lastSearches.get(workspaceId);
 					if (saved?.query === query && saved.options === options) {
 						// Closing can unmount before a selection state update is committed.
-						lastSearches.set(workspaceId, { ...saved, selection: { index, match } });
+						lastSearches.set(workspaceId, {
+							...saved,
+							hasOpened: true,
+							selection: { index, match }
+						});
 					}
 					onOpenMatch();
 				}
