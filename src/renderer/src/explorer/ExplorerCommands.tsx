@@ -66,7 +66,13 @@ export default function ExplorerCommands({
 			return;
 		}
 		field.current?.focus();
-		field.current?.select();
+		if (request?.action === 'createFile' || request?.action === 'createDirectory') {
+			// The prefilled directory is a prefix for the new name.
+			const end = request.value.length;
+			field.current?.setSelectionRange(end, end);
+		} else {
+			field.current?.select();
+		}
 	}, [request, visible]);
 	const submitting = useRef(false);
 	// Run the requested operation, then report the path to select.

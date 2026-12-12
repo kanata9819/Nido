@@ -75,6 +75,22 @@ const imports = (page: Page): Promise<unknown[][]> =>
 			.map((call) => call.args)
 	);
 
+test('typing a new file or folder name keeps the selected directory', async ({ page }) => {
+	await page.goto(`${origin}?view=app&defer=files,fileAction`);
+	await list(page, '', [{ name: 'src', path: 'src', directory: true }]);
+	const tree = page.getByRole('tree', { name: 'Project files' });
+	await tree.press('Home');
+	const field = page.locator('#explorer-path');
+	for (const key of ['a', 'Shift+A']) {
+		await tree.press(key);
+		await expect(field).toBeFocused();
+		await page.keyboard.type('child');
+		expect(await field.inputValue()).toBe('src/child');
+		await field.press('Escape');
+		await expect(tree).toBeFocused();
+	}
+});
+
 test('moving and deleting folders updates the expanded tree paths', async ({ page }) => {
 	await page.goto(`${origin}?view=app&defer=files,fileAction`);
 	await list(page, '', [
