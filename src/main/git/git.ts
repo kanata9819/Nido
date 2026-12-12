@@ -202,12 +202,16 @@ export async function gitBranches(cwd: string): Promise<GitBranchEntry[]> {
 
 /** Check a literal branch name, rejecting shorthand such as @{-1} that Git expands. */
 export async function gitValidBranchName(cwd: string, name: string): Promise<boolean> {
-	if (!name || name.startsWith('-')) return false;
+	if (!name || name.startsWith('-')) {
+		return false;
+	}
 	try {
 		const checked = await git(cwd, ['check-ref-format', '--branch', name]);
 		return checked.replace(/\r?\n$/, '') === name;
 	} catch (error) {
-		if ((error as Error).message.startsWith('Git is not installed')) throw error;
+		if ((error as Error).message.startsWith('Git is not installed')) {
+			throw error;
+		}
 		return false;
 	}
 }
