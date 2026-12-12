@@ -9,6 +9,7 @@ export interface LastSearchEntry {
 	replacement: string;
 	replace: boolean;
 	selection: SavedSearchSelection;
+	hasOpened: boolean;
 	matches: SearchMatch[];
 }
 
@@ -41,6 +42,7 @@ export function seedWorkspaceSearch(workspaceId: string, query: string): void {
 		replacement: previous?.replacement ?? '',
 		replace: previous?.replace ?? false,
 		selection: { index: 0, match: undefined },
+		hasOpened: false,
 		matches: []
 	});
 }
@@ -55,13 +57,19 @@ export async function stepLastSearchMatch(workspaceId: string, offset: 1 | -1): 
 		return false;
 	}
 	const count = saved.matches.length;
-	const nextIndex = (saved.selection.index + offset + count) % count;
+	// The panel highlights row zero automatically, even before the first jump.
+	const start =
+		!saved.hasOpened && saved.selection.index === 0 && offset === 1
+			? -1
+			: saved.selection.index;
+	const nextIndex = (start + offset + count) % count;
 	const match = saved.matches[nextIndex];
 	if (!match) {
 		return false;
 	}
 	lastSearches.set(workspaceId, {
 		...saved,
+		hasOpened: true,
 		selection: { index: nextIndex, match }
 	});
 	await window.nido.openFile(workspaceId, match.path, match.line, match.column);
