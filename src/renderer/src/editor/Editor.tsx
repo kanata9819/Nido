@@ -12,6 +12,7 @@ import styles from './Editor.module.css';
 import TypeInformation from './popups/TypeInformation';
 import DiagnosticInformation from './popups/DiagnosticInformation';
 import CompletionMenu from './popups/CompletionMenu';
+import GKeyGuide from '../palette/GKeyGuide';
 import StickyScroll from './StickyScroll';
 import NeovimUI from '../neovim/NeovimUI';
 import { glassThemes, type UITheme } from '../../../shared/types';
@@ -199,7 +200,7 @@ function Editor({
 					event.ctrlKey ||
 					composing.current ||
 					(event.target as Element).closest(
-						'[data-type-information], [data-diagnostic-information], [data-completion-menu], [data-neovim-ui]'
+						'[data-type-information], [data-diagnostic-information], [data-completion-menu], [data-g-guide], [data-neovim-ui]'
 					)
 				) {
 					return;
@@ -214,6 +215,9 @@ function Editor({
 				aria-label={terminal ? t('Terminal display') : t('Neovim editor display')}
 			/>
 			{children}
+			{!terminal && (
+				<GKeyGuide id={id} input={input} hidden={!active || blocked} onError={onError} />
+			)}
 			<NeovimUI
 				id={id}
 				grid={grid}

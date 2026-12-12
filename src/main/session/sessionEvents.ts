@@ -292,6 +292,16 @@ export class SessionEvents {
 				}
 				break;
 			}
+			case 'nido:gGuide': {
+				this.sendToRenderer({
+					type: 'gGuide',
+					id: this.workspaceId,
+					visible: args[0] === true,
+					rust: args[1] === true,
+					lsp: args[2] === true
+				});
+				break;
+			}
 			case 'nido:showSymbols': {
 				this.sendToRenderer({ type: 'showSymbols', id: this.workspaceId });
 				break;

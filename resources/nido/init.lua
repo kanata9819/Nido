@@ -469,9 +469,20 @@ local runnables = require('nido_runnables')
 -- Replace. Keep the short gr timeout and handle a delayed second key here.
 vim.keymap.set('n', 'g', function()
   if vim.fn.getchar(1) ~= 0 then return 'g' end
-  local key = vim.fn.getcharstr()
-  if key == 'R' or key == 'D' then
-    return vim.keycode("<Cmd>lua require('nido_runnables').execute(" .. tostring(key == 'D') .. ")<CR>")
+  -- Only show the guide when the mapping timeout elapsed with no second key.
+  local channel = vim.g.nido_channel
+  if channel then
+    vim.rpcnotify(channel, 'nido:gGuide', true, vim.bo.filetype == 'rust',
+      #vim.lsp.get_clients({bufnr=0}) > 0)
+  end
+  local ok, key = pcall(vim.fn.getcharstr)
+  if channel then vim.rpcnotify(channel, 'nido:gGuide', false) end
+  if not ok then return '' end
+  -- Replay mapped commands through their original buffer-local/global bindings.
+  -- A non-recursive return alone would run Neovim's built-in gR, gd, etc.
+  if #key == 1 and key ~= 'g' and vim.fn.maparg('g' .. key, 'n') ~= '' then
+    vim.api.nvim_feedkeys('g' .. key, 'mi', false)
+    return ''
   end
   return 'g' .. key
 end, {expr=true, replace_keycodes=false})
