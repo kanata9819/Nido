@@ -150,6 +150,15 @@ test('Quick Open keeps source offsets when lowercase expands a character', () =>
 	assert.equal(fuzzyMatch(name, 'İx.tx'), null);
 });
 
+test('Greek sigma matches at word boundaries and inside words without shifting highlights', () => {
+	for (const query of ['ΟΣ', 'ος', 'οσ']) {
+		assert.deepEqual(fuzzyMatchFile('ΟΣΑ.ts', 'src/ΟΣΑ.ts', query)?.indices, [0, 1]);
+		assert.deepEqual(fuzzyMatch('😀ος', query)?.indices, [2, 3]);
+		assert.deepEqual(fuzzyMatch('οσ', query)?.indices, [0, 1]);
+	}
+	assert.equal(fuzzyMatch('ΟΤΑ.ts', 'ΟΣ'), null);
+});
+
 test('fuzzy matching never combines surrogate halves across characters', () => {
 	assert.equal(fuzzyMatchFile('😁🈀.ts', '😁🈀.ts', '😀'), null);
 	assert.deepEqual(fuzzyMatch('a😀b.ts', '😀 b')?.indices, [1, 2, 3]);
