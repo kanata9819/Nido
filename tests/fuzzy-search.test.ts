@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createFuzzyMatcher, fuzzyMatch, fuzzyMatchFile } from '../src/shared/fuzzy';
-import { filterItems } from '../src/renderer/src/palette/commands';
+import { buildItems, filterItems } from '../src/renderer/src/palette/commands';
 import { recentFilePaths, rememberFile } from '../src/renderer/src/palette/recentFiles';
 import type { Item } from '../src/renderer/src/types';
 
@@ -57,6 +57,40 @@ test('fuzzyMatchFile ranks filename matches above deeper directory matches', () 
 	const nested = fuzzyMatchFile('index.ts', 'src/renderer/src/editor/index.ts', 'editor');
 	assert.ok(direct && nested);
 	assert.ok(direct.score > nested.score);
+});
+
+test('Quick Open keeps MRU order across the initial file limit', () => {
+	const root = 'C:/work';
+	const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+	Object.defineProperty(globalThis, 'localStorage', {
+		configurable: true,
+		value: { getItem: () => JSON.stringify({ 'c:/work': ['z.ts', 'src/a.ts'] }) }
+	});
+	try {
+		const files = Array.from({ length: 100 }, (_, i) => ({
+			name: i ? 'b' + i + '.ts' : 'a.ts',
+			path: i ? 'b' + i + '.ts' : 'src\\a.ts',
+			directory: false
+		}));
+		const { filtered } = buildItems(
+			'w',
+			'files',
+			[{ id: 'w', root, name: 'work' }],
+			files,
+			{ buffers: [], current: 0, mode: 'n', filetype: '' },
+			'',
+			{} as Parameters<typeof buildItems>[6]
+		);
+		assert.equal(filtered.length, 100);
+		assert.deepEqual(
+			filtered.slice(0, 3).map((item) => item.detail),
+			['z.ts', 'src\\a.ts', 'b1.ts']
+		);
+		assert.equal(filtered.filter((item) => item.recent).length, 2);
+	} finally {
+		if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+		else Reflect.deleteProperty(globalThis, 'localStorage');
+	}
 });
 
 test('filterItems ranks title matches and recent items first and attaches match indices', () => {
