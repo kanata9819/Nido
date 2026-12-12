@@ -82,6 +82,43 @@ test('Debugger focuses arriving variables, restores focus after stepping and res
 	await expect(outside).toBeFocused();
 });
 
+test('debug console at fractional scale returns to its original position after Ctrl+D and Ctrl+U', async ({
+	playwright
+}) => {
+	const browser = await playwright.chromium.launch({
+		args: ['--force-device-scale-factor=1.25']
+	});
+	try {
+		const page = await browser.newPage({ viewport: null });
+		await page.goto(`${origin}?view=debug`);
+		await expect(page.getByRole('button', { name: /Start F5/ })).toBeFocused();
+		await page.evaluate(() =>
+			window.rendererTest.render({
+				debugState: {
+					status: 'running',
+					output: 'line\n'.repeat(100),
+					targets: [],
+					variables: []
+				}
+			})
+		);
+		const output = page.getByLabel('Debug output');
+		await expect(output).toContainText('line');
+		// Half of 100 CSS pixels lands between device pixels at 125%.
+		await output.evaluate((element) => {
+			element.style.cssText = 'flex:none; box-sizing:border-box; height:100px';
+			element.scrollTop = 0;
+		});
+		expect(await page.evaluate(() => window.devicePixelRatio)).toBe(1.25);
+		await output.press('Control+d');
+		expect(await output.evaluate((element) => element.scrollTop)).toBeGreaterThan(48);
+		await output.press('Control+u');
+		expect(await output.evaluate((element) => element.scrollTop)).toBe(0);
+	} finally {
+		await browser.close();
+	}
+});
+
 test('Reference selection resets with a new result and old previews cannot replace it', async ({
 	page
 }) => {
