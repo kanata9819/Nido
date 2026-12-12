@@ -749,6 +749,28 @@ test('issue actions stay on the displayed repository even when gh has a differen
 	);
 });
 
+test('PR bases follow Git branch rules before publishing and preserve Unicode', async () => {
+	const draft = { title: 'Title', body: '', draft: false, head: 'feature' };
+	let published = 0;
+	const publish = async () => {
+		published++;
+		return draft.head;
+	};
+	for (const base of ['release..next', 'release//next', 'refs.lock', '@{-1}', 'HEAD']) {
+		await assert.rejects(
+			createPullRequest(folder, { ...draft, base }, publish),
+			/Choose a base branch/
+		);
+	}
+	assert.equal(published, 0);
+	const base = '開発/次期版';
+	const calls = await withReplies({ 'pr create': 'https://github.com/octo/app/pull/1' }, () =>
+		createPullRequest(folder, { ...draft, base }, publish)
+	);
+	assert.equal(published, 1);
+	assert.equal(calls[0].args[calls[0].args.indexOf('--base') + 1], base);
+});
+
 test('creating a pull request checks the draft before the branch is pushed', async () => {
 	const pushes: string[] = [];
 	const publish = async (): Promise<string> => {

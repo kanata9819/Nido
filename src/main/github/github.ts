@@ -17,7 +17,8 @@ import {
 	gitCurrentBranch,
 	gitDeleteBranchAtHead,
 	gitPushBranch,
-	gitPushRemoteUrl
+	gitPushRemoteUrl,
+	gitValidBranchName
 } from '../git/git';
 import { gh, GhError, ghGraphql, ghJson } from './gh';
 import {
@@ -556,7 +557,7 @@ export async function createPullRequest(
 	draft: PullRequestDraft,
 	publish: () => Promise<string> = () => publishPullRequestBranch(cwd, draft)
 ): Promise<string> {
-	if (!/^[\w./#+-]+$/.test(draft.base) || draft.base.startsWith('-')) {
+	if (!(await gitValidBranchName(cwd, draft.base))) {
 		throw new Error('Choose a base branch.');
 	}
 	requiredText(draft.title, 'title');
