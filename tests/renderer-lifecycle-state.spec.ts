@@ -455,3 +455,19 @@ test('Explorer clears aria-busy when loading the root directory fails', async ({
 	await expect(tree).toHaveAttribute('aria-busy', 'false');
 	await expect(page.getByText('EACCES: permission denied')).toBeVisible();
 });
+
+test('the status bar distinguishes Replace and Virtual Replace from Normal', async ({ page }) => {
+	await page.goto(`${origin}?view=app`);
+	const mode = page.locator('span[data-mode]');
+	await expect(mode).toHaveText('NORMAL');
+	for (const [value, label] of [
+		['R', 'REPLACE'],
+		['Rv', 'V-REPLACE'],
+		['n', 'NORMAL']
+	]) {
+		await page.evaluate((mode) => {
+			window.rendererTest.emit({ type: 'statePatch', id: 'alpha', state: { mode } });
+		}, value);
+		await expect(mode).toHaveText(label);
+	}
+});
