@@ -283,6 +283,7 @@ vim.api.nvim_create_autocmd({ 'TextChangedI', 'TextChangedP' }, {
     if vim.deep_equal(completion_context, context) then
       return
     end
+    local previous = completion_context
     completion_context = context
     local was_scheduled = completion_scheduled ~= nil
     completion_scheduled = nil
@@ -317,6 +318,25 @@ vim.api.nvim_create_autocmd({ 'TextChangedI', 'TextChangedP' }, {
     end
     if not trigger and not prefix:match('[%w_\128-\255]$') then
       clear_pending()
+      return
+    end
+    -- Neovim already fuzzy-filters the visible menu on each appended character.
+    -- Keep it selectable while typing. get() only refreshes an incomplete list
+    -- while the popup remains visible, and preserves the native snippet metadata.
+    if not trigger and #clients == 1 and clients[1].name == 'rust_analyzer'
+        and vim.fn.pumvisible() == 1 and previous and previous[1] == buffer
+        and previous[2] == context[2] and col > previous[3]
+        and line:sub(previous[3], col - 1):match('^[%w_]+$')
+        and line:sub(1, previous[3] - 1) .. line:sub(col) == previous[4] then
+      vim.defer_fn(function()
+        if completion_context == context and vim.api.nvim_get_current_buf() == buffer
+            and vim.api.nvim_buf_get_changedtick(buffer) == tick and vim.fn.mode() == 'i'
+            and vim.fn.pumvisible() == 1 and vim.fn.complete_info({'selected'}).selected == -1
+            and vim.fn.line('.') == context[2] and vim.fn.col('.') == col
+            and vim.lsp.buf_is_attached(buffer, clients[1].id) then
+          vim.lsp.completion.get({ctx={triggerKind=3}})
+        end
+      end, 120)
       return
     end
     local scheduled = {}
@@ -554,7 +574,8 @@ vim.api.nvim_create_autocmd('LspAttach', {
         end
       end
       vim.lsp.completion.enable(true, client.id, event.buf, {
-        autotrigger = true,
+        -- Native InsertCharPre would duplicate our Rust refreshes on every key.
+        autotrigger = client.name ~= 'rust_analyzer',
         -- Rank by Neovim's fuzzy score (falling back to _nido_score for non-%w prefixes),
         -- preserving the server's contextual sortText/label order on ties and incomplete lists.
         cmp = function(a, b)
