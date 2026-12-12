@@ -143,7 +143,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		state.buffers
 	);
 	const explorerVisible = sidebar && !!workspace && workspace.kind !== 'terminal';
-	const captureFocus = useFocusGuard(active);
+	// Editing the Quick Open query starts a new interaction in the same input.
+	const captureFocus = useFocusGuard(active, panel === 'files' ? query : undefined);
 	const decorations = useMemo(
 		() => fileDecorations(workspace?.root || '', gitFiles, state.diagnostics, state.problems),
 		[workspace?.root, gitFiles, state.diagnostics, state.problems]
