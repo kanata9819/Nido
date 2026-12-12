@@ -111,7 +111,9 @@ export default function ExplorerCommands({
 			)
 		];
 		const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
-		buttons[(index + step + buttons.length) % buttons.length]?.focus();
+		// The close button has focus when the dialog opens.
+		const start = index < 0 && step < 0 ? 0 : index;
+		buttons[(start + step + buttons.length) % buttons.length]?.focus();
 	};
 	return createPortal(
 		<OverlayPresence>
