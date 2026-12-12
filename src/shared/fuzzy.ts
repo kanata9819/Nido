@@ -8,7 +8,9 @@ export interface FuzzyMatch {
 
 /** Normalize path separators for matching so `/` matches `\` on Windows. */
 function normalizeChar(char: string): string {
-	if (char === 'ς') return 'σ';
+	if (char === 'ς') {
+		return 'σ';
+	}
 	if (char === 'İ') {
 		return 'i';
 	}
