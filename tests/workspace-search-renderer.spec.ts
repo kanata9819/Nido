@@ -557,3 +557,32 @@ for (const [key, first, second] of [
 		}
 	});
 }
+
+for (const [key, path] of [
+	['Alt+n', 'src/first.txt'],
+	['Alt+p', 'src/second.txt']
+]) {
+	test(`${key} retries the same result after openFile fails`, async ({ page }) => {
+		await open(page, 'en', true);
+		await page.getByRole('textbox', { name: 'Search in files', exact: true }).fill('joke');
+		await matches(page, 'joke');
+		await expect(page.getByRole('option')).toHaveCount(2);
+		await page.getByRole('button', { name: 'Close palette' }).click();
+		await expect(
+			page.getByRole('textbox', { name: 'Neovim input', exact: true })
+		).toBeFocused();
+		const pendingPath = (): Promise<unknown> =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.find((call) => call.method === 'openFile')?.args[1]
+			);
+		await page.keyboard.press(key);
+		await expect.poll(pendingPath).toBe(path);
+		// A second press while the first attempt is pending must also retry this match.
+		await page.keyboard.press(key);
+		await page.evaluate(() => window.rendererTest.settle('openFile', 0, 'File busy', true));
+		await expect(page.getByText('File busy', { exact: true })).toBeVisible();
+		await expect.poll(pendingPath).toBe(path);
+		await page.evaluate(() => window.rendererTest.settle('openFile', 0, undefined));
+	});
+}

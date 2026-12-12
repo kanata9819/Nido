@@ -47,6 +47,9 @@ export function seedWorkspaceSearch(workspaceId: string, query: string): void {
 	});
 }
 
+// Repeated shortcuts advance from the last successful open in this result list.
+const pendingSteps = new WeakMap<SearchMatch[], Promise<boolean>>();
+
 /**
  * Jump to the next (+1) or previous (-1) match of the workspace's last search without
  * reopening the search panel. Returns true when a match was opened.
@@ -56,7 +59,30 @@ export async function stepLastSearchMatch(workspaceId: string, offset: 1 | -1): 
 	if (!saved || saved.matches.length === 0) {
 		return false;
 	}
-	const count = saved.matches.length;
+	const { matches } = saved;
+	const jump = (): Promise<boolean> => openAdjacentMatch(workspaceId, matches, offset);
+	const previous = pendingSteps.get(matches);
+	const step = previous ? previous.then(jump, jump) : jump();
+	pendingSteps.set(matches, step);
+	try {
+		return await step;
+	} finally {
+		if (pendingSteps.get(matches) === step) {
+			pendingSteps.delete(matches);
+		}
+	}
+}
+
+async function openAdjacentMatch(
+	workspaceId: string,
+	matches: SearchMatch[],
+	offset: 1 | -1
+): Promise<boolean> {
+	const saved = lastSearches.get(workspaceId);
+	if (saved?.matches !== matches) {
+		return false;
+	}
+	const count = matches.length;
 	// The panel highlights row zero automatically, even before the first jump.
 	const start =
 		!saved.hasOpened && saved.selection.index === 0 && offset === 1
@@ -67,11 +93,14 @@ export async function stepLastSearchMatch(workspaceId: string, offset: 1 | -1): 
 	if (!match) {
 		return false;
 	}
+	await window.nido.openFile(workspaceId, match.path, match.line, match.column);
+	if (lastSearches.get(workspaceId) !== saved) {
+		return false;
+	}
 	lastSearches.set(workspaceId, {
 		...saved,
 		hasOpened: true,
 		selection: { index: nextIndex, match }
 	});
-	await window.nido.openFile(workspaceId, match.path, match.line, match.column);
 	return true;
 }
