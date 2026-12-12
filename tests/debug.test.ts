@@ -152,7 +152,12 @@ end, response.result) or 0`
 			);
 			const run = async (line: number): Promise<void> => {
 				const previous = session!.state.debug;
-				await session!.input(`${line}GgR`);
+				await session!.input(`${line}Gg`);
+				if (line === 8) {
+					// Pause past timeoutlen before Shift+R inside the individual test.
+					await new Promise((resolve) => setTimeout(resolve, 450));
+				}
+				await session!.input('R');
 				await wait(
 					() =>
 						session!.state.debug !== previous &&
