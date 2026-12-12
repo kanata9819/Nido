@@ -1211,6 +1211,10 @@ test('references stay accessible after jumping and can be closed with the keyboa
 test('Rust debugger keyboard controls stop, inspect and step in the packaged app', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-debug-ui-'));
 	let running: Awaited<ReturnType<typeof electron.launch>> | undefined;
+	const cleanup = async (): Promise<void> => {
+		await running?.close();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	};
 	const env = launchEnv();
 	delete env.ELECTRON_RUN_AS_NODE;
 	try {
@@ -1221,9 +1225,22 @@ test('Rust debugger keyboard controls stop, inspect and step in the packaged app
 			join(root, 'Cargo.toml'),
 			'[package]\nname="nido_debug_ui"\nversion="0.1.0"\nedition="2021"\n'
 		);
+		// Keep each F10 on a plain statement. Stepping over println! on Windows can
+		// leave the Rust frame and stop in the generated main wrapper instead.
 		await writeFile(
 			join(root, 'src/main.rs'),
-			'fn main() {\n    let mut number = 21; let mut pair = [number; 20];\n    let answer = number * 2;\n    println!("answer={answer}");\n    number += 1;\n    pair[0] = number;\n    println!("{pair:?} {number}");\n}\n'
+			[
+				'fn main() {',
+				'    let mut number = 21; let mut pair = [number; 20];',
+				'    let answer = number * 2;',
+				'    let next = number + 1;',
+				'    number = next;',
+				'    pair[0] = number;',
+				'    let total = answer + pair[0];',
+				'    println!("{total} {pair:?} {number}");',
+				'}',
+				''
+			].join('\n')
 		);
 		const executablePath = process.env.NIDO_PACKAGED_EXE;
 		running = await electron.launch({
@@ -1384,10 +1401,19 @@ test('Rust debugger keyboard controls stop, inspect and step in the packaged app
 		await expect(page.getByRole('region', { name: 'Debugger' })).toContainText(
 			'Debug · finished'
 		);
-	} finally {
-		await running?.close();
-		await rm(root, { recursive: true, force: true });
+	} catch (error) {
+		// A failed assertion can leave CodeLLDB paused before the normal Shift+F5.
+		await running
+			?.windows()[0]
+			?.keyboard.press('Shift+F5')
+			.catch(() => {});
+		// Keep the original failing step in the CI summary.
+		await cleanup().catch((closeError) =>
+			console.error('Rust debugger test cleanup also failed:', closeError)
+		);
+		throw error;
 	}
+	await cleanup();
 });
 
 test('g guide keeps editor focus, cancels with Escape and runs the selected suffix', async () => {
