@@ -1,7 +1,8 @@
 local requests, replies, serial, closed = {}, {}, 0, false
 vim.g.nido_completion_test_requests = requests
 vim.g.nido_completion_test_replies = replies
-vim.lsp.start({name='nido-completion-test',cmd=function(dispatchers)
+local name = vim.g.nido_completion_test_name or 'nido-completion-test'
+vim.lsp.start({name=name,cmd=function(dispatchers)
   return {
     request=function(method, params, callback, notify_reply)
       serial = serial + 1
@@ -13,7 +14,7 @@ vim.lsp.start({name='nido-completion-test',cmd=function(dispatchers)
         prefix = line:sub(1, vim.str_byteindex(line, 'utf-16', params.position.character, false))
         requests[#requests+1] = {prefix=prefix,at=vim.uv.hrtime()/1e6,context=params.context}
         vim.g.nido_completion_test_requests = requests
-        result = {isIncomplete=false,items={}}
+        result = {isIncomplete=vim.g.nido_completion_test_incomplete or false,items={}}
         local labels = (vim.g.nido_completion_test_labels or {})[prefix]
           or {'printLine','println','printValue'}
         for _, label in ipairs(labels) do
@@ -37,6 +38,6 @@ vim.lsp.start({name='nido-completion-test',cmd=function(dispatchers)
   }
 end})
 assert(vim.wait(2000,function()
-  local client=vim.lsp.get_clients({bufnr=0,name='nido-completion-test'})[1]
+  local client=vim.lsp.get_clients({bufnr=0,name=name})[1]
   return client and client.initialized
 end,5))

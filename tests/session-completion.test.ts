@@ -363,3 +363,71 @@ vim.api.nvim_exec_autocmds('TextChangedI', {buffer=0})`);
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('Rust filters visible matches locally, refreshes incomplete results once and keeps Tab usable', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-rust-completion-'));
+	const session = await Session.create(root, () => {});
+	const lua = (code: string): Promise<unknown> =>
+		session.client.request('nvim_exec_lua', [code, []]);
+	try {
+		await lua(`
+			vim.g.nido_completion_test_name = 'rust_analyzer'
+			vim.g.nido_completion_test_incomplete = true
+			vim.g.nido_completion_test_labels = {
+				p={'printLine','parse'}, pri={'printLine','private'}, pr={'printLine','probe'},
+				pz={'puzzle', 'pizza'}
+			}
+		`);
+		await lua(
+			await readFile(join(process.cwd(), 'tests/fixtures/completion-server.lua'), 'utf8')
+		);
+		const prefixes = (): Promise<unknown> =>
+			lua(
+				'return vim.tbl_map(function(r) return r.prefix end, vim.g.nido_completion_test_requests)'
+			);
+		const waitFor = async (label: string): Promise<void> => {
+			for (let i = 0; i < 100; i++) {
+				const labels = (await lua(
+					"return vim.tbl_map(function(i) return i.abbr end, vim.fn.complete_info({'items'}).items)"
+				)) as string[];
+				if (labels.includes(label)) return;
+				await new Promise((resolve) => setTimeout(resolve, 10));
+			}
+			assert.fail(JSON.stringify(await prefixes()));
+		};
+		await session.input('ip');
+		await waitFor('parse');
+		await session.input('r');
+		await new Promise((resolve) => setTimeout(resolve, 35));
+		await session.input('i');
+		await new Promise((resolve) => setTimeout(resolve, 35));
+		assert.deepEqual(await prefixes(), ['p']);
+		assert.equal(await lua('return vim.fn.pumvisible()'), 1);
+		await waitFor('private');
+		assert.deepEqual(await prefixes(), ['p', 'pri']);
+		await session.input('<BS>');
+		await waitFor('probe');
+		await session.input('i');
+		await new Promise((resolve) => setTimeout(resolve, 25));
+		await session.input('<Tab>');
+		await new Promise((resolve) => setTimeout(resolve, 220));
+		assert.equal(await lua('return vim.api.nvim_get_current_line()'), 'printLine');
+		assert.equal(await lua('return vim.fn.pumvisible()'), 0);
+		assert.deepEqual(await prefixes(), ['p', 'pri', 'pr']);
+
+		// Exhausting the local matches needs a new list. A complete list can then
+		// be filtered without another round trip, even after typing stops.
+		await lua('vim.g.nido_completion_test_incomplete = false');
+		await session.input('<Esc>op');
+		await waitFor('parse');
+		await session.input('z');
+		await waitFor('puzzle');
+		await session.input('l');
+		await new Promise((resolve) => setTimeout(resolve, 220));
+		assert.equal(await lua('return vim.fn.pumvisible()'), 1);
+		assert.deepEqual(await prefixes(), ['p', 'pri', 'pr', 'p', 'pz']);
+	} finally {
+		await session.stop();
+		await removeSessionWorkspace(root);
+	}
+});
