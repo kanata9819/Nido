@@ -722,3 +722,39 @@ test('createGridGuides places closing guides on row rows - 2 accurately during p
 	assert.equal(guides.guideRects[3].bottom, 60);
 	assert.deepEqual(guides.indentCuts(2), [[59, 100]]);
 });
+
+test('indent cuts match snapped vertical strokes and crossing active ticks at fractional scales', () => {
+	const grid = new Grid();
+	grid.apply([['grid_resize', [1, 100, 50]]]);
+	grid.prepareLayout(800, 8.3, 20);
+	grid.bracketGuides = Array.from({ length: 80 }, (_, i) => ({
+		column: (i % 16) * 4,
+		top: i % 32,
+		bottom: (i % 32) + 8,
+		opening: (i % 16) * 4 + 15,
+		closing: (i % 16) * 4,
+		active: i === 5,
+		color: '#eee'
+	}));
+	for (const dpr of [1, 1.25, 1.5, 2]) {
+		const guides = createGridGuides(grid, 8.3, dpr);
+		for (let column = 0; column < 70; column++) {
+			const pixel = Math.round(column * 8.3 * dpr) - 1;
+			const expected: [number, number][] = [];
+			for (const rect of [...guides.guideRects].sort(
+				(a, b) => a.documentTop - b.documentTop
+			)) {
+				if (
+					Math.round(rect.x * dpr) > pixel ||
+					Math.round((rect.x + rect.width) * dpr) <= pixel
+				)
+					continue;
+				const last = expected.at(-1);
+				if (last && last[1] >= rect.documentTop)
+					last[1] = Math.max(last[1], rect.documentBottom);
+				else expected.push([rect.documentTop, rect.documentBottom]);
+			}
+			assert.deepEqual(guides.indentCuts(column), expected);
+		}
+	}
+});

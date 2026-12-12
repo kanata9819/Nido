@@ -80,19 +80,40 @@ export function createGridGuides(
 			}
 		}
 	}
+	// Index one-pixel strokes by their snapped device pixel. Only active
+	// horizontal strokes can intersect several different indent columns.
+	const vertical = new Map<number, [number, number][]>();
+	const horizontal: GuideRect[] = [];
 	const coveredColumns = new Map<number, [number, number][]>();
 	const indentCuts = (column: number): [number, number][] => {
-		let cuts = coveredColumns.get(column);
+		const pixel = Math.round(column * cellWidth * dpr) - 1;
+		let cuts = coveredColumns.get(pixel);
 		if (!cuts) {
-			const left = Math.round(column * cellWidth * dpr) - 1;
-			const spans = guideRects
-				.filter(
-					(rect) =>
-						Math.round(rect.x * dpr) < left + 1 &&
-						Math.round((rect.x + rect.width) * dpr) > left
-				)
-				.map((rect): [number, number] => [rect.documentTop, rect.documentBottom])
-				.sort((a, b) => a[0] - b[0]);
+			if (!coveredColumns.size) {
+				for (const rect of guideRects) {
+					const left = Math.round(rect.x * dpr);
+					if (Math.round((rect.x + rect.width) * dpr) !== left + 1) {
+						horizontal.push(rect);
+						continue;
+					}
+					let group = vertical.get(left);
+					if (!group) {
+						group = [];
+						vertical.set(left, group);
+					}
+					group.push([rect.documentTop, rect.documentBottom]);
+				}
+			}
+			const spans = vertical.get(pixel) ?? [];
+			for (const rect of horizontal) {
+				if (
+					Math.round(rect.x * dpr) <= pixel &&
+					Math.round((rect.x + rect.width) * dpr) > pixel
+				) {
+					spans.push([rect.documentTop, rect.documentBottom]);
+				}
+			}
+			spans.sort((a, b) => a[0] - b[0]);
 			cuts = [];
 			for (const span of spans) {
 				const previous = cuts[cuts.length - 1];
@@ -102,7 +123,7 @@ export function createGridGuides(
 					cuts.push(span);
 				}
 			}
-			coveredColumns.set(column, cuts);
+			coveredColumns.set(pixel, cuts);
 		}
 		return cuts;
 	};
