@@ -287,6 +287,23 @@ test('Files dragged from the computer go into the folder under the pointer, whic
 	await expect(tree).not.toHaveAttribute('data-drop-target');
 });
 
+test('moving up from the explorer close button selects the last enabled command', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app&defer=files`);
+	await list(page, '', [{ name: 'file.ts', path: 'file.ts', directory: false }]);
+	const tree = page.getByRole('tree', { name: 'Project files' });
+	await tree.press('Home');
+	await tree.press(':');
+	const dialog = page.getByRole('dialog', { name: 'Explorer commands' });
+	await dialog.getByRole('button', { name: 'Close explorer commands' }).press('k');
+	expect(
+		await dialog.locator('[data-file-command]:focus').textContent({ timeout: 1000 })
+	).toContain('Delete');
+	await page.keyboard.press('ArrowDown');
+	await expect(dialog.getByRole('button', { name: 'New file a', exact: true })).toBeFocused();
+});
+
 test('Dragging text, not files, over the explorer neither highlights nor copies', async ({
 	page
 }) => {
