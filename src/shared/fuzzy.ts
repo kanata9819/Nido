@@ -8,6 +8,7 @@ export interface FuzzyMatch {
 
 /** Normalize path separators for matching so `/` matches `\` on Windows. */
 function normalizeChar(char: string): string {
+	if (char === 'ς') return 'σ';
 	if (char === 'İ') {
 		return 'i';
 	}
@@ -163,7 +164,8 @@ export function fuzzyMatch(text: string, query: string): FuzzyMatch | null {
 type Characters = string | string[];
 
 function characters(value: string): Characters {
-	return /[\u0130\uD800-\uDBFF]/.test(value) ? Array.from(value) : value;
+	// Lowercase Σ in isolation so a query ending there also matches a word prefix.
+	return /[Σς\u0130\uD800-\uDBFF]/.test(value) ? Array.from(value) : value;
 }
 
 function normalize(value: Characters): Characters {
