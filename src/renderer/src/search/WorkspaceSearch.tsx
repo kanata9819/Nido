@@ -78,7 +78,8 @@ export default function WorkspaceSearch({
 		options,
 		replacement,
 		focus,
-		restoreSelection: last?.selection
+		restoreSelection: last?.selection,
+		restoreExcluded: last?.excluded
 	});
 	useEffect(() => {
 		const previous = lastSearches.get(workspaceId);
@@ -93,10 +94,24 @@ export default function WorkspaceSearch({
 			replacement,
 			replace,
 			selection: savedSelection,
+			excluded:
+				loading && sameSearch
+					? previous.excluded
+					: result.matches.filter((_, index) => excluded.has(index)),
 			hasOpened: sameSearch && previous.hasOpened,
 			matches: loading && sameSearch ? previous.matches : result.matches
 		});
-	}, [workspaceId, query, options, replacement, replace, selection, result.matches, loading]);
+	}, [
+		workspaceId,
+		query,
+		options,
+		replacement,
+		replace,
+		selection,
+		excluded,
+		result.matches,
+		loading
+	]);
 	// Move focus to the requested element after each render.
 	useLayoutEffect(() => {
 		const target = focusTarget.current;

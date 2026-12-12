@@ -57,6 +57,44 @@ async function matches(page: Page, query?: string): Promise<void> {
 	});
 }
 
+test('reopening replacement preserves excluded matches after reordering', async ({ page }) => {
+	await open(page);
+	await page.getByRole('textbox', { name: 'Search in files', exact: true }).fill('joke');
+	await matches(page, 'joke');
+	await page.getByRole('button', { name: 'Replace', exact: true }).click();
+	const list = page.getByRole('listbox', { name: 'Search results' });
+	await list.press('Space');
+	await expect(list.getByRole('checkbox').first()).not.toBeChecked();
+	await list.press('Escape');
+	await page.keyboard.press('Control+Shift+f');
+	await expect
+		.poll(() =>
+			page.evaluate(() => window.rendererTest.pending.some((c) => c.method === 'searchText'))
+		)
+		.toBe(true);
+	await page.evaluate(() =>
+		window.rendererTest.settle('searchText', 0, {
+			token: 'search-2',
+			truncated: false,
+			matches: [
+				{ path: 'src/second.txt', line: 2, column: 1, text: 'joke second' },
+				{ path: 'src/first.txt', line: 1, column: 1, text: 'joke first' }
+			]
+		})
+	);
+	await expect(list.getByRole('checkbox').first()).toBeChecked();
+	await page.getByRole('button', { name: /^Preview replacement/ }).click();
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.find((c) => c.method === 'previewReplacement')
+						?.args[3]
+			)
+		)
+		.toEqual([0]);
+});
+
 test('large search results mount a viewport and keep distant matches reachable', async ({
 	page
 }) => {
