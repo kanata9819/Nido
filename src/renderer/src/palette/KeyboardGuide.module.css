@@ -132,3 +132,25 @@
 :global(:root[data-theme='midnight']) .leaderTitle > button {
 	color: var(--ui-text-secondary);
 }
+
+.leader.gGuide {
+	z-index: 20;
+	right: 12px;
+	bottom: 12px;
+	min-width: 0;
+	width: min(480px, calc(100% - 24px));
+	max-height: calc(100% - 24px);
+	overflow: auto;
+	container-type: inline-size;
+}
+.gGuide .leaderGrid {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.gGuide .leaderGrid button {
+	white-space: normal;
+}
+@container (width < 390px) {
+	.gGuide .leaderGrid {
+		grid-template-columns: 1fr;
+	}
+}

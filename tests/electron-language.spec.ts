@@ -1416,3 +1416,43 @@ test('Rust debugger keyboard controls stop, inspect and step in the packaged app
 		await rm(root, { recursive: true, force: true });
 	}
 });
+
+test('g guide keeps editor focus, cancels with Escape and runs the selected suffix', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-g-guide-'));
+	const profile = join(root, 'profile');
+	const file = join(root, 'sample.txt');
+	await mkdir(profile);
+	await writeFile(file, 'first\nsecond\n');
+	await writeFile(
+		join(profile, 'workspaces.json'),
+		JSON.stringify({
+			version: 1,
+			active: 0,
+			workspaces: [{ root, current: file, files: [{ path: file, line: 1, column: 0 }] }]
+		})
+	);
+	const env = launchEnv();
+	delete env.ELECTRON_RUN_AS_NODE;
+	const running = await electron.launch({ args: ['.', `--user-data-dir=${profile}`], env });
+	try {
+		const page = await running.firstWindow();
+		const input = page.getByRole('textbox', { name: 'Neovim input' });
+		const guide = page.getByRole('dialog', { name: 'g commands' });
+		await expect(input).toBeFocused();
+		await page.keyboard.type('Gg');
+		await expect(guide).toBeVisible();
+		await expect(guide.getByText('Run Rust at cursor')).toHaveCount(0);
+		await expect(input).toBeFocused();
+		await page.keyboard.press('Escape');
+		await expect(guide).toBeHidden();
+		await expect(page.getByText('Ln 2, Col 1', { exact: true })).toBeVisible();
+		await page.keyboard.press('g');
+		await guide.getByRole('button', { name: /First line/ }).click();
+		await expect(guide).toBeHidden();
+		await expect(page.getByText('Ln 1, Col 1', { exact: true })).toBeVisible();
+		await expect(input).toBeFocused();
+	} finally {
+		await running.close();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});

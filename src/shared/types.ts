@@ -323,6 +323,7 @@ export type NidoEvent =
 	  }
 	| { type: 'diagnostics'; id: string; items: DiagnosticDetails[]; focus: boolean }
 	/** Neovim asked for the symbol palette (gO). */
+	| { type: 'gGuide'; id: string; visible: boolean; rust: boolean; lsp: boolean }
 	| { type: 'showSymbols'; id: string }
 	| { type: 'filesChanged'; id: string }
 	| { type: 'directoryChanged'; id: string; paths: string[] }
