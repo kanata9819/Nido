@@ -489,17 +489,32 @@ export class Grid {
 
 	/** Take new bracket guides, repainting only when they changed. */
 	private setBracketGuides(guides: BracketGuide[]): void {
-		if (
-			guides.length !== this.bracketGuides.length ||
-			guides.some((guide, index) =>
-				(Object.keys(guide) as (keyof BracketGuide)[]).some(
-					(key) => guide[key] !== this.bracketGuides[index]?.[key]
-				)
-			)
-		) {
-			this.bracketGuides = guides;
-			this.canvas.invalidatePaint();
+		const previous = this.bracketGuides;
+		if (guides.length === previous.length) {
+			// Full redraws often repeat the snapshot. Compare the fixed fields
+			// directly without allocating a key array per guide.
+			let i = 0;
+			for (; i < guides.length; i++) {
+				const a = guides[i];
+				const b = previous[i];
+				if (
+					a.column !== b.column ||
+					a.top !== b.top ||
+					a.bottom !== b.bottom ||
+					a.opening !== b.opening ||
+					a.closing !== b.closing ||
+					a.color !== b.color ||
+					a.active !== b.active
+				) {
+					break;
+				}
+			}
+			if (i === guides.length) {
+				return;
+			}
 		}
+		this.bracketGuides = guides;
+		this.canvas.invalidatePaint();
 	}
 
 	/**

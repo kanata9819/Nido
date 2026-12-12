@@ -758,3 +758,56 @@ test('indent cuts match snapped vertical strokes and crossing active ticks at fr
 		}
 	}
 });
+
+test('bracket guide redraws skip key enumeration and detect every visual change', () => {
+	const grid = new Grid();
+	const guide = {
+		column: 3,
+		top: 2,
+		bottom: 7,
+		opening: 4,
+		closing: 5,
+		color: '#fff',
+		active: false
+	};
+	const original = [guide, { ...guide, top: 9, bottom: 12 }];
+	const apply = (guides: Grid['bracketGuides']): void => {
+		grid.apply([['nido_bracket_guides', [guides]], ['flush']]);
+	};
+	apply(original);
+	let enumerations = 0;
+	apply(
+		original.map(
+			(item) =>
+				new Proxy(
+					{ ...item },
+					{
+						ownKeys(target) {
+							enumerations++;
+							return Reflect.ownKeys(target);
+						}
+					}
+				)
+		)
+	);
+	assert.equal(grid.bracketGuides, original);
+	assert.equal(enumerations, 0);
+
+	const changes: typeof guide = {
+		column: 4,
+		top: 1,
+		bottom: 8,
+		opening: -1,
+		closing: -1,
+		color: '#aaa',
+		active: true
+	};
+	for (const [key, value] of Object.entries(changes)) {
+		apply(original);
+		const changed = [guide, { ...original[1], [key]: value }];
+		apply(changed);
+		assert.equal(grid.bracketGuides, changed, key);
+	}
+	apply([]);
+	assert.deepEqual(grid.bracketGuides, []);
+});
