@@ -752,7 +752,7 @@ test('issue actions stay on the displayed repository even when gh has a differen
 test('PR bases follow Git branch rules before publishing and preserve Unicode', async () => {
 	const draft = { title: 'Title', body: '', draft: false, head: 'feature' };
 	let published = 0;
-	const publish = async () => {
+	const publish = async (): Promise<string> => {
 		published++;
 		return draft.head;
 	};
