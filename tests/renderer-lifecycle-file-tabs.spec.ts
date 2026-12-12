@@ -74,6 +74,47 @@ test('saving an overflowing file tab preserves its width and scroll position', a
 	expect(await layout()).toEqual(before);
 });
 
+test('filtered buffer tabs can move twice even when fuzzy scores differ', async ({ page }) => {
+	await showFileTabs(page);
+	const buffers = ['abc.ts', 'ab.ts', 'a.ts'].map((name, i) => ({
+		name: '/alpha/' + name,
+		id: i + 1,
+		modified: false
+	}));
+	const publish = async (order: number[]): Promise<void> => {
+		await page.evaluate(
+			(buffers) =>
+				window.rendererTest.emit({
+					type: 'statePatch',
+					id: 'alpha',
+					state: { buffers, current: 1 }
+				}),
+			order.map((id) => buffers[id - 1])
+		);
+	};
+	await publish([1, 2, 3]);
+	await page.keyboard.press('Space');
+	await page.keyboard.press('b');
+	const list = page.getByRole('group', { name: 'Palette results' });
+	await list.press('i');
+	await page.getByLabel('Filter items').fill('a');
+	await page.keyboard.press('Escape');
+	await expect(list).toBeFocused();
+	const moves = (): Promise<unknown[][]> =>
+		page.evaluate(() =>
+			window.rendererTest.calls.filter((c) => c.method === 'moveBuffer').map((c) => c.args)
+		);
+	await list.press('Shift+J');
+	expect(await moves()).toEqual([['alpha', 1, 2]]);
+	await publish([2, 1, 3]);
+	await expect(list.getByRole('button').nth(1)).toHaveClass(/selectedItem/);
+	await list.press('Shift+J');
+	expect(await moves()).toEqual([
+		['alpha', 1, 2],
+		['alpha', 1, 3]
+	]);
+});
+
 test('file palette reorders the highlighted buffer and follows its published position', async ({
 	page
 }) => {
