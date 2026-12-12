@@ -198,6 +198,8 @@
 
 /* The folder of a file whose name another open file shares. */
 .tabFolder {
+	overflow: hidden;
+	text-overflow: ellipsis;
 	margin-left: 4px;
 	color: var(--ui-text-dim, #7d8a96);
 	font-size: 11px;

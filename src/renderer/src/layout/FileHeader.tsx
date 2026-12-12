@@ -54,18 +54,33 @@ function FileHeader({
 	const current = buffers[currentIndex];
 	const selectedGitHubTab = githubTabs.find(({ url }) => url === selectedGitHubUrl);
 	const currentFile = selectedGitHubTab ? undefined : currentId;
-	// File names open more than once (index.ts in several folders) get their folder beside them.
-	const nameCounts = new Map<string, number>();
-	for (const buffer of buffers) {
-		if (buffer.name) {
-			const name = filename(buffer.name);
-			nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
+	// Expand the folder hint only where two tabs share the same path suffix.
+	const pathsByName = new Map<string, string[]>();
+	for (const { name } of buffers) {
+		if (!name) {
+			continue;
 		}
+		const base = filename(name);
+		const paths = pathsByName.get(base) ?? [];
+		paths.push(name.replaceAll('\\', '/'));
+		pathsByName.set(base, paths);
 	}
-	const folderHint = (name: string): string | undefined =>
-		(nameCounts.get(filename(name)) ?? 0) > 1
-			? name.split(/[\\/]/).slice(-2, -1)[0]
-			: undefined;
+	const folderHint = (name: string): string | undefined => {
+		const paths = pathsByName.get(filename(name));
+		if (!paths || paths.length < 2) {
+			return undefined;
+		}
+		const path = name.replaceAll('\\', '/');
+		const parents = path.split('/').slice(0, -1);
+		for (let depth = 1; depth <= parents.length; depth++) {
+			const hint = parents.slice(-depth).join('/');
+			const suffix = '/' + hint + '/' + filename(name);
+			if (!paths.some((other) => other !== path && other.endsWith(suffix))) {
+				return hint || '.';
+			}
+		}
+		return parents.join('/') || '.';
+	};
 	/** Close a file's tab; the button that was clicked goes away, so focus returns to the editor. */
 	const closeTab = (buffer: number): void => {
 		run(window.nido.closeBuffer(active, buffer));
@@ -105,6 +120,7 @@ function FileHeader({
 			>
 				{buffers.map((buffer) => {
 					const decoration = decorations[gitFileKey(buffer.name)];
+					const hint = buffer.name && folderHint(buffer.name);
 					return (
 						<div
 							key={buffer.id}
@@ -184,11 +200,7 @@ function FileHeader({
 								>
 									{buffer.name ? filename(buffer.name) : t('[Untitled]')}
 								</span>
-								{buffer.name && folderHint(buffer.name) && (
-									<small className={styles.tabFolder}>
-										{folderHint(buffer.name)}
-									</small>
-								)}
+								{hint && <small className={styles.tabFolder}>{hint}</small>}
 								<DiagnosticBadges decoration={decoration} />
 								{decoration?.code && (
 									<span
