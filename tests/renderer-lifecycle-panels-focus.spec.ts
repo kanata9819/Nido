@@ -1004,6 +1004,8 @@ test('workspace symbols wait for debounced and loading results before running En
 	await filter.fill('bar');
 	await page.keyboard.press('Enter');
 
+	await expect(palette.getByText('foo', { exact: true })).toHaveCount(0, { timeout: 1000 });
+
 	// Must NOT open stale "foo" yet.
 	await expect
 		.poll(() =>

@@ -78,12 +78,12 @@ export default function WorkspaceSymbolPalette({
 	return (
 		<PaletteItems
 			panel="workspaceSymbols"
-			filtered={items}
+			filtered={loading ? [] : items}
 			selection={selection}
 			query={query}
 			loading={loading}
 			message={
-				(failure && errorMessage(failure)) ||
+				(!loading && failure && errorMessage(failure)) ||
 				(!loading && !items.length
 					? query
 						? 'No matching workspace symbols.'
