@@ -628,10 +628,7 @@ async function readStatus(root: string, paths?: string[]): Promise<GitStatus> {
 	}
 	if (branch === '(detached)') {
 		// Porcelain also prints this sentinel for a branch literally named "(detached)".
-		branch = await git(root, ['symbolic-ref', '--short', 'HEAD']).then(
-			(value) => value.trim(),
-			async () => `${(await git(root, ['rev-parse', '--short', 'HEAD'])).trim()} (detached)`
-		);
+		branch = await gitCurrentBranch(root);
 	}
 	if (await merging) {
 		return { root, branch, changes, merging: true };
@@ -641,8 +638,9 @@ async function readStatus(root: string, paths?: string[]): Promise<GitStatus> {
 
 /** The checked-out branch name (or "<short-sha> (detached)"), without scanning the working tree. */
 export async function gitCurrentBranch(cwd: string): Promise<string> {
-	return git(cwd, ['symbolic-ref', '--short', 'HEAD']).then(
-		(value) => value.trim(),
+	// --short can return heads/name when a tag shares the branch name.
+	return git(cwd, ['symbolic-ref', 'HEAD']).then(
+		(value) => value.replace(/^refs\/heads\//, '').replace(/\r?\n$/, ''),
 		async () => `${(await git(cwd, ['rev-parse', '--short', 'HEAD'])).trim()} (detached)`
 	);
 }

@@ -23,6 +23,7 @@ import {
 	gitSwitch,
 	gitPushBranch,
 	gitDeleteBranchAtHead,
+	gitCurrentBranch,
 	gitRemoteInfo,
 	gitRemoteAction,
 	gitSyncState,
@@ -1258,6 +1259,9 @@ test('remote actions preserve full-width spaces in branch and upstream names', a
 		'initial'
 	);
 	git('branch', 'topic');
+	assert.equal(await gitCurrentBranch(root), branch);
+	git('tag', branch);
+	assert.equal(await gitCurrentBranch(root), branch);
 	git('remote', 'add', 'origin', '.');
 	git('update-ref', `refs/remotes/origin/${branch}`, 'HEAD');
 	git('branch', '--set-upstream-to', `origin/${branch}`);
