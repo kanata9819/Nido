@@ -37,11 +37,15 @@ function context(text: string, selected: number[]): string {
 		while (line <= target + 2) {
 			const end = text.indexOf(ending, start);
 			if (line >= target - 2) {
-				if (line > previous + 1) rows.push('…');
+				if (line > previous + 1) {
+					rows.push('…');
+				}
 				rows.push(`${line}  ${text.slice(start, end === -1 ? text.length : end)}`);
 				previous = line;
 			}
-			if (end === -1) return rows.join('\n');
+			if (end === -1) {
+				return rows.join('\n');
+			}
 			start = end + ending.length;
 			line++;
 		}
