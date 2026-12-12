@@ -516,3 +516,21 @@ test('stale workspace symbol response does not overwrite newer query targets', a
 		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
 });
+
+test('workspace symbols keep double-dot filenames relative and outside files absolute', async () => {
+	const { SessionNavigation } = await import('../src/main/session/sessionNavigation');
+	const root = join(tmpdir(), 'symbols-root');
+	const outside = join(root, '..', 'other.ts');
+	const paths = [join(root, '..notes.ts'), join(root, '..dir', 'item.ts'), outside];
+	const navigation = new SessionNavigation(
+		{ request: async () => paths.map((path) => ({ path })) } as never,
+		{} as never,
+		{} as never,
+		{ id: 'w', root, name: 'w' }
+	);
+	const items = await navigation.findWorkspaceSymbols('');
+	assert.deepEqual(
+		items.map((item) => item.path),
+		['..notes.ts', '..dir/item.ts', outside]
+	);
+});
