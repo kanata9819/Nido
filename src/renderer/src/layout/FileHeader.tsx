@@ -79,17 +79,6 @@ function FileHeader({
 	// The tab being dragged; a tab can only be dropped within its own workspace.
 	const draggedTab = useRef<{ workspace: string; buffer: number } | null>(null);
 	const [dropTarget, setDropTarget] = useState<number | null>(null);
-	const [copied, setCopied] = useState(false);
-	const copyCurrentPath = (): void => {
-		if (!current?.name || workspace.kind === 'terminal') {
-			return;
-		}
-		const rel = relativeFilePath(workspace.root, current.name);
-		run(window.nido.writeClipboard(rel));
-		setCopied(true);
-		window.setTimeout(() => setCopied(false), 1200);
-		focusEditor();
-	};
 	// Keep the selected tab scrolled into view.
 	useLayoutEffect(() => {
 		selectedTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -274,20 +263,12 @@ function FileHeader({
 						{selectedGitHubTab.kind === 'pr' ? t('Pull requests') : t('Issues')}
 					</span>
 				) : current?.name ? (
-					<button
-						type="button"
-						className={styles.breadcrumbPath}
-						title={t('Click to copy relative file path')}
-						onClick={copyCurrentPath}
-					>
-						<span>
-							{relativeFilePath(workspace.root, current.name)
-								.replace(/^\/+/, '')
-								.replaceAll('/', ' / ')}
-						</span>
-						<Copy size={11} className={styles.breadcrumbCopyIcon} />
-						{copied && <span className={styles.breadcrumbCopied}>{t('Copied')}</span>}
-					</button>
+					<BreadcrumbPath
+						key={JSON.stringify([active, current.id, current.name])}
+						path={relativeFilePath(workspace.root, current.name)}
+						run={run}
+						focusEditor={focusEditor}
+					/>
 				) : (
 					<span>{t('Untitled')}</span>
 				)}
@@ -324,6 +305,48 @@ function FileHeader({
 				) : null}
 			</div>
 		</>
+	);
+}
+
+/** Each file owns its feedback, including any late clipboard response. */
+function BreadcrumbPath({
+	path,
+	run,
+	focusEditor
+}: Pick<FileHeaderProps, 'run' | 'focusEditor'> & { path: string }): React.JSX.Element {
+	const t = useI18n();
+	const [copied, setCopied] = useState(false);
+	const revision = useRef(0);
+	useLayoutEffect(() => {
+		if (!copied) {
+			return;
+		}
+		const timer = window.setTimeout(() => setCopied(false), 1200);
+		return () => window.clearTimeout(timer);
+	}, [copied]);
+	const copyCurrentPath = (): void => {
+		const request = ++revision.current;
+		setCopied(false);
+		run(
+			window.nido.writeClipboard(path).then(() => {
+				if (request === revision.current) {
+					setCopied(true);
+				}
+			})
+		);
+		focusEditor();
+	};
+	return (
+		<button
+			type="button"
+			className={styles.breadcrumbPath}
+			title={t('Click to copy relative file path')}
+			onClick={copyCurrentPath}
+		>
+			<span>{path.replace(/^\/+/, '').replaceAll('/', ' / ')}</span>
+			<Copy size={11} className={styles.breadcrumbCopyIcon} />
+			{copied && <span className={styles.breadcrumbCopied}>{t('Copied')}</span>}
+		</button>
 	);
 }
 
