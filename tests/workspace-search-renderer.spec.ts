@@ -199,6 +199,34 @@ test('selecting another replacement file starts its preview at the top left', as
 	await expect.poll(scroll).toEqual([0, 0]);
 });
 
+for (const failed of [false, true]) {
+	test(`a stale file open cannot affect a newer query (failed=${failed})`, async ({ page }) => {
+		await open(page, 'en', true);
+		const query = page.getByRole('textbox', { name: 'Search in files', exact: true });
+		await query.fill('joke');
+		await matches(page, 'joke');
+		await expect(page.getByRole('option')).toHaveCount(2);
+		await query.press('Enter');
+		await query.fill('second');
+		await matches(page, 'second');
+		await page.evaluate(
+			(failed) =>
+				window.rendererTest.settle('openFile', 0, failed ? 'File busy' : undefined, failed),
+			failed
+		);
+		await query.press('Enter');
+		await expect
+			.poll(() =>
+				page.evaluate(
+					() => window.rendererTest.calls.filter((c) => c.method === 'openFile').length
+				)
+			)
+			.toBe(2);
+		await expect(query).toBeFocused();
+		await expect(page.getByText('File busy', { exact: true })).toHaveCount(0);
+	});
+}
+
 test('double-clicking a result opens it once in both search modes', async ({ page }) => {
 	await open(page, 'en', true);
 	await page.keyboard.press('i');

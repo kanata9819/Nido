@@ -111,17 +111,20 @@ export default function WorkspaceSearch({
 		}
 	});
 
+	// Typing in the same field does not invalidate the focus guard.
+	const openRevision = useRef(0);
 	// Open a match in the editor, and close the search unless focus moved elsewhere meanwhile.
 	const open = (index: number): void => {
 		const match = result.matches[index];
 		if (!match) {
 			return;
 		}
+		const revision = ++openRevision.current;
 		const canFocus = captureFocus();
 		void window.nido
 			.openFile(workspaceId, match.path, match.line, match.column)
 			.then(() => {
-				if (canFocus()) {
+				if (revision === openRevision.current && canFocus()) {
 					const saved = lastSearches.get(workspaceId);
 					if (saved?.query === query && saved.options === options) {
 						// Closing can unmount before a selection state update is committed.
@@ -134,7 +137,11 @@ export default function WorkspaceSearch({
 					onOpenMatch();
 				}
 			})
-			.catch(failure);
+			.catch((error) => {
+				if (revision === openRevision.current) {
+					failure(error);
+				}
+			});
 	};
 
 	// Run the Enter pressed while loading once its search completes.
@@ -169,6 +176,7 @@ export default function WorkspaceSearch({
 	};
 	// The query, folder or an option changed: the results and preview no longer apply.
 	const searchChanged = (): void => {
+		openRevision.current++;
 		invalidate();
 		pendingEnter.current = undefined;
 		reset();
