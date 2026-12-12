@@ -576,6 +576,58 @@ test('Git previews keep blank context lines even when Git is configured to suppr
 	}
 });
 
+test('commit previews reuse the listed paths only for the selected commit', async (t) => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-git-'));
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }));
+	const git = (...args: string[]): string =>
+		execFileSync(
+			'git',
+			[
+				'-c',
+				'user.name=Test',
+				'-c',
+				'user.email=test@example.com',
+				'-c',
+				'commit.gpgsign=false',
+				...args
+			],
+			{ cwd: root, encoding: 'utf8', windowsHide: true }
+		);
+	git('init', '-q', '-b', 'main');
+	await writeFile(join(root, 'a.txt'), 'first\n');
+	await writeFile(join(root, 'b.txt'), 'second\n');
+	git('add', '.');
+	git('commit', '-qm', 'pair');
+	const hash = git('rev-parse', 'HEAD').trim();
+	const trace = join(root, '.git', 'preview-trace.jsonl');
+	const previous = process.env.GIT_TRACE2_EVENT;
+	process.env.GIT_TRACE2_EVENT = trace;
+	try {
+		const files = await gitCommitFiles(root, hash);
+		files.push('unlisted.txt');
+		assert.match(await gitCommitDiff(root, hash, 'a.txt'), /\+first/);
+		assert.match(await gitCommitDiff(root, hash, 'b.txt'), /\+second/);
+		const starts = (await readFile(trace, 'utf8'))
+			.trim()
+			.split('\n')
+			.map((line) => JSON.parse(line) as { event: string; argv?: string[] });
+		assert.equal(
+			starts.filter(({ event, argv }) => event === 'start' && argv?.includes('--name-only'))
+				.length,
+			1
+		);
+		await assert.rejects(gitCommitDiff(root, hash, 'unlisted.txt'), /not part/);
+		git('commit', '-qm', 'empty', '--allow-empty');
+		await assert.rejects(
+			gitCommitDiff(root, git('rev-parse', 'HEAD').trim(), 'a.txt'),
+			/not part/
+		);
+	} finally {
+		if (previous === undefined) delete process.env.GIT_TRACE2_EVENT;
+		else process.env.GIT_TRACE2_EVENT = previous;
+	}
+});
+
 test('older history pages stay anchored when HEAD moves', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-history-page-'));
 	const git = (...args: string[]): string =>
