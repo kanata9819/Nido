@@ -422,6 +422,19 @@ test('an empty replacement deletes matches without changing final newline or BOM
 		}
 	}));
 
+test('replacement previews merge overlapping context and preserve gaps and trailing rows', () =>
+	fixture(async (session, root) => {
+		const original = ['needle', 'needle', '3', '4', '5', '6', '7', '8', '9', 'needle', ''].join(
+			'\r\n'
+		);
+		await writeFile(join(root, 'sample.txt'), original);
+		const result = await session.searchText('needle', defaultSearchOptions);
+		const preview = await session.previewReplacement(result.token!, 'changed', [2, 0, 1]);
+		const expected = '1  needle\n2  needle\n3  3\n4  4\n…\n8  8\n9  9\n10  needle\n11  ';
+		assert.equal(preview.files[0].before, expected);
+		assert.equal(preview.files[0].after, expected.replaceAll('needle', 'changed'));
+	}));
+
 test('embedded CR search positions and replacement previews agree with Neovim rows', () =>
 	fixture(async (session, root) => {
 		const samples = [

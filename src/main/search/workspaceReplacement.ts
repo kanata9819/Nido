@@ -25,24 +25,28 @@ interface ReplacementFile {
 	count: number;
 }
 
-/** The lines around the selected lines (two above, one below), numbered, for the preview. */
+/** Number the two lines on either side of each selection, merging overlapping ranges. */
 function context(text: string, selected: number[]): string {
-	const lines = text.split(searchLineEnding(text));
-	const rows = new Set<number>();
-	for (const line of selected) {
-		for (let row = Math.max(0, line - 3); row < Math.min(lines.length, line + 2); row++) {
-			rows.add(row);
+	const ending = searchLineEnding(text);
+	const rows: string[] = [];
+	let start = 0;
+	let line = 1;
+	let previous = 0;
+	// Walk forward once and only slice lines that appear in the preview.
+	for (const target of [...selected].sort((a, b) => a - b)) {
+		while (line <= target + 2) {
+			const end = text.indexOf(ending, start);
+			if (line >= target - 2) {
+				if (line > previous + 1) rows.push('…');
+				rows.push(`${line}  ${text.slice(start, end === -1 ? text.length : end)}`);
+				previous = line;
+			}
+			if (end === -1) return rows.join('\n');
+			start = end + ending.length;
+			line++;
 		}
 	}
-	let previous = -1;
-	return [...rows]
-		.sort((a, b) => a - b)
-		.map((row) => {
-			const gap = row > previous + 1 ? '…\n' : '';
-			previous = row;
-			return `${gap}${row + 1}  ${lines[row]}`;
-		})
-		.join('\n');
+	return rows.join('\n');
 }
 
 /** The search that a replacement applies to, with each matched file's content hash. */
