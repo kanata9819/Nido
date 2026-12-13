@@ -136,6 +136,7 @@ end
 
 --- Close a tab, remembering the file and cursor so it can be reopened. `force` discards changes.
 function M.close(buffer, force)
+  if type(buffer) ~= 'number' or not api.nvim_buf_is_valid(buffer) then return end
   if not force and vim.bo[buffer].modified then error('Buffer has unsaved changes.') end
   local name = api.nvim_buf_get_name(buffer)
   local info = name ~= '' and vim.bo[buffer].buftype == '' and vim.uv.fs_stat(name)
