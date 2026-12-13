@@ -46,6 +46,7 @@ local results = vim.lsp.buf_request_sync(0, 'workspace/symbol', { query = query 
 if not results then return {} end
 local kinds = vim.lsp.protocol.SymbolKind
 local buffers = require('nido_buffers')
+local without_null = require('nido_lsp_result').without_null
 local items = {}
 local file_lines = {}
 local function line_text(path, line_num)
@@ -68,32 +69,37 @@ end
 for client_id, response in pairs(results) do
   local client = vim.lsp.get_client_by_id(client_id)
   local encoding = (client and client.offset_encoding) or 'utf-16'
-  for _, sym in ipairs(response.result or {}) do
-    local loc = sym.location
-    if loc and loc.uri then
-      local path = vim.uri_to_fname(loc.uri)
-      local range = loc.range and loc.range.start or { line = 0, character = 0 }
-      local line = (range.line or 0) + 1
-      local char = range.character or 0
-      local column = char + 1
-      if char > 0 then
-        local text = line_text(path, line)
-        if text then
-          local ok, byte_idx = pcall(vim.str_byteindex, text, encoding, char, false)
-          if ok then
-            column = byte_idx + 1
+  local list = type(response) == 'table' and without_null(response.result) or nil
+  if type(list) == 'table' then
+    for _, sym in ipairs(list) do
+      local loc = type(sym) == 'table' and sym.location or nil
+      if type(loc) == 'table' and type(loc.uri) == 'string' and loc.uri ~= '' then
+        local path = vim.uri_to_fname(loc.uri)
+        local start = type(loc.range) == 'table' and type(loc.range.start) == 'table' and loc.range.start or nil
+        local raw_line = start and type(start.line) == 'number' and math.floor(start.line) or 0
+        local raw_char = start and type(start.character) == 'number' and math.floor(start.character) or 0
+        local line = math.max(1, raw_line + 1)
+        local char = math.max(0, raw_char)
+        local column = char + 1
+        if char > 0 then
+          local text = line_text(path, line)
+          if text then
+            local ok, byte_idx = pcall(vim.str_byteindex, text, encoding, char, false)
+            if ok then
+              column = math.max(1, byte_idx + 1)
+            end
           end
         end
+        items[#items + 1] = {
+          name = type(sym.name) == 'string' and sym.name or '',
+          kind = (type(sym.kind) == 'number' and kinds[sym.kind]) or 'Symbol',
+          container = type(sym.containerName) == 'string' and sym.containerName or '',
+          path = path,
+          line = line,
+          column = column,
+        }
+        if #items >= 200 then break end
       end
-      items[#items + 1] = {
-        name = sym.name or '',
-        kind = kinds[sym.kind] or 'Symbol',
-        container = sym.containerName or '',
-        path = path,
-        line = line,
-        column = column,
-      }
-      if #items >= 200 then break end
     end
   end
   if #items >= 200 then break end
