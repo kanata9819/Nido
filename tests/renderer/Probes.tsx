@@ -66,10 +66,15 @@ export function Settings({
 }
 
 export function SessionUpdates(): React.JSX.Element {
-	const { states, positions } = useWorkspaceSessions(noop);
+	const { states, positions, forgetSession } = useWorkspaceSessions(noop);
 	const alpha = useWorkspacePosition(positions, 'alpha');
 	const beta = useWorkspacePosition(positions, 'beta');
-	return <p role="status">{JSON.stringify({ states, positions: { alpha, beta } })}</p>;
+	return (
+		<>
+			<button onClick={() => forgetSession('alpha')}>Forget alpha</button>
+			<p role="status">{JSON.stringify({ states, positions: { alpha, beta } })}</p>
+		</>
+	);
 }
 
 export function Completion(): React.JSX.Element {
