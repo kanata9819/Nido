@@ -2,6 +2,7 @@
 -- server's documentHighlight where available (so shadowed names are told apart), otherwise
 -- by matching the word as text.
 local api = vim.api
+local without_null = require('nido_lsp_result').without_null
 -- `generation` drops late responses; `highlighted` and `text_match` are what is shown now.
 local generation = 0
 local cancel
@@ -26,7 +27,7 @@ local function clear_highlights()
   end
   highlighted = nil
   if text_match and api.nvim_win_is_valid(text_match.window) then
-    vim.fn.matchdelete(text_match.id, text_match.window)
+    pcall(vim.fn.matchdelete, text_match.id, text_match.window)
   end
   text_match = nil
 end
@@ -100,8 +101,10 @@ local function refresh(event)
       highlighted = {buffer=buffer, window=window, word=word, tick=tick}
       for id, response in pairs(results) do
         local client = vim.lsp.get_client_by_id(id)
-        if client and not response.err and response.result then
-          vim.lsp.util.buf_highlight_references(buffer, response.result, client.offset_encoding)
+        local err = without_null(response.err)
+        local result = without_null(response.result)
+        if client and not err and type(result) == 'table' then
+          vim.lsp.util.buf_highlight_references(buffer, result, client.offset_encoding)
         end
       end
     end)
