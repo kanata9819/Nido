@@ -54,6 +54,13 @@ export default memo(
 						role="dialog"
 						aria-label={t(showHistory ? 'Message history' : 'Neovim messages')}
 						style={{ fontFamily }}
+						onKeyDown={(event) => {
+							if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+								event.preventDefault();
+								event.stopPropagation();
+								closeMessages();
+							}
+						}}
 					>
 						<div className={styles.header}>
 							{showHistory ? <History size={15} /> : <MessageSquare size={15} />}
@@ -80,8 +87,7 @@ export default memo(
 							aria-label={t('Message content')}
 							onKeyDown={(event) => {
 								if (event.key === 'Escape') {
-									event.preventDefault();
-									closeMessages();
+									return;
 								} else if (
 									// At a prompt, every plain key answers it.
 									prompt &&
