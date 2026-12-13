@@ -128,6 +128,9 @@ export default function Issues({
 			}
 			return false;
 		};
+		return () => {
+			backRef.current = undefined;
+		};
 	});
 
 	const postComment = ({ number, url }: IssueSummary, body: string): Promise<boolean> =>
@@ -203,6 +206,9 @@ export default function Issues({
 				}
 			},
 			r: refresh
+		};
+		return () => {
+			keysRef.current = undefined;
 		};
 	});
 

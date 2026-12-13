@@ -52,6 +52,12 @@ function GitHubBrowserContent({
 	const backRef = useRef<() => boolean>(undefined);
 	const keysRef = useRef<Record<string, () => void>>(undefined);
 	const ready = !!status?.authenticated && !!status.repository;
+	useLayoutEffect(() => {
+		if (!ready) {
+			backRef.current = undefined;
+			keysRef.current = undefined;
+		}
+	}, [ready]);
 
 	const refreshStatus = useCallback(async () => {
 		setStatus(await window.nido.githubStatus(workspaceId));
