@@ -2762,7 +2762,10 @@ for (const scale of [1, 1.25, 1.5, 2]) {
 						// history. Its partial paints receive the same edits and motion.
 						Reflect.set(Reflect.get(full, 'canvas'), 'rowRange', () => [
 							full.scrollOffset < 0 ? -full.historyRows.length : 0,
-							full.rows + (full.scrollOffset > 0 ? full.futureRows.length : 0)
+							full.rows +
+								(full.scrollOffset > 0 || full.scrolling
+									? full.futureRows.length
+									: 0)
 						]);
 						const compare = (): void => {
 							paint(canvas);
@@ -2814,6 +2817,13 @@ for (const scale of [1, 1.25, 1.5, 2]) {
 								compare();
 							}
 						}
+						// A compact viewport can need lower cached rows before the resize settles.
+						grid.scrolling = full.scrolling = true;
+						for (const fraction of [-0.25, 0]) {
+							grid.scrollFraction = fraction;
+							compare();
+						}
+						grid.scrolling = full.scrolling = false;
 						// A text change can damage a compact row away from the cursor.
 						grid.scrollFraction = 0.25;
 						grid.cursor.row = 39;

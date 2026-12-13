@@ -985,7 +985,6 @@ export class Grid {
 		const compactRows = hasCodeLens
 			? ((this.rows - 1) * cellHeight - this.rowTop(this.rows - 1)) / cellHeight
 			: 0;
-		this.extraRows = this.pixelScrollEnabled ? Math.ceil(compactRows) : Math.floor(compactRows);
 		if (upperChanged) {
 			this.upperTops = new Array(this.upperRows.length + 1);
 			this.upperTops[this.upperRows.length] = 0;
@@ -1018,6 +1017,20 @@ export class Grid {
 					)
 				)
 			: 0;
+		const required = this.pixelScrollEnabled ? Math.ceil(compactRows) : Math.floor(compactRows);
+		// A native resize drops both scroll caches. While moving, draw any shortfall
+		// from the prefetched strip and tolerate one spare row at the cursor margin.
+		if (
+			!this.pixelScrollEnabled ||
+			!this.scrolling ||
+			this.extraRows > required + 1 ||
+			(this.extraRows < required &&
+				(!this.lowerRows.length ||
+					this.rowTop(this.rows - 1 + this.lowerRows.length) - this.scrollPixels <
+						height))
+		) {
+			this.extraRows = required;
+		}
 		// Keep the accumulated fraction through pauses and native viewport rebases.
 		// The painter snaps each destination once, without changing scroll geometry.
 		const baseChanged =
