@@ -262,10 +262,15 @@ local function start_build(args)
       local targets = {}
       for line in (result.stdout or ''):gmatch('[^\n]+') do
         local ok, item = pcall(vim.json.decode, line)
-        if ok and item.reason == 'compiler-artifact' and type(item.executable) == 'string' and item.profile.test == tests then
-          table.insert(targets, {name=item.target.name, path=item.executable})
-        elseif ok and item.reason == 'compiler-message' and item.message.rendered then
-          output(item.message.rendered)
+        if ok and type(item) == 'table' then
+          if item.reason == 'compiler-artifact' and type(item.executable) == 'string'
+              and type(item.profile) == 'table' and item.profile.test == tests
+              and type(item.target) == 'table' and type(item.target.name) == 'string' then
+            table.insert(targets, {name=item.target.name, path=item.executable})
+          elseif item.reason == 'compiler-message'
+              and type(item.message) == 'table' and type(item.message.rendered) == 'string' then
+            output(item.message.rendered)
+          end
         end
       end
       if result.code ~= 0 then
@@ -291,7 +296,7 @@ local function start_build(args)
 end
 
 --- Run a rust-analyzer runnable, or with `debug`, build and debug it.
-function M.runnable(item, debug, rpc)
+local function runnable_impl(item, debug, rpc)
   assert(not build and not dap.session(), 'Stop the current run or debugger first')
   assert(item.kind == 'cargo', 'Only Cargo runnables are supported')
   channel = rpc
@@ -332,6 +337,17 @@ function M.runnable(item, debug, rpc)
       output('Process exited: ' .. result.code .. '\n')
     end)
   end)
+end
+
+function M.runnable(item, debug, rpc)
+  local ok, err = pcall(runnable_impl, item, debug, rpc)
+  if not ok then
+    if not build and not dap.session()
+        and (state.status == 'building' or state.status == 'running') then
+      fail(err)
+    end
+    error(err, 0)
+  end
 end
 
 --- Perform a Run and Debug panel action (see DebugAction in src/shared/types.ts).
