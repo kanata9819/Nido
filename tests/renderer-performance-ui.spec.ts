@@ -335,6 +335,7 @@ test('opening and closing Git does not duplicate badge status reads, and file ch
 		() => window.rendererTest.calls.filter((call) => call.method === 'gitStatus').length
 	);
 	await page.keyboard.press('Control+Shift+g');
+	await expect(page.getByRole('listbox', { name: 'Changed files' })).toBeVisible();
 	await page.clock.runFor(300);
 	expect(
 		await page.evaluate(
