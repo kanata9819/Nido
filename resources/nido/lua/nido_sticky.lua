@@ -305,17 +305,19 @@ local function refresh(buffer)
                 callback = (item.name or ''):match(' callback$')
                 if not callback then
                   local text = lines[range.start.line + 1] or ''
-                  local column = vim.str_byteindex(text, client.offset_encoding or 'utf-16', range.start.character, false)
-                  -- A returned arrow function, such as an effect's cleanup, is a value too.
-                  callback = function_callback(text, column + 1) or returned_function(text, column + 1)
+                  local ok, column = pcall(vim.str_byteindex, text, client.offset_encoding or 'utf-16', range.start.character, false)
+                  if ok then
+                    -- A returned arrow function, such as an effect's cleanup, is a value too.
+                    callback = function_callback(text, column + 1) or returned_function(text, column + 1)
+                  end
                 end
               end
               if (item.kind == 6 or item.kind == 9 or item.kind == 12)
-                  and not callback and first <= #lines and not seen[first] then
+                  and not callback and first >= 1 and first <= #lines and not seen[first] then
                 seen[first] = true
                 methods[#methods + 1] = first
               end
-              if last > first and first <= #lines then
+              if last > first and first >= 1 and first <= #lines then
                 outline[#outline + 1] = {line=first, ending=math.min(last, #lines)}
               end
             end
