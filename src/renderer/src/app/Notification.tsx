@@ -1,5 +1,5 @@
 import { onNidoEvent } from '../nidoEvents';
-import { useI18n } from '../i18n';
+import { useErrorMessage, useI18n } from '../i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { CircleAlert, Info, X } from 'lucide-react';
 import type { NidoEvent } from '../../../shared/types';
@@ -22,6 +22,7 @@ export default function Notification({
 	animations: boolean;
 }): React.JSX.Element | null {
 	const t = useI18n();
+	const errorMessage = useErrorMessage();
 	const [notice, setNotice] = useState<Notice>();
 	// Switching workspaces drops the previous workspace's notification.
 	const [previousWorkspace, setPreviousWorkspace] = useState(workspaceId);
@@ -66,7 +67,7 @@ export default function Notification({
 				<Icon size={19} className={styles.icon} aria-hidden="true" />
 				<div className={styles.content}>
 					<strong>{t(notice.title)}</strong>
-					<p>{t(notice.message)}</p>
+					<p>{errorMessage(notice.message)}</p>
 					<small>{t('Esc to dismiss')}</small>
 				</div>
 				<button

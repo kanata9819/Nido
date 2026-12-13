@@ -1,5 +1,5 @@
 import { onNidoEvent } from '../nidoEvents';
-import { useI18n } from '../i18n';
+import { useErrorMessage, useI18n } from '../i18n';
 import { useEffect, useState } from 'react';
 import { ArrowDownToLine, Check, LoaderCircle, RefreshCw, type LucideIcon } from 'lucide-react';
 import type { Translator } from '../../../shared/i18n';
@@ -44,6 +44,7 @@ const statusIcons: Partial<Record<UpdateState['status'], LucideIcon>> = {
  */
 export default function UpdateButton(): React.JSX.Element {
 	const t = useI18n();
+	const errorMessage = useErrorMessage();
 	const [update, setUpdate] = useState<UpdateState>();
 	// Use the state pushed by the main process; the initial request only fills in until then.
 	useEffect(() => {
@@ -90,7 +91,7 @@ export default function UpdateButton(): React.JSX.Element {
 			aria-busy={busy}
 			title={
 				update?.message
-					? t(update.message)
+					? errorMessage(update.message)
 					: [label + (update?.version ? `   ${update.version}` : ''), currentVersion]
 							.filter(Boolean)
 							.join('\n')
