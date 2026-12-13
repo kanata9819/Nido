@@ -216,8 +216,13 @@ function applyMessages(state: NeovimUIState, name: string, args: unknown[]): Neo
 			} else {
 				if (args[4] === true) {
 					message.content = [...messages[index].content, ...message.content];
-					if (args[2] !== true && messages[index].id !== undefined) {
-						message.id = messages[index].id;
+					if (args[2] !== true) {
+						if (messages[index].kind) {
+							message.kind = messages[index].kind;
+						}
+						if (messages[index].id !== undefined) {
+							message.id = messages[index].id;
+						}
 					}
 				}
 				messages[index] = message;

@@ -526,3 +526,47 @@ test('neovimUIView reveals prompts arriving during history and preserves unseen 
 	assert.equal(promptView.showMessages, true);
 	assert.equal(promptView.prompt?.kind, 'confirm');
 });
+
+test('appended msg_show chunks preserve the original message kind unless replaced', () => {
+	let state = emptyNeovimUI();
+	state = applyNeovimUI(state, 'msg_show', ['emsg', [[0, 'E492: ']], false, true, false, 10, '']);
+	state = applyNeovimUI(state, 'msg_show', [
+		'echo',
+		[[0, 'details']],
+		false,
+		false,
+		true,
+		11,
+		''
+	]);
+	state = applyNeovimUI(state, 'msg_show', ['', [[0, ' (more)']], false, false, true, 12, '']);
+	assert.deepEqual(state.messages, [
+		{
+			kind: 'emsg',
+			id: 10,
+			content: [
+				[0, 'E492: '],
+				[0, 'details'],
+				[0, ' (more)']
+			]
+		}
+	]);
+
+	// A confirm prompt followed by an appended chunk keeps its confirm kind and clears on cmdline_hide.
+	state = applyNeovimUI(state, 'msg_show', ['confirm', [[0, 'Save?']], false, false, false, 20]);
+	state = applyNeovimUI(state, 'msg_show', ['', [[0, ' [y/n]']], false, false, true, 21]);
+	assert.equal(state.messages.at(-1)?.kind, 'confirm');
+	state = applyNeovimUI(state, 'cmdline_show', [[[0, '']], 0, '', '(Y)es, [N]o: ', 0, 1]);
+	state = applyNeovimUI(state, 'cmdline_hide', [1, false]);
+	assert.equal(
+		state.messages.some((message) => message.kind === 'confirm'),
+		false
+	);
+
+	// An untyped message adopts a non-empty appended kind, and replace_last still overrides kind.
+	state = applyNeovimUI(state, 'msg_show', ['', [[0, 'head']], false, false, false, 30]);
+	state = applyNeovimUI(state, 'msg_show', ['wmsg', [[0, ' tail']], false, false, true, 31]);
+	assert.equal(state.messages.at(-1)?.kind, 'wmsg');
+	state = applyNeovimUI(state, 'msg_show', ['emsg', [[0, 'replaced']], true, false, true, 32]);
+	assert.equal(state.messages.at(-1)?.kind, 'emsg');
+});
