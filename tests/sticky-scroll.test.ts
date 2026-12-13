@@ -1047,6 +1047,19 @@ test('Rust sticky headers pick up delayed semantic colors even when their source
             vim.cmd.redraw()
         `);
 		assert.equal(headerColor(), '#ff8040', 'a new semantic response updates the moved header');
+		// The held response still describes Screen at byte 5. Inserting a prefix
+		// must not copy that color onto the first six bytes of DisplayScreen.
+		await lua(`
+            vim.api.nvim_buf_set_text(0, 1, 5, 1, 5, {'Display'})
+            require('nido_sticky').publish(vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf())
+        `);
+		const edited = grid.stickyScroll!.scopes.find((scope) => scope.line === headerLine)!;
+		assert.equal(edited.text.map((cell) => cell.text).join(''), 'impl DisplayScreen {');
+		assert.equal(
+			headerColor(),
+			syntaxColor,
+			'an edited header ignores obsolete token positions'
+		);
 		await lua(
 			'vim.lsp.get_client_by_id(_G.sticky_color_client):stop(true); vim.wait(300); vim.cmd.redraw()'
 		);

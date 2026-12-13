@@ -186,8 +186,12 @@ local default_get_at_pos = vim.lsp.semantic_tokens.get_at_pos
 --- Collect semantic tokens overlapping 0-based `row` once per line via bisect.
 local function line_semantic_tokens(highlighter, row)
   local found
+  -- Painted extmarks track edits, but the raw offscreen coordinates belong
+  -- to a specific document version. Use the same guard as Neovim's on_win.
+  local version = vim.lsp.util.buf_versions[highlighter.bufnr]
   for _, client in pairs(highlighter.client_state) do
-    local highlights = client.current_result and client.current_result.highlights
+    local result = client.current_result
+    local highlights = result and result.version == version and result.highlights
     if highlights and #highlights > 0 then
       local low, high = 1, #highlights + 1
       while low < high do
