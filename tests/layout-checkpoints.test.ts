@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { LayoutCheckpoints } from '../src/main/workspace/layoutCheckpoints';
+import { WorkspaceCheckpoints } from '../src/main/workspace/workspaceCheckpoints';
 import { readLayout, writeLayout } from '../src/main/workspace/persistence';
 import type { WorkspaceRegistry } from '../src/main/workspace/workspaceRegistry';
 import type { AppState } from '../src/main/ipc/handlers';
@@ -143,14 +144,13 @@ test('a close refreshes the backup even when a background checkpoint already sav
 	);
 	context.after(() => void window.emit('closed'));
 	checkpoints.start();
+	const save = context.mock.method(WorkspaceCheckpoints.prototype, 'save');
 	context.mock.timers.tick(5000);
 
-	// Let the normal checkpoint finish after the tab disappeared, before close requests
-	// a write that also clears it from the backup.
-	const deadline = Date.now() + 10000;
-	while ((await readLayout(path)).workspaces.length && Date.now() < deadline) {
-		await delay(10);
-	}
+	// Wait for the real timer-triggered write. Polling can race the file replacement on Windows.
+	assert.equal(save.mock.callCount(), 1);
+	await save.mock.calls[0].result;
+	assert.deepEqual(errors, []);
 	assert.deepEqual((await readLayout(path)).workspaces, []);
 	assert.equal(JSON.parse(await readFile(path + '.bak', 'utf8')).workspaces.length, 1);
 	await checkpoints.saveReplacingBackup();
@@ -461,15 +461,13 @@ test('reset pauses background checkpoints until start is called again', async (c
 	context.after(() => void window.emit('closed'));
 	checkpoints.start();
 	checkpoints.reset();
+	const save = context.mock.method(WorkspaceCheckpoints.prototype, 'save');
 	context.mock.timers.tick(5000);
-	await new Promise((resolve) => setImmediate(resolve));
+	await save.mock.calls[0].result;
 
 	assert.deepEqual(await readLayout(path), saved);
 	checkpoints.start();
 	context.mock.timers.tick(5000);
-	const deadline = Date.now() + 10000;
-	while ((await readLayout(path)).workspaces.length && Date.now() < deadline) {
-		await delay(10);
-	}
+	await save.mock.calls[1].result;
 	assert.deepEqual((await readLayout(path)).workspaces, []);
 });
