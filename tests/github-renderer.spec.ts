@@ -1942,3 +1942,42 @@ test('SignIn disables Refresh while busy and shows errors when refresh fails', a
 	await expect(page.locator('[data-git-summary]')).toHaveAttribute('aria-busy', 'false');
 	await expect(page.getByRole('alert')).toHaveText('Failed to check GitHub status');
 });
+
+test('returning to SignIn after an open PR clears stale keyboard and Escape handlers', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=github&defer=githubStatus`);
+	await expect.poll(() => calls(page, 'githubStatus')).toHaveLength(1);
+	await page.evaluate(() =>
+		window.rendererTest.settle('githubStatus', 0, {
+			installed: true,
+			authenticated: true,
+			repository: 'octo/alpha',
+			defaultBranch: 'main',
+			branch: 'main'
+		})
+	);
+	const list = page.getByRole('listbox', { name: 'Pull requests' });
+	await expect(list).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('listbox', { name: 'Pull request files' })).toBeFocused();
+
+	// Press `o` to check out, then have refreshStatus report unauthenticated so SignIn mounts.
+	await page.keyboard.press('o');
+	await expect.poll(() => calls(page, 'githubStatus')).toHaveLength(2);
+	await page.evaluate(() =>
+		window.rendererTest.settle('githubStatus', 0, {
+			installed: true,
+			authenticated: false,
+			message: 'Sign in with `gh auth login`, then refresh.'
+		})
+	);
+	await expect(page.getByRole('heading', { name: 'Sign in to GitHub' })).toBeVisible();
+
+	// Focus inside SignIn: stale PR shortcuts must not fire, and Escape must close the panel.
+	await page.getByRole('button', { name: 'Refresh' }).focus();
+	await page.keyboard.press('b');
+	expect(await calls(page, 'openDocumentation')).toEqual([]);
+	await page.keyboard.press('Escape');
+	await expect.poll(() => calls(page, 'onClose')).toHaveLength(1);
+});
