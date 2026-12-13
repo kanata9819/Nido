@@ -534,3 +534,55 @@ test('workspace symbols keep double-dot filenames relative and outside files abs
 		['..notes.ts', '..dir/item.ts', outside]
 	);
 });
+
+test('workspace symbols tolerate vim.NIL responses and fields and clamp non-positive positions', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-workspace-symbols-nil-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, 'sample.ts'), 'export const value = 1;\n');
+		session = await Session.create(root, () => {});
+		await session.openFile('sample.ts');
+		await session.client.request('nvim_exec_lua', [
+			`local open_uri = vim.uri_from_bufnr(0)
+vim.lsp.buf_request_sync = function()
+  return {
+    [1] = { result = vim.NIL },
+    [2] = {
+      result = {
+        vim.NIL,
+        { name = 'missingLocation', kind = 12, location = vim.NIL },
+        { name = 'noRange', kind = vim.NIL, containerName = vim.NIL, location = { uri = open_uri, range = vim.NIL } },
+        { name = 'negativePos', kind = 13, containerName = vim.NIL, location = { uri = open_uri, range = { start = { line = -2, character = -3 } } } },
+      }
+    }
+  }
+end`,
+			[]
+		]);
+
+		const items = await session.findWorkspaceSymbols('');
+		assert.deepEqual(items, [
+			{
+				name: 'noRange',
+				kind: 'Symbol',
+				container: '',
+				path: 'sample.ts',
+				line: 1,
+				column: 1
+			},
+			{
+				name: 'negativePos',
+				kind: 'Variable',
+				container: '',
+				path: 'sample.ts',
+				line: 1,
+				column: 1
+			}
+		]);
+		await session.openWorkspaceSymbol(items[1].path, items[1].line, items[1].column);
+		assert.deepEqual(await session.client.request('nvim_win_get_cursor', [0]), [1, 0]);
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});
