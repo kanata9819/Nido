@@ -791,7 +791,7 @@ export class Grid {
 			this.rowLayout.invalidate();
 			this.canvas.invalidate();
 		}
-		const highlight = gridHighlight(args);
+		const highlight = gridHighlight(args, this.highlights);
 		this.highlights.set(id, highlight);
 		this.rowLayout.setHighlight(id, highlight);
 	}
