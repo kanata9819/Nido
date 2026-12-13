@@ -92,6 +92,9 @@ export class Grid {
 	surfaceTop = 0;
 	contentHeight = 0;
 	/** Changes when prepared row positions or the visible vertical offset may differ. */
+	/** Increments whenever row positions or contentHeight change (invariant to scrollOffset). */
+	rowLayoutVersion = 0;
+	/** Increments whenever row positions, contentHeight or scrollPixels change. */
 	rowGeometryVersion = 0;
 	/** Changes when a redraw may change the accessible viewport text. */
 	descriptionVersion = 0;
@@ -189,11 +192,19 @@ export class Grid {
 		return Math.max(minimum, Math.min(maximum, lines));
 	}
 
+	/** Whether any highlight in the grid uses compact CodeLens row geometry. */
+	get hasCodeLens(): boolean {
+		return this.rowLayout.hasCodeLens;
+	}
+
 	/**
 	 * The top of a row in pixels, from the top of the viewport's first row. Negative and
 	 * beyond-the-end rows are cached rows; fractional rows are between two tops.
 	 */
 	rowTop(row: number): number {
+		if (!this.rowLayout.hasCodeLens) {
+			return row * this.cellHeight;
+		}
 		if (row < 0) {
 			const floorRow = Math.floor(row);
 			if (floorRow < -this.upperRows.length) {
@@ -230,6 +241,10 @@ export class Grid {
 		const position = y + this.scrollPixels;
 		if (position < 0) {
 			return -1;
+		}
+		if (!this.rowLayout.hasCodeLens && this.cellHeight > 0) {
+			const row = Math.floor(position / this.cellHeight);
+			return row < this.rows - 1 ? row : -1;
 		}
 		let row = 0;
 		let end = this.rows - 1;
@@ -927,24 +942,35 @@ export class Grid {
 	/** Compute shared row geometry before painting or hit-testing. */
 	prepareLayout(height: number, cellWidth: number, cellHeight: number): void {
 		this.cellWidth = cellWidth;
+		const hasCodeLens = this.rowLayout.hasCodeLens;
 		const layoutChanged = this.layoutDirty || this.cellHeight !== cellHeight;
 		const upperChanged =
-			this.upperRows !== this.upperLayout || this.upperFontHeight !== cellHeight;
+			hasCodeLens &&
+			(this.upperRows !== this.upperLayout || this.upperFontHeight !== cellHeight);
 		const lowerChanged =
-			this.lowerRows !== this.lowerLayout || this.lowerFontHeight !== cellHeight;
+			hasCodeLens &&
+			(this.lowerRows !== this.lowerLayout || this.lowerFontHeight !== cellHeight);
 		const previousHeight = this.contentHeight;
 		const previousScroll = this.scrollPixels;
 		if (layoutChanged) {
 			this.rowTops[0] = 0;
 			let positionsChanged = false;
-			for (let row = 0; row < this.rows; row++) {
-				const cells = this.cells[row];
-				// The last row is the command line, which never compacts.
-				const bottom =
-					this.rowTops[row] +
-					(row < this.rows - 1 ? this.rowHeight(cells, cellHeight) : cellHeight);
-				positionsChanged ||= this.rowTops[row + 1] !== bottom;
-				this.rowTops[row + 1] = bottom;
+			if (!hasCodeLens) {
+				for (let row = 0; row < this.rows; row++) {
+					const bottom = (row + 1) * cellHeight;
+					positionsChanged ||= this.rowTops[row + 1] !== bottom;
+					this.rowTops[row + 1] = bottom;
+				}
+			} else {
+				for (let row = 0; row < this.rows; row++) {
+					const cells = this.cells[row];
+					// The last row is the command line, which never compacts.
+					const bottom =
+						this.rowTops[row] +
+						(row < this.rows - 1 ? this.rowHeight(cells, cellHeight) : cellHeight);
+					positionsChanged ||= this.rowTops[row + 1] !== bottom;
+					this.rowTops[row + 1] = bottom;
+				}
 			}
 			this.rowTops.length = this.rows + 1;
 			if (positionsChanged) {
@@ -956,8 +982,9 @@ export class Grid {
 		this.contentHeight = this.pixelScrollEnabled
 			? height
 			: Math.max(0, (Math.floor(height / cellHeight) - 1) * cellHeight);
-		const compactRows =
-			((this.rows - 1) * cellHeight - this.rowTop(this.rows - 1)) / cellHeight;
+		const compactRows = hasCodeLens
+			? ((this.rows - 1) * cellHeight - this.rowTop(this.rows - 1)) / cellHeight
+			: 0;
 		this.extraRows = this.pixelScrollEnabled ? Math.ceil(compactRows) : Math.floor(compactRows);
 		if (upperChanged) {
 			this.upperTops = new Array(this.upperRows.length + 1);
@@ -970,11 +997,11 @@ export class Grid {
 			this.upperFontHeight = cellHeight;
 		}
 		if (lowerChanged) {
-			this.lowerTops = [0];
-			for (const cells of this.lowerRows) {
-				this.lowerTops.push(
-					this.lowerTops[this.lowerTops.length - 1] + this.rowHeight(cells, cellHeight)
-				);
+			this.lowerTops = new Array(this.lowerRows.length + 1);
+			this.lowerTops[0] = 0;
+			for (let index = 0; index < this.lowerRows.length; index++) {
+				this.lowerTops[index + 1] =
+					this.lowerTops[index] + this.rowHeight(this.lowerRows[index], cellHeight);
 			}
 			this.lowerLayout = this.lowerRows;
 			this.lowerFontHeight = cellHeight;
@@ -993,13 +1020,12 @@ export class Grid {
 			: 0;
 		// Keep the accumulated fraction through pauses and native viewport rebases.
 		// The painter snaps each destination once, without changing scroll geometry.
-		if (
-			layoutChanged ||
-			upperChanged ||
-			lowerChanged ||
-			this.contentHeight !== previousHeight ||
-			this.scrollPixels !== previousScroll
-		) {
+		const baseChanged =
+			layoutChanged || upperChanged || lowerChanged || this.contentHeight !== previousHeight;
+		if (baseChanged) {
+			this.rowLayoutVersion++;
+		}
+		if (baseChanged || this.scrollPixels !== previousScroll) {
 			this.rowGeometryVersion++;
 		}
 	}

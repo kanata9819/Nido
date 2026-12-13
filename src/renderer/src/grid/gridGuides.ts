@@ -16,6 +16,8 @@ const noCuts: readonly number[] = [];
 const emptySpans: [number, number][] = [];
 const emptyGuides = {
 	guideRects: [] as GuideRect[],
+	scrollOffset: 0,
+	hasUnclosedBottom: false,
 	indentCuts: (): [number, number][] => emptySpans,
 	rowCuts: (): readonly number[] => noCuts
 };
@@ -27,6 +29,8 @@ export function createGridGuides(
 	dpr: number
 ): {
 	guideRects: GuideRect[];
+	scrollOffset: number;
+	hasUnclosedBottom: boolean;
 	indentCuts: (column: number) => [number, number][];
 	rowCuts: (columns: number[], top: number, height: number) => readonly number[];
 } {
@@ -35,12 +39,18 @@ export function createGridGuides(
 	}
 	const commandRow = grid.rows - 1;
 	const origin = grid.scrollOrigin;
+	const scrollOffset = grid.scrollOffset;
+	let hasUnclosedBottom = false;
 	const rowY = (row: number, extendBelow = false): number => {
 		if (!grid.pixelScrollEnabled) {
 			return grid.rowY(row);
 		}
-		const y = grid.rowTop(row) - grid.scrollOffset;
-		return extendBelow && row === commandRow ? Math.max(grid.contentHeight, y) : y;
+		const y = grid.rowTop(row) - scrollOffset;
+		if (extendBelow && row === commandRow) {
+			hasUnclosedBottom = true;
+			return Math.max(grid.contentHeight, y);
+		}
+		return y;
 	};
 	const guideRects: GuideRect[] = [];
 	for (const guide of grid.bracketGuides) {
@@ -168,5 +178,5 @@ export function createGridGuides(
 		rows.set(columns, { top, height, cuts: result });
 		return result;
 	};
-	return { guideRects, indentCuts, rowCuts };
+	return { guideRects, scrollOffset, hasUnclosedBottom, indentCuts, rowCuts };
 }

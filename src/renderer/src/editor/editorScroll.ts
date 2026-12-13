@@ -345,7 +345,7 @@ export class EditorScroll {
 	private screenLines(lines: number): number {
 		const grid = this.options.grid;
 		const height = grid.cellHeight;
-		if (!grid.pixelScrollEnabled || !height || !lines || grid.rows < 2) {
+		if (!grid.pixelScrollEnabled || !grid.hasCodeLens || !height || !lines || grid.rows < 2) {
 			return lines;
 		}
 		grid.prepareLayout(grid.contentHeight, grid.cellWidth, height);
