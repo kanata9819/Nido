@@ -124,23 +124,26 @@ export function useExplorer({
 	});
 
 	/** Load a folder now, for example when it is expanded. */
-	const load = async (path: string): Promise<void> => {
-		// Explicit refreshes supersede old reads; automatic reloads can reuse this request.
-		const listing = request(path, true);
-		try {
-			const files = await listing.files;
-			if (isCurrent(path, listing)) {
-				setEntries((old) =>
-					sameEntries(old[path], files) ? old : { ...old, [path]: files }
-				);
+	const load = useCallback(
+		async (path: string): Promise<void> => {
+			// Explicit refreshes supersede old reads; automatic reloads can reuse this request.
+			const listing = request(path, true);
+			try {
+				const files = await listing.files;
+				if (isCurrent(path, listing)) {
+					setEntries((old) =>
+						sameEntries(old[path], files) ? old : { ...old, [path]: files }
+					);
+				}
+			} catch (error) {
+				if (isCurrent(path, listing)) {
+					forget(path, listing);
+					onError(String(error));
+				}
 			}
-		} catch (error) {
-			if (isCurrent(path, listing)) {
-				forget(path, listing);
-				onError(String(error));
-			}
-		}
-	};
+		},
+		[request, isCurrent, forget, onError]
+	);
 
 	const indexByPath = useMemo(
 		() => new Map(visible.map((entry, index) => [entry.path, index])),

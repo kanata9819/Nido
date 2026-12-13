@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useContext } from 'react';
+import { memo, useContext } from 'react';
 import { LanguageContext, useI18n } from '../i18n';
 import { translateMessage } from '../../../shared/i18n';
 import { useNotificationDismissal } from './useNotificationDismissal';
@@ -8,7 +8,7 @@ import styles from './ErrorToast.module.css';
 import notificationStyles from './Notification.module.css';
 
 /** The app-level error toast, for errors not shown in a panel. */
-export default function ErrorToast({
+const ErrorToast = memo(function ErrorToast({
 	notice,
 	animations,
 	dismiss,
@@ -42,4 +42,6 @@ export default function ErrorToast({
 			) : null}
 		</OverlayPresence>
 	);
-}
+});
+
+export default ErrorToast;

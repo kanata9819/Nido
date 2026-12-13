@@ -1,6 +1,6 @@
 import { onNidoEvent } from '../nidoEvents';
 import { useErrorMessage, useI18n } from '../i18n';
-import { useCallback, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import { CircleAlert, Info, X } from 'lucide-react';
 import type { NidoEvent } from '../../../shared/types';
 import styles from './Notification.module.css';
@@ -14,7 +14,7 @@ type Notice = Extract<NidoEvent, { type: 'notification' }>;
  * A notification toast. It shows the active workspace's notifications, and warnings and
  * errors from any workspace, then fades away on its own.
  */
-export default function Notification({
+const Notification = memo(function Notification({
 	workspaceId,
 	animations
 }: {
@@ -85,4 +85,6 @@ export default function Notification({
 			</aside>
 		</OverlayPresence>
 	);
-}
+});
+
+export default Notification;

@@ -1,4 +1,4 @@
-import { memo, useRef } from 'react';
+import { memo, useCallback, useLayoutEffect, useRef } from 'react';
 import { Clock3, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react';
 import type { HistoryList } from '../../../shared/history';
 import { useErrorMessage, useI18n } from '../i18n';
@@ -81,6 +81,19 @@ export default function TimeMachine({
 		onRestored: onClose
 	});
 	const value = current?.value;
+	const busyRef = useRef(busy);
+	useLayoutEffect(() => {
+		busyRef.current = busy;
+	}, [busy]);
+	const handleSelectVersion = useCallback(
+		(id: string): void => {
+			if (!busyRef.current) {
+				select(id);
+			}
+			list.current?.focus();
+		},
+		[select]
+	);
 	const focusDiff = (): void =>
 		content.current?.querySelector<HTMLElement>('[data-git-scroll="after"]')?.focus();
 
@@ -181,16 +194,7 @@ export default function TimeMachine({
 					onKeyDown={listKeyDown}
 				>
 					{data && (
-						<Versions
-							data={data}
-							selected={selected}
-							onSelect={(id) => {
-								if (!busy) {
-									select(id);
-								}
-								list.current?.focus();
-							}}
-						/>
+						<Versions data={data} selected={selected} onSelect={handleSelectVersion} />
 					)}
 					{busy === 'list' && !data && <p role="status">{t('Loading history…')}</p>}
 				</div>

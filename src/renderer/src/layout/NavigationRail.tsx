@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { useI18n } from '../i18n';
 import { Blocks, Files, GitBranch, GitPullRequest, History, Search } from 'lucide-react';
 import type { Panel } from '../types';
@@ -8,7 +9,7 @@ import styles from './NavigationRail.module.css';
  * The vertical activity bar with buttons for the explorer, search, Git, Time Machine and more.
  * The workspace list has none: Space w opens it, and the title bar's tabs show the workspaces.
  */
-export default function NavigationRail({
+const NavigationRail = memo(function NavigationRail({
 	position,
 	sidebar,
 	active,
@@ -85,4 +86,6 @@ export default function NavigationRail({
 			</button>
 		</nav>
 	);
-}
+});
+
+export default NavigationRail;

@@ -96,7 +96,8 @@ export function buildItems(
 	t: Translator = createTranslator('en'),
 	preparedProblems?: { items: Item[]; filtered: Item[] },
 	customLeaderBindings?: CustomLeaderBindings,
-	leaderKey: LeaderKey = defaultLeaderKey
+	leaderKey: LeaderKey = defaultLeaderKey,
+	preparedCommands?: Item[]
 ): { commands: Item[]; items: Item[]; filtered: Item[] } {
 	const {
 		run,
@@ -111,8 +112,13 @@ export function buildItems(
 		reorderWorkspace
 	} = callbacks;
 
-	const rawCommands = buildCommands(active, workspaces, state, callbacks, t);
-	const commands = applyCustomLeaderBindings(rawCommands, customLeaderBindings ?? {}, leaderKey);
+	const commands =
+		preparedCommands ??
+		applyCustomLeaderBindings(
+			buildCommands(active, workspaces, state, callbacks, t),
+			customLeaderBindings ?? {},
+			leaderKey
+		);
 
 	let items: Item[];
 	switch (panel) {

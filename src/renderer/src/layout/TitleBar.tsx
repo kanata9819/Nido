@@ -1,6 +1,6 @@
 import { onNidoEvent } from '../nidoEvents';
 import { useI18n } from '../i18n';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
 	Copy,
 	Keyboard,
@@ -41,7 +41,7 @@ const workspaceColors = ['#a3cc94', '#b5a0dd', '#d5b77f', '#83bcd0'];
  * The title bar: workspace tabs (with favorite and close buttons), buttons to open a workspace
  * or terminal, the update button, and the window controls.
  */
-export default function TitleBar({
+const TitleBar = memo(function TitleBar({
 	compact,
 	workspaces,
 	favorites,
@@ -290,4 +290,6 @@ export default function TitleBar({
 			</div>
 		</header>
 	);
-}
+});
+
+export default TitleBar;
