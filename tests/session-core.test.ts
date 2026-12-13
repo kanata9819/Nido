@@ -249,11 +249,12 @@ test('Nido uses bundled Neovim and isolated config', async () => {
       assert(vim.fs.normalize(vim.v.progpath):sub(-#executable) == executable, vim.v.progpath)
       assert(package.loaded.lazy == nil and package.loaded.noice == nil)
       local paths = vim.opt.runtimepath:get()
-      assert(#paths == 3)
+      assert(#paths == 4)
       assert(vim.g.colors_name == 'azami')
       assert(vim.api.nvim_get_hl(0, {name='Normal'}).bg == 0x121212)
-      assert(paths[1] == vim.env.VIMRUNTIME)
-      assert(paths[2] == vim.fn.fnamemodify(vim.v.progpath, ':h:h') .. '/lib/nvim')
+      assert(paths[1] == paths[4] .. '/before')
+      assert(paths[2] == vim.env.VIMRUNTIME)
+      assert(paths[3] == vim.fn.fnamemodify(vim.v.progpath, ':h:h') .. '/lib/nvim')
       for _, language in ipairs({'markdown', 'markdown_inline', 'c', 'lua', 'query', 'vim', 'vimdoc'}) do
         assert(vim.treesitter.language.add(language), language .. ' parser must load')
       end

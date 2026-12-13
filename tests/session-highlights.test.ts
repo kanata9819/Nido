@@ -74,6 +74,55 @@ vim.api.nvim_create_autocmd('FileType', {callback=function() vim.g.preview_filet
 	}
 });
 
+for (const syntax of ['rust', 'typescript', 'typescriptreact']) {
+	test(`${syntax} colors variable names on every redraw before semantic tokens arrive`, async () => {
+		const grid = new Grid();
+		const seen = new Set<string>();
+		const failures: string[] = [];
+		const session = await Session.create(process.cwd(), (event) => {
+			if (event.type !== 'redraw') return;
+			grid.apply(event.events);
+			for (const row of grid.cells) {
+				const text = row.map((cell) => cell.text).join('');
+				const match = /let counter = (\w*);/.exec(text);
+				if (!match) continue;
+				seen.add(match[1]);
+				for (const word of text.matchAll(/\bc\w*/g)) {
+					const cells = row.slice(word.index, word.index + word[0].length);
+					if (
+						cells.some(
+							(cell) => grid.highlights.get(cell.highlight)?.foreground !== 0x9cdcfe
+						)
+					) {
+						failures.push(match[0]);
+					}
+				}
+			}
+		});
+		try {
+			await session.attach(80, 20);
+			// Set syntax alone so a fast language server cannot mask a missing fallback.
+			const header = syntax === 'rust' ? 'fn main() {' : 'function main() {';
+			await session.client.request('nvim_exec_lua', [
+				`vim.bo.syntax = ...
+vim.api.nvim_buf_set_lines(0, 0, -1, false, {'${header}', '    let counter = ;', '}'})`,
+				[syntax]
+			]);
+			await session.input('2G$i');
+			let typed = '';
+			for (const char of 'counter') {
+				typed += char;
+				await session.input(char);
+				await session.client.request('nvim_command', ['redraw']);
+				assert.ok(seen.has(typed), `expected redraw for ${typed}`);
+			}
+			assert.deepEqual(failures, []);
+		} finally {
+			await session.stop();
+		}
+	});
+}
+
 test('Rust byte literals use the numeric color and retain escape highlighting', async () => {
 	const session = await Session.create(process.cwd(), () => {});
 	try {
@@ -284,7 +333,7 @@ test('Dark Modern syntax colors match the official palette in TypeScript, TSX an
 		const cases: [string, string, [number, string, string][]][] = [
 			[
 				'sample.ts',
-				'/** Documentation */\nfunction pick<T>(value: T): T { return value; }\nconst upper = "ok".toUpperCase();\nconst pattern = /hello/;\nconst escaped = "a\\nb";\nconst length = upper.length;\nclass Example { apply() { this.busy = true; } }\nconst style = styles?.theme.emptyTree;',
+				'/** Documentation */\nfunction pick<T>(value: T): T { return value; }\nconst upper = "ok".toUpperCase();\nconst pattern = /hello/;\nconst escaped = "a\\nb";\nconst length = upper.length;\nclass Example { apply() { this.busy = true; } }\nconst style = styles?.theme.emptyTree;\nconst next = Math.max(counter, 2);',
 				[
 					[0, 'Documentation', '#6a9955'],
 					[1, 'pick', '#dcdcaa'],
@@ -297,7 +346,9 @@ test('Dark Modern syntax colors match the official palette in TypeScript, TSX an
 					[5, 'length', '#9cdcfe'],
 					[6, 'this', '#569cd6'],
 					[7, 'theme', '#9cdcfe'],
-					[7, 'emptyTree', '#9cdcfe']
+					[7, 'emptyTree', '#9cdcfe'],
+					[8, 'Math', '#4ec9b0'],
+					[8, 'counter', '#9cdcfe']
 				]
 			],
 			[
@@ -321,7 +372,7 @@ test('Dark Modern syntax colors match the official palette in TypeScript, TSX an
 			],
 			[
 				'sample.rs',
-				'fn greet(value: u32) -> bool { true }\nlet text: &str = "ok";\n// Documentation\n#[cfg(test)]\n#[test]\nfn example() { assert!(true); panic!("oops"); dbg!(text); }\nfn borrow<\'a>(value: &\'a str) -> &\'a str { value }\nfn fallible() { work()?; }',
+				'fn greet(value: u32) -> bool { true }\nlet text: &str = "ok";\n// Documentation\n#[cfg(test)]\n#[test]\nfn example() { assert!(true); panic!("oops"); dbg!(text); }\nfn borrow<\'a>(value: &\'a str) -> &\'a str { value }\nfn fallible() { work()?; }\nfor row_2 in rows { sample(row_2, r#type, r#"raw"#); }',
 				[
 					[0, 'fn', '#569cd6'],
 					[0, 'greet', '#dcdcaa'],
@@ -338,7 +389,12 @@ test('Dark Modern syntax colors match the official palette in TypeScript, TSX an
 					[5, 'panic!', '#dcdcaa'],
 					[5, 'dbg!', '#dcdcaa'],
 					[6, "'a", '#4ec9b0'],
-					[7, '?', '#d4d4d4']
+					[7, '?', '#d4d4d4'],
+					[8, 'for', '#c586c0'],
+					[8, 'row_2', '#9cdcfe'],
+					[8, 'sample', '#dcdcaa'],
+					[8, 'r#type', '#9cdcfe'],
+					[8, 'r#"raw"#', '#ce9178']
 				]
 			]
 		];

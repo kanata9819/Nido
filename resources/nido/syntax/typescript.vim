@@ -1,3 +1,8 @@
+" The native identifier is transparent. Color its text without changing its
+" nextgroup rules or overriding contained keywords such as built-in globals.
+syntax match nidoTypeScriptVariable /\<\K\k*/ contained containedin=typescriptIdentifierName display
+highlight default link nidoTypeScriptVariable @variable
+
 " Let ordinary bindings inherit the value color and keep import keywords and strings.
 syntax region typescriptImportBlock matchgroup=typescriptBraces start=/{/ end=/}/ contained contains=typescriptImport,typescriptImportType,typescriptString fold
 highlight default link typescriptImportBlock typescriptDefaultImportName

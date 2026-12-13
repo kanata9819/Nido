@@ -433,7 +433,10 @@ vim.diagnostic.config({
   float = { border = 'rounded', source = true },
 })
 -- Bundle only Azami and its theme dependency; personal plugins stay isolated.
-vim.opt.runtimepath:append(vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':h'))
+local nido_runtime = vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':h')
+-- Load fallback matches before Neovim's more specific syntax rules.
+vim.opt.runtimepath:prepend(nido_runtime .. '/before')
+vim.opt.runtimepath:append(nido_runtime)
 vim.cmd('colorscheme azami')
 vim.api.nvim_set_hl(0, 'Search', {fg='#ffe5a3', bg='#514020'})
 vim.api.nvim_set_hl(0, 'CurSearch', {fg='#152219', bg='#a8cf9e', bold=true})
