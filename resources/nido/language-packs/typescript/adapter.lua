@@ -11,7 +11,7 @@ local function json(path)
 end
 
 --- Configure the TypeScript language server from the settings.
-function M.setup()
+function M.setup(options)
   local path = vim.env.NIDO_LSP_CONFIG or vim.fs.joinpath(vim.fn.stdpath('config'), 'lsp.json')
   local ok, settings = pcall(json, path)
   if not ok then
@@ -114,7 +114,9 @@ function M.setup()
       tsserver={path=tsserver or vim.fs.joinpath(modules, 'typescript/lib/tsserver.js')},
     } or nil,
   })
-  vim.lsp.enable('typescript')
+  if not (options and options.defer_enable) then
+    vim.lsp.enable('typescript')
+  end
   return true
 end
 

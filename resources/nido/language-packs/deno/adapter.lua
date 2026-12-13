@@ -12,7 +12,7 @@ function M.root(buffer)
 end
 
 --- Configure denols. Returns false (and warns once) when Deno is not installed.
-function M.setup()
+function M.setup(options)
   local group = api.nvim_create_augroup('NidoDeno', {clear=true})
   local command = require('nido_language_packs').exepath('deno')
   if command == '' then
@@ -45,7 +45,9 @@ function M.setup()
     init_options = {enable=true, lint=true, forcePushBasedDiagnostics=true},
     settings = {deno={enable=true, lint=true}},
   })
-  vim.lsp.enable('denols')
+  if not (options and options.defer_enable) then
+    vim.lsp.enable('denols')
+  end
   -- Deno exposes cached dependencies and built-in types through virtual documents.
   api.nvim_create_autocmd('BufReadCmd', {group=group, pattern='deno:*', callback=function(event)
     local client = assert(vim.lsp.get_clients({name='denols'})[1], 'Deno language server is not running.')

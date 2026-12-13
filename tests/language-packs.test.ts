@@ -487,3 +487,63 @@ test(
 		}
 	}
 );
+
+test(
+	'enabling a crashing language pack while a matching file is already open still reports error status',
+	{ timeout: 20000 },
+	async () => {
+		const root = await realpath(await mkdtemp(join(tmpdir(), 'nido-pack-open-crash-')));
+		let session: Session | undefined;
+		try {
+			await writeFile(join(root, 'main.py'), 'print("hello")\n');
+			const manifest = {
+				schemaVersion: 1 as const,
+				id: 'python-open-crash',
+				title: 'Python Open Crash Test',
+				version: '1.0.0',
+				description: 'Test pack enabled after a matching buffer is already open.',
+				filetypes: ['python'],
+				serverName: 'python_open_crash_test',
+				bundled: false,
+				command: [
+					process.execPath,
+					resolve('tests/fixtures/language-pack-server.mjs'),
+					'--ready-file',
+					join(root, 'server-ready')
+				]
+			};
+			session = await Session.create(root, () => {}, resources, {
+				packs: [manifest],
+				disabled: [manifest.id],
+				errors: []
+			});
+			// Open the matching file BEFORE enabling the pack so vim.lsp.enable spawns immediately.
+			await session.openFile('main.py');
+
+			const enabledConfig = { packs: [manifest], disabled: [], errors: [] };
+			await session.reloadLanguagePacks(enabledConfig);
+			assert.equal(
+				await session.client.request('nvim_exec_lua', [
+					"return vim.wait(5000, function() for _, pack in ipairs(require('nido_language_packs').snapshot()) do if pack.id == 'python-open-crash' then return pack.status == 'error' end end end, 20)",
+					[]
+				]),
+				true,
+				'Crash on an already-open buffer must transition pack status to error'
+			);
+
+			await writeFile(join(root, 'server-ready'), '');
+			await session.reloadLanguagePacks(enabledConfig);
+			assert.equal(
+				await session.client.request('nvim_exec_lua', [
+					"return vim.wait(5000, function() local client = vim.lsp.get_clients({bufnr=0, name='python_open_crash_test'})[1]; return client and client.initialized end, 20)",
+					[]
+				]),
+				true,
+				'Reload must retry after the crash was recorded'
+			);
+		} finally {
+			await session?.stop();
+			await cleanup(root);
+		}
+	}
+);
