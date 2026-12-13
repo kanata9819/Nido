@@ -288,11 +288,11 @@ export function splitCommandContent(
 	const cursor: MessageChunk[] = [];
 	const after: MessageChunk[] = [];
 	let offset = 0;
-	const encoder = new TextEncoder();
 	for (const [highlight, text] of content) {
 		const parts = ['', '', ''];
 		for (const character of text) {
-			const size = encoder.encode(character).length;
+			const cp = character.codePointAt(0)!;
+			const size = cp <= 0x7f ? 1 : cp <= 0x7ff ? 2 : cp <= 0xffff ? 3 : 4;
 			const index = offset + size <= bytePosition ? 0 : offset <= bytePosition ? 1 : 2;
 			parts[index] += character;
 			offset += size;

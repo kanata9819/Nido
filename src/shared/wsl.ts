@@ -9,7 +9,12 @@ export interface WslPath {
 }
 
 function hasControlCharacters(value: string): boolean {
-	return Array.from(value).some((character) => character.charCodeAt(0) < 32);
+	for (let i = 0; i < value.length; i++) {
+		if (value.charCodeAt(i) < 32) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /** Whether `value` is a safe distribution name to pass to wsl.exe and to put in a path. */
