@@ -1178,3 +1178,67 @@ return received`,
 		await session.stop();
 	}
 });
+
+test('word highlights survive vim.NIL LSP payloads and externally cleared fallback matches', async () => {
+	const session = await Session.create(process.cwd(), () => {});
+	try {
+		await session.attach(80, 24);
+		await session.client.request('nvim_exec_lua', [
+			`
+local api = vim.api
+local buffer = api.nvim_get_current_buf()
+local ns = api.nvim_create_namespace('nvim.lsp.references')
+api.nvim_buf_set_lines(buffer, 0, -1, false, {'alpha beta alpha'})
+
+-- Text fallback path: clearing window matches externally must not cause matchdelete to throw.
+api.nvim_win_set_cursor(0, {1, 0})
+api.nvim_exec_autocmds('CursorMoved', {buffer=buffer})
+assert(vim.wait(3000, function() return #vim.fn.getmatches() > 0 end, 5), 'expected fallback match')
+vim.fn.clearmatches()
+api.nvim_win_set_cursor(0, {1, 6})
+api.nvim_exec_autocmds('CursorMoved', {buffer=buffer})
+
+-- LSP path: vim.NIL result and vim.NIL err fields must be handled safely.
+local callbacks, requests = {}, 0
+local original = {vim.lsp.get_clients, vim.lsp.get_client_by_id, vim.lsp.buf_request_all}
+local client = {id=1, offset_encoding='utf-16'}
+vim.lsp.get_clients = function(filter)
+  if filter and filter.method == 'textDocument/documentHighlight' then return {client} end
+  return original[1](filter)
+end
+vim.lsp.get_client_by_id = function(id) return id == 1 and client or original[2](id) end
+vim.lsp.buf_request_all = function(buf, method, params, callback)
+  if method ~= 'textDocument/documentHighlight' then return original[3](buf, method, params, callback) end
+  requests = requests + 1
+  callbacks[requests] = callback
+  return function() end
+end
+local function request(column)
+  api.nvim_win_set_cursor(0, {1, column})
+  api.nvim_exec_autocmds('CursorMoved', {buffer=buffer})
+  local expected = requests + 1
+  assert(vim.wait(3000, function() return requests >= expected end, 5))
+  return callbacks[requests]
+end
+local function marks() return api.nvim_buf_get_extmarks(buffer, ns, 0, -1, {}) end
+local ok, err = pcall(function()
+  local cb1 = request(0)
+  cb1({[1]={err=vim.NIL, result={
+    {range={start={line=0, character=0}, ['end']={line=0, character=5}}, kind=2},
+    {range={start={line=0, character=11}, ['end']={line=0, character=16}}, kind=2},
+  }}})
+  assert(#marks() == 2, 'vim.NIL err should not suppress valid highlights')
+
+  local cb2 = request(6)
+  cb2({[1]={err=vim.NIL, result=vim.NIL}})
+  assert(#marks() == 0, 'vim.NIL result should clear highlights without error')
+end)
+vim.lsp.get_clients, vim.lsp.get_client_by_id, vim.lsp.buf_request_all = unpack(original)
+assert(ok, tostring(err))
+`,
+			[]
+		]);
+	} finally {
+		await session.stop();
+	}
+});

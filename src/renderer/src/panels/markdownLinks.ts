@@ -19,6 +19,9 @@ export function headingSlug(text: string): string {
 		.replace(/ /g, '-');
 }
 
+// Matches openFile's IPC line limit in src/main/ipc/fileHandlers.ts.
+const maxOpenFileLine = 2_000_000;
+
 /**
  * Resolve `href` of a link in the document at `documentPath` (a host path) inside the workspace
  * at `root`. A file path is returned relative to the workspace; the main process checks that
@@ -48,11 +51,14 @@ export function resolveMarkdownLink(
 		return { kind: 'none' };
 	}
 	const folder = rel.replace(/[^/]*$/, '');
-	const line = /^L(\d+)$/i.exec(fragment)?.[1];
+	const lineDigits = /^L(\d+)$/i.exec(fragment)?.[1];
+	const line = lineDigits ? Number(lineDigits) : undefined;
 	return {
 		kind: 'file',
 		path: `${folder}${safeDecode(pathPart)}`,
-		...(line ? { line: Number(line) } : {})
+		...(line !== undefined && Number.isSafeInteger(line) && line >= 1 && line <= maxOpenFileLine
+			? { line }
+			: {})
 	};
 }
 

@@ -322,3 +322,88 @@ test(
 		}
 	}
 );
+
+test('runnable transitions debug state to error when spawning cargo fails synchronously', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-debug-spawn-fail-'));
+	let session: Session | undefined;
+	try {
+		session = await Session.create(root, () => {});
+		for (const debug of [false, true]) {
+			const error = (await session.client.request('nvim_exec_lua', [
+				`local debug = ...
+local debugger = require('nido_debug')
+local orig_system = vim.system
+vim.system = function()
+  error('ENOENT: cargo not found', 0)
+end
+local ok, err = pcall(debugger.runnable, {
+  kind = 'cargo',
+  label = 'cargo test',
+  args = { cargoArgs = { 'test' } }
+}, debug, vim.g.nido_channel)
+vim.system = orig_system
+assert(not ok, 'expected spawn failure')
+return tostring(err)`,
+				[debug]
+			])) as string;
+			assert.match(error, /cargo not found/);
+			for (let i = 0; i < 40 && session.state.debug?.status !== 'error'; i++) {
+				await new Promise((r) => setTimeout(r, 25));
+			}
+			assert.equal(session.state.debug?.status, 'error');
+			assert.match(session.state.debug?.output ?? '', /cargo not found/);
+		}
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
+
+test('debug build ignores non-table JSON lines and malformed Cargo artifacts in stdout', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-debug-json-'));
+	let session: Session | undefined;
+	try {
+		session = await Session.create(root, () => {});
+		await session.client.request('nvim_exec_lua', [
+			`local debugger = require('nido_debug')
+local orig_system = vim.system
+vim.system = function(_cmd, _opts, on_exit)
+  vim.schedule(function()
+    on_exit({
+      code = 0,
+      signal = 0,
+      stdout = table.concat({
+        '123',
+        'true',
+        'null',
+        '"plain string"',
+        '{"reason":"compiler-artifact","executable":"/tmp/no-profile"}',
+        '{"reason":"compiler-message","message":null}',
+        '{"reason":"compiler-message","message":{"rendered":"warning: sample\\\\n"}}',
+        '{"reason":"compiler-artifact","executable":"/tmp/bin-a","profile":{"test":false},"target":{"name":"alpha"}}',
+        '{"reason":"compiler-artifact","executable":"/tmp/bin-b","profile":{"test":false},"target":{"name":"beta"}}',
+      }, '\\n'),
+      stderr = '',
+    })
+  end)
+  return { kill = function() end }
+end
+local ok, err = pcall(debugger.action, 'start', vim.g.nido_channel)
+vim.system = orig_system
+assert(ok, tostring(err))`,
+			[]
+		]);
+		for (let i = 0; i < 40 && session.state.debug?.status !== 'select'; i++) {
+			await new Promise((r) => setTimeout(r, 25));
+		}
+		assert.equal(session.state.debug?.status, 'select');
+		assert.deepEqual(session.state.debug?.targets, [
+			{ name: 'alpha', path: '/tmp/bin-a' },
+			{ name: 'beta', path: '/tmp/bin-b' }
+		]);
+		assert.match(session.state.debug?.output ?? '', /warning: sample/);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});

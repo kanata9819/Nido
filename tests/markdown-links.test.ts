@@ -26,6 +26,20 @@ test('Markdown preview links resolve to web pages, headings or workspace files',
 		kind: 'file',
 		path: 'docs/my notes.md'
 	});
+	// Out-of-range line fragments open the file without triggering openFile's line validation error.
+	assert.deepEqual(resolveMarkdownLink('setup.md#L0', doc, root), {
+		kind: 'file',
+		path: 'docs/setup.md'
+	});
+	assert.deepEqual(resolveMarkdownLink('setup.md#L2000000', doc, root), {
+		kind: 'file',
+		path: 'docs/setup.md',
+		line: 2_000_000
+	});
+	assert.deepEqual(resolveMarkdownLink('setup.md#L2000001', doc, root), {
+		kind: 'file',
+		path: 'docs/setup.md'
+	});
 	// A WSL document and a document at the workspace root.
 	assert.deepEqual(
 		resolveMarkdownLink(

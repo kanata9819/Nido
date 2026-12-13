@@ -155,6 +155,20 @@ function Editor({
 		onError
 	});
 
+	const clearLensHover = (surface: HTMLCanvasElement | null = canvas.current): void => {
+		pressedLens.current = undefined;
+		if (surface && (surface.style.cursor || surface.title)) {
+			surface.style.cursor = '';
+			surface.title = '';
+		}
+	};
+
+	useEffect(() => {
+		if (!active || blocked || terminal) {
+			clearLensHover();
+		}
+	}, [active, blocked, terminal]);
+
 	const lensAt = (event: React.PointerEvent): TestLensHit | undefined => {
 		if (
 			!active ||
@@ -250,8 +264,11 @@ function Editor({
 						surface.title = title;
 					}
 				}}
-				onPointerLeave={() => {
-					pressedLens.current = undefined;
+				onPointerLeave={(event) => {
+					clearLensHover(event.currentTarget);
+				}}
+				onPointerCancel={(event) => {
+					clearLensHover(event.currentTarget);
 				}}
 				onPointerUp={(event) => {
 					const pressed = pressedLens.current;
