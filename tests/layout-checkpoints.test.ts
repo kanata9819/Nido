@@ -290,6 +290,39 @@ test('a background checkpoint saves other drafts while a workspace is blocked', 
 	assert.deepEqual(saved.workspaces, [previous, draft]);
 });
 
+test('a background checkpoint skips a workspace at a reply prompt with blocking false', async (context) => {
+	const registry = {
+		orderedIds: () => ['prompting', 'editing'],
+		sessions: new Map([
+			['prompting', { client: { request: async () => ({ mode: 'r?', blocking: false }) } }],
+			['editing', { client: { request: async () => ({ mode: 'n', blocking: false }) } }]
+		]),
+		snapshotOf: async (id: string) => {
+			assert.equal(id, 'editing');
+			return draft;
+		}
+	} as unknown as WorkspaceRegistry;
+	const { root, path, checkpoints, errors } = await blockedCheckpoints(context, registry, {
+		active: 'editing'
+	});
+	const previous: SavedWorkspace = {
+		root,
+		current: '',
+		files: [],
+		untitled: [{ lines: ['previous'], endOfLine: true, fileformat: 'unix', line: 1, column: 0 }]
+	};
+	const draft: SavedWorkspace = {
+		...previous,
+		untitled: [{ lines: ['latest'], endOfLine: true, fileformat: 'unix', line: 1, column: 0 }]
+	};
+	checkpoints.start([['prompting', previous]]);
+
+	await checkpoints.saveReplacingBackup();
+
+	assert.deepEqual(errors, []);
+	assert.deepEqual((await readLayout(path)).workspaces, [previous, draft]);
+});
+
 test('a close keeps the tab of a blocked workspace that was never checkpointed', async (context) => {
 	const registry = {
 		orderedIds: () => ['blocked'],

@@ -174,7 +174,11 @@ export class LayoutCheckpoints {
 				current.map((s) => s.client.request('nvim_get_mode', []))
 			);
 			const blocked = new Set(
-				running.filter((_, index) => (modes[index] as { blocking: boolean }).blocking)
+				running.filter((_, index) => {
+					const mode = modes[index] as { mode?: string; blocking: boolean };
+					// Reply prompts (r/rm/r?) can report blocking=false while waiting for input.
+					return mode.blocking || Boolean(mode.mode?.startsWith('r'));
+				})
 			);
 			return await Promise.all(
 				ids.map((id) => {
