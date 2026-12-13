@@ -194,7 +194,7 @@ export function Panel({
 					filtered={filtered}
 					selection={selection}
 					query={query}
-					loading={loading}
+					loading={panel === 'files' && loading}
 					setQuery={setQuery}
 					setSelection={setSelection}
 					confirmation={panel === 'workspaces' ? confirmation : undefined}
