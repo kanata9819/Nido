@@ -708,3 +708,26 @@ test('hover cards preserve syntax highlighting for CRLF fenced code blocks', asy
 	await expect(keyword).toHaveCount(1);
 	await expect(keyword).toHaveCSS('color', 'rgb(86, 156, 214)');
 });
+
+test('closing Quick Open while findFiles is loading does not leak loading text into other palettes', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
+	await page.goto(`${origin}?view=app&defer=findFiles`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	await expect(editor).toBeFocused();
+
+	// Open Quick Open and close it while findFiles is still loading.
+	await page.keyboard.press('Control+p');
+	const filesDialog = page.getByRole('dialog', { name: 'files palette' });
+	await expect(filesDialog).toContainText('Looking through your project');
+	await page.keyboard.press('Escape');
+	await expect(filesDialog).toHaveCount(0);
+
+	// Opening Problems (empty) must show its empty state, not Quick Open's loading state.
+	await page.keyboard.press('Control+Shift+M');
+	const problemsDialog = page.getByRole('dialog', { name: 'problems palette' });
+	await expect(problemsDialog).toBeVisible();
+	await expect(problemsDialog).toContainText('No problems reported.');
+	await expect(problemsDialog).not.toContainText('Looking through your project');
+});

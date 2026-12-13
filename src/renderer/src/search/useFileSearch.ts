@@ -70,5 +70,5 @@ export function useFileSearch(
 		};
 	}, [panel, active, query, report]);
 
-	return { fileList, loading, reset };
+	return { fileList, loading: panel === 'files' && !!active && loading, reset };
 }
