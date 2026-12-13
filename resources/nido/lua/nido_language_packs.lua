@@ -113,7 +113,7 @@ function M.apply_packs(config)
       state.status = state.enabled and 'ready' or 'disabled'
       if state.enabled then
         local ok, available = pcall(function()
-          if pack.adapter then return M.adapter(pack.adapter).setup() end
+          if pack.adapter then return M.adapter(pack.adapter).setup({defer_enable=true}) end
           local platform = vim.fn.has('win32') == 1 and 'win32' or 'linux'
           local command = vim.deepcopy((pack.commands or {})[platform] or pack.command)
           if not command then error('No command configured for ' .. platform) end
@@ -140,7 +140,6 @@ function M.apply_packs(config)
               if root then on_dir(root) end
             end,
           })
-          vim.lsp.enable(pack.serverName)
           return true
         end)
         if not ok then
@@ -163,6 +162,10 @@ function M.apply_packs(config)
               if on_error then on_error(code, err) end
             end,
           })
+          local enabled, enable_err = pcall(vim.lsp.enable, pack.serverName)
+          if not enabled then
+            state.status, state.message = 'error', tostring(enable_err)
+          end
         end
       end
     end

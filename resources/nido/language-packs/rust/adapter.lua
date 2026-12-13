@@ -3,7 +3,7 @@
 local M = {}
 
 --- Configure rust-analyzer. Returns false (and warns once) when it is not installed.
-function M.setup()
+function M.setup(options)
   local cargo_home = vim.env.CARGO_HOME or vim.fs.joinpath(vim.fn.expand('~'), '.cargo')
   local cargo_bin = vim.fs.joinpath(cargo_home, 'bin')
   if require('nido_language_packs').executable('rust-analyzer') == 0 and vim.fn.isdirectory(cargo_bin) == 1 then
@@ -22,7 +22,9 @@ function M.setup()
     root_dir=vim.fn.getcwd(),
     settings={['rust-analyzer']={check={command='check'}}},
   })
-  vim.lsp.enable('rust_analyzer')
+  if not (options and options.defer_enable) then
+    vim.lsp.enable('rust_analyzer')
+  end
   return true
 end
 
