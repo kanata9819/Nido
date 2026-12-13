@@ -45,4 +45,9 @@ test('relativeFilePath normalizes Windows paths relative to workspace root', () 
 		),
 		'//wsl.localhost/Ubuntu/Home/me/nido/src/App.tsx'
 	);
+	assert.equal(relativeFilePath('/home/me/Project', '/home/me/Project/README.md'), 'README.md');
+	assert.equal(
+		relativeFilePath('/home/me/Project', '/home/me/project/README.md'),
+		'/home/me/project/README.md'
+	);
 });

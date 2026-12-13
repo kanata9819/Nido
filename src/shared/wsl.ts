@@ -102,7 +102,9 @@ export function relativeToRoot(root: string, filePath: string): string | undefin
 	}
 	const normRoot = root.replaceAll('\\', '/').replace(/\/+$/, '');
 	const normFile = filePath.replaceAll('\\', '/');
-	return normFile.toLowerCase().startsWith(`${normRoot.toLowerCase()}/`)
-		? normFile.slice(normRoot.length + 1)
-		: undefined;
+	const caseInsensitive = /^[a-z]:|^[\\/]{2}/i.test(root);
+	const matches = caseInsensitive
+		? normFile.toLowerCase().startsWith(`${normRoot.toLowerCase()}/`)
+		: normFile.startsWith(`${normRoot}/`);
+	return matches ? normFile.slice(normRoot.length + 1) : undefined;
 }
