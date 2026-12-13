@@ -230,6 +230,48 @@ vim.g.copy_test_mark = vim.api.nvim_buf_set_extmark(0, vim.g.copy_test_namespace
 	}
 });
 
+test('Alt and Shift Alt line shortcuts are ignored cleanly in non-modifiable buffers', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-nomodifiable-lines-'));
+	const errors: string[] = [];
+	const session = await Session.create(root, (event) => {
+		if (event.type === 'error') {
+			errors.push(event.message);
+		}
+	});
+	const lua = (code: string): ReturnType<Session['client']['request']> =>
+		session.client.request('nvim_exec_lua', [code, []]);
+	try {
+		await lua(`vim.api.nvim_buf_set_lines(0, 0, -1, false, {'one', 'two', 'three'})
+vim.api.nvim_win_set_cursor(0, {2, 0})
+vim.bo.modifiable = false
+vim.v.errmsg = ''`);
+		for (const keys of ['<M-Up>', '<M-Down>', '<M-S-Up>', '<M-S-Down>']) {
+			await session.input(keys);
+			assert.deepEqual(await lua('return vim.api.nvim_buf_get_lines(0, 0, -1, false)'), [
+				'one',
+				'two',
+				'three'
+			]);
+			assert.equal(await lua('return vim.v.errmsg'), '', keys);
+		}
+		await session.input('V<M-Down>');
+		assert.equal(await lua('return vim.fn.mode()'), 'V');
+		assert.equal(await lua('return vim.v.errmsg'), '');
+		await session.input('<M-S-Up>');
+		assert.equal(await lua('return vim.fn.mode()'), 'V');
+		assert.equal(await lua('return vim.v.errmsg'), '');
+		assert.deepEqual(await lua('return vim.api.nvim_buf_get_lines(0, 0, -1, false)'), [
+			'one',
+			'two',
+			'three'
+		]);
+		assert.deepEqual(errors, []);
+	} finally {
+		await session.stop();
+		await removeSessionWorkspace(root);
+	}
+});
+
 test('Ctrl Enter and Ctrl Shift Enter open a line without splitting the current one', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-insert-line-'));
 	const session = await Session.create(root, () => {});
