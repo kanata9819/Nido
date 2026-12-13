@@ -190,6 +190,20 @@ test('state patches coalesce without dropping diagnostics, other sessions or opt
 		line: 1,
 		column: 1
 	});
+
+	// Forgetting a sleeping session must also drop any state update queued earlier in the same frame.
+	await page.evaluate(() => {
+		window.rendererTest.emit({
+			type: 'statePatch',
+			id: 'alpha',
+			state: { line: 42, column: 7, mode: 'i' }
+		});
+	});
+	await page.getByRole('button', { name: 'Forget alpha' }).click();
+	await page.clock.runFor(50);
+	const forgotten = JSON.parse((await page.getByRole('status').textContent())!);
+	expect(forgotten.states.alpha).toBeUndefined();
+	expect(forgotten.positions.alpha).toEqual({ line: 1, column: 1 });
 });
 
 test('Explorer discards obsolete manual refreshes and loads started before a file change', async ({

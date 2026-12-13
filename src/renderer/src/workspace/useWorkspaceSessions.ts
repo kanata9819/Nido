@@ -113,24 +113,24 @@ export function useWorkspaceSessions(report: (message: string) => void): Workspa
 	const githubLayoutKey = useMemo(() => JSON.stringify(githubLayout), [githubLayout]);
 	// Exit events arrive outside render; they read the tab order from here.
 	const latestWorkspaces = useRef(workspaces);
+	const pendingStates = useRef(
+		new Map<string, { replace?: boolean; state: Partial<SessionState> }>()
+	);
 	useEffect(() => {
 		latestWorkspaces.current = workspaces;
 	});
 
 	// Apply session events: state (batched to one render per frame), errors and exits.
 	useEffect(() => {
-		const pendingStates = new Map<
-			string,
-			{ replace?: boolean; state: Partial<SessionState> }
-		>();
+		const pending = pendingStates.current;
 		let frame = 0;
 		const unsubscribe = onNidoEvent((event) => {
 			switch (event.type) {
 				case 'state':
 				case 'statePatch': {
 					// Scrolling can deliver several states before a paint. Render the shell once.
-					const previousPending = pendingStates.get(event.id);
-					pendingStates.set(
+					const previousPending = pending.get(event.id);
+					pending.set(
 						event.id,
 						event.type === 'state'
 							? { replace: true, state: event.state }
@@ -143,7 +143,7 @@ export function useWorkspaceSessions(report: (message: string) => void): Workspa
 						frame = requestAnimationFrame(() => {
 							frame = 0;
 							const updates: [string, Partial<WorkspaceState>, boolean][] = [];
-							for (const [id, entry] of pendingStates) {
+							for (const [id, entry] of pending) {
 								const { line, column, scrollPercent, ...state } = entry.state;
 								const previous = entry.replace ? undefined : positions.get(id);
 								positions.set(id, {
@@ -158,7 +158,7 @@ export function useWorkspaceSessions(report: (message: string) => void): Workspa
 									updates.push([id, state, !!entry.replace]);
 								}
 							}
-							pendingStates.clear();
+							pending.clear();
 							if (updates.length) {
 								setStates((old) => {
 									const next = { ...old };
@@ -191,7 +191,7 @@ export function useWorkspaceSessions(report: (message: string) => void): Workspa
 					break;
 				}
 				case 'exit': {
-					pendingStates.delete(event.id);
+					pending.delete(event.id);
 					positions.remove(event.id);
 					const list = latestWorkspaces.current;
 					const index = list.findIndex((w) => w.id === event.id);
@@ -229,6 +229,7 @@ export function useWorkspaceSessions(report: (message: string) => void): Workspa
 		return () => {
 			unsubscribe();
 			cancelAnimationFrame(frame);
+			pending.clear();
 		};
 	}, [report, positions]);
 
@@ -284,6 +285,7 @@ export function useWorkspaceSessions(report: (message: string) => void): Workspa
 
 	const forgetSession = useCallback(
 		(id: string): void => {
+			pendingStates.current.delete(id);
 			positions.remove(id);
 			delete mode.current[id];
 			setStates((old) => {
