@@ -154,6 +154,10 @@ vim.keymap.set({'n', 'x', 'i'}, '<Home>', function()
 end, {silent=true})
 --- Move the current line, or the selected lines, one line up or down, as Alt+Up/Down do in VS Code.
 local function move_lines(delta, visual)
+  if not vim.bo.modifiable then
+    if visual then vim.cmd.normal({args={'gv'}, bang=true}) end
+    return
+  end
   local first, last = vim.fn.line('.'), vim.fn.line('.')
   if visual then first, last = vim.fn.line("'<"), vim.fn.line("'>") end
   local column = vim.api.nvim_win_get_cursor(0)[2]
@@ -169,6 +173,10 @@ end
 --- Copy the current line, or the selected lines, above or below, as Shift+Alt+Up/Down do in VS Code.
 --- The cursor and selection stay on the copy in the given direction.
 local function copy_lines(delta, visual)
+  if not vim.bo.modifiable then
+    if visual then vim.cmd.normal({args={'gv'}, bang=true}) end
+    return
+  end
   local first, last = vim.fn.line('.'), vim.fn.line('.')
   local start, finish
   if visual then
