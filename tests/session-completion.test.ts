@@ -5,6 +5,47 @@ import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Session } from '../src/main/session/session';
+import { Grid } from '../src/renderer/src/grid/grid';
+
+test('JavaScript and JSX keep the variable color through typing and Tab completion', async () => {
+	const grid = new Grid();
+	const session = await Session.create(process.cwd(), (event) => {
+		if (event.type === 'redraw') grid.apply(event.events);
+	});
+	try {
+		await session.attach(80, 20);
+		for (const syntax of ['javascript', 'javascriptreact']) {
+			await session.client.request('nvim_exec_lua', [
+				"vim.bo.syntax = ...; vim.api.nvim_buf_set_lines(0, 0, -1, false, {'return ;'})",
+				[syntax]
+			]);
+			await session.input('gg$i');
+			for (const [keys, word] of [
+				['c', 'c'],
+				['oun', 'coun'],
+				["<Cmd>lua vim.fn.complete(8, {'counter'})<CR><Tab>", 'counter']
+			]) {
+				await session.input(keys);
+				await session.client.request('nvim_command', ['redraw']);
+				const row = grid.cells[0];
+				const text = row.map((cell) => cell.text).join('');
+				const index = text.indexOf(word + ';');
+				assert.ok(index >= 0, text);
+				assert.deepEqual(
+					row
+						.slice(index, index + word.length)
+						.map((cell) => grid.highlights.get(cell.highlight)?.foreground),
+					Array(word.length).fill(0x9cdcfe),
+					syntax
+				);
+			}
+			await session.input('<Esc>');
+			await session.inputMode();
+		}
+	} finally {
+		await session.stop();
+	}
+});
 
 test('completion navigation leaves text unchanged until Tab accepts', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-completion-ranking-'));
