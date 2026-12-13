@@ -7,6 +7,7 @@ import fsp, {
 	realpath,
 	rm,
 	stat,
+	symlink,
 	writeFile
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -300,6 +301,76 @@ test('renaming may change only the letter case on disks that ignore it', async (
 			files.fileAction('rename', 'notes.md', 'docs', async () => {}),
 			/already exists/
 		);
+	} finally {
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
+test('fileAction refuses modifying symbolic links or overwriting a link pointing to the source', async () => {
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'nido-symlink-action-')));
+	try {
+		await mkdir(join(root, 'actual'));
+		await writeFile(join(root, 'actual', 'keep.txt'), 'important\n');
+		await symlink(
+			join(root, 'actual'),
+			join(root, 'alias'),
+			process.platform === 'win32' ? 'junction' : 'dir'
+		);
+		const trashed: string[] = [];
+		const trash = async (target: string): Promise<void> => {
+			trashed.push(target);
+		};
+		const client = {
+			request: async (_method: string, args: unknown[]) =>
+				String(args[0]).includes('local result = {}') ? [] : false
+		} as unknown as NeovimClient;
+		const files = new SessionFiles(root, client);
+
+		await assert.rejects(
+			files.fileAction('delete', 'alias', '', trash),
+			/Symbolic links cannot be modified/
+		);
+		await assert.rejects(
+			files.fileAction('rename', 'alias', 'moved', async () => {}),
+			/Symbolic links cannot be modified/
+		);
+		await assert.rejects(
+			files.fileAction('copy', 'alias', 'copied', async () => {}),
+			/Symbolic links cannot be modified/
+		);
+		// Renaming the real target onto a symlink pointing at it must not treat it as a case-only rename.
+		await assert.rejects(
+			files.fileAction('rename', 'actual', 'alias', async () => {}),
+			/already exists/
+		);
+
+		assert.deepEqual(trashed, []);
+		assert.equal(await readFile(join(root, 'actual', 'keep.txt'), 'utf8'), 'important\n');
+		assert.equal((await fsp.lstat(join(root, 'alias'))).isSymbolicLink(), true);
+
+		// Also verify file symlinks when the OS permits creating them.
+		await writeFile(join(root, 'real.txt'), 'real file\n');
+		let createdFileLink = false;
+		try {
+			await symlink(join(root, 'real.txt'), join(root, 'file-link.txt'), 'file');
+			createdFileLink = true;
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== 'EPERM') {
+				throw error;
+			}
+		}
+		if (createdFileLink) {
+			await assert.rejects(
+				files.fileAction('delete', 'file-link.txt', '', trash),
+				/Symbolic links cannot be modified/
+			);
+			await assert.rejects(
+				files.fileAction('rename', 'real.txt', 'file-link.txt', async () => {}),
+				/already exists/
+			);
+			assert.equal(trashed.length, 0);
+			assert.equal(await readFile(join(root, 'real.txt'), 'utf8'), 'real file\n');
+		}
 	} finally {
 		await rm(root, { recursive: true, force: true });
 	}
