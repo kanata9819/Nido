@@ -1092,10 +1092,14 @@ test('Git errors show their reason alone, translated, in the panel and the diff'
 			}
 		});
 	await page.keyboard.press('Control+Shift+g');
+	// File badges also request status on startup. Wait for the panel's request
+	// with remote details before resolving the deferred calls.
 	await expect
 		.poll(() =>
 			page.evaluate(() =>
-				window.rendererTest.pending.some((call) => call.method === 'gitStatus')
+				window.rendererTest.pending.some(
+					(call) => call.method === 'gitStatus' && call.args[1] === true
+				)
 			)
 		)
 		.toBe(true);
