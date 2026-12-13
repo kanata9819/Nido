@@ -683,3 +683,28 @@ test('diagnostic cards forward uppercase Y without copying diagnostics', async (
 		)
 	).toEqual([]);
 });
+
+test('hover cards preserve syntax highlighting for CRLF fenced code blocks', async ({ page }) => {
+	await page.goto(`${origin}?view=app`);
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: 'Intro\r\n\r\n```rust\r\npub fn row() -> usize\r\n```\r\n\r\nSummary.',
+			filetype: 'rust',
+			codeBlocks: [
+				[
+					[
+						{ text: 'pub fn', color: '#569cd6' },
+						{ text: ' row() -> usize', color: '#d4d4d4' }
+					]
+				]
+			]
+		})
+	);
+	const card = page.getByRole('dialog', { name: 'Type information', exact: true });
+	await expect(card).toBeVisible();
+	const keyword = card.locator('pre code span').filter({ hasText: /^pub fn$/ });
+	await expect(keyword).toHaveCount(1);
+	await expect(keyword).toHaveCSS('color', 'rgb(86, 156, 214)');
+});

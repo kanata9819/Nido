@@ -19,7 +19,8 @@ end
 local function highlight_blocks(markdown)
   local blocks, lines, language = {}, nil, nil
   local aliases = {ts='typescript', tsx='typescriptreact', js='javascript', jsx='javascriptreact', rs='rust'}
-  for _, line in ipairs(vim.split(markdown, '\n', {plain=true})) do
+  for _, raw in ipairs(vim.split(markdown, '\n', {plain=true})) do
+    local line = raw:gsub('\r$', '')
     if lines then
       if line:match('^```%s*$') then
         local ok, spans = pcall(require('nido_references').highlight_text, lines, aliases[language] or language)
