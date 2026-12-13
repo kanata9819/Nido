@@ -154,7 +154,7 @@ function M.preview(index, expected_version)
   -- A previously previewed file may have changed outside the editor while hidden.
   -- Refresh it without switching files, but keep any unsaved buffer text.
   if not vim.bo[buffer].modified then require('nido_buffers').checktime(buffer) end
-  local line = math.min(item.lnum, vim.api.nvim_buf_line_count(buffer))
+  local line = math.max(1, math.min(item.lnum or 1, vim.api.nvim_buf_line_count(buffer)))
   local first = math.max(1, line - 12)
   local lines = vim.api.nvim_buf_get_lines(buffer, first - 1, math.min(line + 12, vim.api.nvim_buf_line_count(buffer)), false)
   return { first = first, line = line, lines = M.highlight(buffer, first, lines) }
@@ -368,9 +368,9 @@ local function jump(item, keep_view)
     if not keep_view and require('nido_buffers').find(item.filename) ~= vim.api.nvim_get_current_buf() then
       require('nido_eol').open(item.filename)
     end
-    local line = math.min(item.lnum, vim.api.nvim_buf_line_count(0))
+    local line = math.max(1, math.min(item.lnum or 1, vim.api.nvim_buf_line_count(0)))
     local text = vim.api.nvim_buf_get_lines(0, line - 1, line, false)[1] or ''
-    vim.api.nvim_win_set_cursor(0, { line, math.min(item.col - 1, #text) })
+    vim.api.nvim_win_set_cursor(0, { line, math.max(0, math.min((item.col or 1) - 1, #text)) })
     vim.cmd('normal! zv')
     if not keep_view then require('nido_scroll').center() end
   end)
