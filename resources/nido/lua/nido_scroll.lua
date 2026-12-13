@@ -281,10 +281,10 @@ function M.before_resize()
   if frame_depth == 0 then notify_frame(true) end
   frame_depth = frame_depth + 1
   vim.o.splitkeep = 'topline'
-  -- Insert mode can move the viewport to satisfy 'scrolloff', even if the cursor
+  -- Neovim can move the viewport to satisfy 'scrolloff', even if the cursor
   -- already fits. This makes a CodeLens grid resize jump against the wheel.
   local window = api.nvim_get_current_win()
-  if cursors[window] and vim.bo.buftype == '' and api.nvim_get_mode().mode:match('^[iR]') then
+  if cursors[window] and vim.bo.buftype == '' then
     local options = {win=window, scope='local'}
     resizing.scrolloff_options = options
     resizing.scrolloff = api.nvim_get_option_value('scrolloff', options)
