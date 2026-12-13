@@ -112,6 +112,7 @@ const api: NidoAPI = {
 	openDocumentation: (url) => ipcRenderer.invoke('nido:openDocumentation', url),
 	writeClipboard: (text) => ipcRenderer.invoke('nido:writeClipboard', text),
 	click: (id, row, column) => ipcRenderer.invoke('nido:click', id, row, column),
+	runTest: (id, row, column, debug) => ipcRenderer.invoke('nido:runTest', id, row, column, debug),
 	scroll: (id, lines, follow, pixel, columns) =>
 		ipcRenderer.invoke('nido:scroll', id, lines, follow, pixel, columns),
 	prefetchScroll: (id, down, scrolling, both) =>

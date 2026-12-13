@@ -615,6 +615,16 @@ export class Session {
 		return this.interaction.click(row, column);
 	}
 
+	/** Resolve the test at a one-based screen position without moving the editing cursor. */
+	runTest(row: number, column: number, debug: boolean): Promise<void> {
+		return this.interaction.command(async () => {
+			await this.client.request('nvim_exec_lua', [
+				"require('nido_runnables').click(...)",
+				[row, column, debug]
+			]);
+		});
+	}
+
 	jumpSticky(window: number, buffer: number, line: number): Promise<void> {
 		return this.interaction.jumpSticky(window, buffer, line);
 	}

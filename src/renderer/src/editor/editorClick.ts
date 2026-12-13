@@ -1,5 +1,65 @@
-// Moving Neovim's cursor to a clicked cell of the editor canvas.
+// Resolve editor canvas clicks to virtual actions or ordinary Neovim cells.
 import type { Grid } from '../grid/grid';
+import { codeLensFont } from '../grid/gridCellStyles';
+
+export interface TestLensHit {
+	row: number;
+	column: number;
+	debug: boolean;
+}
+
+let measure: CanvasRenderingContext2D | null | undefined;
+
+/** Hit-test only the two painted actions. The separator and ordinary source text are inert. */
+export function testLensAt(
+	grid: Grid,
+	x: number,
+	y: number,
+	fontSize: number,
+	fontFamily: string,
+	fontWeight: number
+): TestLensHit | undefined {
+	const row = grid.rowAt(y);
+	const cells = grid.cells[row];
+	if (!cells || !grid.cellWidth || x < grid.horizontalGutter * grid.cellWidth) {
+		return;
+	}
+	const run = '▶ Run Test';
+	const prefix = run + ' | ';
+	const label = prefix + '⚙ Debug';
+	const localX = x - grid.horizontalOffset;
+	for (let column = 0; column < cells.length && column * grid.cellWidth <= localX; column++) {
+		const start = cells[column];
+		if (start.text !== '▶' || !grid.highlights.get(start.highlight)?.codeLens) {
+			continue;
+		}
+		const offset = localX - column * grid.cellWidth;
+		let visible = '';
+		for (
+			let i = column;
+			cells[i]?.highlight === start.highlight && visible.length < label.length;
+			i++
+		) {
+			visible += cells[i].text;
+		}
+		if (!visible.startsWith(run)) {
+			continue;
+		}
+		measure ??= document.createElement('canvas').getContext('2d');
+		if (!measure) {
+			return;
+		}
+		measure.font = codeLensFont(fontSize, fontFamily, fontWeight);
+		const debug = offset >= measure.measureText(prefix).width;
+		if (debug && !visible.startsWith(label)) {
+			continue;
+		}
+		if (offset < measure.measureText(debug ? label : run).width) {
+			return { row: row + 1, column: column + 1, debug };
+		}
+	}
+	return undefined;
+}
 
 const nextFrame = (): Promise<void> =>
 	new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));

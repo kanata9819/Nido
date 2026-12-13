@@ -629,6 +629,7 @@ export const japanese: Record<string, string> = {
 	Hint: 'ヒント',
 	Debugger: 'デバッガー',
 	Run: '実行',
+	'Run Test': 'テストを実行',
 	Debug: 'デバッグ',
 	Continue: '続行',
 	Start: '開始',

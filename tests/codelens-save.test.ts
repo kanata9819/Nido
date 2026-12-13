@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { Session } from '../src/main/session/session';
 import { Grid } from '../src/renderer/src/grid/grid';
 
-test('Rust saves keep source rows stable without CodeLens', { timeout: 90000 }, async () => {
+test('Rust saves keep test lenses and rows stable', { timeout: 90000 }, async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-lens-save-'));
 	let session: Session | undefined;
 	const grid = new Grid();
@@ -56,6 +56,9 @@ test('Rust saves keep source rows stable without CodeLens', { timeout: 90000 }, 
             return item.kind == 'cargo' and item.location and item.location.targetRange
           end, response.result) >= 3
         end, 50), 'Rust runnables did not load')`);
+		await lua(`assert(vim.wait(10000, function()
+          return #vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_create_namespace('nido_runnables'), 0, -1, {}) == 1
+        end)); vim.cmd.redraw()`);
 		measuring = true;
 		for (let i = 0; i < 3; i++) {
 			await lua(`local line = vim.api.nvim_buf_get_lines(0, 6, 7, false)[1]
@@ -82,9 +85,28 @@ end`);
 			`main moved between rows: ${mainRows}`
 		);
 		assert.ok(
-			frames.every((frame) => frame.length === 0),
+			frames.every(
+				(frame) => frame.length === 1 && frame[0].includes('▶ Run Test | ⚙ Debug')
+			),
 			JSON.stringify(frames)
 		);
+		measuring = false;
+		await lua(`
+local api = vim.api
+local row = vim.fn.screenpos(0, 6, 1).row - 1
+local column = vim.fn.screenpos(0, 6, 5).col
+assert(vim.fn.screenstring(row, column) == '▶', 'lens must follow function indent')
+api.nvim_buf_set_text(0, 5, 7, 5, 14, {'renamed'})
+local notify, warning = vim.notify
+vim.notify = function(message) warning = message end
+require('nido_runnables').click(row, column, false)
+vim.notify = notify
+assert(warning == 'Code changed; try running again.', 'stale click must be rejected')
+api.nvim_buf_set_lines(0, 4, 5, false, {})
+vim.cmd('doautocmd TextChanged')
+assert(vim.wait(10000, function()
+  return #api.nvim_buf_get_extmarks(0, api.nvim_create_namespace('nido_runnables'), 0, -1, {}) == 0
+end), 'removing #[test] must clear the action')`);
 	} finally {
 		await session?.stop();
 		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
@@ -146,7 +168,7 @@ end
 	}
 });
 
-test('Rust target requests never add rows or move the viewport', async () => {
+test('Rust cursor commands never add rows or move the viewport for non-exact targets', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-lens-reload-'));
 	let session: Session | undefined;
 	try {
