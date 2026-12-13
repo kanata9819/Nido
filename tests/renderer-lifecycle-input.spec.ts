@@ -821,3 +821,47 @@ test('Rapid Normal-mode menu keys open the debugger and keep its focus', async (
 		.poll(() => debuggerPanel.evaluate((node) => node.contains(document.activeElement)))
 		.toBe(true);
 });
+
+test('CodeLens hover clears pointer cursor and tooltip on pointer leave and overlay open', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app`);
+	const canvas = page.getByLabel('Neovim editor display');
+	await expect(canvas).toBeVisible();
+	const lensText = '▶ Run Test | ⚙ Debug';
+	await page.evaluate((text) => {
+		window.rendererTest.emit({
+			type: 'redraw',
+			id: 'alpha',
+			events: [
+				[
+					'hl_attr_define',
+					[1, { foreground: 0x999999 }, {}, [{ hi_name: 'NidoCodeLens' }]]
+				],
+				[
+					'grid_line',
+					[1, 0, 0, [...text].map((ch, index) => (index === 0 ? [ch, 1] : [ch])), false]
+				],
+				['flush', []]
+			]
+		});
+	}, lensText);
+	await expect(canvas).toHaveAttribute('aria-description', /▶ Run Test \| ⚙ Debug/);
+
+	// Hovering over Run Test sets pointer cursor and tooltip; leaving clears both.
+	await canvas.hover({ position: { x: 12, y: 6 } });
+	await expect(canvas).toHaveCSS('cursor', 'pointer');
+	await expect(canvas).toHaveAttribute('title', 'Run Test');
+	await page.mouse.move(0, 0);
+	await expect(canvas).not.toHaveCSS('cursor', 'pointer');
+	await expect(canvas).toHaveAttribute('title', '');
+
+	// Opening an overlay while hovered also clears cursor and tooltip.
+	await canvas.hover({ position: { x: 12, y: 6 } });
+	await expect(canvas).toHaveCSS('cursor', 'pointer');
+	await expect(canvas).toHaveAttribute('title', 'Run Test');
+	await page.keyboard.press('Control+Shift+p');
+	await expect(page.getByRole('dialog', { name: 'commands palette' })).toBeVisible();
+	await expect(canvas).not.toHaveCSS('cursor', 'pointer');
+	await expect(canvas).toHaveAttribute('title', '');
+});
