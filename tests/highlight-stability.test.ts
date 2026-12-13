@@ -6,6 +6,54 @@ import { join } from 'node:path';
 import { Session } from '../src/main/session/session';
 import { Grid } from '../src/renderer/src/grid/grid';
 
+test('extending a parameter keeps its semantic color up to the next delimiter', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-parameter-color-'));
+	const grid = new Grid();
+	const frames: (number | undefined)[][] = [];
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, 'tsconfig.json'), '{}');
+		await writeFile(
+			join(root, 'sample.ts'),
+			'export function total(count: number) { return count; }\n'
+		);
+		session = await Session.create(root, (event) => {
+			if (event.type !== 'redraw') return;
+			grid.apply(event.events);
+			const row = grid.cells[0];
+			const text = row?.map((cell) => cell.text).join('') ?? '';
+			const start = text.indexOf('counter:');
+			if (start >= 0) {
+				frames.push(
+					row
+						.slice(start, start + 8)
+						.map((cell) => grid.highlights.get(cell.highlight)?.foreground)
+				);
+			}
+		});
+		await session.attach(90, 20);
+		await session.openFile('sample.ts');
+		await session.client.request('nvim_exec_lua', [
+			`assert(vim.wait(15000, function()
+  local tokens = vim.lsp.semantic_tokens.get_at_pos(0, 0, 22) or {}
+  return tokens[1] and tokens[1].type == 'parameter'
+end))
+vim.cmd.redraw()`,
+			[]
+		]);
+		await session.input('gg0f:ier');
+		await session.client.request('nvim_command', ['redraw']);
+		assert.ok(frames.length);
+		for (const colors of frames) {
+			assert.deepEqual(colors.slice(0, 7), Array(7).fill(0xffb300));
+			assert.notEqual(colors[7], 0xffb300, 'the colon is outside the name');
+		}
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});
+
 for (const language of ['rust', 'typescript'] as const) {
 	test(
 		`ordinary ${language} editing keeps redraws error-free through incomplete syntax and cancellation`,
