@@ -246,6 +246,11 @@ end`,
 			}
 			return relative(this.root, result);
 		}
+		const normalized = relative(this.root, resolve(this.root, path));
+		const sourceParent = await this.path(dirname(normalized));
+		if ((await lstat(resolve(sourceParent, basename(normalized)))).isSymbolicLink()) {
+			throw new Error('Symbolic links cannot be modified from the explorer.');
+		}
 		const source = await this.path(path);
 		this.validate(relative(this.root, source));
 		const buffers = await this.buffers();
@@ -341,15 +346,21 @@ if failure then error(failure) end`,
 			: await this.path(dirname(value));
 		const result = resolve(parent, basename(value));
 		this.validate(relative(this.root, result));
+		let existing;
 		try {
-			await lstat(result);
+			existing = await lstat(result);
 		} catch (error) {
 			if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
 				return result;
 			}
 			throw error;
 		}
-		if (renaming && result !== renaming && (await this.sameEntry(result, renaming))) {
+		if (
+			renaming &&
+			!existing.isSymbolicLink() &&
+			result !== renaming &&
+			(await this.sameEntry(result, renaming))
+		) {
 			return result;
 		}
 		throw new Error('A file or folder already exists at that path.');

@@ -1010,6 +1010,8 @@ export const japanese: Record<string, string> = {
 	'Save unsaved changes in this file or folder first.':
 		'先に、このファイルまたはフォルダーの未保存の変更を保存してください。',
 	'Cannot place a folder inside itself.': 'フォルダーをそれ自身の中に置くことはできません。',
+	'Symbolic links cannot be modified from the explorer.':
+		'シンボリックリンクはエクスプローラーから変更できません。',
 	'Choose a path inside this workspace, outside .git.':
 		'このワークスペースの中で、.git以外のパスを選んでください。',
 	'A file or folder already exists at that path.':
