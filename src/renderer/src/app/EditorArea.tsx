@@ -1,10 +1,8 @@
 // The area beside the explorer: the file tabs, each workspace's editor and terminal, the
 // Markdown preview and the Extensions page.
-import { useLayoutEffect, useRef, type Ref } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef, type Ref } from 'react';
 import WorkspaceEditor from '../editor/WorkspaceEditor';
 import TerminalPanel from '../panels/TerminalPanel';
-import MarkdownPreview from '../panels/MarkdownPreview';
-import ExtensionsPage from '../settings/ExtensionsPage';
 import KeyboardGuide from '../palette/KeyboardGuide';
 import FileHeader from '../layout/FileHeader';
 import { Welcome } from '../workspace/Welcome';
@@ -23,6 +21,9 @@ import GitHubTabContent from '../github/GitHubTabContent';
 import type { GitHubTabActions } from '../github/githubModel';
 import type { useGitHubTabs } from '../github/useGitHubTabs';
 import styles from './EditorArea.module.css';
+
+const MarkdownPreview = lazy(() => import('../panels/MarkdownPreview'));
+const ExtensionsPage = lazy(() => import('../settings/ExtensionsPage'));
 
 /** The workspace editors' startup: which drew a frame, and which failed to wake. */
 export interface EditorStartup {
@@ -162,22 +163,26 @@ export default function EditorArea(props: Props): React.JSX.Element {
 					props.markdownVisible &&
 					workspace?.kind !== 'terminal' &&
 					state.filetype === 'markdown' && (
-						<MarkdownPreview
-							key={active}
-							workspaceId={active}
-							root={workspace?.root ?? ''}
-							onClose={props.closeMarkdown}
-							focusEditor={props.focusEditor}
-						/>
+						<Suspense fallback={null}>
+							<MarkdownPreview
+								key={active}
+								workspaceId={active}
+								root={workspace?.root ?? ''}
+								onClose={props.closeMarkdown}
+								focusEditor={props.focusEditor}
+							/>
+						</Suspense>
 					)}
 			</div>
 			{panel === 'extensions' && (
-				<ExtensionsPage
-					onClose={props.focusEditor}
-					workspaceId={active || undefined}
-					githubEnabled={props.settings.githubEnabled}
-					setGithubEnabled={props.settings.setGithubEnabled}
-				/>
+				<Suspense fallback={null}>
+					<ExtensionsPage
+						onClose={props.focusEditor}
+						workspaceId={active || undefined}
+						githubEnabled={props.settings.githubEnabled}
+						setGithubEnabled={props.settings.setGithubEnabled}
+					/>
+				</Suspense>
 			)}
 		</main>
 	);

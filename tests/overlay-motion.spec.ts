@@ -1,4 +1,5 @@
 import { test, expect } from './helpers/renderer-test';
+import { waitForLazyPanel } from './helpers/lazy-panel';
 import type { Page, Locator } from '@playwright/test';
 import type { ViteDevServer } from 'vite';
 import { harnessWarmupTimeout, startHarnessServer } from './helpers/harness-server';
@@ -168,6 +169,7 @@ test('Git reopened during its exit animation focuses the list and reloads change
 	);
 	const changes = page.getByRole('listbox', { name: 'Changed files' });
 	await page.keyboard.press('Control+Shift+g');
+	await waitForLazyPanel(changes);
 	await expect(changes).toBeFocused();
 	await expect(changes.getByRole('option')).toHaveCount(2);
 	await page.keyboard.press('Escape');
@@ -255,6 +257,7 @@ test('Time Machine reopened during its fade waits for a fresh preview before res
 	const version = { id: 'draft', timestamp: 1, kind: 'draft', bytes: 5, lines: 1 };
 	const history = { path: '/alpha/notes.txt', versions: [version] };
 	await page.keyboard.press('Control+Shift+h');
+	await waitForLazyPanel(page.getByRole('listbox', { name: 'Edit history' }));
 	await page.evaluate((history) => window.rendererTest.settle('history', 0, history), history);
 	// Render the resolved list before advancing the preview debounce's clock.
 	const versions = page.getByRole('listbox', { name: 'Edit history' }).getByRole('option');
@@ -618,6 +621,7 @@ test('reference preview fades on focus changes and retains the selected source w
 	});
 	await page.clock.runFor(20);
 	const preview = page.locator('[aria-label="Reference preview"]');
+	await waitForLazyPanel(preview);
 	await expectOpening(preview);
 	await expect(preview).toContainText('/alpha/first.ts');
 	await page.getByRole('textbox', { name: 'Neovim input', exact: true }).focus();

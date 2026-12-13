@@ -1,9 +1,11 @@
+import { lazy, Suspense } from 'react';
 import type { Workspace } from '../../../shared/types';
 import type { WorkspaceState } from '../types';
 import type { BottomPanels } from './useBottomPanels';
-import DebugPanel from './DebugPanel';
-import ReferencesPanel from './ReferencesPanel';
 import referencesStyles from './ReferencesPanel.module.css';
+
+const DebugPanel = lazy(() => import('./DebugPanel'));
+const ReferencesPanel = lazy(() => import('./ReferencesPanel'));
 
 interface Props {
 	active: string;
@@ -28,31 +30,37 @@ export default function WorkspacePanels({
 			{active && state.references && (
 				// The anchor takes no height: the panel covers the editor instead of resizing it.
 				<div className={referencesStyles.referencesAnchor}>
-					<ReferencesPanel
-						key={active}
-						blocked={blocked}
-						workspaceId={active}
-						state={state.references}
-						root={workspace?.root || ''}
-						visible={panels.referencesVisible && panels.bottomPanel === 'references'}
-						focusTick={panels.referencesFocusTick}
-						animations={animations}
-						onClose={panels.closeReferences}
-						onOpen={panels.openReference}
-					/>
+					<Suspense fallback={null}>
+						<ReferencesPanel
+							key={active}
+							blocked={blocked}
+							workspaceId={active}
+							state={state.references}
+							root={workspace?.root || ''}
+							visible={
+								panels.referencesVisible && panels.bottomPanel === 'references'
+							}
+							focusTick={panels.referencesFocusTick}
+							animations={animations}
+							onClose={panels.closeReferences}
+							onOpen={panels.openReference}
+						/>
+					</Suspense>
 				</div>
 			)}
 			{active &&
 				workspace?.kind !== 'terminal' &&
 				panels.debugVisible &&
 				panels.bottomPanel === 'debug' && (
-					<DebugPanel
-						blocked={blocked}
-						state={state.debug}
-						focusTick={panels.debugFocusTick}
-						onClose={panels.closeDebugger}
-						action={panels.debug}
-					/>
+					<Suspense fallback={null}>
+						<DebugPanel
+							blocked={blocked}
+							state={state.debug}
+							focusTick={panels.debugFocusTick}
+							onClose={panels.closeDebugger}
+							action={panels.debug}
+						/>
+					</Suspense>
 				)}
 		</>
 	);
