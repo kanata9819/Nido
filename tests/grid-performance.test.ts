@@ -136,6 +136,42 @@ test('compact CodeLens rows retain a full row of bottom scroll overscan', () => 
 	assert.ok(grid.rowTop(grid.rows - 1) - grid.scrollOffset >= 200);
 });
 
+test('scrolling across compact rows keeps the grid size stable while cached rows cover the viewport', () => {
+	const grid = new Grid();
+	grid.pixelScrollEnabled = true;
+	grid.apply([
+		['grid_resize', [1, 20, 12]],
+		['hl_attr_define', [1, {}, {}, [{ hi_name: 'NidoCodeLens' }]]],
+		['grid_line', [1, 10, 0, [['next', 0]]]],
+		['flush']
+	]);
+	grid.prepareLayout(200, 8, 20);
+	grid.scrolling = true;
+	grid.apply([
+		['nido_scroll', [1, 0, 11, 0, 20, -1, 0]],
+		['grid_scroll', [1, 0, 11, 0, 20, -1, 0]],
+		...Array.from({ length: 4 }, (_, row): RedrawEvent => [
+			'grid_line',
+			[1, row, 0, [['Run', 1]]]
+		]),
+		['flush']
+	]);
+	grid.prepareLayout(200, 8, 20);
+	assert.equal(grid.rowTop(11), 196);
+	assert.equal(grid.extraRows, 0, 'the cached row covers the last four pixels');
+	grid.scrolling = false;
+	grid.prepareLayout(200, 8, 20);
+	assert.equal(grid.extraRows, 2, 'settling restores full overscan');
+	grid.apply([['grid_resize', [1, 20, 14]], ['flush']]);
+	grid.scrolling = true;
+	grid.apply([['grid_line', [1, 0, 0, [['code', 0]]]], ['flush']]);
+	grid.prepareLayout(200, 8, 20);
+	assert.equal(grid.extraRows, 2, 'losing one lens should not trigger a resize');
+	grid.scrolling = false;
+	grid.prepareLayout(200, 8, 20);
+	assert.equal(grid.extraRows, 1);
+});
+
 test('editor text snapshots read only changed rows during repeated typing', (context) => {
 	const grid = new Grid();
 	grid.apply([

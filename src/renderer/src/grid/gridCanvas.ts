@@ -327,7 +327,10 @@ export class GridCanvas implements GlyphMeasure {
 		}
 		const offset = this.grid.scrollOffset;
 		const command = this.grid.rows - 1;
-		const end = command + (offset > 0 ? this.grid.futureRows.length : 0);
+		// Compact rows can expose the prefetched strip even during an upward gesture.
+		const includeFuture =
+			offset > 0 || (this.grid.scrolling && this.grid.rowTop(command) - offset < bottom);
+		const end = command + (includeFuture ? this.grid.futureRows.length : 0);
 		let low = offset < 0 ? -this.grid.historyRows.length : 0;
 		let high = end;
 		// Match the painter's physical-pixel overscan at the top of the damage band.
