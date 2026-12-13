@@ -1,3 +1,4 @@
+import { moveEditorTab, tabId } from '../github/useGitHubTabs';
 import type { Panel, Item, WorkspaceState } from '../types';
 import type { FileEntry, SessionState, Workspace } from '../../../shared/types';
 import { createFuzzyMatcher } from '../../../shared/fuzzy';
@@ -203,26 +204,39 @@ export function buildItems(
 			break;
 		}
 		case 'buffers':
-			items = state.buffers.map((b) => ({
-				key: b.modified ? '●' : '',
-				title: b.name ? filename(b.name) : t('[Untitled]'),
-				detail: b.name || t('Untitled buffer'),
-				tab: {
-					id: b.id,
-					moveTo: (target): void | Promise<void> => {
-						if (typeof target !== 'number') {
-							return;
-						}
-						const request = window.nido.moveBuffer(active, b.id, target);
+			items = (callbacks.editorTabs?.items ?? state.buffers).map((b): Item => {
+				const id = tabId(b);
+				const tab: Item['tab'] = {
+					id,
+					moveTo: (target) => {
+						const request = moveEditorTab(active, callbacks.editorTabs, id, target);
 						run(request);
 						return request;
 					}
-				},
-				run: () => {
-					run(window.nido.selectBuffer(active, b.id));
-					focusFile();
+				};
+				if ('url' in b) {
+					return {
+						key: '',
+						title: `#${b.number} ${b.title}`,
+						detail: b.url,
+						tab,
+						run: () => {
+							callbacks.editorTabs?.showTab(b);
+							focusEditor();
+						}
+					};
 				}
-			}));
+				return {
+					key: b.modified ? '●' : '',
+					title: b.name ? filename(b.name) : t('[Untitled]'),
+					detail: b.name || t('Untitled buffer'),
+					tab,
+					run: () => {
+						run(window.nido.selectBuffer(active, b.id));
+						focusFile();
+					}
+				};
+			});
 			break;
 		case 'commands':
 			// Without a query, the commands run last come first, so Enter repeats the last one.

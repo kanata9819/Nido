@@ -20,11 +20,9 @@ import type { BottomPanels } from '../panels/useBottomPanels';
 import type { Item, Panel, WorkspaceState } from '../types';
 import type { Workspace } from '../../../shared/types';
 import GitHubTabContent from '../github/GitHubTabContent';
-import type { GitHubTab, GitHubTabActions } from '../github/githubModel';
+import type { GitHubTabActions } from '../github/githubModel';
 import type { useGitHubTabs } from '../github/useGitHubTabs';
 import styles from './EditorArea.module.css';
-
-const noGitHubTabs: readonly GitHubTab[] = [];
 
 /** The workspace editors' startup: which drew a frame, and which failed to wake. */
 export interface EditorStartup {
@@ -77,7 +75,7 @@ export default function EditorArea(props: Props): React.JSX.Element {
 		!!workspace &&
 		workspace.kind !== 'terminal' &&
 		!workspace.sleeping;
-	const githubTabs = githubAvailable ? props.githubTabs.tabs : noGitHubTabs;
+
 	const activeGitHubUrl = githubAvailable ? props.githubTabs.selectedUrl : undefined;
 	const githubVisible = !!activeGitHubUrl;
 	// Keep loaded previews mounted while their workspace is in the background.
@@ -115,9 +113,7 @@ export default function EditorArea(props: Props): React.JSX.Element {
 							decorations={props.decorations}
 							focusEditor={props.focusEditor}
 							focusFile={props.focusFile}
-							githubTabs={githubTabs}
-							selectedGitHubUrl={activeGitHubUrl}
-							selectGitHubTab={props.githubTabs.showTab}
+							editorTabs={githubAvailable ? props.githubTabs.editorTabs : undefined}
 							closeGitHubTab={props.githubTabs.closeTab}
 							restartShell={props.panels.restartShell}
 							run={props.run}

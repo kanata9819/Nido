@@ -1,14 +1,40 @@
 import { useCallback, useMemo, useState } from 'react';
-import type { Workspace } from '../../../shared/types';
+import type { BufferInfo, Workspace } from '../../../shared/types';
 import type { GitHubTab, GitHubTabLayout } from '../../../shared/github';
 
 type WorkspaceTabs = GitHubTabLayout & { buffer?: number };
 
 const emptyTabs: readonly GitHubTab[] = [];
 
+export type EditorTab = BufferInfo | GitHubTab;
+export const tabId = (tab: { id: number } | GitHubTab): number | string =>
+	'url' in tab ? tab.url : tab.id;
+
+export interface EditorTabs {
+	items: readonly EditorTab[];
+	selectedUrl?: string;
+	showTab: (tab: GitHubTab) => void;
+	move: (source: number | string, target: number | string) => Promise<void>;
+}
+
+export function moveEditorTab(
+	active: string,
+	tabs: EditorTabs | undefined,
+	source: string | number,
+	target: string | number
+): Promise<void> {
+	if (tabs) {
+		return tabs.move(source, target);
+	}
+	if (typeof source === 'number' && typeof target === 'number') {
+		return window.nido.moveBuffer(active, source, target);
+	}
+	return Promise.resolve();
+}
+
 interface GitHubTabs {
+	editorTabs?: EditorTabs;
 	layout: Record<string, GitHubTabLayout>;
-	tabs: readonly GitHubTab[];
 	selectedUrl?: string;
 	showTab: (tab: GitHubTab) => void;
 	showFile: () => void;
@@ -21,7 +47,7 @@ export function useGitHubTabs(
 	workspaces: Workspace[],
 	workspaceId: string,
 	buffer: number | undefined,
-	buffers: readonly { id: number }[]
+	buffers: readonly BufferInfo[]
 ): GitHubTabs {
 	const [knownWorkspaces, setKnownWorkspaces] = useState<Workspace[]>();
 	const [byWorkspace, setByWorkspace] = useState<Record<string, WorkspaceTabs>>({});
@@ -126,10 +152,63 @@ export function useGitHubTabs(
 		});
 	}, []);
 
+	const tabs = current?.tabs ?? emptyTabs;
+	const selectedUrl = current?.selectedUrl;
+	const editorTabs = useMemo<EditorTabs | undefined>(() => {
+		if (!tabs.length) {
+			return;
+		}
+		const items: EditorTab[] = [...buffers];
+		tabs.forEach((tab, index) =>
+			items.splice((tab.filesBefore ?? buffers.length) + index, 0, tab)
+		);
+		return {
+			items,
+			selectedUrl,
+			showTab,
+			async move(source, target) {
+				const from = items.findIndex((tab) => tabId(tab) === source);
+				const to = items.findIndex((tab) => tabId(tab) === target);
+				if (from < 0 || to < 0 || from === to) {
+					return;
+				}
+				const next = [...items];
+				next.splice(to, 0, ...next.splice(from, 1));
+				// Neovim only knows files. Move a file there only if it crossed another file.
+				if (typeof source === 'number') {
+					const files = next.filter((tab) => 'id' in tab);
+					const destination = buffers[files.findIndex((file) => file.id === source)];
+					if (destination.id !== source) {
+						await window.nido.moveBuffer(workspaceId, source, destination.id);
+					}
+				}
+				let filesBefore = 0;
+				const ordered: GitHubTab[] = [];
+				for (const tab of next) {
+					if ('id' in tab) {
+						filesBefore++;
+					} else {
+						ordered.push({
+							...tab,
+							filesBefore: filesBefore === buffers.length ? undefined : filesBefore
+						});
+					}
+				}
+				setByWorkspace((previous) => {
+					const entry = previous[workspaceId];
+					if (entry?.tabs !== tabs) {
+						return previous;
+					}
+					return { ...previous, [workspaceId]: { ...entry, tabs: ordered } };
+				});
+			}
+		};
+	}, [buffers, tabs, selectedUrl, showTab, workspaceId]);
+
 	return {
+		editorTabs,
 		layout,
-		tabs: current?.tabs ?? emptyTabs,
-		selectedUrl: current?.selectedUrl,
+		selectedUrl,
 		showTab,
 		showFile,
 		closeTab,

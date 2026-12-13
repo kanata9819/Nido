@@ -1,5 +1,6 @@
 // The shortcut handlers of useKeyboardShortcuts, one per group of keys. Each reads the app
 // state and actions from a ShortcutContext and returns whether it handled the key.
+import { moveEditorTab, tabId } from '../github/useGitHubTabs';
 import type { Panel } from '../types';
 import { debugActionFor, debugKeys, isCtrl, isCtrlShift, isUnmodified } from './shortcutKeys';
 import type { UseKeyboardShortcutsParams } from './useKeyboardShortcuts';
@@ -26,17 +27,15 @@ export interface ShortcutContext extends UseKeyboardShortcutsParams {
 	waking: boolean;
 }
 
-function currentBufferIndex({ state }: ShortcutContext): number {
-	return state.buffers.findIndex((buffer) => buffer.id === state.current);
-}
-
 /** Moves the current tab one place left or right, stopping at the ends. */
 function moveCurrentBuffer(context: ShortcutContext, offset: -1 | 1): void {
-	const { state, active, run } = context;
-	const index = currentBufferIndex(context);
-	const target = state.buffers[index + offset];
+	const { state, active, run, editorTabs } = context;
+	const items = editorTabs?.items ?? state.buffers;
+	const source = editorTabs?.selectedUrl ?? state.current;
+	const index = items.findIndex((tab) => tabId(tab) === source);
+	const target = items[index + offset];
 	if (index >= 0 && target) {
-		run(window.nido.moveBuffer(active, state.current, target.id));
+		run(moveEditorTab(active, editorTabs, source, tabId(target)));
 	}
 }
 
@@ -221,8 +220,12 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 		if (githubFocused && (dir === 'h' || dir === 'l')) {
 			githubTabs?.step(dir === 'h' ? -1 : 1);
 		} else if (focusedInput === 'editor') {
+			const items = context.editorTabs?.items;
+			const offset = dir === 'h' ? -1 : 1;
+			const index = items?.findIndex((tab) => tabId(tab) === context.state.current) ?? -1;
+			const adjacent = index >= 0 ? items?.[index + offset] : undefined;
 			const canEnterGitHub =
-				dir === 'l' && context.state.buffers.at(-1)?.id === context.state.current
+				(dir === 'h' || dir === 'l') && adjacent && 'url' in adjacent
 					? githubTabs?.captureFocus()
 					: undefined;
 			context.run(
@@ -230,12 +233,12 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 					if (moved) {
 						return;
 					}
-					if (dir === 'h') {
+					if (canEnterGitHub?.()) {
+						githubTabs?.step(offset);
+					} else if (dir === 'h') {
 						context.showExplorer();
 					} else if (dir === 'j') {
 						context.showDebugger();
-					} else if (canEnterGitHub?.()) {
-						githubTabs?.step(1);
 					}
 				})
 			);

@@ -9,7 +9,7 @@ import FileIcon from '../ui/FileIcon';
 import DiagnosticBadges from '../ui/DiagnosticBadges';
 import styles from './FileHeader.module.css';
 import decorationStyles from '../ui/FileDecoration.module.css';
-import type { GitHubTab } from '../github/githubModel';
+import { moveEditorTab, tabId, type EditorTabs } from '../github/useGitHubTabs';
 
 // The file tabs and breadcrumb above the editor.
 interface FileHeaderProps {
@@ -21,9 +21,7 @@ interface FileHeaderProps {
 	decorations: Record<string, Decoration>;
 	focusEditor: () => void;
 	focusFile: () => void;
-	githubTabs: readonly GitHubTab[];
-	selectedGitHubUrl?: string;
-	selectGitHubTab: (tab: GitHubTab) => void;
+	editorTabs?: EditorTabs;
 	closeGitHubTab: (url: string) => void;
 	restartShell: (id: string) => void;
 	run: (promise: Promise<unknown>) => void;
@@ -41,19 +39,19 @@ function FileHeader({
 	decorations,
 	focusEditor,
 	focusFile,
-	githubTabs,
-	selectedGitHubUrl,
-	selectGitHubTab,
+	editorTabs,
 	closeGitHubTab,
 	restartShell,
 	run
 }: FileHeaderProps): React.JSX.Element {
 	const t = useI18n();
 	const active = workspace.id;
-	const currentIndex = buffers.findIndex((buffer) => buffer.id === currentId);
-	const current = buffers[currentIndex];
-	const selectedGitHubTab = githubTabs.find(({ url }) => url === selectedGitHubUrl);
-	const currentFile = selectedGitHubTab ? undefined : currentId;
+	const items = editorTabs?.items ?? buffers;
+	const selectedId = editorTabs?.selectedUrl ?? currentId;
+	const currentIndex = items.findIndex((tab) => tabId(tab) === selectedId);
+	const selected = items[currentIndex];
+	const selectedGitHubTab = selected && 'url' in selected ? selected : undefined;
+	const current = buffers.find((buffer) => buffer.id === currentId);
 	// Expand the folder hint only where two tabs share the same path suffix.
 	const pathsByName = new Map<string, string[]>();
 	for (const { name } of buffers) {
@@ -81,50 +79,54 @@ function FileHeader({
 		}
 		return parents.join('/') || '.';
 	};
-	/** Close a file's tab; the button that was clicked goes away, so focus returns to the editor. */
-	const closeTab = (buffer: number): void => {
-		run(window.nido.closeBuffer(active, buffer));
-		focusEditor();
-	};
-	const closeGitHub = (url: string): void => {
-		closeGitHubTab(url);
-		focusEditor();
-	};
 	const selectedTab = useRef<HTMLDivElement>(null);
 	// The tab being dragged; a tab can only be dropped within its own workspace.
-	const draggedTab = useRef<{ workspace: string; buffer: number } | null>(null);
-	const [dropTarget, setDropTarget] = useState<number | null>(null);
+	const draggedTab = useRef<{ workspace: string; id: number | string } | null>(null);
+	const [dropTarget, setDropTarget] = useState<number | string | null>(null);
 	// Keep the selected tab scrolled into view.
 	useLayoutEffect(() => {
 		selectedTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-	}, [active, current?.id, currentIndex, selectedGitHubUrl]);
+	}, [active, currentIndex, selectedId]);
 	return (
 		<>
 			{' '}
 			<div
 				className={styles.fileTabs}
 				role="tablist"
-				aria-label={t(githubTabs.length ? 'Editor tabs' : 'Files')}
+				aria-label={t(editorTabs ? 'Editor tabs' : 'Files')}
 				hidden={workspace.kind === 'terminal'}
 			>
-				{buffers.map((buffer) => {
-					const decoration = decorations[gitFileKey(buffer.name)];
-					const hint = buffer.name && folderHint(buffer.name);
+				{items.map((tab) => {
+					const id = tabId(tab);
+					const github = 'url' in tab;
+					const buffer = github ? undefined : tab;
+					const label = github
+						? `#${tab.number} ${tab.title}`
+						: tab.name || t('[Untitled]');
+					const decoration = buffer && decorations[gitFileKey(buffer.name)];
+					const hint = buffer?.name && folderHint(buffer.name);
+					const Icon = github && tab.kind === 'pr' ? GitPullRequest : CircleDot;
+					const close = (): void => {
+						if (github) {
+							closeGitHubTab(tab.url);
+						} else {
+							run(window.nido.closeBuffer(active, tab.id));
+						}
+						focusEditor();
+					};
 					return (
 						<div
-							key={buffer.id}
-							ref={currentFile === buffer.id ? selectedTab : undefined}
-							className={`${styles.fileTab} ${currentFile === buffer.id ? styles.activeFile : ''}`}
-							data-drop-target={dropTarget === buffer.id || undefined}
+							key={id}
+							ref={selectedId === id ? selectedTab : undefined}
+							className={`${styles.fileTab} ${selectedId === id ? styles.activeFile : ''}`}
+							data-drop-target={dropTarget === id || undefined}
 							onDragOver={(event) => {
 								if (draggedTab.current?.workspace !== active) {
 									return;
 								}
 								event.preventDefault();
 								event.dataTransfer.dropEffect = 'move';
-								setDropTarget(
-									draggedTab.current.buffer === buffer.id ? null : buffer.id
-								);
+								setDropTarget(draggedTab.current.id === id ? null : id);
 							}}
 							onDragLeave={(event) => {
 								if (
@@ -144,7 +146,7 @@ function FileHeader({
 							onAuxClick={(event) => {
 								if (event.button === 1) {
 									event.preventDefault();
-									closeTab(buffer.id);
+									close();
 								}
 							}}
 							onDrop={(event) => {
@@ -155,107 +157,89 @@ function FileHeader({
 									return;
 								}
 								event.preventDefault();
-								if (dragged.buffer !== buffer.id) {
-									run(window.nido.moveBuffer(active, dragged.buffer, buffer.id));
+								if (dragged.id !== id) {
+									run(moveEditorTab(active, editorTabs, dragged.id, id));
 								}
 								focusEditor();
 							}}
 						>
 							<button
 								role="tab"
-								aria-selected={currentFile === buffer.id}
+								aria-selected={selectedId === id}
 								aria-keyshortcuts="Control+Shift+PageUp Control+Shift+PageDown"
-								title={`${buffer.name || t('[Untitled]')} · ${t('Drag to reorder · Ctrl+Shift+PageUp / PageDown')}`}
+								title={`${label} · ${t('Drag to reorder · Ctrl+Shift+PageUp / PageDown')}`}
 								draggable
 								onDragStart={(event) => {
-									draggedTab.current = { workspace: active, buffer: buffer.id };
+									draggedTab.current = { workspace: active, id };
 									event.dataTransfer.effectAllowed = 'move';
-									event.dataTransfer.setData('text/plain', buffer.name);
+									event.dataTransfer.setData(
+										'text/plain',
+										github ? tab.url : tab.name
+									);
 								}}
 								onDragEnd={() => {
 									draggedTab.current = null;
 									setDropTarget(null);
 								}}
 								onClick={() => {
-									run(window.nido.selectBuffer(active, buffer.id));
-									focusFile();
+									if (github) {
+										editorTabs?.showTab(tab);
+										focusEditor();
+									} else {
+										run(window.nido.selectBuffer(active, tab.id));
+										focusFile();
+									}
 								}}
 							>
-								<FileIcon path={buffer.name} />
-								<span
-									className={decorationStyles.gitName}
-									data-status={decoration?.code || undefined}
-									data-diagnostic={decoration?.diagnostic}
-								>
-									{buffer.name ? filename(buffer.name) : t('[Untitled]')}
-								</span>
-								{hint && <small className={styles.tabFolder}>{hint}</small>}
-								<DiagnosticBadges decoration={decoration} />
-								{decoration?.code && (
-									<span
-										className={decorationStyles.gitBadge}
-										data-status={decoration.code}
-										title={t(decoration.title)}
-										aria-label={t(decoration.title)}
-									>
-										{decoration.code}
-									</span>
+								{buffer ? (
+									<>
+										<FileIcon path={buffer.name} />
+										<span
+											className={decorationStyles.gitName}
+											data-status={decoration?.code || undefined}
+											data-diagnostic={decoration?.diagnostic}
+										>
+											{buffer.name ? filename(buffer.name) : t('[Untitled]')}
+										</span>
+										{hint && <small className={styles.tabFolder}>{hint}</small>}
+										<DiagnosticBadges decoration={decoration} />
+										{decoration?.code && (
+											<span
+												className={decorationStyles.gitBadge}
+												data-status={decoration.code}
+												title={t(decoration.title)}
+												aria-label={t(decoration.title)}
+											>
+												{decoration.code}
+											</span>
+										)}
+										<span
+											className={styles.unsaved}
+											aria-label={buffer.modified ? t('Unsaved') : undefined}
+											style={{
+												visibility: buffer.modified ? 'visible' : 'hidden'
+											}}
+										/>
+									</>
+								) : (
+									<>
+										<Icon size={16} aria-hidden="true" />
+										<span>{label}</span>
+									</>
 								)}
-								<span
-									className={styles.unsaved}
-									aria-label={buffer.modified ? t('Unsaved') : undefined}
-									style={{ visibility: buffer.modified ? 'visible' : 'hidden' }}
-								/>
 							</button>
 							<button
 								className={styles.tabClose}
-								aria-label={t('Close file {name}', {
-									name: buffer.name ? filename(buffer.name) : t('[Untitled]')
-								})}
-								onClick={() => closeTab(buffer.id)}
-							>
-								<X size={12} />
-							</button>
-						</div>
-					);
-				})}
-				{githubTabs.map((tab) => {
-					const selected = tab.url === selectedGitHubUrl;
-					const label = `#${tab.number} ${tab.title}`;
-					const Icon = tab.kind === 'pr' ? GitPullRequest : CircleDot;
-					return (
-						<div
-							key={tab.url}
-							ref={selected ? selectedTab : undefined}
-							className={`${styles.fileTab} ${styles.githubTab} ${selected ? styles.activeFile : ''}`}
-							onMouseDown={(event) => {
-								if (event.button === 1) {
-									event.preventDefault();
+								aria-label={
+									github
+										? t('Close tab {name}', { name: label })
+										: t('Close file {name}', {
+												name: tab.name
+													? filename(tab.name)
+													: t('[Untitled]')
+											})
 								}
-							}}
-							onAuxClick={(event) => {
-								if (event.button === 1) {
-									event.preventDefault();
-									closeGitHub(tab.url);
-								}
-							}}
-						>
-							<button
-								role="tab"
-								aria-selected={selected}
-								title={label}
-								onClick={() => {
-									selectGitHubTab(tab);
-									focusEditor();
-								}}
-							>
-								<Icon size={16} aria-hidden="true" />
-								<span>{label}</span>
-							</button>
-							<button
-								className={styles.tabClose}
-								aria-label={t('Close tab {name}', { name: label })}
-								onClick={() => closeGitHub(tab.url)}
+								onClick={close}
 							>
 								<X size={12} />
 							</button>

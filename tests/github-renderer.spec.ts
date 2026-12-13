@@ -1222,7 +1222,10 @@ test('GitHub tabs restore in workspace order and load their content when selecte
 						id: 'restored',
 						root: '/alpha',
 						name: 'Alpha',
-						githubTabs: { tabs: [pr, issue], selectedUrl: issue.url }
+						githubTabs: {
+							tabs: [{ ...pr, filesBefore: 0 }, issue],
+							selectedUrl: issue.url
+						}
 					},
 					{ id: 'other', root: '/alpha', name: 'Other' }
 				],
@@ -1254,6 +1257,44 @@ test('GitHub tabs restore in workspace order and load their content when selecte
 		'false'
 	);
 	await expect(page.getByRole('tabpanel')).toBeFocused();
+	const order = tabs.getByRole('tab');
+	await expect(order).toHaveText(['#7 Add sign-in', 'restored.ts', '#3 Crash on start']);
+	await page.keyboard.press('Control+Shift+PageUp');
+	await expect(order).toHaveText(['#7 Add sign-in', '#3 Crash on start', 'restored.ts']);
+	await expect
+		.poll(async () => (await calls(page, 'workspaceLayout')).at(-1))
+		.toEqual([
+			['restored', 'other'],
+			'restored',
+			{
+				restored: {
+					tabs: [
+						{ ...pr, filesBefore: 0 },
+						{ ...issue, filesBefore: 0 }
+					],
+					selectedUrl: issue.url
+				}
+			}
+		]);
+	await order.nth(0).dragTo(order.nth(2));
+	await expect(order).toHaveText(['#3 Crash on start', 'restored.ts', '#7 Add sign-in']);
+	await page.keyboard.press('Shift+L');
+	await expect(tabs.getByRole('tab', { selected: true })).toHaveText('restored.ts');
+	await page.keyboard.press('Control+Shift+PageUp');
+	await expect(order).toHaveText(['restored.ts', '#3 Crash on start', '#7 Add sign-in']);
+	await page.keyboard.press('Control+Shift+PageDown');
+	await expect(order).toHaveText(['#3 Crash on start', 'restored.ts', '#7 Add sign-in']);
+	await page.keyboard.press('Control+h');
+	await expect(tabs.getByRole('tab', { selected: true })).toHaveText('#3 Crash on start');
+	await page.keyboard.press('Space');
+	await page.keyboard.press('b');
+	const list = page.getByRole('group', { name: 'Palette results' });
+	await expect(list).toBeFocused();
+	await page.keyboard.press('Shift+J');
+	await expect(order).toHaveText(['restored.ts', '#3 Crash on start', '#7 Add sign-in']);
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('tabpanel')).toBeFocused();
+	expect(await calls(page, 'moveBuffer')).toEqual([]);
 	await page.keyboard.press('Alt+2');
 	await expect(tabs).toHaveCount(0);
 	await page.keyboard.press('Alt+1');

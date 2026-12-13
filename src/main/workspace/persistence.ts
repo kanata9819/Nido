@@ -108,6 +108,8 @@ function validGitHubTab(tab: GitHubTab): boolean {
 	if (
 		!tab ||
 		(tab.kind !== 'issue' && tab.kind !== 'pr') ||
+		(tab.filesBefore !== undefined &&
+			(!Number.isSafeInteger(tab.filesBefore) || tab.filesBefore < 0)) ||
 		!Number.isSafeInteger(tab.number) ||
 		tab.number < 1 ||
 		typeof tab.title !== 'string' ||
