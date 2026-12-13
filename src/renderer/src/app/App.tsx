@@ -444,6 +444,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 	const terminalId = workspace?.kind === 'terminal' ? active : workspace?.terminalId;
 	const keydown = useKeyboardShortcuts({
 		save,
+		captureFocus,
 		editorTabs,
 		githubTabs: editorTabs
 			? {

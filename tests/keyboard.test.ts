@@ -510,3 +510,123 @@ test('Meta+leaderKey is ignored and Ctrl+K queues for mode verification before w
 		else Reflect.deleteProperty(globalThis, 'KeyboardEvent');
 	}
 });
+
+test('Ctrl+H and Ctrl+J skip Explorer, Debugger and GitHub tab when focus changes before navigateWindow resolves', async () => {
+	const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+	const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+	try {
+		const resolvers: ((moved: boolean) => void)[] = [];
+		Object.defineProperty(globalThis, 'window', {
+			configurable: true,
+			value: {
+				nido: {
+					navigateWindow: () =>
+						new Promise<boolean>((resolve) => {
+							resolvers.push(resolve);
+						})
+				}
+			}
+		});
+		Object.defineProperty(globalThis, 'document', {
+			configurable: true,
+			value: {
+				activeElement: {
+					closest: (): null => null,
+					hasAttribute: (): boolean => false,
+					getAttribute: (name: string): string =>
+						name === 'data-editor-input' ? 'editor' : 'Neovim input'
+				}
+			}
+		});
+		let focusCurrent = true;
+		let explorerCalls = 0;
+		let debuggerCalls = 0;
+		let githubStepCalls = 0;
+		const unexpected = (): never => {
+			assert.fail('unexpected call');
+		};
+		let handler!: ReturnType<typeof createKeyboardHandler>;
+		function Probe(): null {
+			handler = createKeyboardHandler({
+				terminalCopyMode: unexpected,
+				terminalShell: unexpected,
+				toggleTerminalMaximized: unexpected,
+				save: unexpected,
+				panel: null,
+				leader: false,
+				error: '',
+				dismissError: unexpected,
+				focusEditor: unexpected,
+				captureFocus: () => () => focusCurrent,
+				editorTabs: {
+					items: [
+						{
+							kind: 'pr',
+							number: 1,
+							title: 'PR',
+							url: 'https://example.com/pr/1'
+						},
+						{ id: 1, name: 'a.ts', modified: false, path: '/w/a.ts' }
+					]
+				} as never,
+				githubTabs: {
+					selected: false,
+					step: () => {
+						githubStepCalls++;
+						return true;
+					},
+					captureFocus: () => () => focusCurrent,
+					actions: {} as never
+				},
+				modal: { current: null },
+				mode: { current: { workspace: 'normal' } },
+				active: 'workspace',
+				workspaces: [{ id: 'workspace', name: 'W', root: '/w' }],
+				nextWorkspace: unexpected,
+				moveWorkspace: unexpected,
+				showExplorer: () => {
+					explorerCalls++;
+				},
+				showDebugger: () => {
+					debuggerCalls++;
+				},
+				closeReferences: unexpected,
+				toggleTerminal: unexpected,
+				restartShell: unexpected,
+				create: unexpected,
+				showPanel: unexpected,
+				commands: [],
+				state: { buffers: [{ id: 1 }], current: 1, filetype: 'typescript' },
+				run: () => {},
+				setLeader: unexpected,
+				activate: unexpected
+			});
+			return null;
+		}
+		renderToStaticMarkup(createElement(Probe));
+
+		for (const key of ['h', 'j']) {
+			handler({
+				...keyEvent(key, false),
+				ctrlKey: true,
+				altKey: false,
+				preventDefault: () => {},
+				stopPropagation: () => {}
+			} as KeyboardEvent);
+		}
+		assert.equal(resolvers.length, 2);
+		// Focus moves elsewhere (e.g. a palette opens or workspace switches) before IPC returns.
+		focusCurrent = false;
+		resolvers.shift()!(false);
+		resolvers.shift()!(false);
+		await new Promise((resolve) => setImmediate(resolve));
+		assert.equal(githubStepCalls, 0);
+		assert.equal(explorerCalls, 0);
+		assert.equal(debuggerCalls, 0);
+	} finally {
+		if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+		else Reflect.deleteProperty(globalThis, 'document');
+		if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+		else Reflect.deleteProperty(globalThis, 'window');
+	}
+});
