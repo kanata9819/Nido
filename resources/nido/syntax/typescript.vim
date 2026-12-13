@@ -2,6 +2,11 @@
 syntax region typescriptImportBlock matchgroup=typescriptBraces start=/{/ end=/}/ contained contains=typescriptImport,typescriptImportType,typescriptString fold
 highlight default link typescriptImportBlock typescriptDefaultImportName
 
+" Vim also lists these common local names as Window properties. Keep bare
+" references in the value color without changing qualified members or globals.
+syntax keyword nidoTypeScriptValueName contained containedin=typescriptIdentifierName status name length
+highlight default link nidoTypeScriptValueName @variable
+
 " Continue type-only imports into their named bindings, including multiline imports.
 syntax keyword typescriptImportType type contained nextgroup=nidoTypeImportBlock,typescriptDefaultImportName skipwhite skipnl
 syntax region nidoTypeImportBlock matchgroup=typescriptBraces start=/{/ end=/}/ contained contains=typescriptImport fold
