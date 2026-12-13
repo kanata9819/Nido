@@ -155,6 +155,72 @@ parentPort.on('message', ({ id, source, flags, text, ending, replacement, select
 let idleWorker: Worker | undefined;
 let idleTimer: NodeJS.Timeout | undefined;
 
+/** Build the compiled RegExp for a non-regex search (case-insensitive and/or whole-word). */
+export function buildLiteralPattern(query: string, options: SearchOptions): RegExp {
+	const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	const source = options.wholeWord
+		? `(?<![\\p{L}\\p{M}\\p{N}_])(?:${escaped})(?![\\p{L}\\p{M}\\p{N}_])`
+		: escaped;
+	return new RegExp(source, options.caseSensitive ? 'gu' : 'giu');
+}
+
+/**
+ * Scan `text` for a single-line literal `pattern` (guaranteed linear time; no user regex
+ * quantifiers), returning the first match on each line up to 201 lines.
+ */
+export function findSingleLinePatternMatches(pattern: RegExp, text: string): LineMatch[] {
+	pattern.lastIndex = 0;
+	let match = pattern.exec(text);
+	if (!match) {
+		return [];
+	}
+	const ending = searchLineEnding(text);
+	const matches: LineMatch[] = [];
+	let start = 0;
+	let line = 1;
+	while (match && matches.length < 201) {
+		let boundary = text.indexOf(ending, start);
+		let end = boundary === -1 ? text.length : boundary;
+		while (match.index >= end && boundary !== -1) {
+			start = end + ending.length;
+			line++;
+			if (start === text.length) {
+				match = null;
+				break;
+			}
+			boundary = text.indexOf(ending, start);
+			end = boundary === -1 ? text.length : boundary;
+		}
+		if (!match) {
+			break;
+		}
+		let from = Math.max(start, match.index - 80);
+		let to = Math.min(end, match.index + 220);
+		const first = text.charCodeAt(from);
+		if (first >= 0xdc00 && first <= 0xdfff) {
+			from++;
+		}
+		const last = text.charCodeAt(to - 1);
+		if (last >= 0xd800 && last <= 0xdbff) {
+			to--;
+		}
+		matches.push({
+			line,
+			index: match.index - start,
+			column: Buffer.byteLength(text.slice(start, match.index)) + 1,
+			text: text.slice(from, to).trim()
+		});
+		if (boundary === -1 || end + ending.length === text.length || matches.length === 201) {
+			break;
+		}
+		start = end + ending.length;
+		line++;
+		pattern.lastIndex = start;
+		match = pattern.exec(text);
+	}
+	return matches;
+}
+
 /** One search's pattern, running in its own worker until close(). */
 export class SearchMatcher {
 	private worker?: Worker;
