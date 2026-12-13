@@ -193,10 +193,12 @@ export async function writeLayout(
 	const serialized = JSON.stringify(data);
 	if (!options.replaceBackup) {
 		let previous: SavedLayout | undefined;
+		let existing: string | undefined;
 		try {
-			const existing = await readFile(path, 'utf8');
-			if (existing !== serialized) {
-				previous = parseLayout(existing);
+			const content = await readFile(path, 'utf8');
+			if (content !== serialized) {
+				previous = parseLayout(content);
+				existing = content;
 			}
 		} catch (error) {
 			if (
@@ -209,14 +211,11 @@ export async function writeLayout(
 		}
 		// A damaged primary file must never replace a valid backup.
 		if (previous) {
-			const previousSerialized = JSON.stringify(previous);
-			if (previousSerialized !== serialized) {
-				const retained = retainExistingDrafts(previous, data);
-				await writeJson(
-					`${path}.bak`,
-					retained === previous ? previousSerialized : JSON.stringify(retained)
-				);
-			}
+			const retained = retainExistingDrafts(previous, data);
+			await writeJson(
+				`${path}.bak`,
+				retained === previous ? existing! : JSON.stringify(retained)
+			);
 		}
 	}
 	await writeJson(path, serialized);

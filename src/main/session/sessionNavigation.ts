@@ -81,7 +81,7 @@ for client_id, response in pairs(results) do
         local line = math.max(1, raw_line + 1)
         local char = math.max(0, raw_char)
         local column = char + 1
-        if char > 0 then
+        if char > 0 and encoding ~= 'utf-8' then
           local text = line_text(path, line)
           if text then
             local ok, byte_idx = pcall(vim.str_byteindex, text, encoding, char, false)

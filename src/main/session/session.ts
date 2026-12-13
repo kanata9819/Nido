@@ -690,7 +690,11 @@ export class Session {
 			return [];
 		}
 		if (saved.terminal) {
-			await this.openTerminal(shell);
+			const [, errors] = await Promise.all([
+				this.openTerminal(shell),
+				this.persistence.restore(saved)
+			]);
+			return errors;
 		}
 		return this.persistence.restore(saved);
 	}
