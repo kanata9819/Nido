@@ -1215,3 +1215,103 @@ test('Git commits a merge resolved to HEAD’s content with nothing staged', asy
 		)
 		.toEqual([['alpha', 'Merge other']]);
 });
+
+test('useGitPanel clears busy state and ignores stale commit and remote results after workspace switches', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=git-panel&defer=gitStatus,gitCommit,gitRemoteAction`);
+	const panel = page.getByRole('region', { name: 'Git changes' });
+	const refresh = panel.getByRole('button', { name: 'Refresh' });
+	const input = page.getByRole('textbox', { name: 'Commit message' });
+	const commit = page.getByRole('button', { name: 'Commit staged', exact: true });
+	const alphaStatus = {
+		root: '/alpha',
+		branch: 'alpha-branch',
+		changes: [{ path: 'alpha.ts', status: 'M', staged: true }],
+		remote: { branch: 'alpha-branch', remote: 'origin', upstream: 'refs/heads/alpha-branch' }
+	};
+	const betaStatus = {
+		root: '/beta',
+		branch: 'beta-branch',
+		changes: [{ path: 'beta.ts', status: 'M', staged: true }],
+		remote: { branch: 'beta-branch', remote: 'origin', upstream: 'refs/heads/beta-branch' }
+	};
+
+	// Load alpha, start a commit, and switch to beta while gitCommit is still pending.
+	await expect.poll(() => page.evaluate(() => window.rendererTest.pending.length)).toBe(1);
+	await page.evaluate(
+		(status) => window.rendererTest.settle('gitStatus', 0, status),
+		alphaStatus
+	);
+	await expect(refresh).toBeEnabled();
+	await input.fill('Alpha commit');
+	await commit.click();
+	await expect(refresh).toBeDisabled();
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.filter((call) => call.method === 'gitCommit').length
+			)
+		)
+		.toBe(1);
+
+	await page.evaluate(() => window.rendererTest.render({ workspaceId: 'beta' }));
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.filter((call) => call.method === 'gitStatus').length
+			)
+		)
+		.toBe(1);
+	await page.evaluate((status) => window.rendererTest.settle('gitStatus', 0, status), betaStatus);
+	// Busy must be released once beta finishes loading even though alpha's run() was superseded.
+	await expect(refresh).toBeEnabled();
+	await expect(panel.getByText('beta-branch', { exact: true })).toBeVisible();
+
+	// Settling alpha's stale commit must not wipe beta's draft or inject alpha's notice.
+	await input.fill('Beta draft');
+	await page.evaluate(() => window.rendererTest.settle('gitCommit', 0, 'Committed Alpha commit'));
+	await expect(input).toHaveValue('Beta draft');
+	await expect(panel.getByRole('status')).toHaveCount(0);
+
+	// Start a remote Pull on beta, switch back to alpha, and fail beta's Pull:
+	// the stale failure must not trigger a beta gitStatus refresh that clobbers alpha.
+	await panel.getByRole('button', { name: 'Pull' }).click();
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.filter((call) => call.method === 'gitRemoteAction')
+						.length
+			)
+		)
+		.toBe(1);
+	await page.evaluate(() => window.rendererTest.render({ workspaceId: 'alpha' }));
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.filter((call) => call.method === 'gitStatus').length
+			)
+		)
+		.toBe(1);
+	await page.evaluate(
+		(status) => window.rendererTest.settle('gitStatus', 0, status),
+		alphaStatus
+	);
+	await expect(refresh).toBeEnabled();
+	await expect(panel.getByText('alpha-branch', { exact: true })).toBeVisible();
+
+	await page.evaluate(() =>
+		window.rendererTest.settle('gitRemoteAction', 0, 'Beta pull failed.', true)
+	);
+	await expect(panel.getByText('alpha-branch', { exact: true })).toBeVisible();
+	await expect(panel.getByRole('alert')).toHaveCount(0);
+	expect(
+		await page.evaluate(
+			() => window.rendererTest.pending.filter((call) => call.method === 'gitStatus').length
+		)
+	).toBe(0);
+});

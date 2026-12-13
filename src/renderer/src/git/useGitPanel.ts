@@ -162,11 +162,16 @@ export function useGitPanel({
 			.then(
 				(next) => {
 					if (!cancelled) {
+						setError('');
+						setNotice('');
+						setRemoteNotice(undefined);
 						applyStatus(next);
 					}
 				},
 				(failure) => {
 					if (!cancelled) {
+						setNotice('');
+						setRemoteNotice(undefined);
 						setError(String(failure));
 					}
 				}
@@ -174,6 +179,7 @@ export function useGitPanel({
 			.finally(() => {
 				if (!cancelled) {
 					locked.current = false;
+					setBusy(false);
 					setLoadedWorkspace(workspaceId);
 				}
 			});
@@ -196,11 +202,13 @@ export function useGitPanel({
 		if (!message.trim() || !canCommit) {
 			return;
 		}
-		void run(async () => {
-			const result = await window.nido.gitCommit(workspaceId, message);
-			setMessage('');
-			setNotice(result);
-		});
+		void run(
+			() => window.nido.gitCommit(workspaceId, message),
+			(_next, result) => {
+				setMessage('');
+				setNotice(result);
+			}
+		);
 	}
 
 	function stageAll(): void {
@@ -210,16 +218,20 @@ export function useGitPanel({
 	}
 
 	/** A rejected Pull can still fetch, and Fetch all can update some remotes before failing. */
-	const runRemote: typeof run = (action, after) =>
-		run(
+	const runRemote: typeof run = (action, after) => {
+		const requestGeneration = generation.current;
+		return run(
 			() =>
 				action().catch(async (failure) => {
 					// Keep the action's error if refreshing the comparison also fails.
-					await refresh().catch(() => {});
+					if (requestGeneration === generation.current) {
+						await refresh(requestGeneration).catch(() => {});
+					}
 					throw failure;
 				}),
 			after
 		);
+	};
 
 	function remoteAction(action: GitRemoteAction): void {
 		const target = status?.remote;
