@@ -190,6 +190,47 @@ return {lines=5000, localEdits=3, fullDocumentReads=full_reads}
 	}
 });
 
+test('LSP text edits forward change_annotations and respect confirmation prompts for AnnotatedTextEdit', async () => {
+	const session = await Session.create(process.cwd(), () => {});
+	try {
+		await session.client.request('nvim_exec_lua', [
+			`local api = vim.api
+local buffer = api.nvim_get_current_buf()
+api.nvim_buf_set_lines(buffer, 0, -1, false, {'alpha', 'beta'})
+
+-- Partial AnnotatedTextEdit must forward change_annotations to Neovim's apply_text_edits.
+vim.lsp.util.apply_text_edits({{
+  range={start={line=0, character=0}, ['end']={line=0, character=5}},
+  newText='ALPHA',
+  annotationId='rename',
+}}, buffer, 'utf-16', {rename={label='Rename', needsConfirmation=false}})
+assert(api.nvim_buf_get_lines(buffer, 0, -1, false)[1] == 'ALPHA', 'partial annotated edit applies')
+
+-- Full-document AnnotatedTextEdit with needsConfirmation=true must not bypass confirmation.
+local confirmed = 0
+local original_confirm = vim.fn.confirm
+vim.fn.confirm = function()
+  confirmed = confirmed + 1
+  return 2 -- decline
+end
+local ok, err = pcall(function()
+  vim.lsp.util.apply_text_edits({{
+    range={start={line=0, character=0}, ['end']={line=1, character=4}},
+    newText='ONE\\nTWO',
+    annotationId='confirm_me',
+  }}, buffer, 'utf-16', {confirm_me={label='Confirm edit', needsConfirmation=true}})
+  assert(confirmed == 1, 'full-document annotated edit must prompt for confirmation')
+  assert(api.nvim_buf_get_lines(buffer, 0, -1, false)[1] == 'ALPHA', 'declined annotated edit leaves buffer intact')
+end)
+vim.fn.confirm = original_confirm
+assert(ok, err)`,
+			[]
+		]);
+	} finally {
+		await session.stop();
+	}
+});
+
 test('Git sign refreshes bound pending commands and apply the latest HEAD and unsaved text', async (context) => {
 	const session = await Session.create(process.cwd(), () => {});
 	try {

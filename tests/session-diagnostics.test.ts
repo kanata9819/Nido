@@ -570,3 +570,83 @@ vim.diagnostic.set(ns, 0, {
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('Rust CodeLens clicks still resolve targets when horizontally scrolled with nowrap', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-codelens-hscroll-'));
+	let session: Session | undefined;
+	try {
+		session = await Session.create(root, () => {});
+		await session.attach(80, 20);
+		await session.client.request('nvim_exec_lua', [
+			`local api = vim.api
+local buffer = api.nvim_get_current_buf()
+local win = api.nvim_get_current_win()
+api.nvim_buf_set_lines(buffer, 0, -1, false, {
+  string.rep('x', 120),
+  '#[test]',
+  'fn scrolled_test() {}',
+})
+vim.wo[win].wrap = false
+vim.lsp.enable('rust_analyzer', false)
+vim.bo[buffer].filetype = 'rust'
+local module = require('nido_runnables')
+local debugger = require('nido_debug')
+local namespace = api.nvim_create_namespace('nido_runnables')
+local target = {
+  kind = 'cargo',
+  args = { cargoArgs = { 'test' }, executableArgs = { '--exact', 'scrolled_test' } },
+  location = {
+    targetSelectionRange = { start = { line = 2 } },
+    targetRange = { start = { line = 2 }, ['end'] = { line = 2 } },
+  },
+}
+local original_clients, original_runnable = vim.lsp.get_clients, debugger.runnable
+local calls = {}
+vim.lsp.get_clients = function(options)
+  if options and options.name == 'rust_analyzer' then
+    return {{
+      initialized = true,
+      request = function(_, _, _, callback)
+        callback(nil, { target })
+      end,
+    }}
+  end
+  return original_clients(options)
+end
+debugger.runnable = function(item, debug) table.insert(calls, { item, debug }) end
+local ok, err = pcall(function()
+  api.nvim_exec_autocmds('BufWinEnter', { buffer = buffer })
+  assert(vim.wait(1500, function()
+    return #api.nvim_buf_get_extmarks(buffer, namespace, 0, -1, {}) == 1
+  end, 10), 'CodeLens extmark must appear')
+
+  -- Pan right so column 1 is scrolled off-screen (screenpos(win, 3, 1).row == 0).
+  api.nvim_win_set_cursor(win, { 1, 40 })
+  vim.fn.winrestview({ topline = 1, topfill = 0, leftcol = 15 })
+  vim.cmd('redraw')
+  assert(vim.fn.screenpos(win, 3, 1).row == 0, 'column 1 must be clipped horizontally')
+
+  local lens_row, lens_col
+  for r = 1, 10 do
+    for c = 1, 40 do
+      if vim.fn.screenstring(r, c) == '▶' then
+        lens_row, lens_col = r, c
+        break
+      end
+    end
+    if lens_row then break end
+  end
+  assert(lens_row and lens_col, 'CodeLens play icon must be visible on screen')
+
+  module.click(lens_row, lens_col, false)
+  assert(#calls == 1 and calls[1][1] == target and calls[1][2] == false, 'click must launch target when horizontally scrolled')
+end)
+vim.lsp.get_clients, debugger.runnable = original_clients, original_runnable
+assert(ok, err)`,
+			[]
+		]);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});

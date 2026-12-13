@@ -8,7 +8,7 @@ import type { FileEntry, SearchResults } from '../../shared/types';
 import { createFileMatcher } from '../../shared/fuzzy';
 import { matchesGlobFilter, parseGlobFilter } from '../../shared/glob';
 import { defaultSearchOptions, type SearchOptions } from '../../shared/search';
-import { SearchMatcher } from './searchMatcher';
+import { buildLiteralPattern, findSingleLinePatternMatches, SearchMatcher } from './searchMatcher';
 import { WorkspaceReplacement } from './workspaceReplacement';
 
 /** Folders of dependencies and build output that text and file search never enter. */
@@ -216,9 +216,14 @@ export class SessionSearch {
 		if (generation !== this.searchGeneration) {
 			return { matches: [], truncated: false };
 		}
-		const useWorker =
-			!!options && (settings.regex || settings.wholeWord || !settings.caseSensitive);
+		// Only user regular expressions need the Worker thread (to protect against slow regexes);
+		// escaped literal patterns run in guaranteed linear time without structured-cloning files.
+		const useWorker = !!options && settings.regex;
 		const matcher = useWorker ? new SearchMatcher(query, settings) : undefined;
+		const literalPattern =
+			!useWorker && !!options && query && (settings.wholeWord || !settings.caseSensitive)
+				? buildLiteralPattern(query, settings)
+				: undefined;
 		this.searchMatcher = matcher;
 		const ignores = new GitIgnoreReader(this.root);
 		this.ignoreReader = ignores;
@@ -228,6 +233,7 @@ export class SessionSearch {
 				query,
 				settings,
 				matcher,
+				literalPattern,
 				hashes,
 				generation,
 				ignores,
@@ -264,6 +270,7 @@ export class SessionSearch {
 		query: string,
 		options: SearchOptions,
 		matcher: SearchMatcher | undefined,
+		literalPattern: RegExp | undefined,
 		hashes: Map<string, string>,
 		generation: number,
 		ignores: GitIgnoreReader,
@@ -302,12 +309,16 @@ export class SessionSearch {
 		// Walk the folder breadth-first, up to 16 directories at a time. Taking the oldest ones
 		// keeps the results level by level and in name order; taking the newest ones listed
 		// a level's folders backwards and searched deeper folders before their parents' siblings.
-		while (directories.length) {
+		let directoryIndex = 0;
+		while (directoryIndex < directories.length) {
 			if (cancelled()) {
 				return { matches: [], truncated: false };
 			}
+			const batchEnd = Math.min(directories.length, directoryIndex + 16);
+			const batch = directories.slice(directoryIndex, batchEnd);
+			directoryIndex = batchEnd;
 			const listings = await Promise.all(
-				directories.splice(0, 16).map((directory) => this.searchableEntries(directory))
+				batch.map((directory) => this.searchableEntries(directory))
 			);
 			const ignored = checkIgnored
 				? await this.ignoredEntries(listings, ignores, cancelled)
@@ -343,6 +354,7 @@ export class SessionSearch {
 								query,
 								options,
 								matcher,
+								literalPattern,
 								hashes,
 								cancelled,
 								recordHashes
@@ -414,6 +426,7 @@ export class SessionSearch {
 		query: string,
 		options: SearchOptions,
 		matcher: SearchMatcher | undefined,
+		literalPattern: RegExp | undefined,
 		hashes: Map<string, string>,
 		cancelled: () => boolean,
 		recordHashes: boolean
@@ -423,14 +436,26 @@ export class SessionSearch {
 			return [];
 		}
 		if (!matcher) {
-			const found = literalMatches(entry.path, text, query);
+			if (!literalPattern) {
+				const found = literalMatches(entry.path, text, query);
+				if (recordHashes && found.length) {
+					hashes.set(entry.path, WorkspaceReplacement.hash(text));
+				}
+				return found;
+			}
+			if (options.caseSensitive && !text.includes(query)) {
+				return [];
+			}
+			const found = findSingleLinePatternMatches(literalPattern, text);
 			if (recordHashes && found.length) {
 				hashes.set(entry.path, WorkspaceReplacement.hash(text));
 			}
-			return found;
-		}
-		if (!options.regex && options.caseSensitive && !text.includes(query)) {
-			return [];
+			return found.map((match) => ({
+				path: entry.path,
+				line: match.line,
+				column: match.column,
+				text: match.text
+			}));
 		}
 		const found = await matcher.find(text);
 		if (recordHashes && found.length) {

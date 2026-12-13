@@ -8,13 +8,18 @@
 export interface Page {
 	texture: WebGLTexture;
 	tiles: Map<string, number>;
+	/** Fast-path slot lookup for cells with no overhanging neighbors, keyed by numeric look ID. */
+	plainTiles: Map<number, number>;
 	/** Shared by all grids using these tiles and cleared with them. */
 	highlightIds: Map<string, number>;
 	cellIds: Map<string, number>;
+	/** Cached blank/space look ID per numeric highlight signature. */
+	blankCellIds: Map<number, number>;
 	pitch: number;
 	height: number;
 	across: number;
 	capacity: number;
+	nextSlot: number;
 	/** Increases whenever the page is cleared, so cached row slots can be recognised as stale. */
 	generation: number;
 	/** The page filled up during a frame; it is cleared at the start of the next one. */
@@ -125,8 +130,10 @@ export class GlyphAtlas {
 	private readonly pages = new Map<string, Page>();
 	/** Tile windows painted since the last upload. */
 	private readonly batch: HTMLCanvasElement;
+	private readonly batchCtx: CanvasRenderingContext2D;
 	/** Contiguous strip of tiles copied from `batch` for a single GPU upload per atlas row. */
 	private readonly staging: HTMLCanvasElement;
+	private readonly stagingCtx: CanvasRenderingContext2D;
 	private batched: { slot: number; left: number }[] = [];
 	private batchPage?: Page;
 	private program?: Program;
@@ -144,7 +151,9 @@ export class GlyphAtlas {
 	private constructor(document: Document) {
 		this.canvas = document.createElement('canvas');
 		this.batch = document.createElement('canvas');
+		this.batchCtx = tileContext(this.batch);
 		this.staging = document.createElement('canvas');
+		this.stagingCtx = tileContext(this.staging);
 		this.gl = this.canvas.getContext('webgl2', {
 			alpha: true,
 			premultipliedAlpha: true,
@@ -221,8 +230,11 @@ export class GlyphAtlas {
 				this.batched = [];
 			}
 			page.tiles.clear();
+			page.plainTiles.clear();
 			page.highlightIds.clear();
 			page.cellIds.clear();
+			page.blankCellIds.clear();
+			page.nextSlot = 1;
 			page.generation++;
 			page.full = false;
 		}
@@ -245,7 +257,39 @@ export class GlyphAtlas {
 		if (cached !== undefined) {
 			return cached;
 		}
-		const slot = page.tiles.size + 1;
+		const slot = this.rasterizeSlot(page, paint, width, source);
+		if (slot !== undefined) {
+			page.tiles.set(key, slot);
+		}
+		return slot;
+	}
+
+	/** Fast-path slot lookup/rasterization for a single cell with no overhanging neighbors. */
+	plainSlot(
+		page: Page,
+		lookId: number,
+		paint: TilePainter,
+		width: number,
+		source: number
+	): number | undefined {
+		const cached = page.plainTiles.get(lookId);
+		if (cached !== undefined) {
+			return cached;
+		}
+		const slot = this.rasterizeSlot(page, paint, width, source);
+		if (slot !== undefined) {
+			page.plainTiles.set(lookId, slot);
+		}
+		return slot;
+	}
+
+	private rasterizeSlot(
+		page: Page,
+		paint: TilePainter,
+		width: number,
+		source: number
+	): number | undefined {
+		const slot = page.nextSlot;
 		if (slot >= page.capacity) {
 			page.full = true;
 			return undefined;
@@ -263,14 +307,13 @@ export class GlyphAtlas {
 			batch.height = page.height;
 		}
 		const left = this.batched.length * width;
-		const context = tileContext(batch);
-		context.save();
-		context.translate(left, 0);
+		const context = this.batchCtx;
+		context.setTransform(1, 0, 0, 1, left, 0);
+		context.globalAlpha = 1;
 		paint(context);
-		context.restore();
 		this.batchPage = page;
 		this.batched.push({ slot, left: left + source });
-		page.tiles.set(key, slot);
+		page.nextSlot = slot + 1;
 		this.rasterizations++;
 		return slot;
 	}
@@ -369,7 +412,7 @@ export class GlyphAtlas {
 			staging.width = Math.max(staging.width, neededWidth);
 			staging.height = height;
 		}
-		const stagingCtx = tileContext(staging);
+		const stagingCtx = this.stagingCtx;
 		let index = 0;
 		while (index < this.batched.length) {
 			const first = this.batched[index];
@@ -436,14 +479,17 @@ export class GlyphAtlas {
 		return {
 			texture,
 			tiles: new Map(),
+			plainTiles: new Map(),
 			highlightIds: new Map(),
 			cellIds: new Map(),
+			blankCellIds: new Map(),
 			pitch,
 			height,
 			across,
 			// Slot 0 means "no tile".
 			// Slots are packed with a line number into one float in the instance data.
 			capacity: Math.min(across * down, 65536),
+			nextSlot: 1,
 			generation: 0,
 			full: false
 		};

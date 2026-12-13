@@ -360,6 +360,8 @@ export const japanese: Record<string, string> = {
 	'markdown palette': 'Markdownプレビュー',
 	'problems palette': '問題',
 	'git palette': 'ソース管理',
+	'github palette': 'GitHub',
+	'extensions palette': '拡張機能',
 	'folders palette': 'ワークスペースを開く',
 	'files palette': 'ファイルを検索',
 	'symbols palette': 'ファイル内のシンボル',
@@ -947,6 +949,8 @@ export const japanese: Record<string, string> = {
 	'Save all files before closing this workspace. Untitled buffers need a filename (:w path).':
 		'このワークスペースを閉じる前にすべてのファイルを保存します。無題のバッファーにはファイル名が必要です（:w path）。',
 	'Save all': 'すべて保存',
+	'Some changes could not be saved. Name untitled buffers (:w path) or choose Discard changes.':
+		'保存できない変更があります。無題のバッファーに名前を付けて保存（:w path）するか、「変更を破棄」を選んでください。',
 	'Discard changes': '変更を破棄',
 	'Discard unsaved drafts in {name}?': '{name} の未保存の下書きを破棄しますか？',
 	'Open this workspace again to save its untitled buffers.':
@@ -954,6 +958,7 @@ export const japanese: Record<string, string> = {
 	'Discard this file’s unsaved changes?': 'このファイルの未保存の変更を破棄しますか？',
 	Discard: '破棄',
 	'Neovim command line': 'Neovimコマンドライン',
+	Search: '検索',
 	'Command line': 'コマンドライン',
 	'Command content': 'コマンド内容',
 	'Command completion': 'コマンド補完',

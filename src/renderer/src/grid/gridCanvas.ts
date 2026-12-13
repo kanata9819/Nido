@@ -501,23 +501,24 @@ export class GridCanvas implements GlyphMeasure {
 		return { cellWidth, cellHeight };
 	}
 
-	/** Reuse overlay geometry while only the text or cursor changes. */
+	/** Reuse overlay geometry while only the text, cursor, or smooth scroll offset changes. */
 	private gridGuides(cellWidth: number, dpr: number): GridGuides {
-		const { bracketGuides, rowGeometryVersion, scrollOrigin } = this.grid;
+		const { bracketGuides, rowLayoutVersion, scrollOrigin, scrollOffset } = this.grid;
 		const cached = this.guideGeometry;
 		if (
 			cached?.source === bracketGuides &&
-			cached.version === rowGeometryVersion &&
+			cached.version === rowLayoutVersion &&
 			cached.origin === scrollOrigin &&
 			cached.cellWidth === cellWidth &&
-			cached.dpr === dpr
+			cached.dpr === dpr &&
+			(!cached.guides.hasUnclosedBottom || cached.guides.scrollOffset === scrollOffset)
 		) {
 			return cached.guides;
 		}
 		const guides = createGridGuides(this.grid, cellWidth, dpr);
 		this.guideGeometry = {
 			source: bracketGuides,
-			version: rowGeometryVersion,
+			version: rowLayoutVersion,
 			origin: scrollOrigin,
 			cellWidth,
 			dpr,
@@ -1022,16 +1023,24 @@ export class GridCanvas implements GlyphMeasure {
 				}
 			}
 		}
+		const dy = guides.scrollOffset - this.grid.scrollOffset;
+		let lastFill = '';
+		let lastAlpha = -1;
 		for (const rect of guides.guideRects) {
-			if (
-				Math.min(rect.top, rect.bottom) >= bottom ||
-				Math.max(rect.top, rect.bottom) <= top
-			) {
+			const rectTop = rect.top + dy;
+			const rectBottom = rect.bottom + dy;
+			if (Math.min(rectTop, rectBottom) >= bottom || Math.max(rectTop, rectBottom) <= top) {
 				continue;
 			}
-			ctx.fillStyle = rect.color;
-			ctx.globalAlpha = rect.alpha;
-			ctx.fillRect(rect.x, rect.top, rect.width, rect.bottom - rect.top);
+			if (rect.color !== lastFill) {
+				ctx.fillStyle = rect.color;
+				lastFill = rect.color;
+			}
+			if (rect.alpha !== lastAlpha) {
+				ctx.globalAlpha = rect.alpha;
+				lastAlpha = rect.alpha;
+			}
+			ctx.fillRect(rect.x, rectTop, rect.width, rectBottom - rectTop);
 		}
 		ctx.restore();
 	}

@@ -265,10 +265,9 @@ local function refresh_diagnostics()
 end
 
 --- The language servers attached to the current buffer, and their progress messages.
-local function lsp_status()
+local function lsp_status(buffer)
   local clients = {}
   local tasks = {}
-  local buffer = vim.api.nvim_get_current_buf()
   -- get_clients({bufnr=0}) filters the same live list by attached_buffers.
   -- Reuse this enumeration without caching initialization, progress or exits.
   for _, client in ipairs(vim.lsp.get_clients()) do
@@ -291,6 +290,7 @@ local function lsp_status()
   return table.concat(clients, ', '), table.concat(tasks, ' / ')
 end
 
+local last_buffers
 publish = function()
   if pending then
     return
@@ -314,7 +314,15 @@ publish = function()
           })
         end
       end
+      if last_buffers and vim.deep_equal(buffers, last_buffers) then
+        changed_buffers = false
+      else
+        last_buffers = buffers
+      end
     end
+    local current_buf = vim.api.nvim_get_current_buf()
+    local line_count = vim.api.nvim_buf_line_count(0)
+    local w0 = vim.fn.line('w0')
     local scroll = require('nido_scroll')
     local pos = scroll.cursor() or vim.api.nvim_win_get_cursor(0)
     local ending = vim.g.nido and require('nido_eol').detect() or nil
@@ -323,18 +331,18 @@ publish = function()
       vim.rpcnotify(channel, 'nido:message',
         'Mixed line endings detected. Choose LF or CRLF in the status bar to normalize, then save.')
     end
-    local clients, tasks = lsp_status()
-    local empty = #buffers == 1 and buffers[1].id == vim.api.nvim_get_current_buf()
+    local clients, tasks = lsp_status(current_buf)
+    local empty = #buffers == 1 and buffers[1].id == current_buf
       and buffers[1].name == '' and not buffers[1].modified and vim.bo.buftype == ''
-      and vim.api.nvim_buf_line_count(0) == 1 and vim.api.nvim_get_current_line() == ''
+      and line_count == 1 and vim.api.nvim_get_current_line() == ''
       and #vim.api.nvim_tabpage_list_wins(0) == 1
     local state = {
       search = search_status(),
       diagnosticsVersion = diagnostics_version,
       scrollCursor = scroll.screen_cursor() or vim.NIL,
-      scrollPercent = math.min(100, math.floor(100 * (vim.fn.line('w0') - 1)
-        / math.max(1, vim.api.nvim_buf_line_count(0) - (vim.fn.line('w$') - vim.fn.line('w0') + 1)) + 0.5)),
-      current = vim.api.nvim_get_current_buf(),
+      scrollPercent = math.min(100, math.floor(100 * (w0 - 1)
+        / math.max(1, line_count - (vim.fn.line('w$') - w0 + 1)) + 0.5)),
+      current = current_buf,
       lineEnding = ending or vim.NIL,
       -- The encoding the file is read and written in, as 'fileencoding' says (empty means
       -- 'encoding'), and whether it starts with a byte order mark.

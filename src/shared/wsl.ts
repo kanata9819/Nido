@@ -9,7 +9,12 @@ export interface WslPath {
 }
 
 function hasControlCharacters(value: string): boolean {
-	return Array.from(value).some((character) => character.charCodeAt(0) < 32);
+	for (let i = 0; i < value.length; i++) {
+		if (value.charCodeAt(i) < 32) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /** Whether `value` is a safe distribution name to pass to wsl.exe and to put in a path. */
@@ -102,7 +107,9 @@ export function relativeToRoot(root: string, filePath: string): string | undefin
 	}
 	const normRoot = root.replaceAll('\\', '/').replace(/\/+$/, '');
 	const normFile = filePath.replaceAll('\\', '/');
-	return normFile.toLowerCase().startsWith(`${normRoot.toLowerCase()}/`)
-		? normFile.slice(normRoot.length + 1)
-		: undefined;
+	const caseInsensitive = /^[a-z]:|^[\\/]{2}/i.test(root);
+	const matches = caseInsensitive
+		? normFile.toLowerCase().startsWith(`${normRoot.toLowerCase()}/`)
+		: normFile.startsWith(`${normRoot}/`);
+	return matches ? normFile.slice(normRoot.length + 1) : undefined;
 }

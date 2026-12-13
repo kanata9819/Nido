@@ -151,41 +151,50 @@ export class GridAtlasRows {
 		if (this.owned.length) {
 			const start = Math.floor(top);
 			const end = start + imageHeight;
-			const nextOwned: [number, number][] = [];
 			for (let i = 0; i < this.owned.length; i++) {
 				const range = this.owned[i];
-				const from = range[0];
-				const to = range[1];
-				if (to <= start || from >= end) {
-					nextOwned.push(range);
-				} else {
+				if (range[1] > start && range[0] < end) {
 					overlappedOwned = true;
-					if (start > from) {
-						nextOwned.push([from, start]);
-					}
-					if (to > end) {
-						nextOwned.push([end, to]);
-					}
+					break;
 				}
 			}
-			this.owned = nextOwned;
+			if (overlappedOwned) {
+				const nextOwned: [number, number][] = [];
+				for (let i = 0; i < this.owned.length; i++) {
+					const range = this.owned[i];
+					const from = range[0];
+					const to = range[1];
+					if (to <= start || from >= end) {
+						nextOwned.push(range);
+					} else {
+						if (start > from) {
+							nextOwned.push([from, start]);
+						}
+						if (to > end) {
+							nextOwned.push([end, to]);
+						}
+					}
+				}
+				this.owned = nextOwned;
+			}
 		}
 		// Row images of fractional height overlap by a pixel; the later row covers the
 		// earlier one, as with row images. Blank cells only need to be drawn when an earlier
-		// row image overlapped these lines or the cell above is non-blank.
+		// row image overlapped these lines or the cell above is non-blank and actually blends.
 		const gap = this.previous ? top - this.previous.top : 0;
 		const above = gap > 0 && gap <= imageHeight + 1 ? this.previous!.slots : undefined;
+		const blendsAbove = !!above && (gap < imageHeight || top !== Math.floor(top));
 		const line = Math.min(imageHeight - 1, Math.max(0, Math.floor(gap - 1e-6)));
 		const { slots } = tiles;
 		const pitch = page.pitch;
 		let pushed = 0;
 		for (let column = 0; column < slots.length; column++) {
 			const slot = slots[column];
-			const aboveSlot = above ? above[column] : 0;
+			const aboveSlot = blendsAbove ? above[column] : 0;
 			if (slot === 0 && aboveSlot === 0 && !overlappedOwned) {
 				continue;
 			}
-			atlas.push(column * pitch, top, slot, above ? aboveSlot * 256 + line : 0);
+			atlas.push(column * pitch, top, slot, blendsAbove ? aboveSlot * 256 + line : 0);
 			pushed++;
 		}
 		this.queued += pushed;
@@ -349,16 +358,31 @@ export class GridAtlasRows {
 			}
 			const style = lastStyle;
 			const h = style.highlight;
-			const look = `${lastSignature}:${cell.text === ' ' ? '' : cell.text}`;
-			let id = page.cellIds.get(look);
-			if (id === undefined) {
-				id = page.cellIds.size;
-				page.cellIds.set(look, id);
+			const isBlank = !cell.text || cell.text === ' ';
+			let id: number | undefined;
+			if (isBlank) {
+				id = page.blankCellIds.get(lastSignature);
+				if (id === undefined) {
+					const look = `${lastSignature}:`;
+					id = page.cellIds.get(look);
+					if (id === undefined) {
+						id = page.cellIds.size;
+						page.cellIds.set(look, id);
+					}
+					page.blankCellIds.set(lastSignature, id);
+				}
+			} else {
+				const look = `${lastSignature}:${cell.text}`;
+				id = page.cellIds.get(look);
+				if (id === undefined) {
+					id = page.cellIds.size;
+					page.cellIds.set(look, id);
+				}
 			}
 			looks[column] = id;
 			filled[column] = lastFilled;
 			marked[column] = lastMarked;
-			if (!cell.text || cell.text === ' ') {
+			if (isBlank) {
 				continue;
 			}
 			if (h.indentGuide) {
@@ -389,18 +413,18 @@ export class GridAtlasRows {
 		}
 		const slots = new Uint32Array(columns);
 		const window = this.windowBuf;
+		const tileWidth = (2 * reach + 1) * pitch;
+		const tileSource = reach * pitch;
 		for (let column = 0; column < columns; column++) {
 			const own = cells[column];
 			let plain = !own || (Number.isNaN(left[column]) && !filled[column] && !marked[column]);
 			let suffix = '';
-			window.length = 0;
 			for (let offset = -reach; offset <= reach; offset++) {
-				const index = column + offset;
-				const cell = cells[index];
 				if (offset === 0) {
-					window.push(cell ?? blankCell);
 					continue;
 				}
+				const index = column + offset;
+				const cell = cells[index];
 				const x = offset * pitch;
 				if (
 					cell &&
@@ -411,24 +435,61 @@ export class GridAtlasRows {
 				) {
 					plain = false;
 					suffix += `,${offset}:${looks[index]}`;
-					window.push(cell);
-				} else {
-					window.push(blankCell);
 				}
 			}
 			if (plain) {
 				continue;
 			}
-			const key = (own ? `${looks[column]}` : '') + suffix;
-			const slot =
-				page.tiles.get(key) ??
-				atlas.slot(
-					page,
-					key,
-					(context) => this.paintTile(context, window),
-					(2 * reach + 1) * pitch,
-					reach * pitch
-				);
+			let slot: number | undefined;
+			if (own && suffix === '') {
+				const lookId = looks[column];
+				slot = page.plainTiles.get(lookId);
+				if (slot === undefined) {
+					window.length = 0;
+					for (let offset = -reach; offset <= reach; offset++) {
+						window.push(offset === 0 ? own : blankCell);
+					}
+					slot = atlas.plainSlot(
+						page,
+						lookId,
+						(context) => this.paintTile(context, window),
+						tileWidth,
+						tileSource
+					);
+				}
+			} else {
+				const key = (own ? `${looks[column]}` : '') + suffix;
+				slot = page.tiles.get(key);
+				if (slot === undefined) {
+					window.length = 0;
+					for (let offset = -reach; offset <= reach; offset++) {
+						if (offset === 0) {
+							window.push(own ?? blankCell);
+							continue;
+						}
+						const index = column + offset;
+						const cell = cells[index];
+						const x = offset * pitch;
+						if (
+							cell &&
+							index >= 0 &&
+							((x + left[index] < pitch && x + right[index] > 0) ||
+								(offset === -1 && filled[index]))
+						) {
+							window.push(cell);
+						} else {
+							window.push(blankCell);
+						}
+					}
+					slot = atlas.slot(
+						page,
+						key,
+						(context) => this.paintTile(context, window),
+						tileWidth,
+						tileSource
+					);
+				}
+			}
 			if (slot === undefined) {
 				// The page is full; it starts again next frame.
 				return undefined;

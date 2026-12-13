@@ -1,6 +1,6 @@
 import { onNidoEvent } from '../../nidoEvents';
 import { useErrorMessage, useI18n } from '../../i18n';
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Braces, X } from 'lucide-react';
 import styles from './TypeInformation.module.css';
 import proseStyles from '../../ui/Prose.module.css';
@@ -308,18 +308,19 @@ export default function TypeInformation({
 		};
 	}, [info, input, hidden]);
 
-	if (!info || hidden) {
-		return <OverlayPresence>{null}</OverlayPresence>;
-	}
 	/** Open a documentation link; a failure shows only while the card stays as it is. */
-	const openLink = (href: string): void => {
+	const openLink = useCallback((href: string): void => {
 		const request = ++linkRequest.current.generation;
 		void window.nido.openDocumentation(href).catch((error) => {
 			if (request === linkRequest.current.generation) {
 				setLinkError(String(error));
 			}
 		});
-	};
+	}, []);
+
+	if (!info || hidden) {
+		return <OverlayPresence>{null}</OverlayPresence>;
+	}
 	return (
 		<OverlayPresence>
 			<div

@@ -1,4 +1,5 @@
 import { test, expect } from './helpers/renderer-test';
+import { waitForLazyPanel } from './helpers/lazy-panel';
 import type { ViteDevServer } from 'vite';
 import { harnessWarmupTimeout, startHarnessServer } from './helpers/harness-server';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -1090,7 +1091,7 @@ test('sleeping and waking clears stale references and problems from the previous
 		})
 	);
 	await page.clock.runFor(32);
-	await expect(page.getByRole('region', { name: 'References', exact: true })).toBeVisible();
+	await waitForLazyPanel(page.getByRole('region', { name: 'References', exact: true }));
 
 	// Switch to Alpha and put Beta to sleep.
 	await page.keyboard.press('Alt+1');

@@ -584,3 +584,50 @@ test('msg_show arriving while message history is open remains visible after clos
 	await page.keyboard.press('Escape');
 	await expect(messages).toHaveCount(0);
 });
+
+test('Escape closes NeovimMessages even when a header or footer button has focus', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app`);
+	const input = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	const emit = async (state: ReturnType<typeof emptyNeovimUI>): Promise<void> => {
+		await page.evaluate(
+			(next) => window.rendererTest.emit({ type: 'neovimUI', id: 'alpha', state: next }),
+			state
+		);
+	};
+
+	// Regular message: focusing the header close button and pressing Escape closes the dialog.
+	let state = applyNeovimUI(emptyNeovimUI(), 'msg_show', ['emsg', [[0, 'boom']], false]);
+	await emit(state);
+	const messages = page.getByRole('dialog', { name: 'Neovim messages', exact: true });
+	const closeButton = messages.getByRole('button', { name: 'Close messages' });
+	await closeButton.focus();
+	await expect(closeButton).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(messages).toHaveCount(0);
+	await expect(input).toBeFocused();
+
+	// Prompt message: focusing a footer button and pressing Escape sends <Esc> once.
+	state = applyNeovimUI(state, 'msg_show', ['return_prompt', [[0, 'Press ENTER']], false]);
+	await emit(state);
+	const continueButton = messages.getByRole('button', { name: /Continue/ });
+	await continueButton.focus();
+	await expect(continueButton).toBeFocused();
+	const beforeInputs = await page.evaluate(
+		() => window.rendererTest.calls.filter((call) => call.method === 'input').length
+	);
+	await page.keyboard.press('Escape');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				(start) =>
+					window.rendererTest.calls
+						.filter((call) => call.method === 'input')
+						.slice(start)
+						.map((call) => call.args),
+				beforeInputs
+			)
+		)
+		.toEqual([['alpha', '<Esc>']]);
+});

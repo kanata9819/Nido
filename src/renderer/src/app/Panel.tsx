@@ -1,3 +1,4 @@
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useI18n } from '../i18n';
 import SettingsPanel, { type SettingsPanelProps } from '../settings/SettingsPanel';
 import type { Panel, Item } from '../types';
@@ -6,17 +7,17 @@ import PaletteItems, { type PaletteConfirmation } from '../palette/PaletteItems'
 import WorkspaceSearch from '../search/WorkspaceSearch';
 import styles from '../palette/Palette.module.css';
 import FolderPicker from '../workspace/FolderPicker';
-import GitBrowser from '../git/GitBrowser';
-import GitHubBrowser from '../github/GitHubBrowser';
-import TimeMachine from '../history/TimeMachine';
 import type { DocumentSymbolList, FavoriteWorkspace } from '../../../shared/types';
-import SymbolPalette from '../palette/SymbolPalette';
-import ShortcutsPanel from '../palette/ShortcutsPanel';
-import WorkspaceSymbolPalette from '../palette/WorkspaceSymbolPalette';
 import OverlayPresence from '../ui/OverlayPresence';
-import { useState } from 'react';
 import { PanelHeadingSlot } from '../ui/panelHeading';
 import type { OpenGitHubTab } from '../github/githubModel';
+
+const GitBrowser = lazy(() => import('../git/GitBrowser'));
+const GitHubBrowser = lazy(() => import('../github/GitHubBrowser'));
+const TimeMachine = lazy(() => import('../history/TimeMachine'));
+const SymbolPalette = lazy(() => import('../palette/SymbolPalette'));
+const ShortcutsPanel = lazy(() => import('../palette/ShortcutsPanel'));
+const WorkspaceSymbolPalette = lazy(() => import('../palette/WorkspaceSymbolPalette'));
 
 // The modal panel over the editor that hosts the palettes, Git, Time Machine, search and settings.
 interface PanelProps {
@@ -66,6 +67,21 @@ const panelTitles = {
 	shortcuts: 'Keyboard shortcuts',
 	commands: 'All commands'
 };
+
+/** Allows Escape to dismiss a modal panel while its lazy chunk is still loading. */
+function LoadingPanel({ onClose }: { onClose: () => void }): null {
+	useEffect(() => {
+		const onKeyDown = (event: KeyboardEvent): void => {
+			if (event.key === 'Escape' && !event.isComposing) {
+				event.preventDefault();
+				onClose();
+			}
+		};
+		window.addEventListener('keydown', onKeyDown);
+		return () => window.removeEventListener('keydown', onKeyDown);
+	}, [onClose]);
+	return null;
+}
 
 /** Shows the open panel in a modal dialog; clicking outside it returns to the editor. */
 export function Panel({
@@ -194,7 +210,7 @@ export function Panel({
 					filtered={filtered}
 					selection={selection}
 					query={query}
-					loading={loading}
+					loading={panel === 'files' && loading}
 					setQuery={setQuery}
 					setSelection={setSelection}
 					confirmation={panel === 'workspaces' ? confirmation : undefined}
@@ -238,7 +254,9 @@ export function Panel({
 						</button>
 					</div>
 					<PanelHeadingSlot.Provider value={headingSlot}>
-						{content}
+						<Suspense fallback={<LoadingPanel onClose={focusEditor} />}>
+							{content}
+						</Suspense>
 					</PanelHeadingSlot.Provider>
 				</div>
 			</div>

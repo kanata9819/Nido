@@ -1293,7 +1293,7 @@ test('row rasterization preserves native dark and light text pixels', async ({ b
 	}
 });
 
-test('typing and cursor frames reuse bracket guide geometry until its inputs change', async ({
+test('typing, cursor and fractional scroll frames reuse bracket guide geometry until its inputs change', async ({
 	page
 }) => {
 	await page.route('**/guide-geometry-probe', (route) =>
@@ -1342,10 +1342,10 @@ test('typing and cursor frames reuse bracket guide geometry until its inputs cha
 			paint(i % 2 ? 2 : 33);
 		}
 		const steady = geometryPasses - initial;
+		grid.scrollFraction = 0.25;
+		paint(2);
+		const scroll = geometryPasses - initial - steady;
 		const invalidations = [
-			() => {
-				grid.scrollFraction = 0.25;
-			},
 			() => {
 				grid.scrollOrigin = 19;
 			},
@@ -1361,9 +1361,9 @@ test('typing and cursor frames reuse bracket guide geometry until its inputs cha
 			paint(33);
 			return geometryPasses - before;
 		});
-		return { initial, steady, invalidations };
+		return { initial, steady, scroll, invalidations };
 	}, viteFsUrl('src/renderer/src/grid/grid.ts'));
-	expect(passes).toEqual({ initial: 1, steady: 0, invalidations: [1, 1, 1, 1, 1] });
+	expect(passes).toEqual({ initial: 1, steady: 0, scroll: 0, invalidations: [1, 1, 1, 1] });
 });
 
 test('cursor-only bands skip unrelated editor overlays and match a full paint at 125% scale', async ({

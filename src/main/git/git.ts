@@ -732,8 +732,13 @@ export async function gitDiff(
  * Stage an unstaged change, or unstage a staged one (`staged` true). Before the first commit
  * there is no HEAD to reset to, so unstaging removes the file from the index instead.
  */
-export async function gitStage(cwd: string, path: string, staged: boolean): Promise<void> {
-	const { root, change } = await selectedChange(cwd, path, staged);
+export async function gitStage(
+	cwd: string,
+	path: string,
+	staged: boolean,
+	recent?: GitStatus
+): Promise<void> {
+	const { root, change } = await selectedChange(cwd, path, staged, recent);
 	const paths =
 		change.status === 'R' && change.original ? [change.path, change.original] : [change.path];
 	if (!staged) {

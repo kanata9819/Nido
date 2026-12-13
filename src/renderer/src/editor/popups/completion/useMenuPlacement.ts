@@ -15,6 +15,7 @@ export function useMenuPlacement({
 	gridRef,
 	inputRef,
 	cardRef,
+	listRef,
 	setViewport
 }: {
 	menu: Menu | undefined;
@@ -23,6 +24,7 @@ export function useMenuPlacement({
 	gridRef: RefObject<Grid>;
 	inputRef: RefObject<HTMLTextAreaElement | null>;
 	cardRef: RefObject<HTMLDivElement | null>;
+	listRef: RefObject<HTMLDivElement | null>;
 	setViewport: (update: (previous: ListViewport) => ListViewport) => void;
 }): void {
 	const placement = useRef<
@@ -36,8 +38,7 @@ export function useMenuPlacement({
 	const selected = menu?.selected ?? -1;
 
 	const updateViewport = useCallback((): void => {
-		const element = cardRef.current;
-		const list = element?.querySelector<HTMLElement>('[role="listbox"]');
+		const list = listRef.current;
 		if (!list) {
 			return;
 		}
@@ -46,42 +47,65 @@ export function useMenuPlacement({
 		setViewport((previous) =>
 			previous.top === top && previous.height === height ? previous : { top, height }
 		);
-	}, [cardRef, setViewport]);
+	}, [listRef, setViewport]);
 
 	const position = useCallback((): void => {
 		const element = cardRef.current;
 		const anchor = inputRef.current;
-		if (!element || !anchor) {
+		const list = listRef.current;
+		if (!element || !anchor || !list) {
 			return;
 		}
 		const host = element.parentElement!;
-		const list = element.querySelector<HTMLElement>('[role="listbox"]')!;
 		const { cellWidth, cellHeight, horizontalGutter, horizontalOffset, surfaceLeft } =
 			gridRef.current;
-		const top = anchor.offsetTop + cellHeight + 6;
-		if (placement.current?.element !== element) {
+		// Batch all DOM layout reads before style writes to avoid forced synchronous reflows.
+		const anchorTop = anchor.offsetTop;
+		const hostWidth = host.clientWidth;
+		const hostHeight = host.clientHeight;
+		const elementWidth = element.offsetWidth;
+		const rawElementHeight = element.offsetHeight;
+		const listHeight = list.offsetHeight;
+		const scrollTop = list.scrollTop;
+		const listClientHeight = list.clientHeight;
+
+		const top = anchorTop + cellHeight + 6;
+		const isNewPlacement = placement.current?.element !== element;
+		if (isNewPlacement) {
 			placement.current = {
 				element,
-				above: top + element.offsetHeight > host.clientHeight - cellHeight,
-				height: list.offsetHeight
+				above: top + rawElementHeight > hostHeight - cellHeight,
+				height: listHeight
 			};
 		}
-		placement.current.height = Math.max(placement.current.height, list.offsetHeight);
-		list.style.minHeight = `${placement.current.height}px`;
+		const previousMinHeight = placement.current!.height;
+		const nextMinHeight = Math.max(previousMinHeight, listHeight);
+		placement.current!.height = nextMinHeight;
+		const growth = Math.max(0, nextMinHeight - listHeight);
+		const elementHeight = rawElementHeight + growth;
 		const anchorLeft =
 			surfaceLeft +
 			menuColumn.current * cellWidth +
 			(menuColumn.current >= horizontalGutter ? horizontalOffset : 0);
-		element.style.left = `${Math.max(6, Math.min(anchorLeft, host.clientWidth - element.offsetWidth - 6))}px`;
+
+		if (isNewPlacement || nextMinHeight !== previousMinHeight) {
+			list.style.minHeight = `${nextMinHeight}px`;
+		}
+		element.style.left = `${Math.max(6, Math.min(anchorLeft, hostWidth - elementWidth - 6))}px`;
 		element.style.top = `${Math.max(
 			6,
 			Math.min(
-				placement.current.above ? anchor.offsetTop - element.offsetHeight - 6 : top,
-				host.clientHeight - element.offsetHeight - 6
+				placement.current!.above ? anchorTop - elementHeight - 6 : top,
+				hostHeight - elementHeight - 6
 			)
 		)}px`;
-		updateViewport();
-	}, [cardRef, inputRef, gridRef, updateViewport]);
+		const viewportHeight = listClientHeight + growth;
+		setViewport((previous) =>
+			previous.top === scrollTop && previous.height === viewportHeight
+				? previous
+				: { top: scrollTop, height: viewportHeight }
+		);
+	}, [cardRef, inputRef, listRef, gridRef, setViewport]);
 
 	// Keep observers and static ARIA attributes alive across selection changes.
 	useLayoutEffect(() => {
@@ -99,6 +123,7 @@ export function useMenuPlacement({
 		observer.observe(element);
 		const cursorObserver = new MutationObserver(position);
 		cursorObserver.observe(anchor, { attributes: true, attributeFilter: ['style'] });
+		const list = listRef.current;
 		return () => {
 			observer.disconnect();
 			cursorObserver.disconnect();
@@ -106,12 +131,11 @@ export function useMenuPlacement({
 			anchor.removeAttribute('aria-controls');
 			anchor.removeAttribute('aria-activedescendant');
 			placement.current = undefined;
-			const list = element.querySelector<HTMLElement>('[role="listbox"]');
 			if (list) {
 				list.style.minHeight = '';
 			}
 		};
-	}, [open, listId, cardRef, inputRef, position]);
+	}, [open, listId, cardRef, inputRef, listRef, position]);
 
 	// Reposition only when the menu's anchor or item list changes.
 	useLayoutEffect(() => {

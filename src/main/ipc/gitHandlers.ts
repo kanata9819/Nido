@@ -34,6 +34,7 @@ export function registerGitHandlers({
 }): { changeBranch: <T>(current: Session, change: () => Promise<T>) => Promise<T> } {
 	// Concurrent status requests for one folder share a single `git status` run.
 	const statusRequests = new Map<string, ReturnType<typeof gitStatus>>();
+	const remoteSyncRequests = new Map<string, ReturnType<typeof gitRemoteAndSync>>();
 	const previewStatuses = new WeakMap<Session, GitStatus>();
 	const previews = new WeakMap<Session, object>();
 	const pendingPreviews = new WeakMap<Session, Promise<string>>();
@@ -74,6 +75,8 @@ export function registerGitHandlers({
 		await Promise.all(
 			list.map(async (open) => {
 				statusRequests.delete(open.workspace.root);
+				remoteSyncRequests.delete(open.workspace.root);
+				previewStatuses.delete(open);
 				try {
 					await open.refreshGitSigns();
 				} catch (error) {
@@ -108,13 +111,23 @@ export function registerGitHandlers({
 			(snapshot) => previewStatuses.set(current, snapshot),
 			() => {}
 		);
-		return includeRemote === true
-			? Promise.all([pending, gitRemoteAndSync(root)]).then(([status, { remote, sync }]) => ({
-					...status,
-					remote,
-					sync
-				}))
-			: pending;
+		if (includeRemote !== true) {
+			return pending;
+		}
+		let pendingRemote = remoteSyncRequests.get(root);
+		if (!pendingRemote) {
+			pendingRemote = gitRemoteAndSync(root).finally(() => {
+				if (remoteSyncRequests.get(root) === pendingRemote) {
+					remoteSyncRequests.delete(root);
+				}
+			});
+			remoteSyncRequests.set(root, pendingRemote);
+		}
+		return Promise.all([pending, pendingRemote]).then(([status, { remote, sync }]) => ({
+			...status,
+			remote,
+			sync
+		}));
 	});
 	handle('gitHistory', (id, skip, anchor) => {
 		if (typeof skip !== 'number') {
@@ -154,28 +167,36 @@ export function registerGitHandlers({
 			}
 			return lookup;
 		};
-		for (const open of sessions.values()) {
-			let sameRepository = open === current;
-			if (!sameRepository) {
-				// Navigation can open a file from this repository in another project's session.
-				const directories = new Set([
-					open.workspace.root,
-					...open.state.buffers
-						// Git resolves Windows short paths and junctions to the repository root.
-						// A lexical containment check here would discard those aliases first.
-						.filter(({ name }) => isAbsolute(name))
-						.map(({ name }) => dirname(name))
-				]);
-				const roots = await Promise.all([...directories].map(resolveRoot));
-				sameRepository = roots.some(
-					(openRoot) => openRoot !== undefined && relative(root, openRoot) === ''
-				);
-			}
-			if (!sameRepository) {
+		const matches = await Promise.all(
+			[...sessions.values()].map(async (open) => {
+				let sameRepository = open === current;
+				if (!sameRepository) {
+					// Navigation can open a file from this repository in another project's session.
+					const directories = new Set([
+						open.workspace.root,
+						...open.state.buffers
+							// Git resolves Windows short paths and junctions to the repository root.
+							// A lexical containment check here would discard those aliases first.
+							.filter(({ name }) => isAbsolute(name))
+							.map(({ name }) => dirname(name))
+					]);
+					const roots = await Promise.all([...directories].map(resolveRoot));
+					sameRepository = roots.some(
+						(openRoot) => openRoot !== undefined && relative(root, openRoot) === ''
+					);
+				}
+				if (!sameRepository) {
+					return undefined;
+				}
+				return { open, modified: await open.modified() };
+			})
+		);
+		for (const entry of matches) {
+			if (!entry) {
 				continue;
 			}
-			affected.push(open);
-			if (await open.modified()) {
+			affected.push(entry.open);
+			if (entry.modified) {
 				throw new Error(unsavedMessage);
 			}
 		}
@@ -244,7 +265,8 @@ export function registerGitHandlers({
 	handle('gitStage', async (id, path, staged) => {
 		const isStaged = stagedFlag(staged);
 		const current = session(id);
-		await gitStage(current.workspace.root, text(path), isStaged);
+		await gitStage(current.workspace.root, text(path), isStaged, previewStatuses.get(current));
+		previewStatuses.delete(current);
 		await refreshGitState();
 	});
 	handle('gitStageAll', async (id) => {

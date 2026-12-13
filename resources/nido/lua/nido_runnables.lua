@@ -81,9 +81,14 @@ end
 local function schedule(buffer, retry)
   if not api.nvim_buf_is_loaded(buffer) or vim.bo[buffer].filetype ~= 'rust'
       or vim.fn.bufwinid(buffer) == -1 then return end
+  local previous = pending[buffer]
+  if previous and previous.timer and not previous.timer:is_closing() then
+    previous.timer:stop()
+    previous.timer:close()
+  end
   local ticket = {}
   pending[buffer] = ticket
-  vim.defer_fn(function()
+  ticket.timer = vim.defer_fn(function()
     if pending[buffer] ~= ticket or not api.nvim_buf_is_loaded(buffer)
         or vim.fn.bufwinid(buffer) == -1 then return end
     local tick = api.nvim_buf_get_changedtick(buffer)
@@ -111,6 +116,17 @@ local function schedule(buffer, retry)
   end, 250)
 end
 
+-- Resolve the 1-based screen row of a visible line even when `nowrap` + `leftcol > 0` clips col 1.
+local function anchor_screen_row(win, info, view, lnum)
+  local screen_row = vim.fn.screenpos(win, lnum, 1).row
+  if screen_row > 0 or vim.wo[win].wrap then return screen_row end
+  if api.nvim_win_call(win, function() return vim.fn.foldclosed(lnum) end) > 0 then return 0 end
+  local height = api.nvim_win_text_height(win, {
+    start_row=info.topline - 1, end_row=lnum - 1, start_vcol=view.skipcol, end_vcol=0,
+  })
+  return info.winrow + view.topfill + height.all
+end
+
 -- Resolve the visible virtual row without moving the cursor or running the
 -- enclosing module. The renderer never sends a command or Cargo arguments.
 function M.click(row, column, debug)
@@ -122,10 +138,11 @@ function M.click(row, column, debug)
     if actions and column > pos[2] and column <= pos[2] + api.nvim_win_get_width(win)
         and row > pos[1] and row <= pos[1] + api.nvim_win_get_height(win) then
       local info = vim.fn.getwininfo(win)[1]
+      local view = api.nvim_win_call(win, vim.fn.winsaveview)
       for _, mark in ipairs(api.nvim_buf_get_extmarks(buffer, namespace,
           {info.topline-1, 0}, {info.botline-1, -1}, {})) do
         local target = actions[mark[1]]
-        if target and vim.fn.screenpos(win, mark[2]+1, 1).row == row+1 then
+        if target and anchor_screen_row(win, info, view, mark[2] + 1) == row + 1 then
           if target.tick ~= api.nvim_buf_get_changedtick(buffer) then
             vim.notify('Code changed; try running again.', vim.log.levels.WARN)
           else

@@ -241,13 +241,59 @@ function M.highlight(buffer, first, lines, syntax_only)
   local inspect_opts = { extmarks = false }
   local syntax_colors = {}
   local highlighted = {}
+  local foreground, priority
+  local function apply(group, rank)
+    local value = color(group)
+    if value and rank >= priority then
+      foreground = value
+      priority = rank
+    end
+  end
+  local function apply_color(value, rank)
+    if value and rank >= priority then
+      foreground = value
+      priority = rank
+    end
+  end
   for offset, text in ipairs(lines) do
     local spans = {}
     -- Join each color run once instead of copying every growing prefix on long lines.
     local pieces = {}
     local column = 0
     local row = first + offset - 2
-    local row_tokens = st_highlighter and line_semantic_tokens(st_highlighter, row) or nil
+    local raw_tokens = st_highlighter and line_semantic_tokens(st_highlighter, row) or nil
+    local row_tokens
+    if raw_tokens then
+      row_tokens = {}
+      local base_rank = vim.hl.priorities.semantic_tokens
+      for _, token in ipairs(raw_tokens) do
+        local best_color = color('@lsp.type.' .. token.type .. '.' .. filetype)
+        local best_rank = best_color and base_rank or -1
+        for modifier in pairs(token.modifiers) do
+          local mod_color = color('@lsp.mod.' .. modifier .. '.' .. filetype)
+          if mod_color and base_rank + 1 >= best_rank then
+            best_color = mod_color
+            best_rank = base_rank + 1
+          end
+          local tm_color = color('@lsp.typemod.' .. token.type .. '.' .. modifier .. '.' .. filetype)
+          if tm_color and base_rank + 2 >= best_rank then
+            best_color = tm_color
+            best_rank = base_rank + 2
+          end
+        end
+        if best_color then
+          row_tokens[#row_tokens + 1] = {
+            line = token.line,
+            end_line = token.end_line,
+            start_col = token.start_col,
+            end_col = token.end_col,
+            color = best_color,
+            rank = best_rank,
+          }
+        end
+      end
+      if #row_tokens == 0 then row_tokens = nil end
+    end
     local row_brackets
     if brackets_ns and text ~= '' then
       local marks = vim.api.nvim_buf_get_extmarks(buffer, brackets_ns, { row, 0 }, { row, -1 }, { details = true })
@@ -270,7 +316,7 @@ function M.highlight(buffer, first, lines, syntax_only)
     end
     -- Inspect byte positions, but never split a UTF-8 character in the response.
     for character in text:gmatch('[%z\1-\127\194-\244][\128-\191]*') do
-      local foreground = normal
+      foreground = normal
       if syntax_only then
         local id = vim.fn.synID(row + 1, column + 1, true)
         local cached = syntax_colors[id]
@@ -281,14 +327,7 @@ function M.highlight(buffer, first, lines, syntax_only)
         foreground = cached
       else
         local groups = vim.inspect_pos(buffer, row, column, inspect_opts)
-        local priority = -1
-        local function apply(group, rank)
-          local value = color(group)
-          if value and rank >= priority then
-            foreground = value
-            priority = rank
-          end
-        end
+        priority = -1
         for _, group in ipairs(groups.syntax) do
           apply(group.hl_group, vim.hl.priorities.syntax)
         end
@@ -304,12 +343,7 @@ function M.highlight(buffer, first, lines, syntax_only)
             for _, token in ipairs(row_tokens) do
               if (token.line < row or column >= token.start_col)
                   and (token.end_line > row or column < token.end_col) then
-                apply('@lsp.type.' .. token.type .. '.' .. filetype, vim.hl.priorities.semantic_tokens)
-                for modifier in pairs(token.modifiers) do
-                  apply('@lsp.mod.' .. modifier .. '.' .. filetype, vim.hl.priorities.semantic_tokens + 1)
-                  apply('@lsp.typemod.' .. token.type .. '.' .. modifier .. '.' .. filetype,
-                    vim.hl.priorities.semantic_tokens + 2)
-                end
+                apply_color(token.color, token.rank)
               end
             end
           end
@@ -333,9 +367,11 @@ function M.highlight(buffer, first, lines, syntax_only)
             end
           end
         end
-        for _, mark in ipairs(groups.extmarks) do
-          if mark.ns == 'nido_brackets' then
-            apply(mark.opts.hl_group, mark.opts.priority)
+        if groups.extmarks and #groups.extmarks > 0 then
+          for _, mark in ipairs(groups.extmarks) do
+            if mark.ns == 'nido_brackets' then
+              apply(mark.opts.hl_group, mark.opts.priority)
+            end
           end
         end
       end

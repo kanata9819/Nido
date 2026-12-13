@@ -373,7 +373,6 @@ export class RowPainter {
 	private paintCell(col: number, cell: Cell, style: CellStyle, baseline: number): void {
 		const { ctx, cellWidth, dpr, rowHeight, imageHeight } = this.row;
 		const h = style.highlight;
-		this.setFont(style.font);
 		this.setFill(style.foreground);
 		const x = col * cellWidth;
 		if (h.indentGuide) {
@@ -387,6 +386,7 @@ export class RowPainter {
 			// Box-drawing lines must span the cell, including the line spacing.
 			ctx.fillRect(Math.round(x + cellWidth / 2), 0, 1, rowHeight);
 		} else {
+			this.setFont(style.font);
 			// Keep glyph origins on physical pixels, including fractional Windows scaling.
 			this.rememberText(cell.text);
 			const left = Math.round(x * dpr);

@@ -4,20 +4,23 @@ local apply = util.apply_text_edits
 
 -- Formatters may replace the whole document, even when most or all lines are unchanged.
 -- Apply only the actual differences so CodeLens extmarks stay on their original lines.
-util.apply_text_edits = function(edits, buffer, encoding)
+util.apply_text_edits = function(edits, buffer, encoding, change_annotations)
   if #edits ~= 1 or not api.nvim_buf_is_loaded(buffer) then
-    return apply(edits, buffer, encoding)
+    return apply(edits, buffer, encoding, change_annotations)
   end
   local edit = edits[1]
+  if edit.annotationId ~= nil then
+    return apply(edits, buffer, encoding, change_annotations)
+  end
   local range = edit.range
   if range.start.line ~= 0 or range.start.character ~= 0
     or range['end'].line < api.nvim_buf_line_count(buffer) - 1 then
-    return apply(edits, buffer, encoding)
+    return apply(edits, buffer, encoding, change_annotations)
   end
   local before = api.nvim_buf_get_lines(buffer, 0, -1, false)
   if range['end'].line == #before - 1
     and util._get_line_byte_from_position(buffer, range['end'], encoding) < #before[#before] then
-    return apply(edits, buffer, encoding)
+    return apply(edits, buffer, encoding, change_annotations)
   end
   vim.bo[buffer].buflisted = true
 

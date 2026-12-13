@@ -216,6 +216,7 @@ test('a partial symbol response keeps valid results selectable beside its warnin
 	await open(page);
 	await page.keyboard.press('Control+Shift+o');
 	const palette = page.getByRole('dialog', { name: 'symbols palette' });
+	await expect.poll(() => calls(page, 'findSymbols')).toEqual([['alpha']]);
 	await publish(page, 1, { error: 'One language server did not respond.' });
 	await expect(
 		palette.getByText('One language server did not respond.', { exact: true })
@@ -273,6 +274,7 @@ test('loading Enter waits for symbols while Escape, blur and reopening cannot se
 	await open(page);
 	const palette = page.getByRole('dialog', { name: 'symbols palette' });
 	await page.keyboard.press('Control+Shift+o');
+	await expect.poll(() => calls(page, 'findSymbols')).toEqual([['alpha']]);
 	await publish(page, 1, { loading: true, items: [] });
 	await page.keyboard.press('Enter');
 	expect(await calls(page, 'openSymbol')).toEqual([]);
@@ -307,6 +309,7 @@ test('file and workspace changes discard old symbol lists without reopening the 
 	await open(page);
 	await page.keyboard.press('Control+Shift+o');
 	const palette = page.getByRole('dialog', { name: 'symbols palette' });
+	await expect.poll(() => calls(page, 'findSymbols')).toEqual([['alpha']]);
 	await publish(page, 1);
 	await expect(palette.getByText('Widget', { exact: true })).toBeVisible();
 	await page.evaluate(() =>

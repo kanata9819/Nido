@@ -27,6 +27,7 @@ export interface UseKeyboardShortcutsParams {
 	/** Clears the error notice and hands focus back to the editor. */
 	dismissError: () => void;
 	focusEditor: () => void;
+	captureFocus?: () => () => boolean;
 	editorTabs?: EditorTabs;
 	githubTabs?: {
 		selected: boolean;

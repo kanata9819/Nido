@@ -17,8 +17,9 @@ local function cancel_pending(buffer)
     token.timer:close()
   end
 end
--- Per buffer: the committed text at HEAD, the signs last drawn, and the refresh running now.
+-- Per buffer: the committed text at HEAD, decoded cache, the signs last drawn, and the refresh running now.
 local bases = {}
+local decoded = {}
 local rendered = {}
 local active = {}
 local stopped = false
@@ -55,7 +56,7 @@ api.nvim_create_autocmd('ColorScheme', { callback = colors })
 --- Recompute a buffer's signs: read the committed text with git (cached per HEAD), diff it
 --- with the buffer, and update only the signs that changed. A refresh requested while one
 --- runs is done again afterwards.
-function M.refresh(buffer)
+function M.refresh(buffer, text_only)
   if not buffer or buffer == 0 then buffer = api.nvim_get_current_buf() end
   if stopped or not api.nvim_buf_is_loaded(buffer) or vim.bo[buffer].buftype ~= '' then
     return
@@ -67,6 +68,7 @@ function M.refresh(buffer)
   generations[buffer] = (generations[buffer] or 0) + 1
   if active[buffer] then
     active[buffer].again = true
+    if not text_only then active[buffer].full = true end
     return
   end
   local current = {}
@@ -82,7 +84,7 @@ function M.refresh(buffer)
   local function finish()
     if active[buffer] ~= current then return end
     active[buffer] = nil
-    if current.again then M.refresh(buffer) end
+    if current.again then M.refresh(buffer, not current.full) end
   end
   -- Draw the signs for committed text `base` (nil when the file is not in a repository).
   local function render(base)
@@ -107,7 +109,20 @@ function M.refresh(buffer)
       text = ''
     end
     -- Changed buffers still use a full diff; unchanged buffers reuse their signs.
-    local hunks = base and vim.text.diff(decode(base, buffer), text, { result_type = 'indices' }) or {}
+    -- Reuse the decoded HEAD text while both `base` and buffer reading options are unchanged.
+    local decoded_base
+    if base then
+      local cache = decoded[buffer]
+      if cache and cache.base == base and cache.reading == reading then
+        decoded_base = cache.text
+      else
+        decoded_base = decode(base, buffer)
+        decoded[buffer] = {base=base, reading=reading, text=decoded_base}
+      end
+    else
+      decoded[buffer] = nil
+    end
+    local hunks = decoded_base and vim.text.diff(decoded_base, text, { result_type = 'indices' }) or {}
     local wanted = {}
     local function sign(row, group, symbol)
       row = math.max(0, math.min(row, #lines - 1))
@@ -171,12 +186,27 @@ function M.refresh(buffer)
       finish()
     end
   end
+  -- Typing inside a buffer does not move Git HEAD; reuse the cached base without spawning git.
+  if text_only then
+    local cached = bases[buffer]
+    if cached and cached.name == name then
+      if cached.root == false then
+        render(nil)
+        finish()
+        return
+      elseif cached.text ~= nil then
+        render(cached.text)
+        finish()
+        return
+      end
+    end
+  end
   git(vim.fs.dirname(name), {'rev-parse', '--show-toplevel', '--verify', 'HEAD'}, function(result)
     local root, head = (result.stdout or ''):match('^(.*)\n([%x]+)\n$')
     -- An unborn repository still prints its root before HEAD verification fails.
     root = root or vim.trim(result.stdout or '')
     if root == '' then
-      bases[buffer] = nil
+      bases[buffer] = {name=name, root=false}
       render(nil)
       return
     end
@@ -234,16 +264,19 @@ function M.refresh_all()
 end
 
 -- Refresh 150 ms after edits, saves and entering a buffer.
+local text_events = {TextChanged=true, TextChangedI=true, TextChangedP=true}
 api.nvim_create_autocmd({'BufEnter', 'BufWritePost', 'TextChanged', 'TextChangedI', 'TextChangedP', 'FileChangedShellPost'}, {
   callback = function(event)
     local buffer = event.buf
+    local previous = pending[buffer]
+    local text_only = text_events[event.event] == true and (not previous or previous.text_only)
     cancel_pending(buffer)
-    local token = {}
+    local token = {text_only=text_only}
     pending[buffer] = token
     token.timer = vim.defer_fn(function()
       if pending[buffer] == token then
         pending[buffer] = nil
-        M.refresh(buffer)
+        M.refresh(buffer, token.text_only)
       end
     end, 150)
   end,
@@ -259,6 +292,7 @@ local function forget(buffer)
   generations[buffer] = nil
   cancel_pending(buffer)
   bases[buffer] = nil
+  decoded[buffer] = nil
   rendered[buffer] = nil
 end
 api.nvim_create_autocmd({'BufDelete', 'BufUnload', 'BufWipeout'}, { callback = function(event)

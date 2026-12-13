@@ -1,7 +1,7 @@
 import { memo, useCallback, useLayoutEffect, useRef } from 'react';
 import { Clock3, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react';
 import type { HistoryList } from '../../../shared/history';
-import { useI18n } from '../i18n';
+import { useErrorMessage, useI18n } from '../i18n';
 import { filename } from '../palette/commands';
 import GitDiff from '../git/GitDiff';
 import { useTimeMachine } from './useTimeMachine';
@@ -72,6 +72,7 @@ export default function TimeMachine({
 	onClose: () => void;
 }): React.JSX.Element {
 	const t = useI18n();
+	const errorMessage = useErrorMessage();
 	const list = useRef<HTMLDivElement>(null);
 	const content = useRef<HTMLDivElement>(null);
 	const { data, selected, select, busy, error, current, refresh, restore } = useTimeMachine({
@@ -179,7 +180,7 @@ export default function TimeMachine({
 			</div>
 			{(error || current?.error) && (
 				<p role="alert" className={styles.error}>
-					{t(error || current?.error || '')}
+					{errorMessage(error || current?.error || '')}
 				</p>
 			)}
 			<div className={styles.body}>

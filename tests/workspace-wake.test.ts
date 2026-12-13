@@ -1065,3 +1065,66 @@ test('update recovery clears sleeping tabs and pauses checkpoints until reload r
 	);
 	assert.notEqual(reloaded.workspaces[1].id, result.workspaces[1].id);
 });
+
+test('closing or quitting refuses to discard untitled buffers when Save all leaves modified changes', async () => {
+	const { closeWorkspace, prepareToQuit } =
+		await import('../src/main/workspace/workspaceClosing');
+	const { WorkspaceRegistry } = await import('../src/main/workspace/workspaceRegistry');
+	let saved = 0;
+	let stopped = 0;
+	const session = {
+		workspace: { id: 'alpha', root: '/alpha', name: 'alpha', kind: 'editor' },
+		modified: async () => true,
+		saveAll: async () => {
+			saved++;
+		},
+		stop: async () => {
+			stopped++;
+		}
+	} as unknown as Session;
+	const state: AppState = {
+		active: 'alpha',
+		order: ['alpha'],
+		prompting: false,
+		closing: false,
+		restoration: undefined
+	};
+	const sessions = new Map<string, Session>([['alpha', session]]);
+	const registry = new WorkspaceRegistry(
+		sessions,
+		state,
+		() => {},
+		() => session
+	);
+	const context = {
+		window: new EventEmitter(),
+		state,
+		registry,
+		send: () => {},
+		layout: {
+			saveReplacingBackup: async () => {},
+			saveFinal: async () => {}
+		},
+		captureHistory: async () => {}
+	} as unknown as WorkspaceContext;
+
+	dialogResponse = 0; // Save all
+	await assert.rejects(
+		closeWorkspace(context, 'alpha', () => session),
+		/Some changes could not be saved/
+	);
+	assert.equal(saved, 1);
+	assert.equal(stopped, 0);
+	assert.equal(registry.sessions.has('alpha'), true);
+
+	await assert.rejects(prepareToQuit(context), /Some changes could not be saved/);
+	assert.equal(saved, 2);
+	assert.equal(stopped, 0);
+	assert.equal(state.closing, false);
+	assert.equal(state.prompting, false);
+
+	// Choosing Discard changes (response === 2) still closes the workspace.
+	dialogResponse = 2;
+	assert.equal(await closeWorkspace(context, 'alpha', () => session), true);
+	assert.equal(stopped, 1);
+});

@@ -34,20 +34,22 @@ function M.exepath(name)
   end
   local temporary = listings == nil
   listings = listings or {}
-  local extensions, lower = {}, name:lower()
+  local extensions, lower_extensions, lower = {}, {}, name:lower()
   for extension in (vim.env.PATHEXT or '.COM;.EXE;.BAT;.CMD'):gmatch('[^;]+') do
-    if lower:sub(-#extension) == extension:lower() then
-      extensions = {''}
+    local lower_ext = extension:lower()
+    if lower:sub(-#extension) == lower_ext then
+      extensions, lower_extensions = {''}, {''}
       break
     end
     extensions[#extensions + 1] = extension
+    lower_extensions[#lower_extensions + 1] = lower_ext
   end
   local found = ''
   for dir in (vim.env.PATH or ''):gmatch('[^;]+') do
     dir = dir:gsub('^"(.*)"$', '%1')
     local set = names(dir)
-    for _, extension in ipairs(extensions) do
-      if set[lower .. extension:lower()] then
+    for idx, extension in ipairs(extensions) do
+      if set[lower .. lower_extensions[idx]] then
         found = dir:gsub('[/\\]$', '') .. '\\' .. name .. extension
         break
       end
@@ -113,7 +115,7 @@ function M.apply_packs(config)
       state.status = state.enabled and 'ready' or 'disabled'
       if state.enabled then
         local ok, available = pcall(function()
-          if pack.adapter then return M.adapter(pack.adapter).setup() end
+          if pack.adapter then return M.adapter(pack.adapter).setup({defer_enable=true}) end
           local platform = vim.fn.has('win32') == 1 and 'win32' or 'linux'
           local command = vim.deepcopy((pack.commands or {})[platform] or pack.command)
           if not command then error('No command configured for ' .. platform) end
@@ -140,7 +142,6 @@ function M.apply_packs(config)
               if root then on_dir(root) end
             end,
           })
-          vim.lsp.enable(pack.serverName)
           return true
         end)
         if not ok then
@@ -163,6 +164,10 @@ function M.apply_packs(config)
               if on_error then on_error(code, err) end
             end,
           })
+          local enabled, enable_err = pcall(vim.lsp.enable, pack.serverName)
+          if not enabled then
+            state.status, state.message = 'error', tostring(enable_err)
+          end
         end
       end
     end

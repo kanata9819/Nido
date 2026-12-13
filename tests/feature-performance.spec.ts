@@ -1,4 +1,5 @@
 import { test, expect } from './helpers/renderer-test';
+import { waitForLazyPanel } from './helpers/lazy-panel';
 import type { Page } from '@playwright/test';
 import type { ViteDevServer } from 'vite';
 import { harnessWarmupTimeout, startHarnessServer } from './helpers/harness-server';
@@ -257,6 +258,7 @@ test('Extensions bounds slow status polling, pauses while hidden and recovers fr
 }) => {
 	await open(page, 'app', 'languagePacks');
 	await page.keyboard.press('Control+Shift+x');
+	await waitForLazyPanel(page.getByRole('region', { name: 'Extensions' }));
 	await page.clock.runFor(1);
 	await expect
 		.poll(() =>
@@ -321,6 +323,7 @@ test('Extensions ignores status read before a toggle and stops refreshing after 
 }) => {
 	await open(page, 'app', 'languagePacks,setLanguagePackEnabled');
 	await page.keyboard.press('Control+Shift+x');
+	await waitForLazyPanel(page.getByRole('region', { name: 'Extensions' }));
 	await page.clock.runFor(1);
 	const enabled = {
 		packs: [{ ...rustPack, bundled: true, enabled: true, status: 'running' }],

@@ -156,6 +156,27 @@ test('every literal message passed to t() has a Japanese translation', async () 
 				missing.push(`${file}: ${message}`);
 			}
 		}
+		for (const [, first, second] of source.matchAll(
+			/\bt\([^?,\n]+\?\s*('(?:\\.|[^'\\])*')\s*:\s*('(?:\\.|[^'\\])*')\s*[,)]/g
+		)) {
+			for (const literal of [first, second]) {
+				const message = JSON.parse(
+					`"${literal.slice(1, -1).replaceAll("\\'", "'").replaceAll('"', '\\"')}"`
+				) as string;
+				if (!Object.hasOwn(japanese, message)) {
+					missing.push(`${file}: ${message}`);
+				}
+			}
+		}
+	}
+	const typesSource = await readFile(join(root, 'renderer', 'src', 'types.ts'), 'utf8');
+	const panelBlock = typesSource.match(/export type Panel =([\s\S]*?);/);
+	assert.ok(panelBlock, 'Panel union must be present in renderer types');
+	for (const [, panel] of panelBlock[1].matchAll(/'([^']+)'/g)) {
+		const key = panel === 'settings' ? 'Settings' : `${panel} palette`;
+		if (!Object.hasOwn(japanese, key)) {
+			missing.push(`Panel: ${key}`);
+		}
 	}
 	assert.deepEqual(missing, []);
 });

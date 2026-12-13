@@ -44,6 +44,7 @@ function matchToken(
 	text: Characters,
 	normText: Characters,
 	normQuery: Characters,
+	maxPos: Int32Array,
 	minStart = 0,
 	maxEnd = text.length
 ): FuzzyMatch | null {
@@ -54,7 +55,6 @@ function matchToken(
 	}
 
 	// Compute the rightmost valid index for each query char (also rejects non-matches in O(tLen)).
-	const maxPos = new Int32Array(qLen);
 	let ti = maxEnd - 1;
 	for (let i = qLen - 1; i >= 0; i--) {
 		while (ti >= minStart && normText[ti] !== normQuery[i]) {
@@ -196,6 +196,13 @@ export function createFuzzyMatcher(query: string): (text: string) => FuzzyMatch 
 	}
 	const tokens = trimmed.split(/\s+/).map((token) => normalize(characters(token)));
 	const maxEnds = new Int32Array(tokens.length);
+	let maxTokenLength = 0;
+	for (const token of tokens) {
+		if (token.length > maxTokenLength) {
+			maxTokenLength = token.length;
+		}
+	}
+	const maxPos = new Int32Array(maxTokenLength);
 	return (value) => {
 		const text = characters(value);
 		if (text.length < tokens[0].length) {
@@ -223,7 +230,7 @@ export function createFuzzyMatcher(query: string): (text: string) => FuzzyMatch 
 	};
 	function score(text: Characters): FuzzyMatch | null {
 		if (tokens.length === 1) {
-			return matchToken(text, normalize(text), tokens[0]);
+			return matchToken(text, normalize(text), tokens[0], maxPos);
 		}
 		// Reserve enough trailing text for each remaining token so an earlier token does not
 		// greedily jump into the basename and strand subsequent tokens.
@@ -248,7 +255,7 @@ export function createFuzzyMatcher(query: string): (text: string) => FuzzyMatch 
 		let cursor = 0;
 		const indices: number[] = [];
 		for (let i = 0; i < tokens.length; i++) {
-			const match = matchToken(text, normText, tokens[i], cursor, maxEnds[i]);
+			const match = matchToken(text, normText, tokens[i], maxPos, cursor, maxEnds[i]);
 			if (!match) {
 				return null;
 			}
@@ -275,6 +282,12 @@ export function createFileMatcher(
 	const match = createFuzzyMatcher(query);
 	return (name, path) => {
 		const pathMatch = match(path);
+		if (path === name) {
+			return pathMatch ? { score: pathMatch.score + 20, indices: pathMatch.indices } : null;
+		}
+		if (!pathMatch && (path.endsWith('/' + name) || path.endsWith('\\' + name))) {
+			return null;
+		}
 		const nameMatch = match(name);
 		if (!pathMatch && !nameMatch) {
 			return null;

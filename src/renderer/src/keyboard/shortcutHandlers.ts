@@ -224,17 +224,16 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 			const offset = dir === 'h' ? -1 : 1;
 			const index = items?.findIndex((tab) => tabId(tab) === context.state.current) ?? -1;
 			const adjacent = index >= 0 ? items?.[index + offset] : undefined;
-			const canEnterGitHub =
-				(dir === 'h' || dir === 'l') && adjacent && 'url' in adjacent
-					? githubTabs?.captureFocus()
-					: undefined;
+			const canStepToGitHub =
+				(dir === 'h' || dir === 'l') && !!adjacent && 'url' in adjacent && !!githubTabs;
+			const stillCurrent = (context.captureFocus ?? githubTabs?.captureFocus)?.();
 			context.run(
 				window.nido.navigateWindow(active, dir).then((moved) => {
-					if (moved) {
+					if (moved || (stillCurrent && !stillCurrent())) {
 						return;
 					}
-					if (canEnterGitHub?.()) {
-						githubTabs?.step(offset);
+					if (canStepToGitHub) {
+						githubTabs.step(offset);
 					} else if (dir === 'h') {
 						context.showExplorer();
 					} else if (dir === 'j') {

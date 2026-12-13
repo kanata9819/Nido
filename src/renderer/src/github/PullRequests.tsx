@@ -163,6 +163,9 @@ export default function PullRequests({
 			}
 			return false;
 		};
+		return () => {
+			backRef.current = undefined;
+		};
 	});
 
 	const selected = opened ?? prs[index];
@@ -302,6 +305,9 @@ export default function PullRequests({
 					}
 				}
 			: keys;
+		return () => {
+			keysRef.current = undefined;
+		};
 	});
 
 	// Focus only after the loaded list and its key handlers have committed.
