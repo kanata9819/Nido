@@ -1,6 +1,7 @@
 import type { Panel, Item, WorkspaceState } from '../types';
 import type { DebugAction, Indentation, Workspace } from '../../../shared/types';
 import type { Translator } from '../../../shared/i18n';
+import { moveEditorTab, tabId, type EditorTabs } from '../github/useGitHubTabs';
 import type { GitHubTabActions } from '../github/githubModel';
 import { rememberCommand } from './recentCommands';
 import {
@@ -20,6 +21,7 @@ export interface CommandsCallbacks {
 	run: (promise: Promise<unknown>) => void;
 	focusEditor: () => void;
 	focusFile?: () => void;
+	editorTabs?: EditorTabs;
 	closeGitHubTab?: () => void;
 	githubTabActions?: GitHubTabActions;
 	captureFocus: () => () => boolean;
@@ -286,7 +288,10 @@ function overviewCommands({ state, callbacks, editor }: CommandContext): Item[] 
 function editingCommands(context: CommandContext): Item[] {
 	const { active, state, callbacks } = context;
 	const { run, focusEditor } = callbacks;
-	const index = state.buffers.findIndex((buffer) => buffer.id === state.current);
+	const { editorTabs } = callbacks;
+	const items = editorTabs?.items ?? state.buffers;
+	const source = editorTabs?.selectedUrl ?? state.current;
+	const index = items.findIndex((tab) => tabId(tab) === source);
 	return [
 		keysCommand(context, 'Toggle line comments', 'Ctrl+/', '<C-/>'),
 		// Leave Insert or Visual mode first, where Ctrl+G means something else.
@@ -303,7 +308,7 @@ function editingCommands(context: CommandContext): Item[] {
 			}
 		},
 		...([-1, 1] as const).flatMap((offset) => {
-			const target = state.buffers[index + offset];
+			const target = items[index + offset];
 			return when(index >= 0 && target, () => [
 				{
 					key: '',
@@ -313,7 +318,7 @@ function editingCommands(context: CommandContext): Item[] {
 							? 'Reorder file tabs · Ctrl+Shift+PageUp'
 							: 'Reorder file tabs · Ctrl+Shift+PageDown',
 					run: () => {
-						run(window.nido.moveBuffer(active, state.current, target.id));
+						run(moveEditorTab(active, editorTabs, source, tabId(target)));
 						focusEditor();
 					}
 				}

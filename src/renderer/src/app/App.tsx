@@ -32,6 +32,7 @@ import { OverlayMotionContext, useReducedMotion } from '../ui/overlayMotion';
 import ErrorToast from './ErrorToast';
 import { useErrorNotice } from './useErrorNotice';
 import { useNativePreferences } from '../settings/useNativePreferences';
+import { tabId } from '../github/useGitHubTabs';
 import { usePalette } from '../palette/usePalette';
 import EditorArea from './EditorArea';
 import { useAppCommands } from './useAppCommands';
@@ -127,7 +128,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 
 	const modal = useRef<HTMLDivElement>(null);
 	const state = states[active] || initialSessionState;
-	const selectedGitHubUrl = settings.githubEnabled ? githubTabs.selectedUrl : undefined;
+	const editorTabs = settings.githubEnabled ? githubTabs.editorTabs : undefined;
+	const selectedGitHubUrl = editorTabs?.selectedUrl;
 	const githubTabActionsRef = useRef<GitHubTabActions>(null);
 	const githubTabActions = useMemo<GitHubTabActions>(
 		() => ({
@@ -177,27 +179,24 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 
 	/** Follow the displayed order while leaving file-to-file moves to Neovim. */
 	function stepGitHubTab(offset: -1 | 1): boolean {
-		const { buffers, current } = state;
-		const { tabs } = githubTabs;
-		const fileCount = buffers.length;
-		const total = fileCount + tabs.length;
-		const index = selectedGitHubUrl
-			? fileCount + tabs.findIndex(({ url }) => url === selectedGitHubUrl)
-			: buffers.findIndex(({ id }) => id === current);
-		if (index < 0 || !total) {
+		if (!editorTabs) {
 			return false;
 		}
-		const target = (index + offset + total) % total;
-		const tab = tabs[target - fileCount];
-		if (tab) {
+		const { items } = editorTabs;
+		const { current } = state;
+		const index = items.findIndex((tab) => tabId(tab) === (selectedGitHubUrl ?? current));
+		if (index < 0) {
+			return false;
+		}
+		const tab = items[(index + offset + items.length) % items.length];
+		if ('url' in tab) {
 			showTab(tab);
 			focusEditor();
 			return true;
 		}
 		if (selectedGitHubUrl) {
-			const file = buffers[target];
-			if (file.id !== current) {
-				run(window.nido.selectBuffer(active, file.id));
+			if (tab.id !== current) {
+				run(window.nido.selectBuffer(active, tab.id));
 			}
 			focusFile();
 			return true;
@@ -382,6 +381,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			run,
 			focusEditor,
 			focusFile,
+			editorTabs,
 			closeGitHubTab: selectedGitHubUrl ? closeSelectedGitHubTab : undefined,
 			githubTabActions: selectedGitHubUrl ? githubTabActions : undefined,
 			captureFocus,
@@ -409,6 +409,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			run,
 			focusEditor,
 			focusFile,
+			editorTabs,
 			selectedGitHubUrl,
 			closeSelectedGitHubTab,
 			githubTabActions,
@@ -443,15 +444,15 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 	const terminalId = workspace?.kind === 'terminal' ? active : workspace?.terminalId;
 	const keydown = useKeyboardShortcuts({
 		save,
-		githubTabs:
-			settings.githubEnabled && githubTabs.tabs.length
-				? {
-						selected: !!selectedGitHubUrl,
-						step: stepGitHubTab,
-						captureFocus,
-						actions: githubTabActions
-					}
-				: undefined,
+		editorTabs,
+		githubTabs: editorTabs
+			? {
+					selected: !!selectedGitHubUrl,
+					step: stepGitHubTab,
+					captureFocus,
+					actions: githubTabActions
+				}
+			: undefined,
 		restartShell: () => {
 			if (terminalId) {
 				panels.restartShell(terminalId);

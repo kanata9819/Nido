@@ -5,6 +5,7 @@ import { useKeyboardModeQueue } from './useKeyboardModeQueue';
 import { scrollPreview } from '../ui/scrollPreview';
 import type { Panel, Item } from '../types';
 import type { Workspace } from '../../../shared/types';
+import type { EditorTabs } from '../github/useGitHubTabs';
 import type { GitHubTabActions } from '../github/githubModel';
 import {
 	handleEditorShortcuts,
@@ -26,6 +27,7 @@ export interface UseKeyboardShortcutsParams {
 	/** Clears the error notice and hands focus back to the editor. */
 	dismissError: () => void;
 	focusEditor: () => void;
+	editorTabs?: EditorTabs;
 	githubTabs?: {
 		selected: boolean;
 		step: (offset: -1 | 1) => boolean;

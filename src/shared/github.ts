@@ -3,6 +3,8 @@
 
 /** The information needed to reopen an Issue or PR tab. */
 export interface GitHubTab {
+	/** Omitted for tabs that follow all files. */
+	filesBefore?: number;
 	kind: 'issue' | 'pr';
 	number: number;
 	title: string;
