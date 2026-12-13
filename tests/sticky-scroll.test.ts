@@ -1315,3 +1315,84 @@ assert(ok,err)`,
 		await session.stop();
 	}
 });
+
+test('sticky scroll survives out-of-bounds documentSymbol positions in TypeScript files', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-sticky-bounds-'));
+	const grid = new Grid();
+	let session: Session | undefined;
+	try {
+		await writeFile(
+			join(root, 'sample.ts'),
+			[
+				'function alpha() {',
+				'  const x = 1;',
+				'  return x;',
+				'}',
+				'function beta() {',
+				'  return 2;',
+				'}',
+				''
+			].join('\n')
+		);
+		session = await Session.create(root, (event) => {
+			if (event.type === 'redraw') grid.apply(event.events);
+		});
+		await session.attach(80, 20);
+		await session.setMethodSeparators(true);
+		await session.openFile('sample.ts');
+		await session.client.request('nvim_exec_lua', [
+			`local callbacks = {}
+local original = vim.lsp.get_clients
+vim.lsp.get_clients = function(filter)
+  if filter and filter.method == 'textDocument/documentSymbol' then
+    return {{initialized=true, offset_encoding='utf-16', request=function(_, _, _, callback)
+      callbacks[#callbacks + 1] = callback
+      return true, #callbacks
+    end, cancel_request=function() return true end}}
+  end
+  return original(filter)
+end
+local ok, err = pcall(function()
+  vim.cmd('doautocmd Syntax')
+  assert(vim.wait(5000, function() return #callbacks >= 1 end), 'expected documentSymbol request')
+  -- Include out-of-bounds line and character offsets alongside valid functions.
+  callbacks[#callbacks](nil, {
+    {
+      name='staleLine', kind=12,
+      range={start={line=99, character=10}, ['end']={line=105, character=1}},
+      selectionRange={start={line=99, character=10}, ['end']={line=99, character=19}}
+    },
+    {
+      name='alpha', kind=12,
+      range={start={line=0, character=999}, ['end']={line=3, character=1}},
+      selectionRange={start={line=0, character=9}, ['end']={line=0, character=14}}
+    },
+    {
+      name='beta', kind=12,
+      range={start={line=4, character=0}, ['end']={line=6, character=1}},
+      selectionRange={start={line=4, character=9}, ['end']={line=4, character=13}}
+    }
+  })
+  vim.wait(50)
+  vim.cmd.redraw()
+end)
+vim.lsp.get_clients = original
+assert(ok, tostring(err))`,
+			[]
+		]);
+		assert.deepEqual(
+			grid.stickyScroll!.scopes.map((scope) => [scope.line, scope.ending]),
+			[
+				[1, 4],
+				[5, 7]
+			]
+		);
+		assert.deepEqual(
+			(grid.stickyScroll!.separators ?? []).map((sep) => sep.line),
+			[1, 5]
+		);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
