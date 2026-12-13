@@ -573,6 +573,42 @@ test('pixel scrolling publishes the grid, offset and anchored cursor in a single
 	}
 });
 
+test('shrinking the CodeLens grid during upward scrolling keeps the top row in normal mode', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-resize-lens-scroll-'));
+	let session: Session | undefined;
+	try {
+		session = await Session.create(root, () => {});
+		await session.attach(80, 27);
+		await session.client.request('nvim_exec_lua', [
+			`local api = vim.api
+			vim.o.scrolloff = 4
+			api.nvim_buf_set_lines(0, 0, -1, false, vim.tbl_map(tostring, vim.fn.range(1, 200)))
+			local ns = api.nvim_create_namespace('resize-lens-scroll')
+			for row = 0, 199, 7 do
+				api.nvim_buf_set_extmark(0, ns, row, 0, {
+					virt_lines = {{{'▶ Run Test | ⚙ Debug', 'NidoCodeLens'}}},
+					virt_lines_above = true,
+				})
+			end
+			vim.cmd('normal! 100Gzt')
+			vim.cmd.redraw()`,
+			[]
+		]);
+		await session.scroll(-22.6, true, true);
+		const view = (): Promise<unknown> =>
+			session!.client.request('nvim_eval', [
+				"[line('w0'), winsaveview().topfill, line('.'), winline(), &l:scrolloff]"
+			]);
+		const before = await view();
+		assert.deepEqual(before, [76, 0, 94, 22, -1]);
+		await session.resize(80, 26);
+		assert.deepEqual(await view(), before);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
+
 test('resizing during insert-mode wheel scrolling keeps the CodeLens viewport in place', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-resize-insert-scroll-'));
 	let session: Session | undefined;
