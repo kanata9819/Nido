@@ -73,6 +73,15 @@ function signedOut(error: GhError): boolean {
 /** Whether gh is installed and signed in, and the repository and branch of `cwd`. */
 export async function githubStatus(cwd: string): Promise<GitHubStatus> {
 	repositories.delete(cwd);
+	// Start repo view and current branch lookup in parallel with auth verification to cut a
+	// network round-trip on the happy path; attach catch handlers so early auth exits never leak.
+	const branchRequest = gitCurrentBranch(cwd).catch(() => undefined);
+	const repositoryRequest = ghJson<{
+		nameWithOwner?: string;
+		url?: string;
+		defaultBranchRef?: { name?: string };
+	}>(cwd, ['repo', 'view', '--json', 'nameWithOwner,url,defaultBranchRef']);
+	repositoryRequest.catch(() => {});
 	let user: string;
 	try {
 		user = (await gh(cwd, ['api', 'user', '--jq', '.login'])).trim();
@@ -96,13 +105,11 @@ export async function githubStatus(cwd: string): Promise<GitHubStatus> {
 		};
 	}
 	try {
-		const branchRequest = gitCurrentBranch(cwd).catch(() => undefined);
-		const repository = await ghJson<{
-			nameWithOwner?: string;
-			url?: string;
-			defaultBranchRef?: { name?: string };
-		}>(cwd, ['repo', 'view', '--json', 'nameWithOwner,url,defaultBranchRef']);
-		const branch = await branchRequest;
+		const [repository, branch] = await Promise.all([repositoryRequest, branchRequest]);
+		const [owner, name] = (repository.nameWithOwner ?? '').split('/');
+		if (owner && name) {
+			repositories.set(cwd, Promise.resolve({ owner, name }));
+		}
 		return {
 			installed: true,
 			authenticated: true,
