@@ -125,6 +125,7 @@ export function useFolderBrowser(
 		setLoading(true);
 		setError('');
 		setDirectory('');
+		setParent('');
 		setFolders([]);
 		setPath(parseWslPath(initial)?.path || initial);
 		setLocation({ distribution: next, initialPath: initial });

@@ -693,3 +693,39 @@ test('FolderPicker exits Favorites on browse/parent/connection change and catche
 	);
 	expect(pageErrors).toEqual([]);
 });
+
+test('switching FolderPicker connections clears the stale parent path', async ({ page }) => {
+	await page.goto(`${origin}?view=folders&defer=browseFolders,wslDistributions`);
+	await expect
+		.poll(() =>
+			page.evaluate(() => window.rendererTest.pending.map(({ method }) => method).sort())
+		)
+		.toEqual(['browseFolders', 'wslDistributions']);
+	await page.evaluate(() => {
+		window.rendererTest.settle('wslDistributions', 0, ['Ubuntu']);
+		window.rendererTest.settle('browseFolders', 0, {
+			path: 'C:\\Users\\alice\\projects',
+			parent: 'C:\\Users\\alice',
+			folders: []
+		});
+	});
+	const parentButton = page.getByRole('button', { name: '↑ Parent' });
+	await expect(parentButton).toBeEnabled();
+
+	await page.getByRole('combobox', { name: 'Connection', exact: true }).selectOption('Ubuntu');
+	await expect(parentButton).toBeDisabled();
+
+	// Even if the new connection's initial listing fails, ↑ Parent must stay disabled instead of
+	// browsing the previous connection's Windows parent path on WSL.
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => window.rendererTest.pending.filter((c) => c.method === 'browseFolders').length
+			)
+		)
+		.toBe(1);
+	await page.evaluate(() =>
+		window.rendererTest.settle('browseFolders', 0, 'WSL unavailable', true)
+	);
+	await expect(parentButton).toBeDisabled();
+});
