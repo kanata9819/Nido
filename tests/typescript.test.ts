@@ -502,3 +502,38 @@ test(
 		}
 	}
 );
+
+test('TypeScript adapter falls back when node_modules package.json files are corrupt or malformed', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-ts-corrupt-pkg-'));
+	let session: Session | undefined;
+	try {
+		await mkdir(join(root, 'node_modules', '@typescript', 'native'), { recursive: true });
+		await mkdir(join(root, 'node_modules', 'typescript'), { recursive: true });
+		await mkdir(join(root, 'node_modules', '@typescript', 'native-preview'), {
+			recursive: true
+		});
+		await writeFile(join(root, 'node_modules', '@typescript', 'native', 'package.json'), '{');
+		await writeFile(
+			join(root, 'node_modules', 'typescript', 'package.json'),
+			JSON.stringify({ version: 6 })
+		);
+		await writeFile(
+			join(root, 'node_modules', '@typescript', 'native-preview', 'package.json'),
+			'null'
+		);
+		session = await Session.create(root, () => {}, process.env.NIDO_TEST_RESOURCES);
+		const config = join(root, 'lsp.json');
+		await writeFile(config, JSON.stringify({ typescript: { server: 'legacy' } }));
+		const result = (await session.client.request('nvim_exec_lua', [
+			`vim.env.NIDO_LSP_CONFIG = ...
+local ok = require('nido_typescript').setup()
+return { ok = ok, cmd = vim.lsp.config.typescript.cmd }`,
+			[config]
+		])) as { ok: boolean; cmd: string[] };
+		assert.equal(result.ok, true);
+		assert.ok(result.cmd.some((arg) => arg.includes('cli.mjs')));
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});

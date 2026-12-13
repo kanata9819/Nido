@@ -40,9 +40,10 @@ function M.setup()
     while root do
       for _, name in ipairs({'@typescript/native', 'typescript', '@typescript/native-preview'}) do
         local directory = vim.fs.joinpath(root, 'node_modules', name)
-        local package = json(vim.fs.joinpath(directory, 'package.json'))
-        if package then
-          local major = tonumber((package.version or ''):match('^(%d+)')) or 0
+        local valid, package = pcall(json, vim.fs.joinpath(directory, 'package.json'))
+        if valid and type(package) == 'table' then
+          local version = type(package.version) == 'string' and package.version or ''
+          local major = tonumber(version:match('^(%d+)')) or 0
           if major >= 7 and mode ~= 'legacy' then
             local bin = type(package.bin) == 'table' and (package.bin.tsc or package.bin.tsgo) or package.bin
             assert(type(bin) == 'string', 'TypeScript native package has no CLI entry point')
