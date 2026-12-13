@@ -130,7 +130,7 @@ return {requests=#requests, cancelled=cancelled, latest=latest}
 	}
 });
 
-test('unused parameters use a dark shade of the parameter yellow', async () => {
+test('unused diagnostics dim each syntax color and keep warning undercurls', async () => {
 	const grid = new Grid();
 	const session = await Session.create(process.cwd(), (event) => {
 		if (event.type === 'redraw') grid.apply(event.events);
@@ -140,13 +140,15 @@ test('unused parameters use a dark shade of the parameter yellow', async () => {
 		await session.client.request('nvim_exec_lua', [
 			`local api = vim.api
 local ns = api.nvim_create_namespace('unused-parameter-test')
-api.nvim_buf_set_lines(0, 0, -1, false, {'used arg tmp'})
+api.nvim_buf_set_lines(0, 0, -1, false, {'used arg tmp VAR val'})
 for _, col in ipairs({0, 5}) do
   api.nvim_buf_set_extmark(0, ns, 0, col, {end_col=col+3, hl_group='@lsp.type.parameter.rust', priority=125})
 end
+api.nvim_buf_set_extmark(0, ns, 0, 13, {end_col=16, hl_group='@lsp.type.const.rust', priority=125})
+api.nvim_buf_set_extmark(0, ns, 0, 17, {end_col=20, hl_group='@lsp.type.variable.rust', priority=125})
 local diagnostics = {}
-for _, col in ipairs({5, 9}) do
-  table.insert(diagnostics, {lnum=0, col=col, end_col=col+3, severity=4, message='unused', _tags={unnecessary=true}})
+for _, col in ipairs({5, 9, 13, 17}) do
+  table.insert(diagnostics, {lnum=0, col=col, end_col=col+3, severity=2, message='unused', _tags={unnecessary=true}})
 end
 vim.diagnostic.set(ns, 0, diagnostics)
 vim.cmd('redraw!')`,
@@ -159,11 +161,13 @@ vim.cmd('redraw!')`,
 				.join('')
 				.includes('used arg tmp')
 		)!;
-		const colors = ['u', 'a', 't'].map((letter) => {
+		const colors = ['u', 'a', 't', 'V', 'v'].map((letter) => {
 			const cell = row.find((c) => c.text === letter)!;
-			return grid.highlights.get(cell.highlight)?.foreground;
+			const highlight = grid.highlights.get(cell.highlight);
+			if (letter !== 'u') assert.ok(highlight?.undercurl);
+			return highlight?.foreground;
 		});
-		assert.deepEqual(colors, [0xffb300, 0xb98207, 0x729db3]);
+		assert.deepEqual(colors, [0xffb300, 0xb98207, 0x729db3, 0x3d8db8, 0x739fb7]);
 	} finally {
 		await session.stop();
 	}
