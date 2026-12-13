@@ -276,11 +276,12 @@ local function lsp_status()
       table.insert(clients, client.name)
     end
     for _, value in pairs(progress[client.id] or {}) do
-      local message = client.name .. ': ' .. (value.title or 'Loading')
-      if value.message and value.message ~= '' then
+      local title = type(value.title) == 'string' and value.title or 'Loading'
+      local message = client.name .. ': ' .. title
+      if type(value.message) == 'string' and value.message ~= '' then
         message = message .. ' — ' .. value.message
       end
-      if value.percentage then
+      if type(value.percentage) == 'number' then
         message = message .. ' (' .. value.percentage .. '%)'
       end
       table.insert(tasks, message)
@@ -367,19 +368,30 @@ vim.api.nvim_create_autocmd({ 'DiagnosticChanged', 'BufDelete', 'BufWipeout', 'B
 })
 vim.api.nvim_create_autocmd('LspProgress', {
   callback = function(event)
-    local id, params = event.data.client_id, event.data.params
-    local value = params.value
-    if type(value) ~= 'table' or not value.kind then
+    local data = event.data
+    local id = data and data.client_id
+    local params = data and data.params
+    local token = params and params.token
+    local value = params and params.value
+    if not id or token == nil or token == vim.NIL or type(value) ~= 'table' or type(value.kind) ~= 'string' then
       return
     end
     progress[id] = progress[id] or {}
     if value.kind == 'end' then
-      progress[id][params.token] = nil
+      progress[id][token] = nil
       if next(progress[id]) == nil then
         progress[id] = nil
       end
     else
-      progress[id][params.token] = vim.tbl_extend('force', progress[id][params.token] or {}, value)
+      local entry = vim.deepcopy(progress[id][token] or {})
+      for key, item in pairs(value) do
+        if item == vim.NIL then
+          entry[key] = nil
+        else
+          entry[key] = item
+        end
+      end
+      progress[id][token] = entry
     end
     publish()
   end,
