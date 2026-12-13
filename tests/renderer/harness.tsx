@@ -26,7 +26,14 @@ import DebugPanel from '../../src/renderer/src/panels/DebugPanel';
 import MarkdownPreview from '../../src/renderer/src/panels/MarkdownPreview';
 import PaletteItems from '../../src/renderer/src/palette/PaletteItems';
 import type { Item } from '../../src/renderer/src/types';
-import { Favorites, GitBadges, Completion, Settings, SessionUpdates } from './Probes';
+import {
+	Favorites,
+	GitBadges,
+	GitPanelProbe,
+	Completion,
+	Settings,
+	SessionUpdates
+} from './Probes';
 import type { SessionSettings } from '../../src/renderer/src/settings/useSessionSettings';
 import '../../src/renderer/src/styles/global.css';
 import '../../src/renderer/src/styles/themes.css';
@@ -406,6 +413,9 @@ function render(updates: Partial<HarnessProps>): void {
 					onClose={noop}
 				/>
 			);
+			break;
+		case 'git-panel':
+			root.render(<GitPanelProbe workspaceId={props.workspaceId} />);
 			break;
 		case 'github':
 			root.render(

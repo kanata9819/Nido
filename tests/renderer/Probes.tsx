@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { Workspace } from '../../src/shared/types';
 import { Grid } from '../../src/renderer/src/grid/grid';
 import CompletionMenu from '../../src/renderer/src/editor/popups/CompletionMenu';
 import { useFavoriteWorkspaces } from '../../src/renderer/src/workspace/useFavoriteWorkspaces';
+import GitPanel from '../../src/renderer/src/git/GitPanel';
 import { useGitFileStatus } from '../../src/renderer/src/git/useGitFileStatus';
 import {
 	useSessionSettings,
@@ -46,6 +47,11 @@ export function GitBadges({ workspaceId }: { workspaceId: string }): React.JSX.E
 			{JSON.stringify(badges)}
 		</p>
 	);
+}
+
+export function GitPanelProbe({ workspaceId }: { workspaceId: string }): React.JSX.Element {
+	const [message, setMessage] = useState('');
+	return <GitPanel workspaceId={workspaceId} message={message} setMessage={setMessage} />;
 }
 
 export function Settings({
