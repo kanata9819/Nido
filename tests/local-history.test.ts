@@ -6,6 +6,9 @@ import { join } from 'node:path';
 import { LocalHistory } from '../src/main/history/localHistory';
 import { HistoryService } from '../src/main/history/historyService';
 import { Session } from '../src/main/session/session';
+import type { SessionClient } from '../src/main/session/sessionClient';
+import { SessionHistory } from '../src/main/session/sessionHistory';
+import type { SessionInteraction } from '../src/main/session/sessionInteraction';
 import {
 	historyLimits,
 	type HistoryContent,
@@ -915,5 +918,39 @@ test('unchanged history transfers no text and oversized buffers stay outside the
 		);
 	} finally {
 		await session.stop();
+	}
+});
+
+test('time machine skips and rejects reply-prompt modes without issuing blocking Lua RPCs', async () => {
+	for (const replyMode of ['r', 'rm', 'r?']) {
+		const requests: string[] = [];
+		const client = {
+			request: async (name: string) => {
+				requests.push(name);
+				if (name === 'nvim_get_mode') {
+					return { mode: replyMode, blocking: false };
+				}
+				throw new Error(`unexpected RPC ${name} during ${replyMode}`);
+			}
+		} as unknown as SessionClient;
+		const interaction = {
+			enqueue: <T>(operation: () => Promise<T>) => operation()
+		} as unknown as SessionInteraction;
+		const history = new SessionHistory(
+			{ id: 'test', root: '/test', name: 'test' },
+			client,
+			interaction,
+			() => false
+		);
+		assert.deepEqual(await history.historySnapshots([]), []);
+		await assert.rejects(
+			history.historyCurrent(),
+			/Finish the current Neovim command before opening Time Machine\./
+		);
+		await assert.rejects(
+			history.historyRestore('/test/notes.txt', '1:1', content('restored\n')),
+			/Finish the current Neovim command before restoring\./
+		);
+		assert.deepEqual(requests, ['nvim_get_mode', 'nvim_get_mode', 'nvim_get_mode']);
 	}
 });

@@ -24,10 +24,7 @@ export class SessionHistory {
 		}
 		let result: HistorySnapshot[];
 		try {
-			const mode = (await this.client.request('nvim_get_mode', [])) as {
-				blocking: boolean;
-			};
-			if (mode.blocking) {
+			if (await this.awaitingKey()) {
 				return [];
 			}
 			result = (await this.client.request('nvim_exec_lua', [
@@ -52,8 +49,7 @@ export class SessionHistory {
 	/** The current buffer, for listing its versions. */
 	historyCurrent(): Promise<HistorySnapshot> {
 		return this.interaction.enqueue(async () => {
-			const mode = (await this.client.request('nvim_get_mode', [])) as { blocking: boolean };
-			if (mode.blocking) {
+			if (await this.awaitingKey()) {
 				throw new Error('Finish the current Neovim command before opening Time Machine.');
 			}
 			return this.historyResult("return require('nido_history').current()", []);
@@ -74,8 +70,7 @@ export class SessionHistory {
 	 */
 	historyRestore(path: string, token: string, content: HistoryContent): Promise<HistorySnapshot> {
 		return this.interaction.enqueue(async () => {
-			const mode = (await this.client.request('nvim_get_mode', [])) as { blocking: boolean };
-			if (mode.blocking) {
+			if (await this.awaitingKey()) {
 				throw new Error('Finish the current Neovim command before restoring.');
 			}
 			return this.historyResult("return require('nido_history').restore(...)", [
@@ -84,6 +79,15 @@ export class SessionHistory {
 				content
 			]);
 		});
+	}
+
+	/** Whether Neovim is blocked waiting for a key or prompt reply (including hit-enter / confirm). */
+	private async awaitingKey(): Promise<boolean> {
+		const mode = (await this.client.request('nvim_get_mode', [])) as {
+			mode?: string;
+			blocking: boolean;
+		};
+		return mode.blocking || Boolean(mode.mode?.startsWith('r'));
 	}
 
 	/** Run a nido_history call that returns a snapshot or `{ error }`, and convert its path. */
