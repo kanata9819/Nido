@@ -541,3 +541,34 @@ test('replacement resolves target paths cleanly when the workspace root ends wit
 		assert.equal(sentPaths.pop(), expected);
 	}
 });
+
+test('previewReplacement and applyReplacement reject instead of deadlocking while Neovim awaits a key', () =>
+	fixture(async (session, root) => {
+		await writeFile(join(root, 'sample.txt'), 'needle\n');
+		await session.openFile('sample.txt');
+		const result = await session.searchText('needle', defaultSearchOptions);
+		assert.ok(result.token);
+
+		// Press `r` so Neovim waits for the replacement character (operator-pending / blocking).
+		await session.input('r');
+		await assert.rejects(
+			session.previewReplacement(result.token, 'changed', [0]),
+			/Finish the current Neovim command/
+		);
+		await session.input('<Esc>');
+
+		const preview = await session.previewReplacement(result.token, 'changed', [0]);
+		assert.equal(preview.count, 1);
+
+		// Rejecting applyReplacement while awaiting a key must keep the preview token reusable.
+		await session.input('r');
+		await assert.rejects(
+			session.applyReplacement(preview.token),
+			/Finish the current Neovim command/
+		);
+		await session.input('<Esc>');
+
+		const applied = await session.applyReplacement(preview.token);
+		assert.equal(applied.count, 1);
+		assert.equal(await session.client.request('nvim_get_current_line', []), 'changed');
+	}));

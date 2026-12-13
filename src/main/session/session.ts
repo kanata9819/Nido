@@ -938,14 +938,14 @@ end`,
 		replacement: string,
 		selected: number[]
 	): Promise<ReplacementPreview> {
-		return this.interaction.enqueue(() =>
+		return this.interaction.command(() =>
 			this.fileService.replacements.prepare(token, replacement, selected)
 		);
 	}
 
 	applyReplacement(token: string): Promise<ReplacementResult> {
 		this.interaction.cancelPrefetch();
-		return this.interaction.enqueue(() => this.fileService.replacements.apply(token));
+		return this.interaction.command(() => this.fileService.replacements.apply(token));
 	}
 
 	cancelFindFiles(): void {
