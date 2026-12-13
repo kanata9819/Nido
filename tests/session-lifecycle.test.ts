@@ -1416,6 +1416,30 @@ test('closing a workspace terminal stops it and forgets it', async () => {
 	assert.equal(stopped, 1);
 });
 
+test('applyPalette forwards theme updates to an attached workspace terminal', async () => {
+	const editorCalls: unknown[] = [];
+	const terminalCalls: unknown[] = [];
+	const terminal = Object.assign(Object.create(Session.prototype), {
+		client: {
+			request: async (_method: string, args: unknown[]) => {
+				terminalCalls.push(args);
+			}
+		}
+	}) as Session;
+	const session = Object.assign(Object.create(Session.prototype), {
+		client: {
+			request: async (_method: string, args: unknown[]) => {
+				editorCalls.push(args);
+			}
+		},
+		terminal
+	}) as Session;
+
+	await session.applyPalette('midnight');
+	assert.deepEqual(editorCalls, [["require('nido_palette').apply(...)", ['midnight']]]);
+	assert.deepEqual(terminalCalls, [["require('nido_palette').apply(...)", ['midnight']]]);
+});
+
 test('closing an already-deleted or invalid buffer is a no-op', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-close-invalid-'));
 	let session: Session | undefined;

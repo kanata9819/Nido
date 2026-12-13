@@ -404,9 +404,14 @@ export class Session {
 		this.appliedLanguagePacks = encoded;
 	}
 
-	/** Recolor the editor for a UI theme with apply() in resources/nido/lua/nido_palette.lua. */
+	/** Recolor the editor (and any attached workspace terminal) for a UI theme with apply() in resources/nido/lua/nido_palette.lua. */
 	async applyPalette(theme: UITheme): Promise<void> {
-		await this.client.request('nvim_exec_lua', ["require('nido_palette').apply(...)", [theme]]);
+		const main = this.client.request('nvim_exec_lua', [
+			"require('nido_palette').apply(...)",
+			[theme]
+		]);
+		const terminal = this.terminal?.applyPalette(theme).catch(() => {});
+		await Promise.all([main, terminal]);
 	}
 
 	/** Whether each language pack's server runs in this workspace. */
