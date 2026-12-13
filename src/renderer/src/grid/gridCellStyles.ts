@@ -48,6 +48,11 @@ function cellForeground(h: Highlight, background: string, foreground: string): s
 	return color(h.foreground);
 }
 
+/** Lens labels are proportional runs. Use the same font for painting and hit testing. */
+export function codeLensFont(size: number, family: string, weight: number): string {
+	return `${weight} ${size * 0.8}px ${family}`;
+}
+
 /** Resolve styles lazily for the current font, theme and highlight definitions. */
 export function gridCellStyles(
 	highlights: Map<number, Highlight>,
@@ -71,7 +76,7 @@ export function gridCellStyles(
 				background: cellBackground(h, background, foreground),
 				foreground: cellForeground(h, background, foreground),
 				font: h.codeLens
-					? `${fontWeight} ${textSize}px ${fontFamily}`
+					? codeLensFont(fontSize, fontFamily, fontWeight)
 					: `${h.italic ? 'italic ' : ''}${h.bold ? Math.max(700, fontWeight) : fontWeight} ${textSize}px ${fontFamily}`,
 				textSize,
 				special: h.special === undefined ? undefined : color(h.special),

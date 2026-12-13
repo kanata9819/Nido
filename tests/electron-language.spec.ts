@@ -9,7 +9,8 @@ import { join } from 'node:path';
 import { chooseWorkspace } from './helpers/electron-shared';
 import { launchEnv } from './helpers/launch-env';
 
-test('Rust Run and Debug work from shortcuts and the command menu without CodeLens rows', async () => {
+test('Rust test lenses run and debug a single test alongside keyboard and menu actions', async () => {
+	test.setTimeout(90000);
 	const root = await mkdtemp(join(tmpdir(), 'nido-runnable-ui-'));
 	const workspace = join(root, 'workspace');
 	const runMarker = join(workspace, 'main-ran');
@@ -59,31 +60,9 @@ test('Rust Run and Debug work from shortcuts and the command menu without CodeLe
 		await page.keyboard.type(':edit src/main.rs');
 		await page.keyboard.press('Enter');
 		await expect(canvas).toHaveAttribute('aria-description', /fn main/);
-		const readyFile = join(root, 'runnables-ready');
-		const id = await page.evaluate(
-			() =>
-				(window as unknown as Window & { editorDiagnostics: { id: string } })
-					.editorDiagnostics.id
-		);
-		await page.evaluate(({ id, keys }) => window.nido.input(id, keys), {
-			id,
-			keys: `<Cmd>lua local buffer = vim.api.nvim_get_current_buf(); local function ready()
-local client = vim.lsp.get_clients({bufnr=buffer, name='rust_analyzer'})[1]
-if not client or not client.initialized then vim.defer_fn(ready, 100); return end
-client:request('experimental/runnables',
-  {textDocument={uri=vim.uri_from_bufnr(buffer)}, position=vim.NIL}, function(err, items)
-if not err and items and #vim.tbl_filter(function(item)
-  return item.kind == 'cargo' and item.location and item.location.targetRange
-end, items) >= 6 then
-vim.fn.writefile({'ready'}, ${JSON.stringify(readyFile.replaceAll('\\', '/'))})
-else vim.defer_fn(ready, 100) end
-end, buffer)
-end; ready()<CR>`.replaceAll('\n', ' ')
+		await expect(canvas).toHaveAttribute('aria-description', /▶ Run Test \| ⚙ Debug/, {
+			timeout: 30000
 		});
-		await expect
-			.poll(() => readFile(readyFile, 'utf8').catch(() => ''), { timeout: 30000 })
-			.toContain('ready');
-		await expect(canvas).not.toHaveAttribute('aria-description', /Run \(gR\)|Run Tests/);
 		await expect(canvas).toHaveAttribute('aria-description', /extra_3/);
 		const rowTop = async (name: string): Promise<number> => {
 			const attribute = 'data-' + name + '-top';
@@ -97,8 +76,47 @@ end; ready()<CR>`.replaceAll('\n', ' ')
 			Number(localStorage.getItem('nido.lineHeight'))
 		);
 		expect(body - main).toBeCloseTo(lineHeight, 0);
-		expect(testFunction - main).toBeCloseTo(4 * lineHeight, 0);
+		const lensHeight = Math.ceil(0.7 * lineHeight);
+		expect(testFunction - main).toBeCloseTo(4 * lineHeight + lensHeight, 0);
 		const firstColumn = await input.evaluate((node) => (node as HTMLElement).offsetLeft);
+		const lensY = testFunction - lensHeight / 2;
+		const run = { x: firstColumn + 12, y: lensY };
+		const debug = await input.evaluate(
+			(node, y) => {
+				const style = getComputedStyle(node);
+				const ctx = document.createElement('canvas').getContext('2d')!;
+				ctx.font = `${style.fontWeight} ${parseFloat(style.fontSize) * 0.8}px ${style.fontFamily}`;
+				return {
+					x:
+						(node as HTMLElement).offsetLeft +
+						ctx.measureText('▶ Run Test | ⚙ De').width,
+					y
+				};
+			},
+			lensY + 2 * lineHeight + lensHeight
+		);
+		// Move between two positions so typing's pointer-hide state is lifted.
+		await canvas.hover({ position: { x: firstColumn, y: testFunction } });
+		await canvas.hover({ position: run });
+		await expect(canvas).toHaveCSS('cursor', 'pointer');
+		await page.screenshot({ path: 'test-results/rust-test-lenses.png' });
+		await canvas.click({ position: run });
+		const output = page.getByLabel('Debug output');
+		await expect(output).toContainText('keyboard-test', { timeout: 15000 });
+		await expect(output).toContainText('Process exited: 0');
+		await expect(output).not.toContainText('extra_');
+		await expect(page.getByText('Ln 1, Col 1', { exact: true })).toBeVisible();
+		await canvas.hover({ position: debug });
+		await expect(canvas).toHaveAttribute('title', 'Debug');
+		await canvas.click({ position: debug });
+		await expect(page.getByRole('region', { name: 'Debugger', exact: true })).toContainText(
+			'Debug · finished',
+			{ timeout: 15000 }
+		);
+		await expect(output).toContainText('test extra_0 ... ok');
+		await expect(output).not.toContainText('keyboard-test');
+		await expect(output).toContainText('4 filtered out');
+		await expect(input).toBeFocused();
 		await canvas.click({ position: { x: firstColumn + 2, y: testFunction + lineHeight / 2 } });
 		await expect(page.getByText('Ln 5, Col 1', { exact: true })).toBeVisible();
 		await expect
@@ -108,17 +126,19 @@ end; ready()<CR>`.replaceAll('\n', ' ')
 		await page.keyboard.type('gg');
 		await expect(page.getByText('Ln 1, Col 1', { exact: true })).toBeVisible();
 		await page.keyboard.type('gR');
-		const output = page.getByLabel('Debug output');
 		await expect(output).toContainText('keyboard-run', { timeout: 15000 });
 		await expect(page.getByRole('region', { name: 'Debugger', exact: true })).toContainText(
 			'Run · finished'
 		);
 		await expect(input).toBeFocused();
 		await page.keyboard.type('5GgR');
+		await expect(output).toContainText('test keyboard_test', { timeout: 15000 });
 		await expect(output).toContainText('keyboard-test', { timeout: 15000 });
 		await expect(output).toContainText('Process exited: 0');
 		await rm(runMarker, { force: true });
-		await page.keyboard.type('gggD');
+		await page.keyboard.type('gg');
+		await expect(page.getByText('Ln 1, Col 1', { exact: true })).toBeVisible();
+		await page.keyboard.type('gD');
 		await expect(page.getByRole('region', { name: 'Debugger', exact: true })).toContainText(
 			'Debug · finished',
 			{ timeout: 15000 }
@@ -139,8 +159,7 @@ end; ready()<CR>`.replaceAll('\n', ' ')
 			await expect.poll(() => readFile(runMarker, 'utf8').catch(() => '')).toBe('yes');
 			await expect(input).toBeFocused();
 		}
-		await expect(canvas).not.toHaveAttribute('aria-description', /Run \(gR\)|Run Tests/);
-		await page.screenshot({ path: 'test-results/rust-runnables-without-codelens.png' });
+		await expect(canvas).toHaveAttribute('aria-description', /▶ Run Test \| ⚙ Debug/);
 	} catch (error) {
 		await attachEditorDiagnostics(await running.firstWindow(), test.info());
 		throw error;

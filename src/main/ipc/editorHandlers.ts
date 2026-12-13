@@ -57,6 +57,13 @@ function registerGridHandlers({ handle, session, syncFocus }: EditorHandlerDeps)
 	handle('jumpSticky', (id, window, buffer, line) =>
 		session(id).jumpSticky(integer(window), integer(buffer), integer(line))
 	);
+	handle('runTest', (id, row, column, debug) =>
+		session(id).runTest(
+			integer(row, 500),
+			integer(column, 1000),
+			boolean(debug, 'Invalid debug action')
+		)
+	);
 	handle(
 		'openTerminal',
 		async (id, shell) => (await session(id).openTerminal(shellChoice(shell))).workspace

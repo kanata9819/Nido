@@ -7,7 +7,14 @@ import { Grid } from '../grid/grid';
 import { useEditorRendering } from './useEditorRendering';
 import { useEditorInput } from './useEditorInput';
 import { useCompositionReset, useEditorWheel } from './useEditorWheel';
-import { clickCell, clickedCell, focusEditorPart, queueEditorClick } from './editorClick';
+import {
+	clickCell,
+	clickedCell,
+	focusEditorPart,
+	queueEditorClick,
+	testLensAt,
+	type TestLensHit
+} from './editorClick';
 import styles from './Editor.module.css';
 import TypeInformation from './popups/TypeInformation';
 import DiagnosticInformation from './popups/DiagnosticInformation';
@@ -77,6 +84,7 @@ function Editor({
 	const [editorGrid] = useState(() => new Grid());
 	const grid = useRef(editorGrid);
 	const composing = useRef(false);
+	const pressedLens = useRef<TestLensHit | undefined>(undefined);
 	const attached = useRef(false);
 	// Functions the renderer installs: repaint, the sticky scroll repaint, and scroll.
 	const paint = useRef<() => void>(() => {});
@@ -147,8 +155,23 @@ function Editor({
 		onError
 	});
 
-	/** A click moves Neovim's cursor to the clicked cell. */
+	const lensAt = (event: React.PointerEvent): TestLensHit | undefined => {
+		if (
+			!active ||
+			blocked ||
+			terminal ||
+			composing.current ||
+			event.target !== canvas.current
+		) {
+			return;
+		}
+		const { offsetX, offsetY } = event.nativeEvent;
+		return testLensAt(grid.current, offsetX, offsetY, fontSize, fontFamily, fontWeight);
+	};
+
+	/** A click moves Neovim's cursor unless it belongs to a test action. */
 	const pointerDown = (event: React.PointerEvent<HTMLDivElement>): void => {
+		pressedLens.current = undefined;
 		if (blocked || !active || event.target !== canvas.current) {
 			return;
 		}
@@ -169,6 +192,10 @@ function Editor({
 		event.preventDefault();
 		input.current?.focus();
 		if (terminal) {
+			return;
+		}
+		pressedLens.current = lensAt(event);
+		if (pressedLens.current) {
 			return;
 		}
 		const cell = clickedCell(grid.current, canvas.current, event.clientX, event.clientY);
@@ -205,6 +232,7 @@ function Editor({
 				) {
 					return;
 				}
+				pressedLens.current = undefined;
 				wheelScroll(event);
 			}}
 		>
@@ -213,6 +241,39 @@ function Editor({
 				ref={canvas}
 				className={styles.canvas}
 				aria-label={terminal ? t('Terminal display') : t('Neovim editor display')}
+				onPointerMove={(event) => {
+					const hit = lensAt(event);
+					const surface = event.currentTarget;
+					const title = hit ? (hit.debug ? t('Debug') : t('Run Test')) : '';
+					if (surface.title !== title) {
+						surface.style.cursor = hit ? 'pointer' : '';
+						surface.title = title;
+					}
+				}}
+				onPointerLeave={() => {
+					pressedLens.current = undefined;
+				}}
+				onPointerUp={(event) => {
+					const pressed = pressedLens.current;
+					pressedLens.current = undefined;
+					if (!pressed || event.button !== 0) {
+						return;
+					}
+					const hit = lensAt(event);
+					if (
+						!hit ||
+						hit.row !== pressed.row ||
+						hit.column !== pressed.column ||
+						hit.debug !== pressed.debug
+					) {
+						return;
+					}
+					send(
+						queueEditorClick(id, () =>
+							window.nido.runTest(id, hit.row, hit.column, hit.debug)
+						)
+					);
+				}}
 			/>
 			{children}
 			{!terminal && (

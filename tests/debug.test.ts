@@ -83,7 +83,7 @@ return spawned.cmd`,
 });
 
 test(
-	'Rust runnables execute main, individual tests and modules without CodeLens rows',
+	'Rust runnables execute main, individual tests and modules with lenses only on tests',
 	{ timeout: 90000 },
 	async () => {
 		const root = await mkdtemp(join(tmpdir(), 'nido-runnables-'));
@@ -144,11 +144,17 @@ end, response.result) or 0`
 						)
 					) >= 4
 			);
+			await wait(
+				async () =>
+					(await lua(
+						"return #vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_create_namespace('nido_runnables'), 0, -1, {})"
+					)) === 2
+			);
 			assert.deepEqual(
 				await lua(
-					"return vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_create_namespace('nido_runnables'), 0, -1, {})"
+					"return vim.tbl_map(function(m) return m[2] end, vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_create_namespace('nido_runnables'), 0, -1, {}))"
 				),
-				[]
+				[6, 11]
 			);
 			const run = async (line: number): Promise<void> => {
 				const previous = session!.state.debug;

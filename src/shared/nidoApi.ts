@@ -162,6 +162,7 @@ export interface EditorAPI {
 	setMethodSeparators(id: string, enabled: boolean): Promise<void>;
 	setEditorConfig(id: string, enabled: boolean): Promise<void>;
 	click(id: string, row: number, column: number): Promise<void>;
+	runTest(id: string, row: number, column: number, debug: boolean): Promise<void>;
 	scroll(
 		id: string,
 		lines: number,
