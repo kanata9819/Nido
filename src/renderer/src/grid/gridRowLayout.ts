@@ -26,12 +26,17 @@ export class GridRowLayout {
 		this.highlightsSize = this.highlights.size;
 	}
 
-	/** Whether a row holds only CodeLens text, which is drawn in a shorter row. */
-	compact(row: Cell[]): boolean {
+	/** Whether any highlight in the grid uses compact CodeLens row geometry. */
+	get hasCodeLens(): boolean {
 		if (this.highlights.size !== this.highlightsSize) {
 			this.syncHighlights();
 		}
-		if (this.codeLensIds.size === 0) {
+		return this.codeLensIds.size > 0;
+	}
+
+	/** Whether a row holds only CodeLens text, which is drawn in a shorter row. */
+	compact(row: Cell[]): boolean {
+		if (!this.hasCodeLens) {
 			return false;
 		}
 		let content = this.rows.get(row);
