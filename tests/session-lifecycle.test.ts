@@ -257,6 +257,79 @@ test('reference previews reload external changes without switching files or chan
 	}
 });
 
+test('reference previews and jumps clamp non-positive line and column bounds', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-reference-bounds-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, 'caller.txt'), 'caller\n');
+		const target = join(root, 'target.txt');
+		await writeFile(target, 'first line\nsecond line\n');
+		session = await Session.create(root, () => {});
+		await session.openFile('target.txt');
+		await session.openFile('caller.txt');
+		await session.client.request('nvim_exec_lua', [
+			`local target = ...
+local original = vim.lsp.get_clients
+vim.lsp.get_clients = function(options)
+  if options and options.method == 'textDocument/references' then
+    return {{offset_encoding='utf-8', request=function(_, _, _, callback)
+      callback(nil, {
+        {uri=vim.uri_from_fname(target), range={start={line=-20,character=0}, ['end']={line=-20,character=0}}},
+        {uri=vim.uri_from_fname(target), range={start={line=-1,character=0}, ['end']={line=-1,character=0}}},
+        {uri=vim.uri_from_fname(target), range={start={line=0,character=-1}, ['end']={line=0,character=0}}}
+      })
+      return true, 1
+    end}}
+  end
+  return original(options)
+end
+require('nido_references').find()
+vim.lsp.get_clients = original`,
+			[target]
+		]);
+		await session.client.request('nvim_eval', ['1']);
+		assert.equal(session.state.references?.items.length, 3);
+		assert.ok(session.state.references!.items[0].line < 0);
+		assert.equal(session.state.references!.items[1].line, 0);
+		assert.equal(session.state.references!.items[2].column, 0);
+		const version = session.state.references!.version;
+
+		const farNegativePreview = await session.previewReference(1, version);
+		assert.equal(farNegativePreview.first, 1);
+		assert.equal(farNegativePreview.line, 1);
+		assert.equal(farNegativePreview.lines[0].map((span) => span.text).join(''), 'first line');
+
+		const zeroLinePreview = await session.previewReference(2, version);
+		assert.equal(zeroLinePreview.first, 1);
+		assert.equal(zeroLinePreview.line, 1);
+
+		await session.openReference(2, version);
+		assert.equal(await session.client.request('nvim_eval', ["expand('%:t')"]), 'target.txt');
+		assert.deepEqual(await session.client.request('nvim_win_get_cursor', [0]), [1, 0]);
+
+		await session.openFile('caller.txt');
+		await session.openReference(3, version);
+		assert.equal(await session.client.request('nvim_eval', ["expand('%:t')"]), 'target.txt');
+		assert.deepEqual(await session.client.request('nvim_win_get_cursor', [0]), [1, 0]);
+
+		// Also verify the single-result definition jump path clamps non-positive positions.
+		await session.openFile('caller.txt');
+		await session.client.request('nvim_exec_lua', [
+			`local target = ...
+vim.api.nvim_exec_autocmds('LspAttach', { buffer = 0, data = { client_id = 0 } })
+${definitionClient(`local position = { line = -1, character = 0 }
+  respond({ uri = vim.uri_from_fname(target), range = { start = position, ['end'] = position } })`)}
+vim.fn.maparg('gd', 'n', false, true).callback()`,
+			[target]
+		]);
+		assert.equal(await session.client.request('nvim_eval', ["expand('%:t')"]), 'target.txt');
+		assert.deepEqual(await session.client.request('nvim_win_get_cursor', [0]), [1, 0]);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
+
 test('reference previews preserve unsaved target text after the disk file changes', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-reference-draft-'));
 	let session: Session | undefined;
