@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useI18n } from '../../../i18n';
@@ -6,12 +7,14 @@ import styles from '../TypeInformation.module.css';
 
 type Hover = Extract<NidoEvent, { type: 'hover' }>;
 
+const remarkPlugins = [remarkGfm];
+
 /**
  * The hover's Markdown documentation. Code blocks use the colors Neovim gave them, matched by
  * their position in the source; other code blocks stay plain. Only web links are links, and
  * images show their text.
  */
-export default function HoverMarkdown({
+const HoverMarkdown = memo(function HoverMarkdown({
 	markdown,
 	codeBlocks,
 	openLink
@@ -21,15 +24,18 @@ export default function HoverMarkdown({
 	openLink: (href: string) => void;
 }): React.JSX.Element {
 	const t = useI18n();
-	const highlights = new Map(
-		[...markdown.matchAll(/^```([^\n]*)\n([\s\S]*?)^```[ \t]*\r?$/gm)].map((match, index) => [
-			match.index,
-			codeBlocks[index]
-		])
+	const highlights = useMemo(
+		() =>
+			new Map(
+				[...markdown.matchAll(/^```([^\n]*)\n([\s\S]*?)^```[ \t]*\r?$/gm)].map(
+					(match, index) => [match.index, codeBlocks[index]]
+				)
+			),
+		[markdown, codeBlocks]
 	);
 	return (
 		<Markdown
-			remarkPlugins={[remarkGfm]}
+			remarkPlugins={remarkPlugins}
 			skipHtml
 			components={{
 				img: ({ alt }) => <span>{alt}</span>,
@@ -78,4 +84,6 @@ export default function HoverMarkdown({
 			{t(markdown)}
 		</Markdown>
 	);
-}
+});
+
+export default HoverMarkdown;

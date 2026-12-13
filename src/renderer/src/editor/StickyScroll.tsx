@@ -45,19 +45,74 @@ interface LayoutInputs {
 	horizontalOffset: number;
 }
 
-/** Whether two models share the same headers and layout, differing only in scroll offsets. */
-function sameStructure(previous: Model, next: Model): boolean {
-	return (
-		previous.state === next.state &&
-		previous.top === next.top &&
-		previous.width === next.width &&
-		previous.left === next.left &&
-		previous.cellWidth === next.cellWidth &&
-		previous.lineHeight === next.lineHeight &&
-		previous.background === next.background &&
-		previous.rows.length === next.rows.length &&
-		previous.rows.every((row, index) => row.scope === next.rows[index].scope)
-	);
+type StickySpan = StickyScrollState['scopes'][number]['text'][number];
+
+function sameSpans(a: StickySpan[], b: StickySpan[]): boolean {
+	if (a === b) {
+		return true;
+	}
+	if (a.length !== b.length) {
+		return false;
+	}
+	for (let i = 0; i < a.length; i++) {
+		if (a[i].text !== b[i].text || a[i].color !== b[i].color || a[i].cells !== b[i].cells) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/** Whether the rendered sticky headers and layout match, differing only in scroll offsets. */
+function sameStructure(
+	previous: Model,
+	state: StickyScrollState,
+	rows: StickyRow[],
+	top: number,
+	left: number,
+	width: number,
+	cellWidth: number,
+	lineHeight: number,
+	background: string
+): boolean {
+	if (
+		previous.top !== top ||
+		previous.left !== left ||
+		previous.width !== width ||
+		previous.cellWidth !== cellWidth ||
+		previous.lineHeight !== lineHeight ||
+		previous.background !== background ||
+		previous.rows.length !== rows.length
+	) {
+		return false;
+	}
+	const prevState = previous.state;
+	if (prevState !== state) {
+		if (
+			prevState.window !== state.window ||
+			prevState.buffer !== state.buffer ||
+			prevState.gutter !== state.gutter ||
+			prevState.tabstop !== state.tabstop ||
+			prevState.relativeTo !== state.relativeTo
+		) {
+			return false;
+		}
+	}
+	for (let i = 0; i < rows.length; i++) {
+		const a = previous.rows[i].scope;
+		const b = rows[i].scope;
+		if (a === b) {
+			continue;
+		}
+		if (
+			a.line !== b.line ||
+			a.ending !== b.ending ||
+			!sameSpans(a.text, b.text) ||
+			!sameSpans(a.endText, b.endText)
+		) {
+			return false;
+		}
+	}
+	return true;
 }
 
 /**
@@ -187,27 +242,44 @@ export default function StickyScroll({
 			) {
 				coveredRows++;
 			}
-			coverageRef.current = coveredRows
-				? { window: state.window, buffer: state.buffer, rows: coveredRows }
-				: undefined;
+			const prevCoverage = coverageRef.current;
+			if (coveredRows) {
+				if (
+					!prevCoverage ||
+					prevCoverage.window !== state.window ||
+					prevCoverage.buffer !== state.buffer ||
+					prevCoverage.rows !== coveredRows
+				) {
+					coverageRef.current = {
+						window: state.window,
+						buffer: state.buffer,
+						rows: coveredRows
+					};
+				}
+			} else if (prevCoverage) {
+				coverageRef.current = undefined;
+			}
 			const horizontalX = -state.leftcol * cellWidth + horizontalOffset;
-			const next: Model | undefined = rows.length
-				? {
-						state,
-						rows,
-						top: top + surfaceTop,
-						left: state.left * cellWidth + surfaceLeft,
-						width: state.width * cellWidth,
-						height: coveredHeight,
-						lineHeight: cellHeight,
-						cellWidth,
-						background,
-						horizontalX
-					}
-				: undefined;
+			const nextTop = top + surfaceTop;
+			const nextLeft = state.left * cellWidth + surfaceLeft;
+			const nextWidth = state.width * cellWidth;
 			const previous = modelRef.current;
 			const prevMotion = motionRef.current;
-			if (previous && next && sameStructure(previous, next)) {
+			if (
+				previous &&
+				rows.length > 0 &&
+				sameStructure(
+					previous,
+					state,
+					rows,
+					nextTop,
+					nextLeft,
+					nextWidth,
+					cellWidth,
+					cellHeight,
+					background
+				)
+			) {
 				const container = containerRef.current;
 				if (container) {
 					if (prevMotion.height !== coveredHeight) {
@@ -217,6 +289,9 @@ export default function StickyScroll({
 						container.style.setProperty('--sticky-x', `${horizontalX}px`);
 					}
 				}
+				prevMotion.height = coveredHeight;
+				prevMotion.horizontalX = horizontalX;
+				prevMotion.offsets.length = rows.length;
 				for (let index = 0; index < rows.length; index++) {
 					const offset = rows[index].offset;
 					if (prevMotion.offsets[index] !== offset) {
@@ -224,15 +299,25 @@ export default function StickyScroll({
 						if (button) {
 							button.style.transform = `translateY(${offset}px)`;
 						}
+						prevMotion.offsets[index] = offset;
 					}
 				}
-				motionRef.current = {
-					height: coveredHeight,
-					horizontalX,
-					offsets: rows.map((row) => row.offset)
-				};
 				return;
 			}
+			const next: Model | undefined = rows.length
+				? {
+						state,
+						rows,
+						top: nextTop,
+						left: nextLeft,
+						width: nextWidth,
+						height: coveredHeight,
+						lineHeight: cellHeight,
+						cellWidth,
+						background,
+						horizontalX
+					}
+				: undefined;
 			motionRef.current = {
 				height: coveredHeight,
 				horizontalX,

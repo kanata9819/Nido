@@ -8,7 +8,13 @@ export interface TestLensHit {
 	debug: boolean;
 }
 
+const testLensRun = '▶ Run Test';
+const testLensPrefix = testLensRun + ' | ';
+const testLensLabel = testLensPrefix + '⚙ Debug';
+
 let measure: CanvasRenderingContext2D | null | undefined;
+let lensMetrics:
+	{ font: string; runWidth: number; prefixWidth: number; labelWidth: number } | undefined;
 
 /** Hit-test only the two painted actions. The separator and ordinary source text are inert. */
 export function testLensAt(
@@ -24,9 +30,6 @@ export function testLensAt(
 	if (!cells || !grid.cellWidth || x < grid.horizontalGutter * grid.cellWidth) {
 		return;
 	}
-	const run = '▶ Run Test';
-	const prefix = run + ' | ';
-	const label = prefix + '⚙ Debug';
 	const localX = x - grid.horizontalOffset;
 	for (let column = 0; column < cells.length && column * grid.cellWidth <= localX; column++) {
 		const start = cells[column];
@@ -37,24 +40,33 @@ export function testLensAt(
 		let visible = '';
 		for (
 			let i = column;
-			cells[i]?.highlight === start.highlight && visible.length < label.length;
+			cells[i]?.highlight === start.highlight && visible.length < testLensLabel.length;
 			i++
 		) {
 			visible += cells[i].text;
 		}
-		if (!visible.startsWith(run)) {
+		if (!visible.startsWith(testLensRun)) {
 			continue;
 		}
-		measure ??= document.createElement('canvas').getContext('2d');
-		if (!measure) {
-			return;
+		const font = codeLensFont(fontSize, fontFamily, fontWeight);
+		if (!lensMetrics || lensMetrics.font !== font) {
+			measure ??= document.createElement('canvas').getContext('2d');
+			if (!measure) {
+				return;
+			}
+			measure.font = font;
+			lensMetrics = {
+				font,
+				runWidth: measure.measureText(testLensRun).width,
+				prefixWidth: measure.measureText(testLensPrefix).width,
+				labelWidth: measure.measureText(testLensLabel).width
+			};
 		}
-		measure.font = codeLensFont(fontSize, fontFamily, fontWeight);
-		const debug = offset >= measure.measureText(prefix).width;
-		if (debug && !visible.startsWith(label)) {
+		const debug = offset >= lensMetrics.prefixWidth;
+		if (debug && !visible.startsWith(testLensLabel)) {
 			continue;
 		}
-		if (offset < measure.measureText(debug ? label : run).width) {
+		if (offset < (debug ? lensMetrics.labelWidth : lensMetrics.runWidth)) {
 			return { row: row + 1, column: column + 1, debug };
 		}
 	}
