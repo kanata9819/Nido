@@ -947,6 +947,8 @@ export const japanese: Record<string, string> = {
 	'Save all files before closing this workspace. Untitled buffers need a filename (:w path).':
 		'このワークスペースを閉じる前にすべてのファイルを保存します。無題のバッファーにはファイル名が必要です（:w path）。',
 	'Save all': 'すべて保存',
+	'Some changes could not be saved. Name untitled buffers (:w path) or choose Discard changes.':
+		'保存できない変更があります。無題のバッファーに名前を付けて保存（:w path）するか、「変更を破棄」を選んでください。',
 	'Discard changes': '変更を破棄',
 	'Discard unsaved drafts in {name}?': '{name} の未保存の下書きを破棄しますか？',
 	'Open this workspace again to save its untitled buffers.':

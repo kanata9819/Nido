@@ -1,6 +1,6 @@
 import { dialog } from 'electron';
 import type { Session } from '../session/session';
-import { createTranslator } from '../../shared/i18n';
+import { createTranslator, translateMessage } from '../../shared/i18n';
 import type { WorkspaceContext } from './workspaceContext';
 
 /** Ask whether to save a workspace's unsaved files. Resolves false when the user cancels. */
@@ -30,6 +30,11 @@ async function confirmClose(
 	}
 	if (response === 0) {
 		await s.saveAll();
+		if (await s.modified()) {
+			throw new Error(
+				'Some changes could not be saved. Name untitled buffers (:w path) or choose Discard changes.'
+			);
+		}
 	}
 	return true;
 }
@@ -164,7 +169,10 @@ export function quitOnWindowClose(context: WorkspaceContext, quit: () => Promise
 				}
 			})
 			.catch((error: unknown) =>
-				dialog.showMessageBox(window, { type: 'error', message: String(error) })
+				dialog.showMessageBox(window, {
+					type: 'error',
+					message: translateMessage(state.language ?? 'en', String(error))
+				})
 			);
 	});
 }
