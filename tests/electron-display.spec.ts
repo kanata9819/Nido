@@ -357,12 +357,24 @@ test('touchpad horizontal scrolling reveals long lines and preserves ordinary ed
 		await expect.poll(() => readSavedFile(file)).toMatch(/^short\r?\nQLEFT_0 /);
 		await page.keyboard.type('ugg0');
 		await page.keyboard.press('Control+s');
+		// A late undo redraw cancels pending wheel motion. Wait for both the
+		// editor and the saved file to reflect the undo before switching axes.
+		await expect(canvas).toHaveAttribute('aria-description', /\bLEFT_0 /);
+		await expect.poll(() => readSavedFile(file)).toMatch(/^short\r?\nLEFT_0 /);
 		const axisSwitch = await canvas.evaluate(
 			(surface: HTMLCanvasElement, width) =>
 				new Promise<{ column: number; overscan: number; inputInterval: number }>(
-					(resolve) => {
+					(resolve, reject) => {
 						let overscan = -1;
 						let inputInterval = 0;
+						const timeout = setTimeout(() => {
+							unsubscribe();
+							reject(
+								new Error(
+									`No vertical pixel scroll after axis switch (overscan ${overscan})`
+								)
+							);
+						}, 10000);
 						const unsubscribe = window.nido.onEvent((event) => {
 							if (event.type !== 'redraw') return;
 							for (const [name, ...calls] of event.events) {
@@ -372,6 +384,7 @@ test('touchpad horizontal scrolling reveals long lines and preserves ordinary ed
 									const column = Number(args[4]);
 									overscan = Math.max(overscan, column);
 									if (!(Number(args[0]) > 0)) continue;
+									clearTimeout(timeout);
 									unsubscribe();
 									requestAnimationFrame(() =>
 										requestAnimationFrame(() =>
