@@ -172,6 +172,31 @@ test('TypeScript import bindings and type-only keywords use the reference theme 
 	}
 });
 
+test('TypeScript and TSX keep local references named like Window properties in the value color', async () => {
+	const session = await Session.create(process.cwd(), () => {});
+	try {
+		const source = [
+			'function read() {',
+			'  let status = 1, name = "ready", length = 2;',
+			'  return [status, name, length, Math, "status"]; // name',
+			'}'
+		].join('\n');
+		for (const path of ['sample.ts', 'sample.tsx']) {
+			const [lines] = await session.highlightSources(path, source, '');
+			const color = (word: string): string | undefined =>
+				lines[2].find((span) => span.text.includes(word))?.color;
+			for (const word of ['status', 'name', 'length']) {
+				assert.equal(color(word), '#9cdcfe', `${path} ${word}`);
+			}
+			assert.equal(color('Math'), '#4ec9b0');
+			assert.equal(color('"status"'), '#ce9178');
+			assert.equal(color('// name'), '#6a9955');
+		}
+	} finally {
+		await session.stop();
+	}
+});
+
 test('TypeScript arrow return types retain their color after multiline callback parameters', async () => {
 	const session = await Session.create(process.cwd(), () => {});
 	try {
