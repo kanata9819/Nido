@@ -81,9 +81,14 @@ end
 local function schedule(buffer, retry)
   if not api.nvim_buf_is_loaded(buffer) or vim.bo[buffer].filetype ~= 'rust'
       or vim.fn.bufwinid(buffer) == -1 then return end
+  local previous = pending[buffer]
+  if previous and previous.timer and not previous.timer:is_closing() then
+    previous.timer:stop()
+    previous.timer:close()
+  end
   local ticket = {}
   pending[buffer] = ticket
-  vim.defer_fn(function()
+  ticket.timer = vim.defer_fn(function()
     if pending[buffer] ~= ticket or not api.nvim_buf_is_loaded(buffer)
         or vim.fn.bufwinid(buffer) == -1 then return end
     local tick = api.nvim_buf_get_changedtick(buffer)

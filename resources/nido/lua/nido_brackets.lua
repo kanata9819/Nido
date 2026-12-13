@@ -49,8 +49,11 @@ local function match_brackets()
   if vim.fn.mode():match('^[niR]') and vim.bo.buftype == '' then
     active = match_indices[buffer] and match_indices[buffer].innermost(cursor[1] - 1, cursor[2])
   end
+  if (not matched and not active)
+      or (matched and active and matched.buffer == buffer and matched.pair == active) then
+    return
+  end
   local next_match = active and {buffer=buffer, pair=active} or nil
-  if vim.deep_equal(matched, next_match) then return end
   if matched and api.nvim_buf_is_valid(matched.buffer) then
     api.nvim_buf_clear_namespace(matched.buffer, match_namespace, 0, -1)
   end
@@ -303,7 +306,7 @@ local function update(buffer, ticket)
     local work, started = 0, vim.uv.hrtime()
     local function yield_if_busy()
       work = work + 1
-      if work % 256 == 0 and vim.uv.hrtime() - started >= 4000000 then
+      if work % 64 == 0 and vim.uv.hrtime() - started >= 4000000 then
         coroutine.yield()
         started = vim.uv.hrtime()
       end
@@ -387,22 +390,30 @@ local function publish_guides(window, buffer, first, last, immediate)
     local guides = {}
     local unchanged = false
     if vim.bo[buffer].buftype == '' and api.nvim_win_get_config(window).relative == '' then
-      api.nvim_win_call(window, function()
-        local info = vim.fn.getwininfo(window)[1]
-        local view = vim.fn.winsaveview()
-        local cursor = require('nido_scroll').cursor() or api.nvim_win_get_cursor(window)
-        local scopes = scope_indices[buffer]
-        local active = scopes and scopes.innermost(cursor[1] - 1, cursor[2])
-        local key = table.concat({window, buffer, api.nvim_buf_get_changedtick(buffer), first, last,
-          info.winrow, info.wincol, info.width, info.height, info.textoff,
-          view.topline, view.topfill, view.leftcol, view.skipcol}, ':')
-        -- Only cursor-only updates reuse geometry; every native redraw refreshes it.
-        if immediate and guide_context and guide_context.key == key
-            and guide_context.scopes == scopes and guide_context.active == active then
-          unchanged = true
-          return
-        end
-        guide_context = {key=key, scopes=scopes, active=active}
+      local info = vim.fn.getwininfo(window)[1]
+      local view = vim.fn.winsaveview()
+      local cursor = require('nido_scroll').cursor() or api.nvim_win_get_cursor(window)
+      local scopes = scope_indices[buffer]
+      local active = scopes and scopes.innermost(cursor[1] - 1, cursor[2])
+      local tick = api.nvim_buf_get_changedtick(buffer)
+      -- Only cursor-only updates reuse geometry; every native redraw refreshes it.
+      if immediate and guide_context
+          and guide_context.window == window and guide_context.buffer == buffer
+          and guide_context.tick == tick and guide_context.first == first and guide_context.last == last
+          and guide_context.winrow == info.winrow and guide_context.wincol == info.wincol
+          and guide_context.width == info.width and guide_context.height == info.height
+          and guide_context.textoff == info.textoff and guide_context.topline == view.topline
+          and guide_context.topfill == view.topfill and guide_context.leftcol == view.leftcol
+          and guide_context.skipcol == view.skipcol
+          and guide_context.scopes == scopes and guide_context.active == active then
+        unchanged = true
+      else
+        guide_context = {
+          window=window, buffer=buffer, tick=tick, first=first, last=last,
+          winrow=info.winrow, wincol=info.wincol, width=info.width, height=info.height,
+          textoff=info.textoff, topline=view.topline, topfill=view.topfill,
+          leftcol=view.leftcol, skipcol=view.skipcol, scopes=scopes, active=active,
+        }
         for _, pair in ipairs(scopes and scopes.overlapping(first, last) or {}) do
           local a, b = pair.first, pair.last
           -- Offscreen pairs cannot draw a guide; avoid querying Neovim for every pair in the file.
@@ -427,7 +438,7 @@ local function publish_guides(window, buffer, first, last, immediate)
             end
           end
         end
-      end)
+      end
     else
       guide_context = nil
     end
