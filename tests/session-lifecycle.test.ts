@@ -1342,3 +1342,34 @@ test('closing a workspace terminal stops it and forgets it', async () => {
 	await session.closeTerminal();
 	assert.equal(stopped, 1);
 });
+
+test('closing an already-deleted or invalid buffer is a no-op', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-close-invalid-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, 'a.txt'), 'alpha\n');
+		await writeFile(join(root, 'b.txt'), 'beta\n');
+		session = await Session.create(root, () => {});
+		await session.openFile('a.txt');
+		const first = (await session.client.request('nvim_eval', ['bufnr()'])) as number;
+		await session.openFile('b.txt');
+		const second = (await session.client.request('nvim_eval', ['bufnr()'])) as number;
+
+		await session.closeBuffer(first);
+		// Closing the same buffer again or an unknown buffer ID must not fail.
+		await session.closeBuffer(first);
+		await session.closeBuffer(first, true);
+		await session.closeBuffer(99999);
+
+		// Wiping a buffer directly before closeBuffer also stays safe and leaves remaining tabs intact.
+		await session.client.request('nvim_buf_delete', [second, { force: true }]);
+		await session.closeBuffer(second);
+
+		// Reopening still restores only the legitimately closed file once.
+		await session.reopenBuffer();
+		assert.equal(await session.client.request('nvim_get_current_line', []), 'alpha');
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
