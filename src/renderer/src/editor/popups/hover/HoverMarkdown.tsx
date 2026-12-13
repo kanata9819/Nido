@@ -22,7 +22,7 @@ export default function HoverMarkdown({
 }): React.JSX.Element {
 	const t = useI18n();
 	const highlights = new Map(
-		[...markdown.matchAll(/^```([^\n]*)\n([\s\S]*?)^```[ \t]*$/gm)].map((match, index) => [
+		[...markdown.matchAll(/^```([^\n]*)\n([\s\S]*?)^```[ \t]*\r?$/gm)].map((match, index) => [
 			match.index,
 			codeBlocks[index]
 		])

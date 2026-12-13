@@ -1142,6 +1142,43 @@ test('cursor preserves single-step easing and resets repeat timing on interrupti
 	});
 });
 
+test('hover strips trailing CR characters from CRLF fenced code blocks before highlighting', async () => {
+	const session = await Session.create(process.cwd(), () => {});
+	try {
+		const blocks = (await session.client.request('nvim_exec_lua', [
+			`local hover = require('nido_hover')
+local original_clients, original_request, original_notify = vim.lsp.get_clients, vim.lsp.buf_request_all, vim.rpcnotify
+local received
+vim.lsp.get_clients = function(options)
+  if options and options.method == 'textDocument/hover' then return {{}} end
+  return original_clients(options)
+end
+vim.lsp.buf_request_all = function(_, method, _params, callback)
+  if method == 'textDocument/hover' then
+    callback({[1]={result={contents={kind='markdown', value='\`\`\`rust\\r\\nfn demo() {}\\r\\n\`\`\`\\r\\n'}}}})
+    return function() end
+  end
+  return original_request(_, method, _params, callback)
+end
+vim.rpcnotify = function(channel, method, ...)
+  if method == 'nido:hover' then received = select(3, ...) end
+  return original_notify(channel, method, ...)
+end
+local ok, err = pcall(hover.show)
+vim.lsp.get_clients, vim.lsp.buf_request_all, vim.rpcnotify = original_clients, original_request, original_notify
+assert(ok, tostring(err))
+return received`,
+			[]
+		])) as { text: string; color: string }[][][];
+		assert.equal(blocks.length, 1);
+		const line = blocks[0][0].map((span) => span.text).join('');
+		assert.equal(line, 'fn demo() {}');
+		assert.equal(line.includes('\r'), false);
+	} finally {
+		await session.stop();
+	}
+});
+
 test('word highlights survive vim.NIL LSP payloads and externally cleared fallback matches', async () => {
 	const session = await Session.create(process.cwd(), () => {});
 	try {
