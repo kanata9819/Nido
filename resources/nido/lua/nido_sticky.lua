@@ -173,11 +173,12 @@ local function fallback_methods(lines)
   local script = script_filetypes[vim.bo.filetype]
   local control = {['if']=true, ['else']=true, ['elseif']=true, ['for']=true, ['while']=true,
     ['switch']=true, ['catch']=true, ['with']=true, ['match']=true, ['return']=true}
+  local syntax_ignored = {}
   for line, text in ipairs(lines) do
     local first = text:match('^%s*([%w_$]+)')
-    local name = text:match('([%w_$]+)%s*%b()%s*[^;]*{%s*$')
+    local name = text:find('{', 1, true) and text:match('([%w_$]+)%s*%b()%s*[^;]*{%s*$') or nil
     local callback, from = false, 0
-    if script then
+    if script and text:find('function', 1, true) then
       repeat
         local candidate, start = function_callback(text, from + 1)
         if not start then break end
@@ -190,8 +191,13 @@ local function fallback_methods(lines)
           and not text:find('=', 1, true))) then
       local ignored = false
       for _, id in ipairs(vim.fn.synstack(line, text:find('%S') or 1)) do
-        local name = vim.fn.synIDattr(id, 'name'):lower()
-        if name:find('comment') or name:find('string') then ignored = true; break end
+        local is_ignored = syntax_ignored[id]
+        if is_ignored == nil then
+          local syn_name = vim.fn.synIDattr(id, 'name'):lower()
+          is_ignored = (syn_name:find('comment') ~= nil) or (syn_name:find('string') ~= nil)
+          syntax_ignored[id] = is_ignored
+        end
+        if is_ignored then ignored = true; break end
       end
       if not ignored then methods[#methods + 1] = line end
     end
@@ -265,23 +271,14 @@ local function refresh(buffer)
   -- Bracket analysis can finish after this edit's first scope refresh.
   local lines = previous and previous.tick == tick and previous.lines
     or api.nvim_buf_get_lines(buffer, 0, -1, false)
-  -- Match the existing bracket scanner's bound; never scan a huge file during scrolling.
-  local scopes, indentation
-  api.nvim_buf_call(buffer, function() scopes, indentation = fallback(lines, brace_pairs) end)
   local entry = {tick=tick, lines=lines,
-    methods=method_separators and api.nvim_buf_call(buffer, function() return fallback_methods(lines) end) or nil,
+    methods=previous and previous.methods or nil,
     highlights=previous and previous.highlights or {},
     scope_marks=previous and previous.scope_marks or {}}
-  if cache_indent and indentation then
-    entry.indent = {endpoints={}, tabstop=vim.bo[buffer].tabstop, vartabstop=vim.bo[buffer].vartabstop}
-    watch_edits(buffer)
-  end
   entries[buffer] = entry
-  redraw()
   local requested = false
   for _, client in ipairs(clients) do
     if client.initialized then
-      requested = true
       local request = {client=client}
       outlines[buffer] = request
       local uri = vim.uri_from_bufnr(buffer)
@@ -331,14 +328,27 @@ local function refresh(buffer)
         redraw()
       end, buffer)
       request.id = id
-      if not ok and outlines[buffer] == request then outlines[buffer] = nil end
+      if ok then
+        requested = true
+      elseif outlines[buffer] == request then
+        outlines[buffer] = nil
+      end
       break
     end
   end
   -- Retain tracked separators until the new outline replaces them, including empty replies.
+  -- Only run the full-buffer fallback scan when there is no active LSP request or no prior outline.
   if not requested or not previous then
+    local scopes, indentation
+    api.nvim_buf_call(buffer, function() scopes, indentation = fallback(lines, brace_pairs) end)
+    entry.methods = method_separators and api.nvim_buf_call(buffer, function() return fallback_methods(lines) end) or nil
+    if cache_indent and indentation then
+      entry.indent = {endpoints={}, tabstop=vim.bo[buffer].tabstop, vartabstop=vim.bo[buffer].vartabstop}
+      watch_edits(buffer)
+    end
     set_methods(buffer, entry, entry.methods)
     set_scopes(buffer, entry, scopes)
+    redraw()
   end
 end
 
@@ -397,7 +407,7 @@ local function same_semantic_snapshot(cached, results, count)
 end
 
 --- The colored text of a scope's header (or end) line, cached until the line changes.
-local function highlight(entry, buffer, line, scope, key)
+local function highlight(entry, buffer, line, scope, key, st_results, st_count)
   local text = api.nvim_buf_get_lines(buffer, line - 1, line, false)[1] or ''
   if scope.colors ~= entry.highlights then
     scope.colors, scope.header_colors, scope.ending_colors = entry.highlights, nil, nil
@@ -406,11 +416,13 @@ local function highlight(entry, buffer, line, scope, key)
   local tabstop = vim.bo[buffer].tabstop
   local changed = not cached or cached.text ~= text or cached.tabstop ~= tabstop
   local columns = cached and cached.text == text and cached.columns or nil
-  local tokens, count, st_results, st_count
+  local tokens, count
   -- An unchanged header can move before the LSP replaces its old coordinates.
   -- Keep its colors until the response invalidates the cache for the new row.
   if vim.lsp.semantic_tokens.get_at_pos == default_get_at_pos and vim.lsp.semantic_tokens.__STHighlighter then
-    st_results, st_count = semantic_snapshot(buffer)
+    if st_count == nil then
+      st_results, st_count = semantic_snapshot(buffer)
+    end
     if not changed and cached.line == line then
       changed = not same_semantic_snapshot(cached, st_results, st_count)
     end
@@ -492,6 +504,10 @@ function M.publish(window, buffer)
   local current = entry and entry.tick == api.nvim_buf_get_changedtick(buffer)
   if entry
       and vim.bo[buffer].buftype == '' and api.nvim_win_get_config(window).relative == '' then
+    local st_results, st_count
+    if vim.lsp.semantic_tokens.get_at_pos == default_get_at_pos and vim.lsp.semantic_tokens.__STHighlighter then
+      st_results, st_count = semantic_snapshot(buffer)
+    end
     api.nvim_win_call(window, function()
       local view = vim.fn.winsaveview()
       local last_line = vim.fn.line('w$')
@@ -507,13 +523,13 @@ function M.publish(window, buffer)
             if line < finish
                 and not (vim.fn.foldclosed(line) >= 0 and vim.fn.foldclosedend(line) >= finish) then
               local first = vim.fn.screenpos(window, line, 1)
-              local last = vim.fn.screenpos(window, finish, 1)
               if line < view.topline or (first.row > 0 and first.row - 1 < state.top + 10) then
+                local last = vim.fn.screenpos(window, finish, 1)
                 state.scopes[#state.scopes + 1] = {line=line, ending=finish,
                   top=line < view.topline and -1 or first.row - 1,
                   bottom=last.row > 0 and last.row - 1 or state.top + info.height + 10,
-                  text=highlight(entry, buffer, line, scope, 'header_colors'),
-                  endText=highlight(entry, buffer, finish, scope, 'ending_colors')}
+                  text=highlight(entry, buffer, line, scope, 'header_colors', st_results, st_count),
+                  endText=highlight(entry, buffer, finish, scope, 'ending_colors', st_results, st_count)}
               end
             end
           end

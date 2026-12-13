@@ -53,8 +53,8 @@ local function refresh(event)
   if api.nvim_buf_get_offset(buffer, api.nvim_buf_line_count(buffer)) > 1024 * 1024 then clear(); return end
   local cursor = api.nvim_win_get_cursor(window)
   local line = api.nvim_get_current_line()
-  if line:find('\0', 1, true) then clear(); return end
-  local character = vim.fn.matchstr(line:sub(cursor[2] + 1), '^.')
+  if line:find('\0', 1, true) or cursor[2] >= #line then clear(); return end
+  local character = line:match('^[%z\1-\127\194-\244][\128-\191]*', cursor[2] + 1) or ''
   if character == '' or vim.fn.match(character, [[\k]]) < 0 then clear(); return end
   local word = vim.fn.expand('<cword>')
   local keep = text_match and text_match.buffer == buffer and text_match.window == window and text_match.word == word

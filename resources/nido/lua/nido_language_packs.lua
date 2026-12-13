@@ -34,20 +34,22 @@ function M.exepath(name)
   end
   local temporary = listings == nil
   listings = listings or {}
-  local extensions, lower = {}, name:lower()
+  local extensions, lower_extensions, lower = {}, {}, name:lower()
   for extension in (vim.env.PATHEXT or '.COM;.EXE;.BAT;.CMD'):gmatch('[^;]+') do
-    if lower:sub(-#extension) == extension:lower() then
-      extensions = {''}
+    local lower_ext = extension:lower()
+    if lower:sub(-#extension) == lower_ext then
+      extensions, lower_extensions = {''}, {''}
       break
     end
     extensions[#extensions + 1] = extension
+    lower_extensions[#lower_extensions + 1] = lower_ext
   end
   local found = ''
   for dir in (vim.env.PATH or ''):gmatch('[^;]+') do
     dir = dir:gsub('^"(.*)"$', '%1')
     local set = names(dir)
-    for _, extension in ipairs(extensions) do
-      if set[lower .. extension:lower()] then
+    for idx, extension in ipairs(extensions) do
+      if set[lower .. lower_extensions[idx]] then
         found = dir:gsub('[/\\]$', '') .. '\\' .. name .. extension
         break
       end

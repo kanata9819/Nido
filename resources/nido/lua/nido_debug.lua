@@ -17,17 +17,13 @@ local launch_env
 -- The state shown in the Run and Debug panel (see DebugState in src/shared/types.ts).
 local state = {status='idle', output='', variables={}, targets={}}
 local output_pending
---- Send the state to the renderer now.
-local function publish()
-  output_pending = nil
-  if channel then
-    vim.rpcnotify(channel, 'nido:debug', state)
-  end
-end
---- Append program output (keeping at most the last 20000 bytes on a UTF-8 boundary),
---- publishing at most every 50 ms.
-local function output(text)
-  local combined = state.output .. text
+local pending_output = {}
+--- Flush buffered program output into `state.output` (keeping at most the last 20000 bytes
+--- on a UTF-8 boundary) before sending to the renderer.
+local function flush_output()
+  if #pending_output == 0 then return end
+  local combined = state.output .. table.concat(pending_output)
+  pending_output = {}
   if #combined > 20000 then
     local start = #combined - 20000 + 1
     while start <= #combined do
@@ -38,6 +34,19 @@ local function output(text)
     combined = combined:sub(start)
   end
   state.output = combined
+end
+--- Send the state to the renderer now.
+local function publish()
+  output_pending = nil
+  flush_output()
+  if channel then
+    vim.rpcnotify(channel, 'nido:debug', state)
+  end
+end
+--- Append program output (keeping at most the last 20000 bytes on a UTF-8 boundary),
+--- publishing at most every 50 ms.
+local function output(text)
+  pending_output[#pending_output + 1] = text
   if not output_pending then
     local token = {}
     output_pending = token

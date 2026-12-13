@@ -51,13 +51,20 @@ vim.o.smoothscroll = true
 vim.api.nvim_create_autocmd({ 'BufWinEnter', 'WinEnter' }, {
   callback = function()
     if vim.bo.buftype == '' and vim.api.nvim_win_get_config(0).relative == '' then
-      vim.wo.relativenumber = vim.go.relativenumber
-      -- Set once: setting it again re-estimates the column's width (see nido_scroll.column).
-      if vim.wo.statuscolumn ~= require('nido_scroll').column then
-        vim.wo.statuscolumn = require('nido_scroll').column
+      if vim.wo.relativenumber ~= vim.go.relativenumber then
+        vim.wo.relativenumber = vim.go.relativenumber
       end
-      vim.wo.wrap = vim.go.wrap
-      vim.wo.smoothscroll = true
+      -- Set once: setting it again re-estimates the column's width (see nido_scroll.column).
+      local col = require('nido_scroll').column
+      if vim.wo.statuscolumn ~= col then
+        vim.wo.statuscolumn = col
+      end
+      if vim.wo.wrap ~= vim.go.wrap then
+        vim.wo.wrap = vim.go.wrap
+      end
+      if not vim.wo.smoothscroll then
+        vim.wo.smoothscroll = true
+      end
     end
   end,
 })
@@ -285,21 +292,24 @@ vim.api.nvim_create_autocmd({ 'TextChangedI', 'TextChangedP' }, {
     local buffer = event.buf
     local tick = vim.api.nvim_buf_get_changedtick(buffer)
     local line = vim.api.nvim_get_current_line()
+    local row = vim.fn.line('.')
     local col = vim.fn.col('.')
     -- complete() changes changedtick too; compare the actual text/cursor to avoid a refresh loop.
-    local context = {buffer, vim.fn.line('.'), col, line}
-    if vim.deep_equal(completion_context, context) then
+    local previous = completion_context
+    if previous and previous[1] == buffer and previous[2] == row
+        and previous[3] == col and previous[4] == line then
       return
     end
-    local previous = completion_context
+    local context = {buffer, row, col, line}
     completion_context = context
     local was_scheduled = completion_scheduled ~= nil
     completion_scheduled = nil
+    local clients = vim.lsp.get_clients({bufnr=buffer, method='textDocument/completion'})
     local function clear_pending()
       if not was_scheduled then
         return
       end
-      for _, client in ipairs(vim.lsp.get_clients({bufnr=buffer, method='textDocument/completion'})) do
+      for _, client in ipairs(clients) do
         for _, request in pairs(client.requests) do
           if request.bufnr == buffer and request.method == 'textDocument/completion'
               and request.type == 'pending' then
@@ -309,7 +319,6 @@ vim.api.nvim_create_autocmd({ 'TextChangedI', 'TextChangedP' }, {
       end
       completion_refresh(false)
     end
-    local clients = vim.lsp.get_clients({bufnr=buffer, method='textDocument/completion'})
     if #clients == 0 then
       clear_pending()
       return
@@ -363,8 +372,8 @@ vim.api.nvim_create_autocmd({ 'TextChangedI', 'TextChangedP' }, {
         -- Native completion otherwise filters the old response while typing, but re-requests on BS.
         -- Empty native completion first: get() otherwise merges cached items even when the menu hid.
         -- get() also cancels Neovim's 25ms trigger-character timer.
-        local opts = trigger and {ctx={triggerKind=2, triggerCharacter=trigger}} or {}
-        local command = '<Cmd>lua vim.fn.complete(vim.fn.col("."), {}); vim.lsp.completion.get(' .. vim.inspect(opts, {newline=' ', indent=''}) .. ')<CR>'
+        local opts = trigger and ('{ctx={triggerKind=2,triggerCharacter=' .. string.format('%q', trigger) .. '}}') or '{}'
+        local command = '<Cmd>lua vim.fn.complete(vim.fn.col("."), {}); vim.lsp.completion.get(' .. opts .. ')<CR>'
         local keys = vim.api.nvim_replace_termcodes(command, true, false, true)
         vim.api.nvim_feedkeys(keys, 'n', false)
       else
@@ -582,12 +591,22 @@ vim.api.nvim_create_autocmd('LspAttach', {
             -- Neovim otherwise assumes textEdit candidates were already filtered by the server.
             local prefix = line:sub(1, cursor[2]):match('[%w_\128-\255]+$') or ''
             local needs_score = prefix ~= '' and not prefix:find('%w')
-            for _, item in ipairs(type(result) == 'table' and (result.items or result) or {}) do
+            local items = type(result) == 'table' and (result.items or result) or {}
+            for _, item in ipairs(items) do
               if type(item.filterText) ~= 'string' then
                 item.filterText = type(item.label) == 'string' and item.label or ''
               end
-              if needs_score then
-                item._nido_score = vim.fn.matchfuzzypos({item.filterText}, prefix)[3][1] or 0
+            end
+            if needs_score and #items > 0 then
+              local candidates = {}
+              for idx, item in ipairs(items) do
+                item._nido_score = 0
+                candidates[idx] = {idx=idx, text=item.filterText}
+              end
+              local matched = vim.fn.matchfuzzypos(candidates, prefix, {key='text'})
+              local scored, scores = matched[1], matched[3]
+              for idx, entry in ipairs(scored) do
+                items[entry.idx]._nido_score = scores[idx] or 0
               end
             end
             callback(err, result, request_id)

@@ -115,6 +115,9 @@ end
 local prefetch_cursor
 
 function M.statuscolumn()
+  if not anchor and not prefetch_cursor then
+    return M.number_column
+  end
   local pos = M.cursor()
   local owner = pos and anchor.window
   if not pos and prefetch_cursor then
@@ -156,6 +159,7 @@ end
 --- Return to the anchored editing position. With `keep_view` (a mouse click) the view stays
 --- where it is and only the anchor is dropped.
 function M.restore(keep_view, sticky)
+  local had_state = anchor ~= nil or fraction ~= 0 or centered_view ~= nil or pan ~= nil or mouse_scrolloff ~= nil
   -- A mouse click changes the editing anchor, not the visible pixel offset.
   if keep_view then
     -- Keep a click near the viewport edge from applying the keyboard's cursor margin.
@@ -212,7 +216,9 @@ function M.restore(keep_view, sticky)
   if saved then
     api.nvim_exec_autocmds('User', {pattern='NidoScroll'})
   end
-  publish_offset()
+  if keep_view or had_state then
+    publish_offset()
+  end
 end
 
 --- zz: center the cursor line, keeping the half-row offset that exact centering needs.
