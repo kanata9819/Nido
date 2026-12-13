@@ -36,6 +36,7 @@ export default function CompletionMenu({
 	const t = useI18n();
 	const [viewport, setViewport] = useState({ top: 0, height: visibleRows * rowHeight });
 	const card = useRef<HTMLDivElement>(null);
+	const list = useRef<HTMLDivElement>(null);
 	const menu = useCompletionMenu(id, input);
 	const listId = `completion-${id}`;
 	const pending = menu?.pending ?? false;
@@ -61,6 +62,7 @@ export default function CompletionMenu({
 		gridRef: grid,
 		inputRef: input,
 		cardRef: card,
+		listRef: list,
 		setViewport
 	});
 	if (!menu?.items.length || hidden) {
@@ -83,6 +85,7 @@ export default function CompletionMenu({
 					</span>
 				</div>
 				<div
+					ref={list}
 					id={listId}
 					className={styles.list}
 					role="listbox"
