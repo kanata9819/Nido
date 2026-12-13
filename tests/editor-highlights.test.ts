@@ -258,6 +258,8 @@ vim.api.nvim_buf_set_lines(0, 0, -1, false, {
   'use std::io as input;',
   'let sum = left + right;',
   'let text = "as"; // as',
+  'total!=5 && total != 5',
+  'println!("total!=5");',
 })
 vim.bo.filetype = 'rust'
 local function color(row, column)
@@ -268,6 +270,9 @@ assert(color(2, 13) == '#569cd6', 'alias as must be blue')
 assert(color(3, 16) == '#d4d4d4', 'symbolic operators keep their color')
 assert(color(4, 13) == '#ce9178', 'as inside a string keeps its color')
 assert(color(4, 20) == '#6a9955', 'as inside a comment keeps its color')
+assert(color(5, 1) == '#9cdcfe', 'the comparison operand is a variable')
+assert(color(5, 6) == '#d4d4d4' and color(5, 7) == color(5, 19), '!= stays an operator without spaces')
+assert(color(6, 8) == '#dcdcaa' and color(6, 16) == '#ce9178', 'macro and string colors survive')
 local preview = require('nido_references').highlight_text({'let value = count as i16;'}, 'rust')
 assert(vim.iter(preview[1]):any(function(span)
   return span.text == 'as' and span.color == '#569cd6'
