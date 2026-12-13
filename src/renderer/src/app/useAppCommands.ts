@@ -1,8 +1,13 @@
 import { useCallback, useMemo } from 'react';
 import { useI18n } from '../i18n';
 import { buildItems, buildProblemItems, filterItems } from '../palette/commands';
-import type { CommandsCallbacks } from '../palette/commandItems';
-import type { CustomLeaderBindings, LeaderKey } from '../keyboard/customKeybindings';
+import { buildCommands, type CommandsCallbacks } from '../palette/commandItems';
+import {
+	applyCustomLeaderBindings,
+	defaultLeaderKey,
+	type CustomLeaderBindings,
+	type LeaderKey
+} from '../keyboard/customKeybindings';
 import type { FileEntry, Workspace } from '../../../shared/types';
 import type { Item, Panel, WorkspaceState } from '../types';
 
@@ -59,11 +64,50 @@ export function useAppCommands({
 		[panel, problemItems, query]
 	);
 	const { buffers, current, filetype, indentation, lsp } = state;
-	return useMemo(() => {
-		if (!panel && !leader) {
-			return { commands: emptyItems, filtered: emptyItems };
+	// Build the command list independently of `query` and skip it for palettes that never show it.
+	const needsCommands =
+		leader ||
+		panel === 'commands' ||
+		(!!panel &&
+			panel !== 'problems' &&
+			panel !== 'workspaces' &&
+			panel !== 'files' &&
+			panel !== 'buffers');
+	const commands = useMemo(() => {
+		if (!needsCommands) {
+			return emptyItems;
 		}
-		const { commands, filtered } = buildItems(
+		const rawCommands = buildCommands(
+			active,
+			workspaces,
+			{ buffers, current, filetype, indentation, lsp } as WorkspaceState,
+			callbacks,
+			t
+		);
+		return applyCustomLeaderBindings(
+			rawCommands,
+			customLeaderBindings ?? {},
+			leaderKey ?? defaultLeaderKey
+		);
+	}, [
+		needsCommands,
+		active,
+		workspaces,
+		buffers,
+		current,
+		filetype,
+		indentation,
+		lsp,
+		callbacks,
+		t,
+		customLeaderBindings,
+		leaderKey
+	]);
+	const filtered = useMemo(() => {
+		if (!panel) {
+			return emptyItems;
+		}
+		return buildItems(
 			active,
 			panel,
 			workspaces,
@@ -74,13 +118,12 @@ export function useAppCommands({
 			t,
 			{ items: problemItems, filtered: filteredProblems },
 			customLeaderBindings,
-			leaderKey
-		);
-		return { commands, filtered };
+			leaderKey,
+			commands
+		).filtered;
 	}, [
 		active,
 		panel,
-		leader,
 		workspaces,
 		fileList,
 		buffers,
@@ -94,6 +137,8 @@ export function useAppCommands({
 		problemItems,
 		filteredProblems,
 		customLeaderBindings,
-		leaderKey
+		leaderKey,
+		commands
 	]);
+	return useMemo(() => ({ commands, filtered }), [commands, filtered]);
 }

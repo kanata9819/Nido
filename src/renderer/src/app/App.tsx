@@ -440,6 +440,41 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		leaderKey: settings.leaderKey
 	});
 
+	const { create: createWorkspaceAction } = actions;
+	const { setQuery: setPaletteQuery } = palette;
+	const { showTab: showGitHubTab } = githubTabs;
+	const handleStatusConnect = useCallback(
+		() => void createWorkspaceAction(),
+		[createWorkspaceAction]
+	);
+	const handleStatusSearch = useCallback(
+		(key: string) => {
+			run(window.nido.input(active, '<Esc>' + key));
+			focusEditor();
+		},
+		[run, active, focusEditor]
+	);
+	const handleStatusBranch = useCallback(() => showPanel('git'), [showPanel]);
+	const handleStatusLineEnding = useCallback(
+		(format: 'LF' | 'CRLF') => {
+			run(window.nido.setLineEnding(active, format));
+			focusEditor();
+		},
+		[run, active, focusEditor]
+	);
+	const handleStatusIndentation = useCallback(() => {
+		// The palette lists the indentation commands, so the keyboard reaches them too.
+		showPanel('commands');
+		setPaletteQuery(t('Indentation'));
+	}, [showPanel, setPaletteQuery, t]);
+	const handleOpenGitHubTab = useCallback(
+		(kind: 'pr' | 'issue', item: { url: string; number: number; title: string }) => {
+			showGitHubTab({ kind, url: item.url, number: item.number, title: item.title });
+			focusEditor();
+		},
+		[showGitHubTab, focusEditor]
+	);
+
 	// The terminal of the selected workspace: itself for a shell, else the one it opened.
 	const terminalId = workspace?.kind === 'terminal' ? active : workspace?.terminalId;
 	const keydown = useKeyboardShortcuts({
@@ -622,29 +657,19 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			/>
 			<StatusBar
 				positions={positions}
-				onConnect={() => void actions.create()}
-				onSearch={(key) => {
-					run(window.nido.input(active, '<Esc>' + key));
-					focusEditor();
-				}}
+				onConnect={handleStatusConnect}
+				onSearch={handleStatusSearch}
 				active={active}
 				workspace={workspace}
 				state={state}
 				sessionCount={workspaces.length}
 				branch={workspace?.kind === 'terminal' ? undefined : branch}
-				onBranch={() => showPanel('git')}
+				onBranch={handleStatusBranch}
 				onToggleTerminal={panels.toggleTerminal}
 				onToggleDebugger={panels.toggleDebugger}
 				onToggleReferences={panels.toggleReferences}
-				onLineEnding={(format) => {
-					run(window.nido.setLineEnding(active, format));
-					focusEditor();
-				}}
-				onIndentation={() => {
-					// The palette lists the indentation commands, so the keyboard reaches them too.
-					showPanel('commands');
-					palette.setQuery(t('Indentation'));
-				}}
+				onLineEnding={handleStatusLineEnding}
+				onIndentation={handleStatusIndentation}
 			/>
 			<Notification workspaceId={active} animations={settings.animations} />
 			<ErrorToast
@@ -675,10 +700,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 				modal={modal}
 				focusEditor={focusEditor}
 				focusFile={focusFile}
-				openGitHubTab={(kind, { url, number, title }) => {
-					githubTabs.showTab({ kind, url, number, title });
-					focusEditor();
-				}}
+				openGitHubTab={handleOpenGitHubTab}
 				setQuery={palette.setQuery}
 				setSelection={palette.setSelection}
 				confirmation={confirmation}

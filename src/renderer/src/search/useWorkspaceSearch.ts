@@ -124,16 +124,23 @@ export function useWorkspaceSearch({
 					if (!cancelled) {
 						setResult(result);
 						const omitted = new Set<number>();
-						for (const saved of restoringExcluded.current ?? []) {
-							const index = result.matches.findIndex(
-								(match) =>
-									match.path === saved.path &&
-									match.line === saved.line &&
-									match.column === saved.column &&
-									match.text === saved.text
-							);
-							if (index >= 0) {
-								omitted.add(index);
+						const toRestore = restoringExcluded.current;
+						if (toRestore?.length) {
+							const matchIndices = new Map<string, number>();
+							for (let index = 0; index < result.matches.length; index++) {
+								const match = result.matches[index];
+								const key = `${match.path}\0${match.line}\0${match.column}\0${match.text}`;
+								if (!matchIndices.has(key)) {
+									matchIndices.set(key, index);
+								}
+							}
+							for (const saved of toRestore) {
+								const index = matchIndices.get(
+									`${saved.path}\0${saved.line}\0${saved.column}\0${saved.text}`
+								);
+								if (index !== undefined) {
+									omitted.add(index);
+								}
 							}
 						}
 						setExcluded(omitted);

@@ -81,6 +81,10 @@ export default function WorkspaceSearch({
 		restoreSelection: last?.selection,
 		restoreExcluded: last?.excluded
 	});
+	const excludedMatches = useMemo(
+		() => result.matches.filter((_, index) => excluded.has(index)),
+		[result.matches, excluded]
+	);
 	useEffect(() => {
 		const previous = lastSearches.get(workspaceId);
 		const sameSearch = previous?.query === query && previous.options === options;
@@ -94,10 +98,7 @@ export default function WorkspaceSearch({
 			replacement,
 			replace,
 			selection: savedSelection,
-			excluded:
-				loading && sameSearch
-					? previous.excluded
-					: result.matches.filter((_, index) => excluded.has(index)),
+			excluded: loading && sameSearch ? previous.excluded : excludedMatches,
 			hasOpened: sameSearch && previous.hasOpened,
 			matches: loading && sameSearch ? previous.matches : result.matches
 		});
@@ -108,7 +109,7 @@ export default function WorkspaceSearch({
 		replacement,
 		replace,
 		selection,
-		excluded,
+		excludedMatches,
 		result.matches,
 		loading
 	]);

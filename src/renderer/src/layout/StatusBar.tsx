@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import progressStyles from '../ui/Progress.module.css';
 import { useI18n } from '../i18n';
 import type { Translator } from '../../../shared/i18n';
@@ -64,7 +65,7 @@ function modeLabel(mode: string): string {
  * The status bar: workspace location, mode, panel toggles, search matches, language server
  * progress, and the current file's indentation, line endings and cursor position.
  */
-export default function StatusBar({
+const StatusBar = memo(function StatusBar({
 	active,
 	workspace,
 	state,
@@ -241,7 +242,9 @@ export default function StatusBar({
 			<Code2 className={styles.statusIcon} size={15} />
 		</footer>
 	);
-}
+});
+
+export default StatusBar;
 
 /** The cursor and viewport can change without updating the rest of the app. */
 function Position({

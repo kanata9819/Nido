@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Search, Terminal, X } from 'lucide-react';
 import {
 	splitCommandContent,
@@ -89,23 +89,47 @@ export default function NeovimUI({
 	const view = neovimUIView(state, dismissed, hidden);
 	const { commands, current, showCommand, showHistory, messages, showMessages, prompt } = view;
 
-	/** Send keys to Neovim, keeping focus in the editor input. */
-	const send = (keys: string): void => {
-		void window.nido.input(id, keys).catch((error) => onError(String(error)));
-		input.current?.focus();
-	};
 	const messageVersion = state.messageVersion;
 	const historyVersion = state.historyVersion;
+	const messageStateRef = useRef({
+		id,
+		input,
+		onError,
+		prompt,
+		showHistory,
+		messageVersion,
+		historyVersion
+	});
+	useLayoutEffect(() => {
+		messageStateRef.current = {
+			id,
+			input,
+			onError,
+			prompt,
+			showHistory,
+			messageVersion,
+			historyVersion
+		};
+	}, [id, input, onError, prompt, showHistory, messageVersion, historyVersion]);
+	/** Send keys to Neovim, keeping focus in the editor input. */
+	const send = useCallback((keys: string): void => {
+		const latest = messageStateRef.current;
+		void window.nido.input(latest.id, keys).catch((error) => latest.onError(String(error)));
+		latest.input.current?.focus();
+	}, []);
 	/** Close the message dialog, answering a waiting prompt with Esc. */
-	const closeMessages = (): void => {
-		if (prompt) {
+	const closeMessages = useCallback((): void => {
+		const latest = messageStateRef.current;
+		if (latest.prompt) {
 			send('<Esc>');
 		}
 		setDismissed((old) =>
-			showHistory ? { ...old, history: historyVersion } : { ...old, messages: messageVersion }
+			latest.showHistory
+				? { ...old, history: latest.historyVersion }
+				: { ...old, messages: latest.messageVersion }
 		);
-		input.current?.focus();
-	};
+		latest.input.current?.focus();
+	}, [send]);
 
 	// Esc in the editor also closes the messages, unless Neovim waits at a prompt (answered
 	// through the dialog). The key still reaches Neovim, as it does without messages.

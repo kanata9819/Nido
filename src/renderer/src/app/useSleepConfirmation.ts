@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import type { Panel } from '../types';
 import { resolvableSleepBlockers, type SleepBlocker, type Workspace } from '../../../shared/types';
@@ -55,36 +55,47 @@ export function useSleepConfirmation({
 		blockers: SleepBlocker[];
 	}>();
 	const requestGeneration = useRef(0);
-	const requestSleep = (id: string, resolve = false): void => {
-		const generation = ++requestGeneration.current;
-		const name = workspaces.find((w) => w.id === id)?.name ?? '';
-		setPending(undefined);
-		run(
-			sleep(id, resolve).then((result) => {
-				if (generation !== requestGeneration.current || !Array.isArray(result)) {
-					return;
-				}
-				const blocking = result.filter(
-					(blocker) => !resolvableSleepBlockers.includes(blocker)
-				);
-				if (blocking.length || resolve) {
-					// Report the first thing confirming cannot clear.
-					report(t(sleepBlockerMessages[blocking[0] ?? result[0]], { name }));
-				} else {
-					setPending({ id, name, blockers: result });
-				}
-			})
-		);
-	};
+	const workspacesRef = useRef(workspaces);
+	useLayoutEffect(() => {
+		workspacesRef.current = workspaces;
+	}, [workspaces]);
+	const requestSleepInternal = useCallback(
+		(id: string, resolve = false): void => {
+			const generation = ++requestGeneration.current;
+			const name = workspacesRef.current.find((w) => w.id === id)?.name ?? '';
+			setPending(undefined);
+			run(
+				sleep(id, resolve).then((result) => {
+					if (generation !== requestGeneration.current || !Array.isArray(result)) {
+						return;
+					}
+					const blocking = result.filter(
+						(blocker) => !resolvableSleepBlockers.includes(blocker)
+					);
+					if (blocking.length || resolve) {
+						// Report the first thing confirming cannot clear.
+						report(t(sleepBlockerMessages[blocking[0] ?? result[0]], { name }));
+					} else {
+						setPending({ id, name, blockers: result });
+					}
+				})
+			);
+		},
+		[sleep, run, report, t]
+	);
+	const requestSleep = useCallback(
+		(id: string): void => requestSleepInternal(id),
+		[requestSleepInternal]
+	);
 	// The question belongs to the workspace list and to a workspace that is still open.
 	if (pending && (panel !== 'workspaces' || !workspaces.some((w) => w.id === pending.id))) {
 		setPending(undefined);
 	}
 	return {
-		requestSleep: (id) => requestSleep(id),
+		requestSleep,
 		confirmation: pending && {
 			message: t(sleepConfirmationMessage(pending.blockers), { name: pending.name }),
-			confirm: () => requestSleep(pending.id, true),
+			confirm: () => requestSleepInternal(pending.id, true),
 			cancel: () => {
 				requestGeneration.current++;
 				setPending(undefined);

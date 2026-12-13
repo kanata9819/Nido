@@ -162,32 +162,35 @@ export function useBottomPanels({
 	}
 
 	// Show or hide the references, remembering a closed search so it stays closed.
-	const setReferencesOpen = (visible: boolean): void => {
-		setReferencesVisible(visible);
-		setDismissedReferences((old) => {
-			if (visible) {
-				if (old[active] === undefined) {
+	const setReferencesOpen = useCallback(
+		(visible: boolean): void => {
+			setReferencesVisible(visible);
+			setDismissedReferences((old) => {
+				if (visible) {
+					if (old[active] === undefined) {
+						return old;
+					}
+					const next = { ...old };
+					delete next[active];
+					return next;
+				}
+				if (referenceVersion === undefined || old[active] === referenceVersion) {
 					return old;
 				}
-				const next = { ...old };
-				delete next[active];
-				return next;
-			}
-			if (referenceVersion === undefined || old[active] === referenceVersion) {
-				return old;
-			}
-			return { ...old, [active]: referenceVersion };
-		});
-	};
-	const closeReferences = (): void => {
+				return { ...old, [active]: referenceVersion };
+			});
+		},
+		[active, referenceVersion]
+	);
+	const closeReferences = useCallback((): void => {
 		setReferencesOpen(false);
 		focusEditor();
-	};
-	const closeDebugger = (): void => {
+	}, [setReferencesOpen, focusEditor]);
+	const closeDebugger = useCallback((): void => {
 		setDebugVisible(false);
 		focusEditor();
-	};
-	const closeTerminal = (): void => {
+	}, [focusEditor]);
+	const closeTerminal = useCallback((): void => {
 		const starting = startingTerminals.current.get(active);
 		if (starting) {
 			starting.show = false;
@@ -195,7 +198,7 @@ export function useBottomPanels({
 		setTerminalVisible(false);
 		setTerminalMaximized(false);
 		focusEditor();
-	};
+	}, [active, focusEditor]);
 	const terminalHeightTimer = useRef<number | undefined>(undefined);
 	const pendingTerminalHeight = useRef<number | undefined>(undefined);
 	const flushTerminalHeight = useCallback((): void => {
@@ -235,12 +238,13 @@ export function useBottomPanels({
 		},
 		[flushTerminalHeight]
 	);
-	const toggleTerminalMaximized = (): void => {
+	const toggleTerminalMaximized = useCallback((): void => {
 		if (terminalVisible && bottomPanel === 'terminal') {
 			setTerminalMaximized((value) => !value);
 			setTerminalFocusTick((value) => value + 1);
 		}
-	};
+	}, [terminalVisible, bottomPanel]);
+	const restoreTerminalSize = useCallback((): void => setTerminalMaximized(false), []);
 	/** Run a shell action of a terminal, then give the terminal focus again. */
 	const shellAction = useCallback(
 		(action: Promise<void>): void => {
@@ -268,14 +272,14 @@ export function useBottomPanels({
 		[shellAction]
 	);
 	/** Show the terminal panel and focus it. */
-	const revealTerminal = (): void => {
+	const revealTerminal = useCallback((): void => {
 		setBottomPanel('terminal');
 		setTerminalVisible(true);
 		setTerminalFocusTick((value) => value + 1);
-	};
+	}, []);
 	// Show the workspace's terminal, starting it first when it has none. A terminal workspace
 	// is a terminal itself, so it only gets focus.
-	const showTerminal = (): void => {
+	const showTerminal = useCallback((): void => {
 		if (!active) {
 			return;
 		}
@@ -316,9 +320,20 @@ export function useBottomPanels({
 					startingTerminals.current.delete(owner);
 				})
 		);
-	};
+	}, [
+		active,
+		workspace?.kind,
+		workspace?.terminalId,
+		focusEditor,
+		dismissLeader,
+		revealTerminal,
+		captureFocus,
+		run,
+		terminalShell,
+		setWorkspaces
+	]);
 	/** Ctrl+@: show or hide the terminal. While it starts, this toggles whether it will be shown. */
-	const toggleTerminal = (): void => {
+	const toggleTerminal = useCallback((): void => {
 		const starting = startingTerminals.current.get(active);
 		if (starting) {
 			starting.show = !starting.show;
@@ -330,7 +345,15 @@ export function useBottomPanels({
 		} else {
 			showTerminal();
 		}
-	};
+	}, [
+		active,
+		captureFocus,
+		terminalVisible,
+		bottomPanel,
+		workspace?.terminalId,
+		closeTerminal,
+		showTerminal
+	]);
 	/** Restart a terminal's shell, then focus it again. */
 	const restartShell = useCallback(
 		(id: string): void => {
@@ -351,14 +374,14 @@ export function useBottomPanels({
 		[run, terminalShell, active, focusEditor, captureFocus]
 	);
 	/** Show and focus the Run and Debug panel. */
-	const openDebugger = (): void => {
+	const openDebugger = useCallback((): void => {
 		closeOverlay();
 		setBottomPanel('debug');
 		setDebugVisible(true);
 		setDebugFocusTick((value) => value + 1);
-	};
+	}, [closeOverlay]);
 	/** Focus the bottom panel that is most relevant now: terminal, references or Run and Debug. */
-	const showDebugger = (): void => {
+	const showDebugger = useCallback((): void => {
 		dismissLeader();
 		if (
 			bottomPanel === 'terminal' ||
@@ -372,35 +395,59 @@ export function useBottomPanels({
 		} else {
 			openDebugger();
 		}
-	};
-	const toggleDebugger = (): void => {
+	}, [
+		dismissLeader,
+		bottomPanel,
+		workspace?.kind,
+		workspace?.terminalId,
+		state.debug,
+		state.references,
+		showTerminal,
+		setReferencesOpen,
+		openDebugger
+	]);
+	const toggleDebugger = useCallback((): void => {
 		setBottomPanel('debug');
 		setDebugVisible(bottomPanel !== 'debug' || !debugVisible);
-	};
-	const toggleReferences = (): void => {
+	}, [bottomPanel, debugVisible]);
+	const toggleReferences = useCallback((): void => {
 		setBottomPanel('references');
 		setReferencesOpen(bottomPanel !== 'references' || !referencesVisible);
 		setReferencesFocusTick((value) => value + 1);
-	};
+	}, [bottomPanel, referencesVisible, setReferencesOpen]);
 	/** Open a reference and close its result list after the jump succeeds. */
-	const openReference = (index: number): void => {
-		const canFocus = captureFocus();
-		run(
-			window.nido.openReference(active, index, state.references!.version).then(() => {
-				const latest = latestReferenceSearch.current;
-				if (latest.active !== active || latest.referenceVersion !== referenceVersion) {
-					return;
-				}
-				setReferencesOpen(false);
-				if (canFocus()) {
-					focusEditor();
-				}
-			})
-		);
-	};
-	const debug = (action: DebugAction, target?: number): void => {
-		run(window.nido.debug(active, action, target));
-	};
+	const openReference = useCallback(
+		(index: number): void => {
+			const canFocus = captureFocus();
+			run(
+				window.nido.openReference(active, index, state.references!.version).then(() => {
+					const latest = latestReferenceSearch.current;
+					if (latest.active !== active || latest.referenceVersion !== referenceVersion) {
+						return;
+					}
+					setReferencesOpen(false);
+					if (canFocus()) {
+						focusEditor();
+					}
+				})
+			);
+		},
+		[
+			captureFocus,
+			run,
+			active,
+			state.references,
+			referenceVersion,
+			setReferencesOpen,
+			focusEditor
+		]
+	);
+	const debug = useCallback(
+		(action: DebugAction, target?: number): void => {
+			run(window.nido.debug(active, action, target));
+		},
+		[active, run]
+	);
 
 	return {
 		bottomPanel,
@@ -419,7 +466,7 @@ export function useBottomPanels({
 		resizeTerminal,
 		terminalMaximized,
 		toggleTerminalMaximized,
-		restoreTerminalSize: () => setTerminalMaximized(false),
+		restoreTerminalSize,
 		addShell,
 		selectShell,
 		closeShell,

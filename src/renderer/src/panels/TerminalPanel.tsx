@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef } from 'react';
 import { useI18n } from '../i18n';
 import Editor from '../editor/Editor';
 import type { SessionState } from '../../../shared/types';
@@ -13,7 +13,7 @@ import styles from './TerminalPanel.module.css';
  * The terminal below the editor (Ctrl+@). It is an Editor showing the terminal workspace's
  * Neovim, which runs the shells: one tab per shell, of which one is shown.
  */
-export default function TerminalPanel({
+const TerminalPanel = memo(function TerminalPanel({
 	id,
 	name,
 	active,
@@ -191,7 +191,9 @@ export default function TerminalPanel({
 			/>
 		</section>
 	);
-}
+});
+
+export default TerminalPanel;
 
 /** The panel's top edge: drag it, or press ↑/↓ on it, to change the height. */
 function ResizeHandle({
