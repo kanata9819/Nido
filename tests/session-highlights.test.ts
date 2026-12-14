@@ -123,6 +123,86 @@ vim.api.nvim_buf_set_lines(0, 0, -1, false, {'${header}', '    let counter = ;',
 	});
 }
 
+test('Rust control flow is pink on every redraw before semantic tokens arrive', async () => {
+	const grid = new Grid();
+	const seen = new Set<string>();
+	const failures: string[] = [];
+	const session = await Session.create(process.cwd(), (event) => {
+		if (event.type !== 'redraw') return;
+		grid.apply(event.events);
+		for (const row of grid.cells) {
+			const text = row.map((cell) => cell.text).join('');
+			const match = /\b(break|continue|return|yield|await)\b/.exec(text);
+			if (!match) continue;
+			seen.add(match[0]);
+			const cells = row.slice(match.index, match.index + match[0].length);
+			for (const cell of cells) {
+				const color = grid.highlights.get(cell.highlight)?.foreground;
+				if (color !== 0xc586c0) {
+					failures.push(`${match[0]}: ${color?.toString(16)}`);
+					break;
+				}
+			}
+		}
+	});
+	try {
+		await session.attach(80, 20);
+		await session.client.request('nvim_exec_lua', [
+			`vim.bo.syntax = 'rust'
+vim.api.nvim_buf_set_lines(0, 0, -1, false, {'fn main() { loop {', '    ;', '}}'})`,
+			[]
+		]);
+		for (const keyword of ['break', 'continue', 'return', 'yield', 'await']) {
+			await session.input('2G$i');
+			if (keyword === 'await') await session.input('future.');
+			for (const char of keyword) {
+				await session.input(char);
+				await session.client.request('nvim_command', ['redraw']);
+			}
+			assert.ok(seen.has(keyword), keyword);
+			await session.input('<Esc>diw');
+		}
+		assert.deepEqual(failures, []);
+	} finally {
+		await session.stop();
+	}
+});
+
+test('Rust declaration and macro colors match resolved tokens before analysis', async () => {
+	const session = await Session.create(process.cwd(), () => {});
+	try {
+		const cases = [
+			['struct Record;', 'Record', '#4ec9b0'],
+			['enum State {}', 'State', '#4ec9b0'],
+			['union Storage { n: u32 }', 'Storage', '#4ec9b0'],
+			['trait Render {}', 'Render', '#4ec9b0'],
+			['type Alias = u32;', 'Alias', '#4ec9b0'],
+			['mod nested {}', 'nested', '#4ec9b0'],
+			['const LIMIT: usize = 1;', 'LIMIT', '#4fc1ff'],
+			['const fn size() {}', 'fn', '#569cd6'],
+			['println!("ok");', 'println!', '#569cd6'],
+			['let value = "break await";', 'break await', '#ce9178'],
+			['// yield continue', 'yield continue', '#6a9955'],
+			['let breakfast = 1;', 'breakfast', '#9cdcfe']
+		];
+		const [lines] = await session.highlightSources(
+			'sample.rs',
+			cases.map(([line]) => line).join('\n'),
+			''
+		);
+		const actual = cases.map(([line, word], row) => {
+			let end = 0;
+			return lines[row].find((span) => (end += span.text.length) > line.indexOf(word))?.color;
+		});
+		assert.deepEqual(
+			actual,
+			cases.map(([, , color]) => color)
+		);
+	} finally {
+		await session.stop();
+	}
+});
+
 test('Rust byte literals use the numeric color and retain escape highlighting', async () => {
 	const session = await Session.create(process.cwd(), () => {});
 	try {
@@ -191,6 +271,42 @@ test('TypeScript and TSX keep local references named like Window properties in t
 			assert.equal(color('Math'), '#4ec9b0');
 			assert.equal(color('"status"'), '#ce9178');
 			assert.equal(color('// name'), '#6a9955');
+		}
+	} finally {
+		await session.stop();
+	}
+});
+
+test('TS and TSX distinguish method and parameter declarations from fields and calls', async () => {
+	const session = await Session.create(process.cwd(), () => {});
+	try {
+		const source = [
+			'class Example {',
+			'  value: number = 0;',
+			'  async check(input: number, flag?: boolean) { return this.value; }',
+			'}',
+			'function read(item: string) { return item; }',
+			'const value = read("text");',
+			'try {} catch (error: unknown) {}',
+			'function unpack({prop: alias}: {prop: string}) {}'
+		];
+		for (const path of ['sample.ts', 'sample.tsx']) {
+			const [lines] = await session.highlightSources(path, source.join('\n'), '');
+			const ink = (row: number, word: string): string | undefined => {
+				let end = 0;
+				const start = source[row].indexOf(word);
+				return lines[row].find((span) => (end += span.text.length) > start)?.color;
+			};
+			assert.equal(ink(1, 'value'), '#9cdcfe', path);
+			assert.equal(ink(2, 'check'), '#dcdcaa', path);
+			assert.equal(ink(2, 'input'), '#ffb300', path);
+			assert.equal(ink(2, 'flag'), '#ffb300', path);
+			assert.equal(ink(2, 'number'), '#4ec9b0', path);
+			assert.equal(ink(2, 'value'), '#9cdcfe', path);
+			assert.equal(ink(4, 'item'), '#ffb300', path);
+			assert.equal(ink(5, 'value'), '#9cdcfe', path);
+			assert.equal(ink(6, 'error'), '#9cdcfe', path);
+			assert.equal(ink(7, 'prop'), '#9cdcfe', path);
 		}
 	} finally {
 		await session.stop();
@@ -363,7 +479,7 @@ test('Dark Modern syntax colors match the official palette in TypeScript, TSX an
 					[0, 'Documentation', '#6a9955'],
 					[1, 'pick', '#dcdcaa'],
 					[1, 'T', '#4ec9b0'],
-					[1, 'value', '#9cdcfe'],
+					[1, 'value', '#ffb300'],
 					[1, 'return', '#c586c0'],
 					[2, 'toUpperCase', '#dcdcaa'],
 					[3, 'hello', '#d16969'],
@@ -410,9 +526,9 @@ test('Dark Modern syntax colors match the official palette in TypeScript, TSX an
 					[1, '&', '#d4d4d4'],
 					[3, 'cfg', '#cccccc'],
 					[4, 'test', '#cccccc'],
-					[5, 'assert!', '#dcdcaa'],
-					[5, 'panic!', '#dcdcaa'],
-					[5, 'dbg!', '#dcdcaa'],
+					[5, 'assert!', '#569cd6'],
+					[5, 'panic!', '#569cd6'],
+					[5, 'dbg!', '#569cd6'],
 					[6, "'a", '#4ec9b0'],
 					[7, '?', '#d4d4d4'],
 					[8, 'for', '#c586c0'],
