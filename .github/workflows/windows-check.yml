@@ -400,6 +400,8 @@ jobs:
             - name: Verify packaged update download, cancellation and save
               if: ${{ !cancelled() && steps.build.outcome == 'success' }}
               run: pnpm verify:update
+            - name: Check packaged Microsoft runtime signatures and PE imports
+              run: ./scripts/verify-vc-runtime.ps1 dist/auto-update/win-unpacked
             - name: Verify installer file transfer
               if: ${{ !cancelled() }}
               run: pnpm test:installer

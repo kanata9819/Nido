@@ -23,6 +23,16 @@ syntax match typescriptProp contained /\K\k*!\?/ contains=@props nextgroup=@afte
 syntax keyword typescriptAwait await nextgroup=@typescriptValue,typescriptUsing skipwhite
 syntax cluster typescriptTopExpression add=typescriptAwait
 
+" Match semantic colors only inside signatures and class members. A property
+" and a method can have the same spelling, as can a parameter and a local.
+" The native parameter cluster is also used for catch bindings and destructuring.
+syntax match nidoTypedParameter contained /\<\%(\<catch\s*(\s*\|{[^{}()]*\)\@80<!\K\k*\ze?\?\s*:/
+syntax cluster typescriptParameterList add=nidoTypedParameter
+highlight default link nidoTypedParameter @variable.parameter
+syntax match nidoMethodName contained /#\?\K\k*\ze\s*[(<]/ nextgroup=@memberNextGroup skipwhite
+syntax cluster typescriptMembers add=nidoMethodName
+highlight default link nidoMethodName @function.method
+
 " Matches let object-key context take priority over these contextual keywords.
 syntax clear typescriptCastKeyword
 syntax match typescriptCastKeyword /\<as\>/ nextgroup=typescriptConstAssertion,@typescriptType skipwhite
