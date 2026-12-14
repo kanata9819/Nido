@@ -1,5 +1,6 @@
 appId: com.kanata9819.nido
 productName: nido
+afterPack: scripts/after-pack.cjs
 directories:
     buildResources: build
 files:

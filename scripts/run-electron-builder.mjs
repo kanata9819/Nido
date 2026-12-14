@@ -12,8 +12,7 @@ if (!useProdIcon) {
 	args.push(
 		'-c.win.icon=build/icon-dev.ico',
 		'-c.mac.icon=build/icon-dev.icns',
-		'-c.linux.icon=build/icon-dev.png',
-		'-c.afterPack=scripts/copy-dev-icon.cjs'
+		'-c.linux.icon=build/icon-dev.png'
 	);
 }
 
@@ -24,6 +23,7 @@ const bin = join(
 	process.platform === 'win32' ? 'electron-builder.cmd' : 'electron-builder'
 );
 const result = spawnSync(bin, args, {
+	env: { ...process.env, NIDO_COPY_DEV_ICON: useProdIcon ? '0' : '1' },
 	cwd: root,
 	stdio: 'inherit',
 	shell: process.platform === 'win32'
