@@ -1036,15 +1036,22 @@ test('GitHub issues and pull requests stay open beside file tabs', async ({ page
 
 	await content.focus();
 	await page.keyboard.press('Control+h');
+	await expect(page.getByRole('tree', { name: 'Project files' })).toBeFocused();
+	await expect(issue).toHaveAttribute('aria-selected', 'true');
+	await page.keyboard.press('Control+l');
+	await expect(content).toBeFocused();
+	await page.keyboard.press('Shift+H');
 	await expect(pr).toHaveAttribute('aria-selected', 'true');
-	await page.keyboard.press('Control+h');
+	await page.keyboard.press('Shift+H');
 	await expect(editor).toBeFocused();
 	await expect(file).toHaveAttribute('aria-selected', 'true');
 	await expect(content).toHaveCount(0);
 	await expect(stickyHeader).toHaveCSS('visibility', 'visible');
 	await page.keyboard.press('Control+l');
+	await expect(file).toHaveAttribute('aria-selected', 'true');
+	await page.keyboard.press('Shift+L');
 	await expect(pr).toHaveAttribute('aria-selected', 'true');
-	await page.keyboard.press('Control+l');
+	await page.keyboard.press('Shift+L');
 	await expect(issue).toHaveAttribute('aria-selected', 'true');
 	await page.keyboard.press('Shift+H');
 	await expect(pr).toHaveAttribute('aria-selected', 'true');
@@ -1285,6 +1292,10 @@ test('GitHub tabs restore in workspace order and load their content when selecte
 	await page.keyboard.press('Control+Shift+PageDown');
 	await expect(order).toHaveText(['#3 Crash on start', 'restored.ts', '#7 Add sign-in']);
 	await page.keyboard.press('Control+h');
+	await expect(page.getByRole('tree', { name: 'Project files' })).toBeFocused();
+	await expect(tabs.getByRole('tab', { selected: true })).toHaveText('restored.ts');
+	await page.keyboard.press('Control+l');
+	await page.keyboard.press('Shift+H');
 	await expect(tabs.getByRole('tab', { selected: true })).toHaveText('#3 Crash on start');
 	await page.keyboard.press('Space');
 	await page.keyboard.press('b');

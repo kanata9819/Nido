@@ -485,7 +485,6 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			? {
 					selected: !!selectedGitHubUrl,
 					step: stepGitHubTab,
-					captureFocus,
 					actions: githubTabActions
 				}
 			: undefined,

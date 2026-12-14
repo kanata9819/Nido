@@ -245,6 +245,24 @@ test('file tabs drag to another position and buffer navigation follows the publi
 	await expect(tabs.getByRole('tab')).toHaveText(['first.ts', 'second.ts', 'third.ts']);
 });
 
+test('Ctrl+H/L move focus without changing the current file tab', async ({ page }) => {
+	await showFileTabs(page);
+	const editor = page.getByRole('textbox', { name: 'Neovim input' });
+	await page.keyboard.press('Control+h');
+	await expect(page.getByRole('tree', { name: 'Project files' })).toBeFocused();
+	await page.keyboard.press('Control+l');
+	await expect(editor).toBeFocused();
+	await expect(page.getByRole('tab', { name: 'second.ts', exact: true })).toHaveAttribute(
+		'aria-selected',
+		'true'
+	);
+	expect(
+		await page.evaluate(() =>
+			window.rendererTest.calls.filter((call) => call.method === 'selectAdjacentBuffer')
+		)
+	).toHaveLength(0);
+});
+
 test('rapid tab navigation sends a relative move for each keypress', async ({ page }) => {
 	await showFileTabs(page);
 	await page.keyboard.press('Shift+L');
