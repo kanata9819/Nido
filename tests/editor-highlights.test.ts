@@ -276,7 +276,7 @@ assert(color(4, 13) == '#ce9178', 'as inside a string keeps its color')
 assert(color(4, 20) == '#6a9955', 'as inside a comment keeps its color')
 assert(color(5, 1) == '#9cdcfe', 'the comparison operand is a variable')
 assert(color(5, 6) == '#d4d4d4' and color(5, 7) == color(5, 19), '!= stays an operator without spaces')
-assert(color(6, 8) == '#dcdcaa' and color(6, 16) == '#ce9178', 'macro and string colors survive')
+assert(color(6, 8) == '#569cd6' and color(6, 16) == '#ce9178', 'macro matches rust-analyzer and string keeps its color')
 local preview = require('nido_references').highlight_text({'let value = count as i16;'}, 'rust')
 assert(vim.iter(preview[1]):any(function(span)
   return span.text == 'as' and span.color == '#569cd6'

@@ -83,7 +83,8 @@ hl(0, 'rustTypedef', { fg = c.vscBlue, bg = 'NONE' })
 hl(0, 'rustModPath', { fg = c.vscBlueGreen, bg = 'NONE' })
 hl(0, 'rustModPathSep', { fg = c.vscFront, bg = 'NONE' })
 hl(0, 'rustFuncName', { fg = c.vscYellow, bg = 'NONE' })
-hl(0, 'rustMacro', { fg = c.vscYellow, bg = 'NONE' })
+-- Native Rust syntax uses rustIdentifier for declared type and module names.
+hl(0, 'rustIdentifier', { link = '@type' })
 hl(0, 'rustDeriveTrait', { fg = c.vscBlueGreen, bg = 'NONE' })
 hl(0, '@function.macro', { fg = c.vscYellow, bg = 'NONE' })
 hl(0, '@constant.macro', { fg = c.vscBlueGreen, bg = 'NONE' })
@@ -120,7 +121,7 @@ for color, groups in pairs({
     'typescriptAccessibilityModifier', 'typescriptReadonlyModifier', 'typescriptConstAssertion',
     'typescriptClassStatic', 'typescriptAbstract', 'typescriptAmbientDeclaration',
     'typescriptKeywordOp', 'typescriptImportType', 'javaScriptFunction', 'javaScriptNull', 'javaScriptIdentifier',
-    '@lsp.type.macro.rust', '@lsp.type.procMacro.rust',
+    '@lsp.type.macro.rust', '@lsp.type.procMacro.rust', 'rustMacro', 'rustAssert', 'rustPanic',
   },
   [c.vscFront] = {
     'typescriptBinaryOp', 'typescriptAssign', 'typescriptUnaryOp', 'typescriptTernaryOp',
@@ -131,7 +132,7 @@ for color, groups in pairs({
   },
   [c.vscLightBlue] = {'typescriptVariableDeclaration', 'typescriptLabel', 'typescriptCall', 'typescriptDestructureVariable', 'typescriptTypeBlock', 'typescriptImportBlock', 'typescriptDefaultImportName', 'typescriptMember', 'typescriptProp', 'typescriptParamImpl', 'typescriptArrowFuncArg', 'typescriptDocParamName', 'tsxAttrib'},
   [c.vscBlueGreen] = {'typescriptTypeReference', 'typescriptInterfaceName', 'typescriptClassName', 'typescriptAliasDeclaration', 'nidoTypeImportBlock', 'typescriptPredefinedType', 'typescriptTypeParameter', '@lsp.type.typeParameter', '@type.builtin.typescript', '@type.builtin.javascript', 'tsxTagName', 'rustLifetime'},
-  [c.vscYellow] = {'typescriptFuncName', 'typescriptStringMethod', 'typescriptArrayMethod', 'typescriptObjectMethod', 'typescriptNumberMethod', 'typescriptMathMethod', 'typescriptJSONMethod', 'typescriptDateMethod', 'typescriptRegExpMethod', 'typescriptFunctionMethod', '@lsp.type.function', '@lsp.type.method', 'rustAssert', 'rustPanic'},
+  [c.vscYellow] = {'typescriptFuncName', 'typescriptStringMethod', 'typescriptArrayMethod', 'typescriptObjectMethod', 'typescriptNumberMethod', 'typescriptMathMethod', 'typescriptJSONMethod', 'typescriptDateMethod', 'typescriptRegExpMethod', 'typescriptFunctionMethod', '@lsp.type.function', '@lsp.type.method'},
   [c.vscGreen] = {'typescriptDocComment'},
   [c.vscLightRed] = {'typescriptRegexpString'},
   [c.vscYellowOrange] = {'typescriptSpecial'},
