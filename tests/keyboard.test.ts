@@ -575,7 +575,6 @@ test('Ctrl+H and Ctrl+J skip Explorer, Debugger and GitHub tab when focus change
 						githubStepCalls++;
 						return true;
 					},
-					captureFocus: () => () => focusCurrent,
 					actions: {} as never
 				},
 				modal: { current: null },

@@ -154,7 +154,7 @@ export function handlePanelToggles(context: ShortcutContext, shortcut: Shortcut)
 export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Shortcut): boolean {
 	const { event, key, consume, focusedInput, githubFocused, terminalFocused, editorWorkspace } =
 		shortcut;
-	const { active, workspaces, run, focusEditor, showPanel, githubTabs } = context;
+	const { active, workspaces, run, focusEditor, showPanel } = context;
 	if (
 		active &&
 		event.altKey &&
@@ -217,24 +217,14 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 	) {
 		consume();
 		const dir = key as 'h' | 'j' | 'k' | 'l';
-		if (githubFocused && (dir === 'h' || dir === 'l')) {
-			githubTabs?.step(dir === 'h' ? -1 : 1);
-		} else if (focusedInput === 'editor') {
-			const items = context.editorTabs?.items;
-			const offset = dir === 'h' ? -1 : 1;
-			const index = items?.findIndex((tab) => tabId(tab) === context.state.current) ?? -1;
-			const adjacent = index >= 0 ? items?.[index + offset] : undefined;
-			const canStepToGitHub =
-				(dir === 'h' || dir === 'l') && !!adjacent && 'url' in adjacent && !!githubTabs;
-			const stillCurrent = (context.captureFocus ?? githubTabs?.captureFocus)?.();
+		if (focusedInput === 'editor' && !githubFocused) {
+			const stillCurrent = context.captureFocus?.();
 			context.run(
 				window.nido.navigateWindow(active, dir).then((moved) => {
 					if (moved || (stillCurrent && !stillCurrent())) {
 						return;
 					}
-					if (canStepToGitHub) {
-						githubTabs.step(offset);
-					} else if (dir === 'h') {
+					if (dir === 'h') {
 						context.showExplorer();
 					} else if (dir === 'j') {
 						context.showDebugger();

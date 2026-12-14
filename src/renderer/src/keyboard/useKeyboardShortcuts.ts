@@ -32,7 +32,6 @@ export interface UseKeyboardShortcutsParams {
 	githubTabs?: {
 		selected: boolean;
 		step: (offset: -1 | 1) => boolean;
-		captureFocus: () => () => boolean;
 		actions: GitHubTabActions;
 	};
 	modal: React.RefObject<HTMLDivElement | null>;
