@@ -154,6 +154,9 @@ export class WorkspaceStartup {
 				(id): id is string => !!id && registry.sessions.has(id)
 			);
 			if (running.length) {
+				await Promise.allSettled(
+					running.map((id) => registry.sessions.get(id)?.syncPalette?.())
+				);
 				try {
 					const packs = await this.context.loadLanguagePacks();
 					const results = await Promise.allSettled(
