@@ -68,6 +68,7 @@ export class Session {
 	terminal?: Session;
 	private terminalStarting?: Promise<Session>;
 	private terminalGeneration = 0;
+	private palette: UITheme = 'dark';
 	readonly workspace: Workspace;
 	readonly process: ChildProcessWithoutNullStreams;
 	readonly client: SessionClient;
@@ -406,12 +407,21 @@ export class Session {
 
 	/** Recolor the editor (and any attached workspace terminal) for a UI theme with apply() in resources/nido/lua/nido_palette.lua. */
 	async applyPalette(theme: UITheme): Promise<void> {
+		this.palette = theme;
 		const main = this.client.request('nvim_exec_lua', [
 			"require('nido_palette').apply(...)",
 			[theme]
 		]);
 		const terminal = this.terminal?.applyPalette(theme).catch(() => {});
 		await Promise.all([main, terminal]);
+	}
+
+	/** Re-apply the current UI theme if it changed while this session was starting. */
+	async syncPalette(): Promise<void> {
+		const theme = editorPalette();
+		if (this.palette !== theme) {
+			await this.applyPalette(theme);
+		}
 	}
 
 	/** Whether each language pack's server runs in this workspace. */
@@ -555,6 +565,7 @@ export class Session {
 				}
 				this.terminal = terminal;
 				this.workspace.terminalId = terminal.workspace.id;
+				await terminal.syncPalette().catch(() => {});
 				terminal.process.once('exit', () => {
 					if (this.terminal === terminal) {
 						this.terminal = undefined;

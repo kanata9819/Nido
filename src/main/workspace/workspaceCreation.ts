@@ -29,6 +29,7 @@ export async function createWorkspace(
 			}
 			registry.sessions.set(s.workspace.id, s);
 			try {
+				await s.syncPalette();
 				if (kind !== 'terminal') {
 					await s.reloadLanguagePacks(await context.loadLanguagePacks(), false);
 				}
