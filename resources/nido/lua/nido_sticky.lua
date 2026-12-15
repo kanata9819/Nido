@@ -282,6 +282,14 @@ local function refresh(buffer)
       local request = {client=client}
       outlines[buffer] = request
       local uri = vim.uri_from_bufnr(buffer)
+      local is_windows = vim.fn.has('win32') == 1 or vim.fn.has('win64') == 1
+      local function same_uri(other)
+        if other == uri then return true end
+        if type(other) ~= 'string' or not is_windows then return false end
+        local ok_a, path_a = pcall(vim.uri_to_fname, other)
+        local ok_b, path_b = pcall(vim.uri_to_fname, uri)
+        return ok_a and ok_b and vim.fs.normalize(path_a):lower() == vim.fs.normalize(path_b):lower()
+      end
       local ok, id = client:request('textDocument/documentSymbol', {textDocument={uri=uri}}, function(err, result)
         if outlines[buffer] ~= request then return end
         outlines[buffer] = nil
@@ -292,7 +300,7 @@ local function refresh(buffer)
         local function visit(items)
           for _, item in ipairs(items) do
             local range = item.range or (item.location and item.location.range)
-            if range and (not item.location or item.location.uri == uri) then
+            if range and (not item.location or same_uri(item.location.uri)) then
               local first = (item.selectionRange or range).start.line + 1
               local last = range['end'].line + (range['end'].character > 0 and 1 or 0)
               -- TS servers expose inline callbacks as synthetic "... callback" functions.
