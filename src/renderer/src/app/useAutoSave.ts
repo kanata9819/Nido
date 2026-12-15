@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { NidoEvent, Workspace } from '../../../shared/types';
 import { onNidoEvent } from '../nidoEvents';
 import type { AutoSaveMode } from '../settings/useEditorSettings';
@@ -54,6 +54,27 @@ export function startDelayedAutoSave({
 	};
 }
 
+/** Whether switching away from `previous` should flush its modified named buffers. */
+export function shouldSaveSwitchedWorkspace(
+	previous: {
+		autoSave: AutoSaveMode;
+		active: string;
+		kind: Workspace['kind'] | undefined;
+		sleeping: boolean | undefined;
+		hasModifiedNamedBuffers: boolean;
+	},
+	nextActive: string
+): boolean {
+	return (
+		previous.autoSave !== 'off' &&
+		!!previous.active &&
+		previous.active !== nextActive &&
+		previous.kind !== 'terminal' &&
+		!previous.sleeping &&
+		previous.hasModifiedNamedBuffers
+	);
+}
+
 /** Automatically save modified named buffers on focus loss or after an editing pause. */
 export function useAutoSave({
 	autoSave,
@@ -66,6 +87,27 @@ export function useAutoSave({
 	workspace: Workspace | undefined;
 	hasModifiedNamedBuffers: boolean;
 }): void {
+	const previousRef = useRef({
+		autoSave,
+		active,
+		kind: workspace?.kind,
+		sleeping: workspace?.sleeping,
+		hasModifiedNamedBuffers
+	});
+	useEffect(() => {
+		const previous = previousRef.current;
+		if (shouldSaveSwitchedWorkspace(previous, active)) {
+			void window.nido.saveAll(previous.active).catch(() => undefined);
+		}
+		previousRef.current = {
+			autoSave,
+			active,
+			kind: workspace?.kind,
+			sleeping: workspace?.sleeping,
+			hasModifiedNamedBuffers
+		};
+	}, [autoSave, active, workspace?.kind, workspace?.sleeping, hasModifiedNamedBuffers]);
+
 	useEffect(() => {
 		if (
 			autoSave === 'off' ||
