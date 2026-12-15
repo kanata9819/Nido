@@ -417,10 +417,23 @@ export class SessionEvents {
 		}
 	}
 
+	/** Convert one WSL path to a host path, falling back if a Linux path cannot be mapped. */
+	private safeFilePath(path: string): string {
+		if (!this.filePath) {
+			return path;
+		}
+		try {
+			return this.filePath(path);
+		} catch {
+			return path;
+		}
+	}
+
 	/** Convert WSL paths in items to Windows host paths. */
 	private hostPaths<T extends { path: string }>(items: T[]): T[] {
-		const filePath = this.filePath;
-		return filePath ? items.map((item) => ({ ...item, path: filePath(item.path) })) : items;
+		return this.filePath
+			? items.map((item) => ({ ...item, path: this.safeFilePath(item.path) }))
+			: items;
 	}
 
 	/** vim.notify messages become notifications; anything without a log level is an error. */
@@ -482,20 +495,19 @@ export class SessionEvents {
 	/** Merge a partial state update from session.lua and publish it. */
 	private receiveState(partial: Partial<SessionState>): void {
 		const update = { ...partial };
-		const filePath = this.filePath;
-		if (filePath && Array.isArray(update.buffers)) {
+		if (this.filePath && Array.isArray(update.buffers)) {
 			update.buffers = update.buffers.map((buffer) => ({
 				...buffer,
-				name: filePath(buffer.name)
+				name: this.safeFilePath(buffer.name)
 			}));
 		}
 		if (Array.isArray(update.problems)) {
 			update.problems = this.hostPaths(update.problems);
 		}
-		if (filePath && update.diagnostics) {
+		if (this.filePath && update.diagnostics) {
 			update.diagnostics = Object.fromEntries(
 				Object.entries(update.diagnostics).map(([path, severity]) => [
-					filePath(path),
+					this.safeFilePath(path),
 					severity
 				])
 			);
