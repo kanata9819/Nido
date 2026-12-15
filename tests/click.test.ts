@@ -5,6 +5,43 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Session } from '../src/main/session/session';
 
+test('sign clicks toggle the same breakpoints as F9', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-click-breakpoint-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, 'rows.txt'), 'one\ntwo\nthree\n');
+		session = await Session.create(root, () => {});
+		await session.openFile('rows.txt');
+		await session.attach(90, 40);
+		await session.input('gg');
+		const lines = (): Promise<unknown> =>
+			session!.client.request('nvim_exec_lua', [
+				`local buf = vim.api.nvim_get_current_buf()
+				 return vim.tbl_map(function(bp) return bp.line end,
+				   require('dap.breakpoints').get(buf)[buf] or {})`,
+				[]
+			]);
+		await session.click(2, 0);
+		assert.deepEqual(await lines(), [3]);
+		assert.equal(await session.client.request('nvim_eval', ["line('.')"]), 3);
+		await session.click(2, 0);
+		assert.deepEqual(await lines(), []);
+		await session.debug('breakpoint');
+		await session.click(2, 3);
+		assert.deepEqual(await lines(), []);
+		await session.click(1, 6);
+		assert.deepEqual(await lines(), []);
+		await session.click(5, 0);
+		assert.deepEqual(await lines(), []);
+		await session.input('i');
+		await session.click(1, 1);
+		assert.deepEqual(await lines(), [2]);
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});
+
 for (const resume of ['keyboard', 'buffer switch'] as const) {
 	test(`clicks preserve the viewport and restore cursor margins on ${resume}`, async () => {
 		const root = await mkdtemp(join(tmpdir(), 'nido-click-viewport-'));
