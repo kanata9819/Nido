@@ -23,11 +23,8 @@ export function settingsKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
 	}
 	const down = event.ctrlKey && key === 'd';
 	const up = event.ctrlKey && key === 'u';
-	if (target.tagName === 'SELECT' && !event.ctrlKey) {
-		return;
-	}
 	if (
-		target.type === 'number' &&
+		(target.tagName === 'SELECT' || target.type === 'number') &&
 		!event.ctrlKey &&
 		['ArrowUp', 'ArrowDown'].includes(event.key)
 	) {
