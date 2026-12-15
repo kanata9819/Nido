@@ -5,11 +5,13 @@ import { useI18n } from '../i18n';
 import styles from './DebugPanel.module.css';
 
 function Section({
+	shortcut,
 	label,
 	children,
 	count,
 	primary = false
 }: {
+	shortcut: 'v' | 'w' | 's' | 'b';
 	label: string;
 	children: ReactNode;
 	count: number;
@@ -68,18 +70,20 @@ function Section({
 	return (
 		<div
 			className={styles.section}
+			data-debug-section={shortcut}
 			data-primary={primary || undefined}
 			data-open={open}
 			onKeyDown={keyDown}
 		>
 			<button
 				className={styles.debugHeading}
+				aria-keyshortcuts={shortcut}
 				aria-expanded={open}
 				onClick={() => setOpen(!open)}
 			>
 				<strong>
 					<span aria-hidden="true">{open ? '▾' : '▸'} </span>
-					{label}
+					{label} <kbd aria-hidden="true">{shortcut}</kbd>
 				</strong>
 				<small aria-hidden="true">{count}</small>
 			</button>
@@ -178,13 +182,13 @@ export default function DebugInspector({
 			aria-label={t('Debug inspector')}
 		>
 			<div className={styles.hint}>Ctrl+L · Tab / ⇧Tab · j k · h l · Esc</div>
-			<Section label={t('Variables')} count={state.variables.length} primary>
+			<Section shortcut="v" label={t('Variables')} count={state.variables.length} primary>
 				{children}
 			</Section>
-			<Section label={t('Watch')} count={state.watches?.length ?? 0}>
+			<Section shortcut="w" label={t('Watch')} count={state.watches?.length ?? 0}>
 				<Watches state={state} action={action} />
 			</Section>
-			<Section label={t('Call stack')} count={state.frames?.length ?? 0}>
+			<Section shortcut="s" label={t('Call stack')} count={state.frames?.length ?? 0}>
 				<div className={styles.list}>
 					{state.frames?.map((frame, i) => (
 						<button
@@ -207,7 +211,7 @@ export default function DebugInspector({
 					{!state.frames?.length && <p>{t('No stack frames')}</p>}
 				</div>
 			</Section>
-			<Section label={t('Breakpoints')} count={state.breakpoints?.length ?? 0}>
+			<Section shortcut="b" label={t('Breakpoints')} count={state.breakpoints?.length ?? 0}>
 				<div className={styles.list}>
 					{state.breakpoints?.map((point, i) => (
 						<button

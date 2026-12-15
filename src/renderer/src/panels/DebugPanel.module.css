@@ -135,6 +135,7 @@
 	color: #9aa5ae;
 }
 .debugDetails pre {
+	line-height: 1.4;
 	overflow: auto;
 	padding: 6px 8px;
 	min-height: 0;

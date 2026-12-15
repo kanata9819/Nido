@@ -1409,6 +1409,18 @@ test('Rust debugger keyboard controls stop, inspect and step in the packaged app
 			.toBeGreaterThan(beforeScroll);
 		await page.keyboard.press('Control+u');
 		await expect.poll(() => output.evaluate((element) => element.scrollTop)).toBe(beforeScroll);
+		await page.keyboard.press('s');
+		await expect(page.locator('[data-debug-inspector] [aria-current="true"]')).toBeFocused();
+		await page.keyboard.press('v');
+		await expect(childVariables.first()).toBeFocused();
+		for (let i = 0; i < 3; i++) {
+			await page.keyboard.press('Tab');
+		}
+		await expect(page.getByRole('button', { name: 'Call stack', exact: true })).toBeFocused();
+		await page.keyboard.press('j');
+		await expect(page.locator('[data-debug-inspector] [aria-current="true"]')).toBeFocused();
+		await page.keyboard.press('Control+j');
+		await expect(output).toBeFocused();
 		await page.keyboard.press('Control+j');
 		await expect(childVariables.first()).toBeFocused();
 		await page.keyboard.press('h');
