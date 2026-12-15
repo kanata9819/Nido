@@ -202,18 +202,21 @@ export function registerGitHandlers({
 		}
 		const result = await change();
 		const running = affected.filter(isActive);
-		await Promise.all(
-			running.map(async (open) => {
-				try {
-					await open.refreshFiles();
-				} catch (error) {
-					if (isActive(open)) {
-						throw error;
+		try {
+			await Promise.all(
+				running.map(async (open) => {
+					try {
+						await open.refreshFiles();
+					} catch (error) {
+						if (isActive(open)) {
+							throw error;
+						}
 					}
-				}
-			})
-		);
-		await refreshGitState(running);
+				})
+			);
+		} finally {
+			await refreshGitState(running);
+		}
 		return result;
 	}
 	// Switch (or create and switch to) a branch.
