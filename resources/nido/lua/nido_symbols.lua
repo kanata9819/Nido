@@ -48,6 +48,14 @@ function M.find()
     return request_version
   end
   local uri = vim.uri_from_bufnr(buffer)
+  local is_windows = vim.fn.has('win32') == 1 or vim.fn.has('win64') == 1
+  local function same_uri(other)
+    if other == uri then return true end
+    if type(other) ~= 'string' or not is_windows then return false end
+    local ok_a, path_a = pcall(vim.uri_to_fname, other)
+    local ok_b, path_b = pcall(vim.uri_to_fname, uri)
+    return ok_a and ok_b and vim.fs.normalize(path_a):lower() == vim.fs.normalize(path_b):lower()
+  end
   local remaining, seen = #clients, {}
   local symbol_kinds = vim.lsp.protocol.SymbolKind
   --- Add symbols (and their children, named container.child) to the state, validating them.
@@ -59,7 +67,7 @@ function M.find()
       assert(type(symbol) == 'table' and type(symbol.name) == 'string'
         and (symbol.containerName == nil or type(symbol.containerName) == 'string')
         and type(symbol.kind) == 'number' and symbol.kind == math.floor(symbol.kind), 'Invalid symbol fields')
-      if not symbol.location or symbol.location.uri == uri then
+      if not symbol.location or same_uri(symbol.location.uri) then
         local range = symbol.selectionRange or (symbol.location and symbol.location.range)
         if range then
           assert(type(range) == 'table' and type(range.start) == 'table', 'Invalid symbol range')
