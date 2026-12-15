@@ -216,6 +216,7 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 		!event.altKey &&
 		!event.metaKey &&
 		['h', 'j', 'k', 'l'].includes(key) &&
+		!document.activeElement?.hasAttribute('data-nvim-command-active') &&
 		!(key === 'k' && focusedInput === 'editor' && !shortcut.isNormalMode)
 	) {
 		consume();
