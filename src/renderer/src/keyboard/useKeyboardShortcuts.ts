@@ -92,6 +92,14 @@ export function useKeyboardShortcuts(
 			return;
 		}
 		const focusedElement = document.activeElement;
+		if (
+			focusedElement?.closest('[data-watch-input]') &&
+			event.key !== 'Escape' &&
+			!/^F\d+$/.test(event.key) &&
+			!(event.ctrlKey && ['h', 'j', 'k', 'l'].includes(event.key))
+		) {
+			return;
+		}
 		const githubContent = focusedElement?.closest('[data-github-tab-content]');
 		if (
 			githubContent &&

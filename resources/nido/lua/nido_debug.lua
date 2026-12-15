@@ -35,10 +35,32 @@ local function flush_output()
   end
   state.output = combined
 end
+local watches = {}
+local function collect_breakpoints()
+  local rows = {}
+  for buf, points in pairs(require('dap.breakpoints').get()) do
+    local path = vim.api.nvim_buf_get_name(buf)
+    for _, point in ipairs(points) do
+      table.insert(rows, {path=path, line=point.line})
+    end
+  end
+  table.sort(rows, function(a, b)
+    if a.path == b.path then return a.line < b.line end
+    return a.path < b.path
+  end)
+  return rows
+end
+
 --- Send the state to the renderer now.
 local function publish()
   output_pending = nil
   flush_output()
+  state.watches = watches
+  state.breakpoints = state.breakpoints or collect_breakpoints()
+  if state.status ~= 'paused' then
+    state.frames = {}
+    for _, watch in ipairs(watches) do watch.value, watch.error = nil, nil end
+  end
   if channel then
     vim.rpcnotify(channel, 'nido:debug', state)
   end
@@ -103,6 +125,7 @@ local epoch, next_id = 0, 0
 --- Forget the variables of the previous stop; a new run also collapses the tree.
 local function reset_variables(new_run)
   epoch = epoch + 1
+  for _, watch in ipairs(watches) do watch.value, watch.error = nil, nil end
   if new_run then
     previous = {}
   else
@@ -115,6 +138,31 @@ local function reset_variables(new_run)
     expanded = {}
   end
 end
+local function frames(session)
+  local thread = session and session.threads[session.stopped_thread_id]
+  return thread and thread.frames or {}
+end
+
+-- Evaluate each expression once per stop or frame change. Ignore late adapter replies.
+local pending_watches = {}
+local function evaluate_watches(session, frame)
+  for _, watch in ipairs(watches) do
+    if not watch.value and not watch.error and pending_watches[watch] ~= epoch then
+      local requested = epoch
+      pending_watches[watch] = requested
+      session:request('evaluate', {
+        expression=watch.expression, context='watch', frameId=frame.id,
+      }, function(err, result)
+        if requested ~= epoch or dap.session() ~= session or session.current_frame ~= frame
+            or state.status ~= 'paused' or not pending_watches[watch] then return end
+        if err then watch.error = err.message or tostring(err)
+        else watch.value = result and result.result or '' end
+        publish()
+      end)
+    end
+  end
+end
+
 local refresh
 --- Rebuild the variables tree of the current frame, loading expanded children on demand.
 refresh = function()
@@ -122,8 +170,15 @@ refresh = function()
     local session = dap.session()
     local frame = session and session.current_frame
     state.variables = {}
+    state.frames = {}
     state.location = nil
     if frame and state.status == 'paused' then
+      for _, item in ipairs(frames(session)) do
+        table.insert(state.frames, {
+          name=item.name, path=item.source and item.source.path, line=item.line, current=item == frame,
+        })
+      end
+      evaluate_watches(session, frame)
       state.location = (frame.source and frame.source.path or frame.name) .. ':' .. frame.line
       local frame_key = (frame.source and frame.source.path or '') .. '/' .. frame.name
       local function append(values, path, scope, depth, parent)
@@ -365,11 +420,38 @@ local function action_impl(action, rpc, index)
   if action == 'breakpoint' then
     assert(vim.bo.buftype == '' and vim.api.nvim_buf_get_name(0) ~= '', 'Open a source file first')
     dap.toggle_breakpoint()
+    state.breakpoints = collect_breakpoints()
+    publish()
+  elseif action == 'gotoBreakpoint' then
+    local point = (state.breakpoints or {})[index]
+    if not point then return end
+    local buf = vim.fn.bufnr(point.path)
+    if buf < 0 then return end
+    vim.api.nvim_set_current_buf(buf)
+    vim.api.nvim_win_set_cursor(0, {point.line, 0})
+  elseif action == 'frame' then
+    local session = dap.session()
+    local frame = frames(session)[index]
+    if state.status ~= 'paused' or not frame then return end
+    reset_variables(false)
+    session:_frame_set(frame)
+    refresh()
+  elseif action == 'watch' then
+    local expression = vim.trim(index)
+    if expression == '' or #expression > 4096 or #watches >= 64 then return end
+    for _, watch in ipairs(watches) do
+      if watch.expression == expression then return end
+    end
+    table.insert(watches, {expression=expression})
+    refresh()
+  elseif action == 'unwatch' then
+    if watches[index] then pending_watches[table.remove(watches, index)] = nil end
     publish()
   elseif action == 'listBreakpoints' then
     dap.list_breakpoints(true)
   elseif action == 'clearBreakpoints' then
     dap.clear_breakpoints()
+    state.breakpoints = {}
     if vim.fn.getqflist({title=1}).title == 'DAP Breakpoints' then
       dap.list_breakpoints(false)
     end

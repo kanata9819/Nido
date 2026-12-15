@@ -657,7 +657,7 @@ export class Session {
 	}
 
 	/** Run a Run and Debug panel action; `target` selects a launch target or a variable. */
-	async debug(action: DebugAction, target?: number): Promise<void> {
+	async debug(action: DebugAction, target?: number | string): Promise<void> {
 		await this.interaction.restoreScroll();
 		if (!this.channelId) {
 			const [channel] = (await this.client.request('nvim_get_api_info', [])) as [

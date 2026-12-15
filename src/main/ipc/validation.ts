@@ -47,7 +47,11 @@ const debugActions: readonly DebugAction[] = [
 	'pause',
 	'stop',
 	'launch',
-	'variable'
+	'variable',
+	'frame',
+	'gotoBreakpoint',
+	'watch',
+	'unwatch'
 ];
 
 export function debugAction(value: unknown): DebugAction {

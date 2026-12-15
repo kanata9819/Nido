@@ -1084,6 +1084,85 @@ test('Debugger restores variable focus after stepping when opened via F5 or Stat
 	await expect(page.getByRole('treeitem', { name: 'count = 2 (i32)' })).toBeFocused();
 });
 
+test('Debug inspector supports keyboard navigation, mouse resizing and restoring the editor', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	await expect(editor).toBeFocused();
+	const send = async (status: 'building' | 'paused' | 'finished'): Promise<void> => {
+		await page.evaluate(
+			(status) =>
+				window.rendererTest.emit({
+					type: 'statePatch',
+					id: 'alpha',
+					state: {
+						debug: {
+							kind: 'debug',
+							status,
+							output: 'program output',
+							targets: [],
+							variables: [],
+							frames: [{ name: 'main', line: 12, current: true }],
+							breakpoints: [{ path: 'src/main.rs', line: 12 }]
+						}
+					}
+				}),
+			status
+		);
+	};
+	await send('building');
+	await send('paused');
+	const inspector = page.locator('[data-debug-inspector]');
+	await expect(inspector).toBeVisible();
+	await expect(editor).toBeFocused();
+	await page.keyboard.press('Control+l');
+	const variables = inspector.getByRole('button', { name: 'Variables' });
+	await expect(variables).toBeFocused();
+	await page.keyboard.press('h');
+	await expect(variables).toHaveAttribute('aria-expanded', 'false');
+	await variables.click();
+	await expect(variables).toHaveAttribute('aria-expanded', 'true');
+	await page.keyboard.press('Tab');
+	await page.keyboard.press('l');
+	const input = inspector.getByRole('textbox');
+	await expect(input).toBeFocused();
+	await page.keyboard.type('hello + k');
+	await expect(input).toHaveValue('hello + k');
+	await page.keyboard.press('Tab');
+	await page.keyboard.press('j');
+	await expect(inspector.getByRole('button', { name: /main 12/ })).toBeFocused();
+	await page.keyboard.press('Tab');
+	await page.keyboard.press('j');
+	await expect(inspector.getByRole('button', { name: /main.rs/ })).toBeFocused();
+	await page.keyboard.press('Tab');
+	const divider = inspector.getByRole('separator');
+	await expect(divider).toBeFocused();
+	const initial = (await inspector.boundingBox())!;
+	await page.keyboard.press('ArrowLeft');
+	await expect
+		.poll(async () => (await inspector.boundingBox())!.width)
+		.toBeGreaterThan(initial.width);
+	const box = (await divider.boundingBox())!;
+	await page.mouse.move(box.x + 3, box.y + 20);
+	await page.mouse.down();
+	await page.mouse.move(box.x + 65, box.y + 20);
+	await page.mouse.up();
+	await expect
+		.poll(async () => (await inspector.boundingBox())!.width)
+		.toBeLessThan(initial.width);
+	await page.keyboard.press('Control+j');
+	await expect(page.getByLabel('Debug output')).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(editor).toBeFocused();
+	await page.keyboard.press('Control+l');
+	await expect(variables).toBeFocused();
+	await send('finished');
+	await expect(editor).toBeFocused();
+	await expect(inspector).toHaveCount(0);
+	await expect(page.getByLabel('Debug output')).toHaveCount(0);
+});
+
 test('workspace symbols wait for debounced and loading results before running Enter', async ({
 	page
 }) => {

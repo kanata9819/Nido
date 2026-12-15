@@ -217,20 +217,46 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 	) {
 		consume();
 		const dir = key as 'h' | 'j' | 'k' | 'l';
-		if (focusedInput === 'editor' && !githubFocused) {
+		const inspector =
+			dir === 'l' ? document.querySelector<HTMLElement>('[data-debug-inspector]') : null;
+		const focusInspector = (): void =>
+			(
+				inspector?.querySelector<HTMLElement>(
+					'[data-debug-variable][aria-selected="true"]'
+				) ?? inspector?.querySelector('button')
+			)?.focus();
+		if (document.activeElement?.closest('[data-debug-inspector]')) {
+			if (dir === 'j') {
+				document
+					.querySelector<HTMLElement>(
+						'[data-debug-console] pre:not([hidden]), [data-debug-console]:has(pre[hidden]) button'
+					)
+					?.focus();
+			} else if (dir !== 'l') {
+				focusEditor();
+			}
+		} else if (focusedInput === 'editor' && !githubFocused) {
 			const stillCurrent = context.captureFocus?.();
 			context.run(
 				window.nido.navigateWindow(active, dir).then((moved) => {
 					if (moved || (stillCurrent && !stillCurrent())) {
 						return;
 					}
-					if (dir === 'h') {
+					if (dir === 'l' && inspector?.isConnected) {
+						focusInspector();
+					} else if (dir === 'h') {
 						context.showExplorer();
 					} else if (dir === 'j') {
 						context.showDebugger();
 					}
 				})
 			);
+		} else if (
+			dir === 'l' &&
+			inspector &&
+			document.activeElement?.closest('[data-debug-panel]')
+		) {
+			focusInspector();
 		} else if (dir === 'h') {
 			context.showExplorer();
 		} else if (dir === 'j') {

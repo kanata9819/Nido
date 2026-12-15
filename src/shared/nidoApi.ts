@@ -176,7 +176,7 @@ export interface EditorAPI {
 	/** Put a terminal in copy mode (Ctrl+Shift+C). */
 	terminalCopyMode(id: string): Promise<void>;
 	pasteClipboard(id: string): Promise<void>;
-	debug(id: string, action: DebugAction, target?: number): Promise<void>;
+	debug(id: string, action: DebugAction, target?: number | string): Promise<void>;
 }
 
 /** The explorer, file search, text search and replacement (ipc/fileHandlers.ts). */

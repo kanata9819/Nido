@@ -191,3 +191,148 @@
 	background: var(--sumi-row);
 	box-shadow: inset 3px 0 var(--ui-accent);
 }
+
+.debugPanel[data-debug-docked] {
+	padding: 0;
+}
+.debugPanel[data-debug-docked] .debugToolbar {
+	position: absolute;
+	inset: 0 var(--debug-width) auto 0;
+	height: 38px;
+	background: var(--surface-panel, #17191b);
+	border-bottom: 1px solid var(--ui-border);
+	padding: 0 10px;
+	overflow-x: auto;
+	flex-wrap: nowrap;
+	white-space: nowrap;
+	gap: 8px;
+}
+.debugPanel[data-debug-docked] .debugDetails {
+	height: clamp(112px, 21vh, 300px);
+	margin: 0;
+}
+.debugPanel[data-debug-docked] .debugDetails[data-compact] {
+	height: auto;
+}
+.debugPanel[data-debug-docked] .debugLocation {
+	padding: 0 8px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.debugPanel[data-debug-docked] .debugConsole {
+	flex: auto;
+	border: 0;
+	border-radius: 0;
+}
+.inspector {
+	position: absolute;
+	inset: 0 0 0 auto;
+	width: var(--debug-width);
+	display: flex;
+	flex-direction: column;
+	background: var(--surface-panel, #17191b);
+	border-left: 1px solid var(--ui-border-strong, #34383c);
+}
+.hint {
+	padding: 10px 12px;
+	color: #9aa5ae;
+	white-space: nowrap;
+	overflow: hidden;
+}
+.section {
+	display: flex;
+	flex-direction: column;
+	min-height: 28px;
+}
+.section[data-open='true'] {
+	flex: 0 1 auto;
+	max-height: 30%;
+}
+.section[data-primary][data-open='true'] {
+	flex: 1 1 40%;
+	max-height: none;
+	min-height: 76px;
+}
+.section .debugHeading {
+	height: 28px;
+	align-items: center;
+	text-align: left;
+	width: 100%;
+	background: var(--ui-accent-soft, #24292e);
+}
+.inspector .debugVariables {
+	border: 0;
+	border-radius: 0;
+}
+.inspector .debugColumns,
+.inspector .debugVariable {
+	grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.5fr) minmax(0, 1fr);
+}
+.inspector .debugColumns {
+	padding: 5px 0;
+}
+.inspector .debugColumns span {
+	padding: 0 6px;
+}
+.list {
+	overflow: auto;
+	min-height: 0;
+}
+.list p {
+	color: #9aa5ae;
+	margin: 7px 10px;
+}
+.list > button,
+.watch,
+.list form {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	justify-content: space-between;
+	text-align: left;
+	width: 100%;
+	padding: 5px 10px;
+	overflow-wrap: anywhere;
+}
+.list small {
+	color: #9aa5ae;
+}
+.list form input {
+	flex: 1;
+	min-width: 0;
+	font: inherit;
+	color: inherit;
+	background: transparent;
+	padding: 4px;
+	border: 1px solid var(--ui-border-strong, #49545e);
+}
+.list form input:focus-visible {
+	outline: 1px solid var(--ui-accent);
+}
+.list form button,
+.watch button {
+	padding: 3px 6px;
+}
+.list button:hover,
+.list button[aria-current='true'],
+.debugHeading:hover {
+	background: var(--ui-accent-soft, #25394a);
+}
+.inspector button:focus-visible {
+	outline-offset: -1px;
+}
+.splitter {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: -3px;
+	width: 6px;
+	cursor: ew-resize;
+	touch-action: none;
+}
+.splitter:hover,
+.splitter:focus-visible,
+.splitter:active {
+	background: var(--ui-accent, #a8cf9e);
+}

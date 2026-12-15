@@ -1394,9 +1394,12 @@ test('Rust debugger keyboard controls stop, inspect and step in the packaged app
 		await expect(childVariables.first()).toBeFocused();
 		await page.keyboard.press('Tab');
 		const output = page.getByLabel('Debug output');
-		await expect(page.getByRole('button', { name: 'Console', exact: true })).toBeFocused();
+		await expect(page.getByRole('button', { name: 'Watch', exact: true })).toBeFocused();
+		await page.keyboard.press('l');
+		await page.keyboard.type('number');
 		await page.keyboard.press('Enter');
-		await page.keyboard.press('Tab');
+		await expect(page.locator('[data-debug-inspector]')).toContainText('number = 22');
+		await page.keyboard.press('Control+j');
 		await expect(output).toBeFocused();
 		await page.keyboard.press('Home');
 		const beforeScroll = await output.evaluate((element) => element.scrollTop);
@@ -1418,7 +1421,7 @@ test('Rust debugger keyboard controls stop, inspect and step in the packaged app
 		await expect(childVariables).toHaveCount(20);
 		const variablesBox = await page.getByLabel('Debug variables').boundingBox();
 		const consoleBox = await page.getByLabel('Debug output').boundingBox();
-		expect(consoleBox!.y).toBeGreaterThan(variablesBox!.y + variablesBox!.height);
+		expect(variablesBox!.x).toBeGreaterThanOrEqual(consoleBox!.x + consoleBox!.width - 1);
 		await page.screenshot({ path: 'test-results/nido-debugger.png' });
 		await page.keyboard.press('Shift+F5');
 		await expect(page.getByRole('region', { name: 'Debugger' })).toContainText(
