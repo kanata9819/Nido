@@ -509,6 +509,19 @@ local function recolor(buffer)
   end)
 end
 
+--- Resolve the 1-based screen row of a visible line even when `nowrap` + `leftcol > 0` clips col 1.
+local function line_screen_row(window, info, view, lnum)
+  local row = vim.fn.screenpos(window, lnum, 1).row
+  if row > 0 or vim.wo[window].wrap then return row end
+  if lnum < view.topline or lnum > info.botline then return 0 end
+  if vim.fn.foldclosed(lnum) > 0 then return 0 end
+  local ok, height = pcall(api.nvim_win_text_height, window, {
+    start_row=info.topline - 1, end_row=lnum - 1, start_vcol=view.skipcol, end_vcol=0,
+  })
+  if not ok then return 0 end
+  return info.winrow + view.topfill + height.all
+end
+
 --- Send the sticky scroll state of the current window to the renderer.
 function M.publish(window, buffer)
   if not vim.g.nido_channel or window ~= api.nvim_get_current_win() then return false end
@@ -540,12 +553,12 @@ function M.publish(window, buffer)
             local line, finish = header[1] + 1, ending[1] + 1
             if line < finish
                 and not (vim.fn.foldclosed(line) >= 0 and vim.fn.foldclosedend(line) >= finish) then
-              local first = vim.fn.screenpos(window, line, 1)
-              if line < view.topline or (first.row > 0 and first.row - 1 < state.top + 10) then
-                local last = vim.fn.screenpos(window, finish, 1)
+              local first_row = line_screen_row(window, info, view, line)
+              if line < view.topline or (first_row > 0 and first_row - 1 < state.top + 10) then
+                local last_row = line_screen_row(window, info, view, finish)
                 state.scopes[#state.scopes + 1] = {line=line, ending=finish,
-                  top=line < view.topline and -1 or first.row - 1,
-                  bottom=last.row > 0 and last.row - 1 or state.top + info.height + 10,
+                  top=line < view.topline and -1 or first_row - 1,
+                  bottom=last_row > 0 and last_row - 1 or state.top + info.height + 10,
                   text=highlight(entry, buffer, line, scope, 'header_colors', st_results, st_count),
                   endText=highlight(entry, buffer, finish, scope, 'ending_colors', st_results, st_count)}
               end
@@ -564,9 +577,9 @@ function M.publish(window, buffer)
             previous_line = line
             local folded = vim.fn.foldclosed(line)
             if folded == -1 or folded == line then
-              local position = vim.fn.screenpos(window, line, 1)
-              if position.row > 0 then
-                state.separators[#state.separators + 1] = {line=line, row=position.row - 1}
+              local row = line_screen_row(window, info, view, line)
+              if row > 0 then
+                state.separators[#state.separators + 1] = {line=line, row=row - 1}
               end
             end
           end
