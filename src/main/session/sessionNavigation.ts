@@ -143,12 +143,15 @@ return vim.fn.expand('<cword>')`,
 
 	async openSymbol(index: number, version: number): Promise<void> {
 		this.interaction.cancelPrefetch();
-		await this.interaction.command(() =>
-			this.client.request('nvim_exec_lua', [
+		await this.interaction.command(async () => {
+			await this.client.request('nvim_command', ['stopinsert']);
+			// Leaving Insert mode completes when Neovim next processes input, before cursor positioning.
+			await this.client.request('nvim_eval', ['1']);
+			await this.client.request('nvim_exec_lua', [
 				"require('nido_symbols').open(...)",
 				[index, version]
-			])
-		);
+			]);
+		});
 	}
 
 	/** Move focus to an adjacent Neovim split window; returns true when the window changed. */
