@@ -567,15 +567,18 @@ function M.prefetch(down, previous, scrolling)
   -- The last redraw shows the real view again, so its guides are published.
   M.prefetching = false
   prefetch_cursor = nil
-  vim.fn.winrestview(view)
-  vim.cmd.redraw()
-  if not restored then
-    vim.wo.scrolloff = scrolloff
-    mouse_scrolloff = saved_mouse_scrolloff
-    error(restore_err)
-  end
+  local final_ok, final_err = pcall(function()
+    vim.fn.winrestview(view)
+    vim.cmd.redraw()
+  end)
   vim.wo.scrolloff = scrolloff
   mouse_scrolloff = saved_mouse_scrolloff
+  if not restored then
+    error(restore_err)
+  end
+  if not final_ok then
+    error(final_err)
+  end
   if not ok then
     error(err)
   end
