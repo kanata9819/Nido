@@ -158,8 +158,18 @@ local function returned_function(text, column)
   return found
 end
 
-local function function_callback(text, from)
-  local start = text:find('%f[%w]function%s*%*?%s*[%w_$]*%s*%(', from or 1)
+local function function_callback(text, from, anchored)
+  local start
+  if anchored then
+    local pos = text:match('^%s*()', from or 1)
+    if text:match('^async%s+function%s*%*?%s*[%w_$]*%s*%(', pos) then
+      start = text:match('^async%s+()', pos)
+    elseif text:match('^function%s*%*?%s*[%w_$]*%s*%(', pos) then
+      start = pos
+    end
+  else
+    start = text:find('%f[%w]function%s*%*?%s*[%w_$]*%s*%(', from or 1)
+  end
   if not start then return false end
   local before = skip_word(text, previous_nonspace(text, start - 1), 'async')
   local token = before > 0 and text:sub(before, before) or ''
@@ -313,7 +323,7 @@ local function refresh(buffer)
                   local ok, column = pcall(vim.str_byteindex, text, client.offset_encoding or 'utf-16', range.start.character, false)
                   if ok then
                     -- A returned arrow function, such as an effect's cleanup, is a value too.
-                    callback = function_callback(text, column + 1) or returned_function(text, column + 1)
+                    callback = function_callback(text, column + 1, true) or returned_function(text, column + 1)
                   end
                 end
               end
