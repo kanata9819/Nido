@@ -32,7 +32,7 @@ function Section({
 		const heading = event.currentTarget.querySelector('button')!;
 		const rows = Array.from(
 			event.currentTarget.querySelectorAll<HTMLElement>(
-				'button:not(:disabled), input, [data-debug-variable]'
+				'button:not(:disabled):not([tabindex="-1"]), input, [data-debug-variable]'
 			)
 		);
 		const index = rows.indexOf(target);
