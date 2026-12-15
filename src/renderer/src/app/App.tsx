@@ -556,10 +556,14 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 	}, []);
 
 	const blocked = !!panel || leader;
-	// Removing the inspector on stop can leave keyboard focus on document.body.
+	// Removing the inspector on stop or error can leave keyboard focus on document.body.
 	const debugStatus = state.debug?.status;
 	useLayoutEffect(() => {
-		if (debugStatus === 'finished' && !blocked && document.activeElement === document.body) {
+		if (
+			(debugStatus === 'finished' || debugStatus === 'error') &&
+			!blocked &&
+			document.activeElement === document.body
+		) {
 			requestEditorFocus();
 		}
 	}, [debugStatus, blocked, requestEditorFocus]);
