@@ -625,7 +625,6 @@ export class EditorRenderer {
 		const { surface, grid } = this.options;
 		cancelAnimationFrame(this.frame);
 		this.frame = 0;
-		const previousContext = this.snapshotContext();
 		if (
 			this.motion?.offsetX !== undefined &&
 			this.motion.targetReady &&
@@ -634,7 +633,7 @@ export class EditorRenderer {
 			this.targetFrame.width === surface.width &&
 			this.targetFrame.height === surface.height
 		) {
-			previousContext.drawImage(this.targetFrame, 0, 0);
+			this.snapshotContext().drawImage(this.targetFrame, 0, 0);
 		} else {
 			this.motion = undefined;
 			grid.invalidatePaint();
@@ -642,7 +641,7 @@ export class EditorRenderer {
 			if (surface.width <= 0 || surface.height <= 0) {
 				return;
 			}
-			previousContext.drawImage(surface, 0, 0);
+			this.snapshotContext().drawImage(surface, 0, 0);
 		}
 		this.motion = horizontalMotion(
 			scroll,
@@ -655,14 +654,15 @@ export class EditorRenderer {
 	/** Start an animated vertical scroll from the current frame, continuing any running one. */
 	private startVerticalMotion(scroll: Scroll, now: number): void {
 		const { surface, grid } = this.options;
+		cancelAnimationFrame(this.frame);
+		this.renderBeforeMotion();
 		const motion = this.motion;
-		// An animation in progress continues from where it is now.
+		// An animation in progress continues from where it is now, including any incomingRows
+		// resolved during renderBeforeMotion().
 		const remaining = {
 			y: motion ? scrollOffset(motion.distance, now - motion.start, motion.duration) : 0,
 			x: motion ? scrollOffset(motion.distanceX, now - motion.start, motion.duration) : 0
 		};
-		cancelAnimationFrame(this.frame);
-		this.renderBeforeMotion();
 		if (surface.width <= 0 || surface.height <= 0) {
 			this.motion = undefined;
 			return;
