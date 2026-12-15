@@ -284,6 +284,7 @@ export default function WorkspaceSearch({
 		<div
 			className={styles.search}
 			data-workspace-search
+			data-panel-locked={busy || undefined}
 			onKeyDownCapture={(event) => {
 				if (locked.current && event.key !== 'Tab') {
 					event.preventDefault();
