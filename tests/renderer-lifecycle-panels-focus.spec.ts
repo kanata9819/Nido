@@ -1095,7 +1095,7 @@ test('Debug inspector supports keyboard navigation, mouse resizing and restoring
 	await page.goto(`${origin}?view=app`);
 	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
 	await expect(editor).toBeFocused();
-	const send = async (status: 'building' | 'paused' | 'finished'): Promise<void> => {
+	const send = async (status: 'building' | 'paused' | 'finished' | 'error'): Promise<void> => {
 		await page.evaluate(
 			(status) =>
 				window.rendererTest.emit({
@@ -1185,6 +1185,14 @@ test('Debug inspector supports keyboard navigation, mouse resizing and restoring
 	await expect(editor).toBeFocused();
 	await expect(inspector).toHaveCount(0);
 	await expect(page.getByLabel('Debug output')).toHaveCount(0);
+	await send('building');
+	await expect(inspector).toBeVisible();
+	await send('paused');
+	await page.keyboard.press('Control+l');
+	await expect(variables).toBeFocused();
+	await send('error');
+	await expect(editor).toBeFocused();
+	await expect(inspector).toHaveCount(0);
 });
 
 test('workspace symbols wait for debounced and loading results before running Enter', async ({
