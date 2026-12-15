@@ -425,10 +425,12 @@ local function action_impl(action, rpc, index)
   elseif action == 'gotoBreakpoint' then
     local point = (state.breakpoints or {})[index]
     if not point then return end
-    local buf = vim.fn.bufnr(point.path)
-    if buf < 0 then return end
+    local buf = vim.fn.bufexists(point.path) == 1 and vim.fn.bufadd(point.path) or -1
+    if buf < 0 or not vim.api.nvim_buf_is_valid(buf) then return end
     vim.api.nvim_set_current_buf(buf)
-    vim.api.nvim_win_set_cursor(0, {point.line, 0})
+    local last = math.max(1, vim.api.nvim_buf_line_count(buf))
+    local line = math.max(1, math.min(point.line, last))
+    vim.api.nvim_win_set_cursor(0, {line, 0})
   elseif action == 'frame' then
     local session = dap.session()
     local frame = frames(session)[index]
