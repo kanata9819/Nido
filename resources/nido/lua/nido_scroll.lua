@@ -89,10 +89,23 @@ function M.screen_cursor()
   return { row = screen.row == 0 and -1 or screen.row - 1, column = screen.col - 1 }
 end
 
+-- Neovim positions the cursor on the clicked line before invoking the sign callback.
+function _G.NidoBreakpointClick(_, _, button)
+  if button ~= 'l' or vim.bo.buftype ~= '' or api.nvim_buf_get_name(0) == '' then return end
+  local mouse = vim.fn.getmousepos()
+  if mouse.winid ~= api.nvim_get_current_win() or mouse.line ~= vim.fn.line('.') then return end
+  -- getmousepos clamps clicks below EOF to the last line. Only numbered rows are targets.
+  local info = vim.fn.getwininfo(mouse.winid)[1]
+  local digit = vim.fn.screenstring(mouse.screenrow, info.wincol + info.textoff - 2)
+  if not digit:match('%d') then return end
+  require('nido_debug').action('breakpoint', vim.g.nido_channel)
+end
+
+local signs = '%@v:lua.NidoBreakpointClick@%s%T%C'
 --- The 'statuscolumn' of editor windows: signs, folds, then the line number, right-aligned.
 --- With 'number' and 'relativenumber', Vim's own column (and %l) left-aligns the cursor
 --- line's number, which then jumped to the right as soon as detached scrolling drew it.
-M.number_column = "%s%C%=%{v:virtnum ? '' : (&rnu && (v:relnum || !&nu) ? v:relnum : v:lnum)} "
+M.number_column = signs .. "%=%{v:virtnum ? '' : (&rnu && (v:relnum || !&nu) ? v:relnum : v:lnum)} "
 
 --- The 'statuscolumn' editor windows keep: M.number_column, or while detached, line numbers
 --- relative to the anchored cursor. It is never swapped: setting 'statuscolumn' makes Neovim
@@ -129,7 +142,7 @@ function M.statuscolumn()
   end
   -- Neovim moves its internal cursor to keep it visible; relative numbers use the edit anchor.
   if vim.v.virtnum ~= 0 then
-    return '%s%C'
+    return signs
   end
   local current = vim.v.lnum == pos[1]
   local number = vim.v.lnum
@@ -139,7 +152,7 @@ function M.statuscolumn()
   -- Keep room for the absolute line number even when only short relative
   -- numbers are visible. This matches the gutter before the cursor detached.
   local width = vim.wo.number and #tostring(api.nvim_buf_line_count(0)) or 0
-  return '%s%C%=' .. (current and '%#CursorLineNr#' or '%#LineNr#')
+  return signs .. '%=' .. (current and '%#CursorLineNr#' or '%#LineNr#')
     .. string.format('%' .. math.max(1, width) .. 'd', number) .. '%* '
 end
 
