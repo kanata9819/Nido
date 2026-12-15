@@ -167,7 +167,7 @@ function GitBrowserContent({
 	const views = <ViewTabs view={view} busy={busy} changeView={changeView} />;
 
 	return (
-		<div className={styles.panel}>
+		<div className={styles.panel} data-panel-locked={busy || undefined}>
 			{heading ? createPortal(views, heading) : views}
 			{view === 'changes' ? (
 				<GitPanel

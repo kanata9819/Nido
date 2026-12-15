@@ -149,7 +149,13 @@ export default function TimeMachine({
 	};
 
 	return (
-		<section className={styles.panel} ref={content} aria-busy={!!busy} onKeyDown={panelKeyDown}>
+		<section
+			className={styles.panel}
+			ref={content}
+			aria-busy={!!busy}
+			data-panel-locked={!!busy || undefined}
+			onKeyDown={panelKeyDown}
+		>
 			<header className={styles.toolbar}>
 				<div>
 					<Clock3 size={18} />

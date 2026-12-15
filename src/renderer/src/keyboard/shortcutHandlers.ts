@@ -83,7 +83,10 @@ export function handleEscape(context: ShortcutContext, shortcut: Shortcut): bool
 export function handlePanelToggles(context: ShortcutContext, shortcut: Shortcut): boolean {
 	const { event, consume, focusedInput, terminalFocused, isNormalMode, editorWorkspace } =
 		shortcut;
-	const { active, panel, state, focusEditor, showPanel } = context;
+	const { active, panel, state, modal, focusEditor, showPanel } = context;
+	if (panel && modal.current?.querySelector('[data-panel-locked]')) {
+		return false;
+	}
 	const togglePanel = (value: Exclude<Panel, null>): void => {
 		if (panel === value) {
 			focusEditor();
@@ -91,7 +94,7 @@ export function handlePanelToggles(context: ShortcutContext, shortcut: Shortcut)
 			showPanel(value);
 		}
 	};
-	if (active && isCtrlShift(event, 'm')) {
+	if (active && !terminalFocused && editorWorkspace && isCtrlShift(event, 'm')) {
 		consume();
 		togglePanel('problems');
 		return true;
@@ -116,7 +119,7 @@ export function handlePanelToggles(context: ShortcutContext, shortcut: Shortcut)
 		}
 		return true;
 	}
-	if (active && !terminalFocused && isCtrlShift(event, 'h')) {
+	if (active && !terminalFocused && editorWorkspace && isCtrlShift(event, 'h')) {
 		consume();
 		if (!event.repeat) {
 			togglePanel('history');
