@@ -34,6 +34,9 @@ export async function createWorkspace(
 					await s.reloadLanguagePacks(await context.loadLanguagePacks(), false);
 				}
 				assertWindowOpen(context);
+				if (registry.sessions.get(s.workspace.id) !== s) {
+					throw new Error('Workspace exited before it finished starting.');
+				}
 			} catch (error) {
 				registry.sessions.delete(s.workspace.id);
 				await s.stop();
