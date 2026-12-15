@@ -16,7 +16,7 @@ import { useI18n } from '../../i18n';
 import styles from './DiagnosticInformation.module.css';
 import OverlayPresence from '../../ui/OverlayPresence';
 import { placeNearCursor } from '../../ui/popupPosition';
-import { vimKey } from '../../keyboard/keyboard';
+import { isAltGraph, vimKey } from '../../keyboard/keyboard';
 import { cycleFocus, lineKeys, scrollLines, scrollPage } from '../../ui/popupKeys';
 
 /** LSP diagnostic severities 1 to 4, with their label and icon. */
@@ -94,8 +94,9 @@ function diagnosticKeyDown(
 		return;
 	}
 	const key = event.key.toLowerCase();
-	const ctrl = event.ctrlKey && !event.altKey && !event.metaKey;
-	const plain = !event.ctrlKey && !event.altKey && !event.metaKey;
+	const altGraph = isAltGraph(event.nativeEvent);
+	const ctrl = !altGraph && event.ctrlKey && !event.altKey && !event.metaKey;
+	const plain = altGraph || (!event.ctrlKey && !event.altKey && !event.metaKey);
 	const typed = pendingRef.current;
 	if (key === 'escape' || (ctrl && key === 'c' && !window.getSelection()?.toString())) {
 		event.preventDefault();
