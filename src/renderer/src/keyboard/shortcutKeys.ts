@@ -67,7 +67,7 @@ export function isOwnedByFocusedElement(event: KeyboardEvent, checkingMode: bool
 }
 
 const focusable =
-	'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]';
+	'a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]';
 
 /** Keeps Tab focus cycling inside `container`. Returns true when it moved focus. */
 export function trapTabFocus(container: HTMLElement, event: KeyboardEvent): boolean {
@@ -77,14 +77,22 @@ export function trapTabFocus(container: HTMLElement, event: KeyboardEvent): bool
 	const nodes = [...container.querySelectorAll<HTMLElement>(focusable)].filter(
 		(node) => node.tabIndex >= 0
 	);
-	const first = nodes[0];
-	const last = nodes[nodes.length - 1];
-	if (event.shiftKey && document.activeElement === first) {
-		last?.focus();
+	if (!nodes.length) {
 		return true;
 	}
-	if (!event.shiftKey && document.activeElement === last) {
-		first?.focus();
+	const first = nodes[0];
+	const last = nodes[nodes.length - 1];
+	const active = document.activeElement;
+	if (!active || !container.contains(active)) {
+		(event.shiftKey ? last : first).focus();
+		return true;
+	}
+	if (event.shiftKey && active === first) {
+		last.focus();
+		return true;
+	}
+	if (!event.shiftKey && active === last) {
+		first.focus();
 		return true;
 	}
 	return false;
