@@ -14,7 +14,7 @@ test('sign clicks toggle the same breakpoints as F9', async () => {
 		await session.openFile('rows.txt');
 		await session.attach(90, 40);
 		await session.input('gg');
-		const lines = () =>
+		const lines = (): Promise<unknown> =>
 			session!.client.request('nvim_exec_lua', [
 				`local buf = vim.api.nvim_get_current_buf()
 				 return vim.tbl_map(function(bp) return bp.line end,
