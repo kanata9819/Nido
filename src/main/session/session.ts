@@ -565,7 +565,7 @@ export class Session {
 				}
 				this.terminal = terminal;
 				this.workspace.terminalId = terminal.workspace.id;
-				await terminal.syncPalette().catch(() => {});
+				await terminal.syncPalette?.().catch(() => {});
 				terminal.process.once('exit', () => {
 					if (this.terminal === terminal) {
 						this.terminal = undefined;

@@ -88,7 +88,7 @@ export async function wakeWorkspace(
 		// Preferences can change while restore runs. Register before loading them
 		// again so subsequent pack updates also reach this session.
 		registry.sessions.set(id, s);
-		await s.syncPalette();
+		await s.syncPalette?.();
 		await s.reloadLanguagePacks(await context.loadLanguagePacks(), false);
 		assertWindowOpen(context);
 	} catch (error) {

@@ -155,7 +155,7 @@ export class WorkspaceStartup {
 			);
 			if (running.length) {
 				await Promise.allSettled(
-					running.map((id) => registry.sessions.get(id)?.syncPalette())
+					running.map((id) => registry.sessions.get(id)?.syncPalette?.())
 				);
 				try {
 					const packs = await this.context.loadLanguagePacks();
