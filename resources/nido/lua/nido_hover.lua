@@ -30,8 +30,16 @@ local function highlight_blocks(markdown)
         lines[#lines + 1] = line
       end
     elseif line:match('^```') then
-      language = vim.trim(line:sub(4))
-      if language == '' then
+      local info = vim.trim(line:sub(4))
+      language = info:match('^([^%s,]+)') or ''
+      if
+        language == ''
+        or language == 'no_run'
+        or language == 'ignore'
+        or language == 'should_panic'
+        or language == 'compile_fail'
+        or language:match('^edition%d+$')
+      then
         language = vim.bo.filetype
       end
       lines = {}
