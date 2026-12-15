@@ -171,14 +171,19 @@ export function useBottomPanels({
 				setBeforeDebug({ panel: bottomPanel, visible: !workspaceChanged && debugVisible });
 			}
 		}
-		if (debuggerChanged && hasDebugger) {
-			setDebugVisible(true);
+		if (debuggerChanged) {
+			if (hasDebugger) {
+				setDebugVisible(true);
+			} else if (workspaceChanged) {
+				setDebugVisible(false);
+			}
 		}
 		if (
 			debugStatusChanged &&
 			(debugStatus === 'building' ||
 				(debugStatus === 'running' &&
-					(workspaceChanged || previous.debugStatus !== 'paused')))
+					(workspaceChanged || previous.debugStatus !== 'paused')) ||
+				(debugStatus === 'paused' && workspaceChanged))
 		) {
 			setBottomPanel('debug');
 			setDebugVisible(true);
