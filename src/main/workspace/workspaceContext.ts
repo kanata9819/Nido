@@ -17,7 +17,8 @@ export interface WorkspaceContext {
 	startSession: (
 		root: string,
 		emit?: (event: NidoEvent) => void,
-		id?: string
+		id?: string,
+		kind?: 'editor' | 'terminal'
 	) => Promise<Session>;
 	/** The current language pack settings; they may change while a session starts. */
 	loadLanguagePacks: () => Promise<LanguagePackConfiguration>;

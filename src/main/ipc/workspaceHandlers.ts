@@ -56,8 +56,16 @@ export function registerWorkspaceHandlers({
 		registry,
 		layout: new LayoutCheckpoints(window, state, registry, layoutPath, send),
 		send,
-		startSession: async (root, emit = registry.sessionSend, id) =>
-			Session.create(root, emit, neovimResources, await languagePacks.load(), id),
+		startSession: async (root, emit = registry.sessionSend, id, kind) =>
+			Session.create(
+				root,
+				emit,
+				neovimResources,
+				kind === 'terminal'
+					? { packs: [], disabled: [], errors: [] }
+					: await languagePacks.load(),
+				id
+			),
 		loadLanguagePacks: () => languagePacks.load(),
 		captureHistory
 	};

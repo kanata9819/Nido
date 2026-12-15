@@ -151,7 +151,10 @@ export class WorkspaceStartup {
 			// A preference may change while independent sessions are starting.
 			// Register first so subsequent updates also include these sessions.
 			const running = restored.filter(
-				(id): id is string => !!id && registry.sessions.has(id)
+				(id): id is string =>
+					!!id &&
+					registry.sessions.has(id) &&
+					registry.sessions.get(id)?.workspace.kind !== 'terminal'
 			);
 			if (running.length) {
 				await Promise.allSettled(
@@ -208,11 +211,16 @@ export class WorkspaceStartup {
 		}
 		let s: Session | undefined;
 		try {
-			if (start) {
+			if (start && workspace.kind !== 'terminal') {
 				start.claim();
 				s = await start.created;
 			} else {
-				s = await this.context.startSession(workspace.root);
+				s = await this.context.startSession(
+					workspace.root,
+					undefined,
+					undefined,
+					workspace.kind
+				);
 			}
 			errors.push(...(await s.restore(workspace, shell)));
 			if (index === active) {
