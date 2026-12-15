@@ -96,7 +96,7 @@ export function useKeyboardShortcuts(
 			focusedElement?.closest('[data-watch-input]') &&
 			event.key !== 'Escape' &&
 			!/^F\d+$/.test(event.key) &&
-			!(event.ctrlKey && ['h', 'j', 'k', 'l'].includes(event.key))
+			!(event.ctrlKey && ['h', 'j', 'k', 'l'].includes(event.key.toLowerCase()))
 		) {
 			return;
 		}
