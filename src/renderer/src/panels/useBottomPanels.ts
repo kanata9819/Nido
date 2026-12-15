@@ -57,7 +57,7 @@ export interface BottomPanels {
 	toggleDebugger: () => void;
 	toggleReferences: () => void;
 	openReference: (index: number) => void;
-	debug: (action: DebugAction, target?: number) => void;
+	debug: (action: DebugAction, target?: number | string) => void;
 }
 
 /** Own bottom-panel visibility, session signals and explicit focus requests. */
@@ -124,6 +124,10 @@ export function useBottomPanels({
 		latestReferenceSearch.current = { active, referenceVersion };
 	}, [active, referenceVersion]);
 	const debugStatus = state.debug?.status;
+	const [beforeDebug, setBeforeDebug] = useState<{
+		panel: BottomPanels['bottomPanel'];
+		visible: boolean;
+	}>();
 	// Open panels when the session reports something new: references results, a debugger, or a
 	// build or run starting.
 	const [previous, setPrevious] = useState({
@@ -145,6 +149,26 @@ export function useBottomPanels({
 			if (visible) {
 				setBottomPanel('references');
 				setReferencesFocusTick((value) => value + 1);
+			}
+		}
+		if (workspaceChanged) {
+			setBeforeDebug(undefined);
+		}
+		if (state.debug?.kind === 'debug' && debugStatusChanged) {
+			if (debugStatus === 'finished' || debugStatus === 'error') {
+				if (
+					debugStatus === 'finished' &&
+					beforeDebug &&
+					!workspaceChanged &&
+					bottomPanel === 'debug' &&
+					debugVisible
+				) {
+					setBottomPanel(beforeDebug.panel);
+					setDebugVisible(beforeDebug.visible);
+				}
+				setBeforeDebug(undefined);
+			} else if ((workspaceChanged || !beforeDebug) && debugStatus !== 'idle') {
+				setBeforeDebug({ panel: bottomPanel, visible: !workspaceChanged && debugVisible });
 			}
 		}
 		if (debuggerChanged && hasDebugger) {
@@ -443,7 +467,7 @@ export function useBottomPanels({
 		]
 	);
 	const debug = useCallback(
-		(action: DebugAction, target?: number): void => {
+		(action: DebugAction, target?: number | string): void => {
 			run(window.nido.debug(active, action, target));
 		},
 		[active, run]

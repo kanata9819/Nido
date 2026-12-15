@@ -407,6 +407,9 @@ export class SessionEvents {
 				if (!Array.isArray(debug.targets)) {
 					debug.targets = [];
 				}
+				debug.frames = Array.isArray(debug.frames) ? debug.frames : [];
+				debug.watches = Array.isArray(debug.watches) ? debug.watches : [];
+				debug.breakpoints = Array.isArray(debug.breakpoints) ? debug.breakpoints : [];
 				this.state = { ...this.state, debug };
 				this.publishState();
 				break;

@@ -224,7 +224,11 @@ export type DebugAction =
 	| 'pause'
 	| 'stop'
 	| 'launch'
-	| 'variable';
+	| 'variable'
+	| 'frame'
+	| 'gotoBreakpoint'
+	| 'watch'
+	| 'unwatch';
 /** A row of the debugger's variable tree; `depth` and `parent` place it in the tree. */
 export interface DebugVariable {
 	id: number;
@@ -249,6 +253,9 @@ export interface DebugState {
 	output: string;
 	location?: string;
 	variables: DebugVariable[];
+	frames?: { name: string; path?: string; line: number; current: boolean }[];
+	breakpoints?: { path: string; line: number }[];
+	watches?: { expression: string; value?: string; error?: string }[];
 	targets: { name: string; path: string }[];
 }
 /** A file or folder in the explorer, the folder picker or file search. */

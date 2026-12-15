@@ -54,6 +54,7 @@ export default function WorkspacePanels({
 				panels.bottomPanel === 'debug' && (
 					<Suspense fallback={null}>
 						<DebugPanel
+							key={active}
 							blocked={blocked}
 							state={state.debug}
 							focusTick={panels.debugFocusTick}

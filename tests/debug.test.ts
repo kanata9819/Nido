@@ -16,6 +16,9 @@ test('breakpoint commands list and clear locations across files before debugging
 			await session.openFile(file);
 			await session.debug('breakpoint');
 		}
+		assert.equal(session.state.debug?.breakpoints?.length, 2);
+		await session.debug('gotoBreakpoint', 1);
+		assert.match(String(await session.client.request('nvim_buf_get_name', [0])), /first\.txt$/);
 		await session.debug('listBreakpoints');
 		const lua = (code: string): Promise<unknown> =>
 			session!.client.request('nvim_exec_lua', [code, []]);
@@ -241,6 +244,13 @@ test(
 			assert.ok(
 				session.state.debug!.variables.some((v) => v.name === 'number' && v.value === '21')
 			);
+			assert.ok(
+				session.state.debug?.frames?.some((frame) => frame.current && frame.line === 6)
+			);
+			await session.debug('watch', 'number');
+			await wait(() => session!.state.debug?.watches?.[0]?.value === '21');
+			await session.debug('unwatch', 1);
+			await wait(() => session!.state.debug?.watches?.length === 0);
 			const pair = session.state.debug!.variables.find((v) => v.name === 'pair')!;
 			assert.equal(pair.expandable, true);
 			await session.debug('variable', pair.id);
@@ -250,6 +260,10 @@ test(
 			);
 			await session.debug('into');
 			await wait(() => /main.rs:2$/.test(session!.state.debug?.location || ''));
+			await session.debug('frame', 2);
+			await wait(() => session!.state.debug?.frames?.[1]?.current === true);
+			await session.debug('frame', 1);
+			await wait(() => session!.state.debug?.frames?.[0]?.current === true);
 			await session.debug('out');
 			await wait(() => /main.rs:[67]$/.test(session!.state.debug?.location || ''));
 			await session.debug('over');

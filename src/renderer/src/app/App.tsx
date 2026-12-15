@@ -556,6 +556,13 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 	}, []);
 
 	const blocked = !!panel || leader;
+	// Removing the inspector on stop can leave keyboard focus on document.body.
+	const debugStatus = state.debug?.status;
+	useLayoutEffect(() => {
+		if (debugStatus === 'finished' && !blocked && document.activeElement === document.body) {
+			requestEditorFocus();
+		}
+	}, [debugStatus, blocked, requestEditorFocus]);
 	return (
 		<div
 			ref={appRef}
@@ -582,79 +589,81 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 				showPanel={showPanel}
 				run={run}
 			/>
-			<div
-				className={`${styles.body} nido-body`}
-				data-navigation-position={settings.activityBarPosition}
-				data-explorer-visible={explorerVisible}
-				style={
-					settings.activityBarPosition === 'top' && explorerVisible
-						? { gridTemplateColumns: `${settings.sidebarWidth}px minmax(0, 1fr)` }
-						: undefined
-				}
-			>
-				<NavigationRail
-					position={settings.activityBarPosition}
-					sidebar={sidebar}
-					active={active}
-					panel={panel}
-					github={settings.githubEnabled && workspace?.kind !== 'terminal'}
-					showExplorer={showExplorer}
-					showPanel={showPanel}
-				/>
-				{sidebar && workspace?.kind !== 'terminal' && (
-					<Explorers
+			<div className={styles.workbench}>
+				<div
+					className={`${styles.body} nido-body`}
+					data-navigation-position={settings.activityBarPosition}
+					data-explorer-visible={explorerVisible}
+					style={
+						settings.activityBarPosition === 'top' && explorerVisible
+							? { gridTemplateColumns: `${settings.sidebarWidth}px minmax(0, 1fr)` }
+							: undefined
+					}
+				>
+					<NavigationRail
+						position={settings.activityBarPosition}
+						sidebar={sidebar}
+						active={active}
+						panel={panel}
+						github={settings.githubEnabled && workspace?.kind !== 'terminal'}
+						showExplorer={showExplorer}
+						showPanel={showPanel}
+					/>
+					{sidebar && workspace?.kind !== 'terminal' && (
+						<Explorers
+							settings={settings}
+							awakeWorkspaces={awakeWorkspaces}
+							states={states}
+							active={active}
+							decorations={decorations}
+							openFile={openFile}
+							report={report}
+						/>
+					)}
+					<EditorArea
 						settings={settings}
+						workspace={workspace}
+						state={state}
+						active={active}
 						awakeWorkspaces={awakeWorkspaces}
 						states={states}
-						active={active}
+						panel={panel}
+						blocked={blocked}
+						leader={leader}
+						focusTick={focusTick}
+						restoring={restoring}
+						creating={actions.creating}
+						startup={{
+							initialized: initializedEditors,
+							finishLoading: finishEditorLoading,
+							wakeFailed: sleep.failed,
+							retryWake: sleep.retry
+						}}
+						panels={panels}
+						commands={commands}
 						decorations={decorations}
-						openFile={openFile}
+						markdownVisible={overlays.markdownVisible}
+						create={actions.create}
+						closeWorkspace={actions.closeWorkspace}
+						closeMarkdown={closeMarkdown}
+						openFiles={openFiles}
+						focusEditor={focusEditor}
+						focusFile={focusFile}
+						githubTabs={githubTabs}
+						githubTabActionsRef={githubTabActionsRef}
+						run={run}
 						report={report}
 					/>
-				)}
-				<EditorArea
-					settings={settings}
+				</div>
+				<WorkspacePanels
+					active={active}
+					blocked={blocked}
 					workspace={workspace}
 					state={state}
-					active={active}
-					awakeWorkspaces={awakeWorkspaces}
-					states={states}
-					panel={panel}
-					blocked={blocked}
-					leader={leader}
-					focusTick={focusTick}
-					restoring={restoring}
-					creating={actions.creating}
-					startup={{
-						initialized: initializedEditors,
-						finishLoading: finishEditorLoading,
-						wakeFailed: sleep.failed,
-						retryWake: sleep.retry
-					}}
 					panels={panels}
-					commands={commands}
-					decorations={decorations}
-					markdownVisible={overlays.markdownVisible}
-					create={actions.create}
-					closeWorkspace={actions.closeWorkspace}
-					closeMarkdown={closeMarkdown}
-					openFiles={openFiles}
-					focusEditor={focusEditor}
-					focusFile={focusFile}
-					githubTabs={githubTabs}
-					githubTabActionsRef={githubTabActionsRef}
-					run={run}
-					report={report}
+					animations={settings.animations}
 				/>
 			</div>
-			<WorkspacePanels
-				active={active}
-				blocked={blocked}
-				workspace={workspace}
-				state={state}
-				panels={panels}
-				animations={settings.animations}
-			/>
 			<StatusBar
 				positions={positions}
 				onConnect={handleStatusConnect}

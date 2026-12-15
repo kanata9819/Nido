@@ -8,6 +8,17 @@
 .app[data-pointer-hidden='true'] * {
 	cursor: none !important;
 }
+.workbench {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+	position: relative;
+}
+.workbench:has([data-debug-docked]) {
+	padding-top: 38px;
+	padding-right: var(--debug-width, min(360px, 38vw));
+}
 .body {
 	display: flex;
 	flex: 1;

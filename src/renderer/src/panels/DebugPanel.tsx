@@ -10,10 +10,10 @@ import {
 	type KeyboardEvent,
 	type RefObject
 } from 'react';
+import DebugInspector from './DebugInspector';
 import styles from './DebugPanel.module.css';
 
-/** Sends a Run and Debug action to the main process; `target` picks a launch target or variable. */
-type Action = (value: DebugAction, target?: number) => void;
+export type Action = (value: DebugAction, target?: number | string) => void;
 
 // Keys that move between buttons and variables (Vim keys and arrows).
 const navigationKeys = ['h', 'j', 'k', 'l', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
@@ -105,8 +105,8 @@ function focusAdjacentButton(event: KeyboardEvent, panel: HTMLElement | null): v
 }
 
 /**
- * The Run and Debug panel below the editor: controls, the program output and, while paused,
- * the variables tree. It is driven with the keyboard (h/j/k/l, Enter, Ctrl+D/U).
+ * Run and Debug places controls above the editor, output below and paused state alongside
+ * the editor. Regular runs keep the compact bottom panel.
  */
 export default function DebugPanel({
 	blocked = false,
@@ -131,7 +131,9 @@ export default function DebugPanel({
 	useFocusRestoration(panel, focused, awaitingVariables, focusTick, state?.variables);
 	const paused = state?.status === 'paused';
 	const [showPausedConsole, setShowPausedConsole] = useState(false);
-	const consoleExpanded = !paused || showPausedConsole;
+	const docked = state?.kind === 'debug' && !['idle', 'finished', 'error'].includes(state.status);
+	const [hideOutput, setHideOutput] = useState(false);
+	const consoleExpanded = docked ? !hideOutput : !paused || showPausedConsole;
 	const variables = useMemo(() => state?.variables || [], [state?.variables]);
 	const variableScopes = useMemo(() => {
 		const groups = new Map<string, DebugVariable[]>();
@@ -188,7 +190,12 @@ export default function DebugPanel({
 	};
 
 	const handleKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
-		if (event.nativeEvent.isComposing || handleClosePrefix(event)) {
+		if (
+			event.nativeEvent.isComposing ||
+			event.defaultPrevented ||
+			(event.target as HTMLElement).matches('input') ||
+			handleClosePrefix(event)
+		) {
 			return;
 		}
 		if (isHalfPage(event)) {
@@ -205,12 +212,71 @@ export default function DebugPanel({
 		}
 		const row = target.closest<HTMLElement>(variableSelector);
 		if (row) {
-			moveInVariables(event, row);
+			if (
+				docked &&
+				['k', 'ArrowUp'].includes(event.key) &&
+				row.dataset.debugVariable === String(variables[0]?.id)
+			) {
+				event.preventDefault();
+				row.closest('[data-primary]')?.querySelector('button')?.focus();
+			} else {
+				moveInVariables(event, row);
+			}
 		} else {
-			focusAdjacentButton(event, panel.current);
+			if (!target.closest('[data-debug-inspector]')) {
+				focusAdjacentButton(
+					event,
+					target.closest<HTMLElement>('[data-debug-toolbar],[data-targets]') ??
+						panel.current
+				);
+			}
 		}
 	};
 
+	const tree = (
+		<div className={styles.debugVariables} aria-label={t('Debug variables')}>
+			{!docked && (
+				<div className={styles.debugHeading}>
+					<strong>{t('Variables')}</strong>
+					<small>
+						{t(
+							'Ctrl+J Focus · Ctrl+K Editor · Ctrl+D/U Half page · j/k Move · h/l Expand'
+						)}
+					</small>
+				</div>
+			)}
+			<div className={styles.debugColumns} aria-hidden="true">
+				<span>{t('Name')}</span>
+				<span>{t('Value')}</span>
+				<span>{t('Type')}</span>
+			</div>
+			<div ref={variableList} className={styles.debugVariableScroll}>
+				{variableScopes.map(([scope, items]) => (
+					<div key={scope}>
+						<div className={styles.debugScope}>{scope}</div>
+						<div role="tree" aria-label={scope}>
+							{items.map((value) => (
+								<VariableRow
+									key={value.id}
+									value={value}
+									selected={selectedId === value.id}
+									onFocus={handleVariableFocus}
+									onClick={handleVariableClick}
+								/>
+							))}
+						</div>
+					</div>
+				))}
+				{!variables.length && (
+					<p>
+						{paused
+							? t('No local variables')
+							: t('Pause at a breakpoint to inspect variables.')}
+					</p>
+				)}
+			</div>
+		</div>
+	);
 	return (
 		<section
 			ref={panel}
@@ -218,9 +284,17 @@ export default function DebugPanel({
 			tabIndex={-1}
 			className={styles.debugPanel}
 			data-debug-panel
+			data-debug-docked={docked || undefined}
 			aria-label={t('Debugger')}
-			onFocusCapture={() => {
+			onFocusCapture={(event) => {
 				focused.current = true;
+				if (
+					(event.target as HTMLElement).closest(
+						'[data-debug-inspector],[data-debug-console]'
+					)
+				) {
+					awaitingVariables.current = false;
+				}
 			}}
 			onBlur={(event) => {
 				if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
@@ -234,9 +308,14 @@ export default function DebugPanel({
 			}}
 			onKeyDown={handleKeyDown}
 		>
+			{docked && (
+				<DebugInspector state={state} action={action}>
+					{tree}
+				</DebugInspector>
+			)}
 			<DebugToolbar state={state} action={action} onClose={onClose} />
 			{state?.status === 'select' && (
-				<div>
+				<div data-targets>
 					{t('Choose an executable:')}{' '}
 					{state.targets.map((target, i) => (
 						<button
@@ -254,54 +333,17 @@ export default function DebugPanel({
 			)}
 			{state?.location && <div className={styles.debugLocation}>{state.location}</div>}
 			<div className={styles.debugDetails} data-compact={!consoleExpanded || undefined}>
-				{state?.kind !== 'run' && (
-					<div className={styles.debugVariables} aria-label={t('Debug variables')}>
-						<div className={styles.debugHeading}>
-							<strong>{t('Variables')}</strong>
-							<small>
-								{t(
-									'Ctrl+J Focus · Ctrl+K Editor · Ctrl+D/U Half page · j/k Move · h/l Expand'
-								)}
-							</small>
-						</div>
-						<div className={styles.debugColumns} aria-hidden="true">
-							<span>{t('Name')}</span>
-							<span>{t('Value')}</span>
-							<span>{t('Type')}</span>
-						</div>
-						<div ref={variableList} className={styles.debugVariableScroll}>
-							{variableScopes.map(([scope, items]) => (
-								<div key={scope}>
-									<div className={styles.debugScope}>{scope}</div>
-									<div role="tree" aria-label={scope}>
-										{items.map((value) => (
-											<VariableRow
-												key={value.id}
-												value={value}
-												selected={selectedId === value.id}
-												onFocus={handleVariableFocus}
-												onClick={handleVariableClick}
-											/>
-										))}
-									</div>
-								</div>
-							))}
-							{!variables.length && (
-								<p>
-									{paused
-										? t('No local variables')
-										: t('Pause at a breakpoint to inspect variables.')}
-								</p>
-							)}
-						</div>
-					</div>
-				)}
-				<div className={styles.debugConsole}>
-					{paused ? (
+				{!docked && state?.kind !== 'run' && tree}
+				<div data-debug-console className={styles.debugConsole}>
+					{paused || docked ? (
 						<button
 							className={styles.debugHeading}
 							aria-expanded={consoleExpanded}
-							onClick={() => setShowPausedConsole(!showPausedConsole)}
+							onClick={() =>
+								docked
+									? setHideOutput(!hideOutput)
+									: setShowPausedConsole(!showPausedConsole)
+							}
 						>
 							<strong>
 								<span aria-hidden="true">{consoleExpanded ? '▾' : '▸'} </span>
@@ -355,7 +397,9 @@ function useFocusRestoration(
 				panelRef.current?.querySelector<HTMLButtonElement>(
 					'[data-debug-variable][aria-selected="true"]'
 				) ||
-				panelRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+				panelRef.current?.querySelector<HTMLButtonElement>(
+					'[data-debug-toolbar] button:not(:disabled)'
+				)
 			)?.focus();
 			if (variables?.length) {
 				awaitingVariablesRef.current = false;
@@ -378,7 +422,7 @@ function DebugToolbar({
 	const busy = state?.status === 'building' || state?.status === 'starting';
 	const paused = state?.status === 'paused';
 	return (
-		<div className={styles.debugToolbar}>
+		<div data-debug-toolbar className={styles.debugToolbar}>
 			<strong>
 				{state?.kind === 'run' ? t('Run') : t('Debug')} · {t(state?.status || 'idle')}
 			</strong>

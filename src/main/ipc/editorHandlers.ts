@@ -237,7 +237,11 @@ function registerToolHandlers({ handle, session }: EditorHandlerDeps): void {
 		const action = debugAction(value);
 		return session(id).debug(
 			action,
-			action === 'launch' || action === 'variable' ? integer(target) : undefined
+			action === 'watch'
+				? text(target)
+				: ['launch', 'variable', 'frame', 'gotoBreakpoint', 'unwatch'].includes(action)
+					? integer(target)
+					: undefined
 		);
 	});
 }
