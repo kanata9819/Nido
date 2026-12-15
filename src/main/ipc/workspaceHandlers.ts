@@ -83,7 +83,7 @@ export function registerWorkspaceHandlers({
 	handle('layout', (ids, selected, githubTabs = {}) => {
 		if (
 			!Array.isArray(ids) ||
-			!ids.every((id) => typeof id === 'string' && registry.known(id)) ||
+			!ids.every((id) => typeof id === 'string') ||
 			new Set(ids).size !== ids.length ||
 			typeof selected !== 'string' ||
 			(selected !== '' && !ids.includes(selected)) ||
@@ -93,16 +93,23 @@ export function registerWorkspaceHandlers({
 		) {
 			throw new Error('Invalid workspace layout.');
 		}
+		const knownIds = ids.filter((id) => registry.known(id));
 		const layouts = new Map<string, GitHubTabLayout>();
 		for (const [id, tabs] of Object.entries(githubTabs)) {
 			if (!ids.includes(id) || !validGitHubTabLayout(tabs)) {
 				throw new Error('Invalid workspace layout.');
 			}
-			layouts.set(id, tabs);
+			if (knownIds.includes(id)) {
+				layouts.set(id, tabs);
+			}
 		}
 		state.githubTabs = layouts;
-		state.order = ids;
-		state.active = selected;
+		state.order = knownIds;
+		state.active = knownIds.includes(selected)
+			? selected
+			: state.active && knownIds.includes(state.active)
+				? state.active
+				: knownIds[0] || '';
 		syncFocus();
 	});
 
