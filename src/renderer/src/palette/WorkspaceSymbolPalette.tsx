@@ -90,7 +90,11 @@ export default function WorkspaceSymbolPalette({
 						: 'Type to search workspace symbols.'
 					: '')
 			}
-			setQuery={setQuery}
+			setQuery={(next) => {
+				setQuery(next);
+				setSettled(undefined);
+				setFailure('');
+			}}
 			setSelection={setSelection}
 			onClose={focusEditor}
 		/>
