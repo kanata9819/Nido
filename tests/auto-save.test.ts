@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { NidoEvent } from '../src/shared/types';
-import { autoSaveDelayMs, startDelayedAutoSave } from '../src/renderer/src/app/useAutoSave';
+import {
+	autoSaveDelayMs,
+	shouldSaveSwitchedWorkspace,
+	startDelayedAutoSave
+} from '../src/renderer/src/app/useAutoSave';
 
 test('afterDelay auto-save debounces across subsequent edits in the active workspace', (t) => {
 	t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -77,4 +81,59 @@ test('stopping delayed auto-save cancels pending timers', (t) => {
 	stop();
 	t.mock.timers.tick(500);
 	assert.equal(saves, 0);
+});
+
+test('switching away from a modified workspace flushes auto-save when enabled', () => {
+	assert.equal(
+		shouldSaveSwitchedWorkspace(
+			{
+				autoSave: 'afterDelay',
+				active: 'ws-1',
+				kind: 'editor',
+				sleeping: false,
+				hasModifiedNamedBuffers: true
+			},
+			'ws-2'
+		),
+		true
+	);
+	assert.equal(
+		shouldSaveSwitchedWorkspace(
+			{
+				autoSave: 'onFocusChange',
+				active: 'ws-1',
+				kind: 'editor',
+				sleeping: false,
+				hasModifiedNamedBuffers: true
+			},
+			'ws-2'
+		),
+		true
+	);
+	assert.equal(
+		shouldSaveSwitchedWorkspace(
+			{
+				autoSave: 'off',
+				active: 'ws-1',
+				kind: 'editor',
+				sleeping: false,
+				hasModifiedNamedBuffers: true
+			},
+			'ws-2'
+		),
+		false
+	);
+	assert.equal(
+		shouldSaveSwitchedWorkspace(
+			{
+				autoSave: 'afterDelay',
+				active: 'ws-1',
+				kind: 'editor',
+				sleeping: false,
+				hasModifiedNamedBuffers: true
+			},
+			'ws-1'
+		),
+		false
+	);
 });
