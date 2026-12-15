@@ -570,6 +570,7 @@ test('Ctrl+Shift+V pastes in Markdown insert and command mode, and standalone te
 		.toBe(1);
 	await page.evaluate(() => window.rendererTest.settle('inputMode', 0, 'n'));
 	await expect(preview).toBeVisible();
+	await expect(preview).toBeFocused();
 	await page.keyboard.press('Control+Shift+v');
 	await expect(preview).toHaveCount(0);
 	await expect(editor).toBeFocused();

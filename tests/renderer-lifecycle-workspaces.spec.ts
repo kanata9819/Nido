@@ -1005,6 +1005,7 @@ test('typing during an abandoned wake is dropped, even after an earlier wake fin
 		);
 	const alpha = page.getByRole('tab', { name: 'Workspace Alpha', exact: true });
 	const beta = page.getByRole('tab', { name: 'Workspace Beta', exact: true });
+	await expect(alpha).toHaveAttribute('aria-selected', 'true');
 	// The first wake finishes after its workspace is no longer selected.
 	await page.keyboard.press('Alt+2');
 	await expect.poll(waking).toBe(true);
