@@ -327,7 +327,7 @@ function editingCommands(context: CommandContext): Item[] {
 		{
 			key: 'D',
 			title: 'Open debug panel',
-			detail: 'Focus debugger · Space then Shift+D',
+			detail: 'Focus debugger',
 			run: callbacks.openDebugger
 		},
 		{
