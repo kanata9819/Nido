@@ -1,4 +1,6 @@
 import { useI18n } from '../i18n';
+import { flushSync } from 'react-dom';
+import { scrollPreview } from '../ui/scrollPreview';
 import type { DebugAction, DebugState, DebugVariable } from '../../../shared/types';
 import {
 	memo,
@@ -33,6 +35,23 @@ function isHalfPage(event: KeyboardEvent): boolean {
 		!event.metaKey &&
 		['d', 'u'].includes(event.key.toLowerCase())
 	);
+}
+
+/** Expand before focusing so the destination exists even when its section was closed. */
+function jumpToSection(panel: HTMLElement, key: string): void {
+	const section = panel.querySelector<HTMLElement>(`[data-debug-section="${key}"]`);
+	const heading = section?.querySelector('button');
+	if (!section || !heading) {
+		return;
+	}
+	if (heading.getAttribute('aria-expanded') === 'false') {
+		flushSync(() => heading.click());
+	}
+	const target =
+		section.querySelector<HTMLElement>('[aria-selected="true"], [aria-current="true"]') ??
+		section.querySelector<HTMLElement>('input, pre, :scope > div button') ??
+		heading;
+	target.focus();
 }
 
 /** Ctrl+D/U moves half a page through the variables, or scrolls the console. */
@@ -203,8 +222,15 @@ export default function DebugPanel({
 			return;
 		}
 		const target = event.target as HTMLElement;
-		// The console keeps its native text navigation.
+		if (docked && isPlain(event) && /^[vwsbc]$/.test(event.key)) {
+			event.preventDefault();
+			jumpToSection(event.currentTarget, event.key);
+			return;
+		}
 		if (target.tagName === 'PRE') {
+			if (scrollPreview(event.nativeEvent, target)) {
+				event.stopPropagation();
+			}
 			return;
 		}
 		if (event.ctrlKey || event.altKey || event.metaKey || !navigationKeys.includes(event.key)) {
@@ -334,11 +360,12 @@ export default function DebugPanel({
 			{state?.location && <div className={styles.debugLocation}>{state.location}</div>}
 			<div className={styles.debugDetails} data-compact={!consoleExpanded || undefined}>
 				{!docked && state?.kind !== 'run' && tree}
-				<div data-debug-console className={styles.debugConsole}>
+				<div data-debug-console data-debug-section="c" className={styles.debugConsole}>
 					{paused || docked ? (
 						<button
 							className={styles.debugHeading}
 							aria-expanded={consoleExpanded}
+							aria-keyshortcuts={docked ? 'c' : undefined}
 							onClick={() =>
 								docked
 									? setHideOutput(!hideOutput)
@@ -347,7 +374,7 @@ export default function DebugPanel({
 						>
 							<strong>
 								<span aria-hidden="true">{consoleExpanded ? '▾' : '▸'} </span>
-								{t('Console')}
+								{t('Console')} {docked && <kbd aria-hidden="true">c</kbd>}
 							</strong>
 						</button>
 					) : (
