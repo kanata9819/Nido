@@ -314,9 +314,18 @@ export default function PullRequests({
 	useLayoutEffect(() => {
 		if (focusOnLoad.current && loaded) {
 			focusOnLoad.current = false;
-			list.current?.focus();
+			if (
+				!opened &&
+				!(
+					document.activeElement instanceof HTMLInputElement ||
+					document.activeElement instanceof HTMLTextAreaElement ||
+					document.activeElement instanceof HTMLSelectElement
+				)
+			) {
+				list.current?.focus();
+			}
 		}
-	}, [loaded, loadedKey]);
+	}, [loaded, loadedKey, opened]);
 
 	return (
 		<>
