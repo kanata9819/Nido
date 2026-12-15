@@ -414,6 +414,27 @@ local function publish_guides(window, buffer, first, last, immediate)
           textoff=info.textoff, topline=view.topline, topfill=view.topfill,
           leftcol=view.leftcol, skipcol=view.skipcol, scopes=scopes, active=active,
         }
+        local function endpoint_row(lnum, col, fallback)
+          local pos = vim.fn.screenpos(window, lnum, col)
+          if pos.row > 0 then
+            return pos.row - 1, pos.col > 0 and pos.col - 1 or -1
+          end
+          local fc = vim.fn.foldclosed(lnum)
+          if fc > 0 then
+            lnum = fc
+            local fpos = vim.fn.screenpos(window, lnum, 1)
+            if fpos.row > 0 then return fpos.row - 1, -1 end
+          end
+          if lnum >= view.topline and lnum <= info.botline and not vim.wo[window].wrap then
+            local ok, height = pcall(api.nvim_win_text_height, window, {
+              start_row=info.topline - 1, end_row=lnum - 1, start_vcol=view.skipcol, end_vcol=0,
+            })
+            if ok then
+              return info.winrow + view.topfill + height.all - 1, -1
+            end
+          end
+          return fallback, -1
+        end
         for _, pair in ipairs(scopes and scopes.overlapping(first, last) or {}) do
           local a, b = pair.first, pair.last
           -- Offscreen pairs cannot draw a guide; avoid querying Neovim for every pair in the file.
@@ -422,16 +443,15 @@ local function publish_guides(window, buffer, first, last, immediate)
                 and vim.fn.foldclosedend(a.row + 1) >= b.row + 1) then
             local column = math.min(vim.fn.indent(a.row + 1), vim.fn.indent(b.row + 1)) - view.leftcol
             if column >= 0 and column < info.width - info.textoff then
-              local opening = vim.fn.screenpos(window, a.row + 1, a.column + 1)
-              local ending = vim.fn.screenpos(window, b.row + 1, b.column + 1)
-              -- A completely folded pair has no screen endpoints and needs no guide.
-              if opening.row > 0 or ending.row > 0 or a.row < first or b.row >= last then
+              local top, opening = endpoint_row(a.row + 1, a.column + 1, info.winrow - 2)
+              local bottom, closing = endpoint_row(b.row + 1, b.column + 1, info.winrow - 1 + info.height)
+              if top < bottom and (opening >= 0 or closing >= 0 or a.row < first or b.row >= last or top > info.winrow - 2) then
                 table.insert(guides, {
                   column=info.wincol - 1 + info.textoff + column,
-                  top=opening.row > 0 and opening.row - 1 or info.winrow - 2,
-                  bottom=ending.row > 0 and ending.row - 1 or info.winrow - 1 + info.height,
-                  opening=opening.col > 0 and opening.col - 1 or -1,
-                  closing=ending.col > 0 and ending.col - 1 or -1,
+                  top=top,
+                  bottom=bottom,
+                  opening=opening,
+                  closing=closing,
                   color=pair.color, active=pair == active,
                 })
               end
