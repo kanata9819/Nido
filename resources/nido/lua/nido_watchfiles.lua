@@ -60,7 +60,7 @@ if vim.fn.has('win32') == 0 and vim.fn.has('mac') == 0 then
             change = changed and watch_module.FileChangeType.Changed
               or watch_module.FileChangeType.Created
             if stat.type == 'directory' and not skipped[vim.fs.basename(path)] and not excluded(path) then
-              add(path)
+              add(path, true)
             end
           else
             change = watch_module.FileChangeType.Deleted
@@ -80,8 +80,9 @@ if vim.fn.has('win32') == 0 and vim.fn.has('mac') == 0 then
       end
     end
 
-    --- Watch `directory`, then the folders inside it.
-    add = function(directory)
+    --- Watch `directory`, then the folders inside it. When `notify_existing` is true
+    --- (for a newly created directory), also report files already present inside it.
+    add = function(directory, notify_existing)
       if closed or handles[directory] or count >= max_directories then
         return
       end
@@ -119,7 +120,12 @@ if vim.fn.has('win32') == 0 and vim.fn.has('mac') == 0 then
           end
           local path = directory .. '/' .. name
           if kind == 'directory' and not skipped[name] and not excluded(path) then
-            add(path)
+            if notify_existing then
+              callback(path, watch_module.FileChangeType.Created)
+            end
+            add(path, notify_existing)
+          elseif notify_existing and kind ~= 'directory' and not excluded(path) then
+            callback(path, watch_module.FileChangeType.Created)
           end
         end
       end)

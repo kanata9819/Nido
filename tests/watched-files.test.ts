@@ -105,6 +105,7 @@ write('node_modules/package/lib/index.js')
 write('.git/objects/blob')
 write('src/a/b/changed.ts')
 vim.fn.mkdir(root .. '/src/new')
+write('src/new/immediate.ts')
 vim.wait(500)
 write('src/new/later.ts')
 vim.wait(500)
@@ -134,7 +135,7 @@ test(
 			// 1 is created, 2 changed (vim._watch.FileChangeType).
 			assert.match(
 				stdout,
-				/events=src\/a\/b\/changed\.ts=2,src\/new\/later\.ts=1,src\/new=1\n/
+				/events=src\/a\/b\/changed\.ts=2,src\/new\/immediate\.ts=1,src\/new\/later\.ts=1,src\/new=1\n/
 			);
 		} finally {
 			await rm(root, { recursive: true, force: true });
