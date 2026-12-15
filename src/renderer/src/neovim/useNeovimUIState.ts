@@ -60,7 +60,10 @@ export function neovimUIView(
 	const current = commands.at(-1);
 	const showCommand = !hidden && (Boolean(current) || state.block.length > 0);
 	const prompt = state.messages.findLast(
-		(message) => message.kind === 'confirm' || message.kind === 'return_prompt'
+		(message) =>
+			message.kind === 'confirm' ||
+			message.kind === 'confirm_sub' ||
+			message.kind === 'return_prompt'
 	);
 	const showHistory =
 		!prompt && state.history !== null && dismissed.history !== state.historyVersion;

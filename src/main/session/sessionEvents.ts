@@ -221,7 +221,10 @@ export class SessionEvents {
 		return (
 			Object.keys(this.neovimUI.commands).length > 0 ||
 			this.neovimUI.messages.some(
-				(message) => message.kind === 'confirm' || message.kind === 'return_prompt'
+				(message) =>
+					message.kind === 'confirm' ||
+					message.kind === 'confirm_sub' ||
+					message.kind === 'return_prompt'
 			)
 		);
 	}
