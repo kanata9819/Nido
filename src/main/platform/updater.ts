@@ -28,7 +28,7 @@ interface UpdateOptions {
 	/** Saves the workspaces and confirms unsaved changes; resolves false when the user cancels. */
 	prepareToQuit: () => Promise<boolean>;
 	/** Undoes prepareToQuit when installing fails, so Nido keeps running. */
-	recover: () => void;
+	recover: (message?: string) => void;
 }
 
 /**
@@ -110,7 +110,7 @@ export class Updates {
 			this.options.notify(message, 'error');
 		}
 		if (recover) {
-			this.options.recover();
+			this.options.recover(message);
 		}
 	}
 
@@ -133,6 +133,9 @@ export class Updates {
 	/** Check for a new version. Automatic checks (`manual` false) only notify about errors. */
 	check(manual = true): Promise<UpdateState> {
 		if (this.pending) {
+			if (manual) {
+				this.manual = true;
+			}
 			return this.pending;
 		}
 		if (['disabled', 'downloading', 'downloaded', 'installing'].includes(this.state.status)) {
@@ -145,7 +148,7 @@ export class Updates {
 				if (this.state.status === 'checking') {
 					this.set('current');
 				}
-				if (manual && this.state.status === 'current') {
+				if (this.manual && this.state.status === 'current') {
 					this.options.notify('No updates available.', 'info');
 				}
 			} catch (error) {
@@ -160,7 +163,7 @@ export class Updates {
 							error.message.includes('No published versions on GitHub')))
 				) {
 					this.set('current', { message: 'No updates have been published yet.' });
-					if (manual) {
+					if (this.manual) {
 						this.options.notify('No updates have been published yet.', 'info');
 					}
 					return;

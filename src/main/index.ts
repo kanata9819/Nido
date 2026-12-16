@@ -157,11 +157,24 @@ app.whenReady()
 					severity
 				}),
 			prepareToQuit: () => handlers.prepareToQuit(),
-			recover: () => {
+			recover: (message) => {
 				if (window.isDestroyed()) {
 					return;
 				}
 				handlers.recover();
+				if (message) {
+					window.webContents.once('did-finish-load', () => {
+						if (!window.isDestroyed()) {
+							send({
+								type: 'notification',
+								id: state.active,
+								title: 'Nido update',
+								message,
+								severity: 'error'
+							});
+						}
+					});
+				}
 				window.reload();
 			}
 		});
