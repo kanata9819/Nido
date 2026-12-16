@@ -314,9 +314,18 @@ export default function PullRequests({
 	useLayoutEffect(() => {
 		if (focusOnLoad.current && loaded) {
 			focusOnLoad.current = false;
-			list.current?.focus();
+			const active = document.activeElement;
+			const typingInPanel =
+				active instanceof HTMLElement &&
+				!active.hasAttribute('data-editor-input') &&
+				(active instanceof HTMLInputElement ||
+					active instanceof HTMLTextAreaElement ||
+					active instanceof HTMLSelectElement);
+			if (!opened && !typingInPanel) {
+				list.current?.focus();
+			}
 		}
-	}, [loaded, loadedKey]);
+	}, [loaded, loadedKey, opened]);
 
 	return (
 		<>
