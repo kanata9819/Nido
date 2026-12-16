@@ -174,6 +174,12 @@ function M.apply_packs(config)
   end
 end
 
+--- Whether a language pack is explicitly disabled in the current configuration.
+function M.is_disabled(id)
+  local state = states[id]
+  return state ~= nil and not state.enabled
+end
+
 --- Each pack's status, refined to running or starting from its language server clients.
 function M.snapshot()
   local result = {}
