@@ -287,14 +287,18 @@ export async function gitPushBranch(
 		git(cwd, ['config', '--get', `branch.${branch}.pushRemote`], true),
 		git(cwd, ['config', '--get', 'remote.pushDefault'], true)
 	]);
+	const trackingRemote = remote && remote !== '.' ? remote : '';
 	const configuredRemote = branchPushRemote.trim() || defaultPushRemote.trim();
-	const pushRemote = configuredRemote || remote || 'origin';
+	const pushRemote = configuredRemote || trackingRemote || 'origin';
 	const ref = `refs/heads/${branch}`;
 	const target = {
 		branch,
 		remote: pushRemote,
 		// A ref here supplies the push destination without rewriting the fetch upstream.
-		upstream: upstream && (upstream === ref || pushRemote !== remote) ? ref : ''
+		upstream:
+			upstream && trackingRemote && (upstream === ref || pushRemote !== trackingRemote)
+				? ref
+				: ''
 	};
 	await pushBranch(cwd, target);
 	return { branch, remote: target.remote };
