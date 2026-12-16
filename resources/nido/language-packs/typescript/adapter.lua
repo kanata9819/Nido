@@ -106,7 +106,7 @@ function M.setup(options)
     filetypes = {'typescript', 'typescriptreact', 'javascript', 'javascriptreact'},
     root_dir = function(buffer, on_dir)
       if not vim.api.nvim_buf_get_name(buffer):match('^deno:')
-          and not (vim.lsp.is_enabled('denols') and require('nido_deno').root(buffer)) then
+          and (require('nido_language_packs').is_disabled('deno') or not require('nido_deno').root(buffer)) then
         on_dir(vim.fn.getcwd())
       end
     end,
