@@ -1014,6 +1014,7 @@ export const japanese: Record<string, string> = {
 	// Messages from the main process, shown in error notices.
 	'Workspace is no longer running.': 'このワークスペースはすでに終了しています。',
 	'Workspace was closed.': 'ワークスペースは閉じられました。',
+	'Workspace exited before it finished starting.': 'ワークスペースは起動完了前に終了しました。',
 	'Terminal was closed.': 'ターミナルは閉じられました。',
 	'Open an Editor session to edit files.':
 		'ファイルを編集するには、エディターのセッションを開いてください。',
