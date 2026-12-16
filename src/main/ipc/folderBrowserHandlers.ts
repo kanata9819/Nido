@@ -62,14 +62,28 @@ export function registerFolderBrowserHandlers({
 					? await resolveWslFolder(remote.distribution, remote.path)
 					: await realpath(requested);
 		const entries = await readdir(path, { withFileTypes: true });
+		const visible = await Promise.all(
+			entries.map(async (entry) => {
+				if (entry.isDirectory()) {
+					return entry.name;
+				}
+				if (entry.isSymbolicLink()) {
+					const target = await stat(join(path, entry.name)).catch(() => undefined);
+					if (target?.isDirectory()) {
+						return entry.name;
+					}
+				}
+				return undefined;
+			})
+		);
 		return {
 			path,
 			parent: dirname(path),
-			folders: entries
-				.filter((entry) => entry.isDirectory())
-				.map((entry) => ({
-					name: entry.name,
-					path: join(path, entry.name),
+			folders: visible
+				.filter((name): name is string => !!name)
+				.map((name) => ({
+					name,
+					path: join(path, name),
 					directory: true
 				}))
 				.sort((a, b) => compareFolderNames(a.name, b.name))
