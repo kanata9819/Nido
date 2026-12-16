@@ -44,7 +44,7 @@ export function registerFavoriteHandlers({
 				throw new Error('Choose a project folder.');
 			}
 			const favorites = (await readFavorites(favoritesPath)).filter(
-				(w) => w.root !== root || w.kind !== kind
+				(w) => w.kind !== kind || (w.root !== root && (enabled || w.root !== path))
 			);
 			if (enabled) {
 				favorites.push({ root, name: basename(root) || root, kind });
