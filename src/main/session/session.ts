@@ -505,7 +505,7 @@ export class Session {
 				throw error;
 			}
 			this.workspace.kind = 'terminal';
-			this.workspace.name = `Terminal · ${basename(this.workspace.root)}`;
+			this.workspace.name = `Terminal · ${basename(this.workspace.root) || this.workspace.root}`;
 			await this.waitForTerminalInput();
 		});
 	}
@@ -565,13 +565,18 @@ export class Session {
 				}
 				this.terminal = terminal;
 				this.workspace.terminalId = terminal.workspace.id;
-				await terminal.syncPalette?.().catch(() => {});
-				terminal.process.once('exit', () => {
+				const clearTerminal = (): void => {
 					if (this.terminal === terminal) {
 						this.terminal = undefined;
 						this.workspace.terminalId = undefined;
 					}
-				});
+				};
+				terminal.process.once('exit', clearTerminal);
+				if (terminal.stopped || terminal.process.exitCode !== null) {
+					clearTerminal();
+				} else {
+					await terminal.syncPalette?.().catch(() => {});
+				}
 				return terminal;
 			} catch (error) {
 				await terminal.stop();
