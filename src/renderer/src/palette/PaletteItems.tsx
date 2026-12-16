@@ -295,11 +295,13 @@ export default function PaletteItems({
 					}
 				}}
 			>
-				{panel === 'symbols' && message && filtered.length > 0 && (
-					<p className={styles.noResults} role="status">
-						{t(message)}
-					</p>
-				)}
+				{(panel === 'symbols' || panel === 'workspaceSymbols') &&
+					message &&
+					filtered.length > 0 && (
+						<p className={styles.noResults} role="status">
+							{t(message)}
+						</p>
+					)}
 				{virtual.rows ? (
 					<div
 						role="presentation"
