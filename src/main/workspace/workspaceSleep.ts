@@ -18,11 +18,19 @@ async function clearBlockers(s: Session, blockers: SleepBlocker[]): Promise<Slee
 	if (!blockers.length || !blockers.every(resolvableBlocker)) {
 		return blockers;
 	}
-	if (blockers.includes('terminal')) {
-		await s.closeTerminal();
-	}
 	if (blockers.includes('modified')) {
 		await s.saveAll();
+		const remaining = await s.sleepBlockers();
+		if (
+			!remaining.length ||
+			!remaining.every(resolvableBlocker) ||
+			remaining.includes('modified')
+		) {
+			return remaining;
+		}
+	}
+	if (blockers.includes('terminal')) {
+		await s.closeTerminal();
 	}
 	return s.sleepBlockers();
 }
