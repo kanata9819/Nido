@@ -50,7 +50,7 @@ function CommandLine({
 			) : (
 				<Chunks content={cursor} grid={grid} />
 			)}
-			{command.special?.shift && <Chunks content={cursor} grid={grid} />}
+			{current && command.special?.shift && <Chunks content={cursor} grid={grid} />}
 			<Chunks content={after} grid={grid} />
 		</div>
 	);
