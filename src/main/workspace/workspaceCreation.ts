@@ -17,7 +17,7 @@ export async function createWorkspace(
 	const { registry, layout } = context;
 	return registry.trackCreation(
 		(async () => {
-			const s = await context.startSession(root);
+			const s = await context.startSession(root, undefined, undefined, kind);
 			try {
 				if (kind === 'terminal') {
 					await s.startTerminal(shell);

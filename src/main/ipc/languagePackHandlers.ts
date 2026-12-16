@@ -29,7 +29,9 @@ export function registerLanguagePackHandlers({
 			await action();
 			const config = await languagePacks.load();
 			const results = await Promise.allSettled(
-				[...sessions.values()].map((s) => s.reloadLanguagePacks(config))
+				[...sessions.values()]
+					.filter((s) => s.workspace.kind !== 'terminal')
+					.map((s) => s.reloadLanguagePacks(config))
 			);
 			for (const result of results) {
 				if (result.status === 'rejected') {
