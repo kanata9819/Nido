@@ -26,11 +26,15 @@ export function useDirectoryWatch(
 	active: boolean,
 	pageVisible: boolean,
 	watchedDirectories: string,
-	onError: (message: string) => void
+	onError: (message: string) => void,
+	prune?: (kept: Set<string>) => void
 ): void {
 	useEffect(() => {
 		let cancelled = false;
 		const paths: string[] = active && pageVisible ? JSON.parse(watchedDirectories) : [];
+		if (paths.length) {
+			prune?.(new Set(paths));
+		}
 		void window.nido.watchDirectories(workspaceId, paths).catch((error) => {
 			if (!cancelled && paths.length) {
 				onError(String(error));
@@ -39,7 +43,7 @@ export function useDirectoryWatch(
 		return () => {
 			cancelled = true;
 		};
-	}, [workspaceId, active, pageVisible, watchedDirectories, onError]);
+	}, [workspaceId, active, pageVisible, watchedDirectories, onError, prune]);
 }
 
 /**
