@@ -66,7 +66,7 @@ export function useFileSearch(
 			window.clearTimeout(timer);
 			unsubscribe();
 			window.removeEventListener('focus', refresh);
-			void window.nido.cancelFindFiles(active).catch(() => {});
+			void window.nido.cancelFindFiles(active, 'files').catch(() => {});
 		};
 	}, [panel, active, query, report]);
 

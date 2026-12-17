@@ -135,7 +135,7 @@ const api: NidoAPI = {
 	previewReplacement: (id, token, replacement, selected) =>
 		ipcRenderer.invoke('nido:previewReplacement', id, token, replacement, selected),
 	applyReplacement: (id, token) => ipcRenderer.invoke('nido:applyReplacement', id, token),
-	cancelFindFiles: (id) => ipcRenderer.invoke('nido:cancelFindFiles', id),
+	cancelFindFiles: (id, scope) => ipcRenderer.invoke('nido:cancelFindFiles', id, scope),
 	openFile: (id, path, line, column) =>
 		ipcRenderer.invoke('nido:openFile', id, path, line, column),
 	findSymbols: (id) => ipcRenderer.invoke('nido:findSymbols', id),

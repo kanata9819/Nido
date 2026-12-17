@@ -68,7 +68,9 @@ export function registerFileHandlers({
 	handle('findFiles', (id, query) =>
 		session(id).findFiles(query === undefined ? '' : text(query))
 	);
-	handle('cancelFindFiles', (id) => session(id).cancelFindFiles());
+	handle('cancelFindFiles', (id, scope) =>
+		session(id).cancelFindFiles(scope === 'files' ? 'files' : 'all')
+	);
 	handle('searchText', (id, query, options) => {
 		if (
 			options !== undefined &&

@@ -302,6 +302,25 @@ test('search cancellation invalidates replacement previews and replacement canno
 		assert.equal(await readFile(join(root, 'one.txt'), 'utf8'), 'needle\n');
 	}));
 
+test('Quick Open file search and files-only cancel preserve workspace text search and replacement tokens', () =>
+	fixture(async (session, root) => {
+		await writeFile(join(root, 'one.txt'), 'needle\n');
+		const result = await session.searchText('needle', defaultSearchOptions);
+		assert.equal(result.matches.length, 1);
+
+		const files = await session.findFiles('one');
+		assert.equal(
+			files.some((entry) => entry.path === 'one.txt'),
+			true
+		);
+		session.cancelFindFiles('files');
+
+		const preview = await session.previewReplacement(result.token!, 'updated', [0]);
+		await session.applyReplacement(preview.token);
+		await session.saveAll();
+		assert.equal(await readFile(join(root, 'one.txt'), 'utf8'), 'updated\n');
+	}));
+
 test('slow regex can time out or cancel while the main event loop remains responsive', async () => {
 	const options = { ...defaultSearchOptions, regex: true };
 	const matcher = new SearchMatcher('(a+)+$', options);

@@ -202,7 +202,7 @@ export interface FileAPI {
 		selected: number[]
 	): Promise<ReplacementPreview>;
 	applyReplacement(id: string, token: string): Promise<ReplacementResult>;
-	cancelFindFiles(id: string): Promise<void>;
+	cancelFindFiles(id: string, scope?: 'files' | 'all'): Promise<void>;
 	openFile(id: string, relative: string, line?: number, column?: number): Promise<void>;
 }
 

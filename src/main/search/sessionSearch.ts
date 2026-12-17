@@ -122,12 +122,13 @@ function literalMatches(path: string, text: string, query: string): SearchResult
 
 /**
  * Workspace text search and file search (the quick open list). A new search cancels the one
- * running; `searchGeneration` tells a cancelled search to stop and return nothing.
+ * running; separate generations tell a cancelled text or file search to stop and return nothing.
  */
 export class SessionSearch {
 	private searchMatcher?: SearchMatcher;
 	private ignoreReader?: GitIgnoreReader;
-	private searchGeneration = 0;
+	private textSearchGeneration = 0;
+	private fileSearchGeneration = 0;
 	private readonly quickOpenReads = new Set<Promise<DirectoryRead>>();
 	private searchEntryCount = 0;
 	// Keep recent directory listings while rechecking their mtime on every search.
@@ -155,16 +156,19 @@ export class SessionSearch {
 	}
 
 	/** Cancel the running search and forget the results a replacement could refer to. */
-	cancelFindFiles(): void {
-		this.startSearch();
-		this.searchMatcher?.close();
-		this.replacements.clear();
+	cancelFindFiles(scope: 'files' | 'all' = 'all'): void {
+		++this.fileSearchGeneration;
+		if (scope === 'all') {
+			this.startTextSearch();
+			this.searchMatcher?.close();
+			this.replacements.clear();
+		}
 	}
 
-	private startSearch(): number {
+	private startTextSearch(): number {
 		this.ignoreReader?.close();
 		this.ignoreReader = undefined;
-		return ++this.searchGeneration;
+		return ++this.textSearchGeneration;
 	}
 
 	/**
@@ -173,7 +177,7 @@ export class SessionSearch {
 	 * can refer to. With `options`, results get a token for WorkspaceReplacement.
 	 */
 	async searchText(query: string, options?: SearchOptions): Promise<SearchResults> {
-		const generation = this.startSearch();
+		const generation = this.startTextSearch();
 		this.searchMatcher?.close();
 		this.replacements.clear();
 		if (query.length > 1000 || /[\r\n]/.test(query)) {
@@ -213,7 +217,7 @@ export class SessionSearch {
 			}
 			settings.folder = canonical;
 		}
-		if (generation !== this.searchGeneration) {
+		if (generation !== this.textSearchGeneration) {
 			return { matches: [], truncated: false };
 		}
 		// Only user regular expressions need the Worker thread (to protect against slow regexes);
@@ -239,7 +243,7 @@ export class SessionSearch {
 				ignores,
 				!!options
 			);
-			if (generation !== this.searchGeneration) {
+			if (generation !== this.textSearchGeneration) {
 				return { matches: [], truncated: false };
 			}
 			return options && query
@@ -249,7 +253,7 @@ export class SessionSearch {
 					}
 				: result;
 		} catch (error) {
-			if (generation !== this.searchGeneration) {
+			if (generation !== this.textSearchGeneration) {
 				return { matches: [], truncated: false };
 			}
 			throw error;
@@ -277,7 +281,7 @@ export class SessionSearch {
 		recordHashes: boolean
 	): Promise<SearchResults> {
 		const result: SearchResults = { matches: [], truncated: false };
-		const cancelled = (): boolean => generation !== this.searchGeneration;
+		const cancelled = (): boolean => generation !== this.textSearchGeneration;
 		if (!query) {
 			return result;
 		}
@@ -471,7 +475,7 @@ export class SessionSearch {
 
 	/** Up to 100 files matching `query` (fuzzy, ranked by score when `query` is non-empty). */
 	async findFiles(query = ''): Promise<FileEntry[]> {
-		const generation = this.startSearch();
+		const generation = ++this.fileSearchGeneration;
 		const needle = query.trim();
 		const matchFile = createFileMatcher(needle);
 		const limit = 100;
@@ -489,7 +493,7 @@ export class SessionSearch {
 		const directories = [''];
 		const pending = new Map<string, Promise<DirectoryRead>>();
 		while (directories.length) {
-			if (generation !== this.searchGeneration) {
+			if (generation !== this.fileSearchGeneration) {
 				return [];
 			}
 			// Read upcoming siblings together, but consume them in the original depth-first order.
@@ -506,7 +510,7 @@ export class SessionSearch {
 			const path = directories.pop()!;
 			const listing = await (pending.get(path) ?? this.quickOpenDirectory(path, generation));
 			pending.delete(path);
-			if (generation !== this.searchGeneration) {
+			if (generation !== this.fileSearchGeneration) {
 				return [];
 			}
 			if ('error' in listing) {
@@ -517,7 +521,7 @@ export class SessionSearch {
 			for (const entry of listing.entries) {
 				if (++inspected % 512 === 0) {
 					await new Promise<void>((resolve) => setImmediate(resolve));
-					if (generation !== this.searchGeneration) {
+					if (generation !== this.fileSearchGeneration) {
 						return [];
 					}
 				}
@@ -553,12 +557,12 @@ export class SessionSearch {
 	/** Limit directory I/O even while reads from an obsolete query are finishing. */
 	private async quickOpenDirectory(path: string, generation: number): Promise<DirectoryRead> {
 		while (
-			generation === this.searchGeneration &&
+			generation === this.fileSearchGeneration &&
 			this.quickOpenReads.size >= quickOpenConcurrency
 		) {
 			await Promise.race(this.quickOpenReads);
 		}
-		if (generation !== this.searchGeneration) {
+		if (generation !== this.fileSearchGeneration) {
 			return { entries: [] };
 		}
 		const read = this.searchableEntries(path).then(

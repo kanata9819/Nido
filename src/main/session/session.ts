@@ -973,8 +973,8 @@ end`,
 		return this.interaction.command(() => this.fileService.replacements.apply(token));
 	}
 
-	cancelFindFiles(): void {
-		this.fileService.cancelFindFiles();
+	cancelFindFiles(scope: 'files' | 'all' = 'all'): void {
+		this.fileService.cancelFindFiles(scope);
 	}
 
 	// Stop Neovim once, however often this is called: ask with :qa!, then kill after 2 seconds.
