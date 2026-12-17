@@ -322,6 +322,22 @@ test('slow regex can time out or cancel while the main event loop remains respon
 	await assert.rejects(running, /cancelled/);
 });
 
+test('queued SearchMatcher jobs start their timeout on dispatch rather than enqueue', async () => {
+	const options = { ...defaultSearchOptions, regex: true };
+	const matcher = new SearchMatcher('(a+)+$', options, 150);
+	try {
+		// Each input takes well under 150ms (~30-60ms), while 6 queued together exceed 150ms total.
+		const inputs = Array.from({ length: 6 }, () => 'a'.repeat(19) + '!');
+		const results = await Promise.all(inputs.map((text) => matcher.find(text)));
+		assert.equal(results.length, 6);
+		for (const matches of results) {
+			assert.deepEqual(matches, []);
+		}
+	} finally {
+		matcher.close();
+	}
+});
+
 test('replacement keeps extmarks on untouched text before, between and after matches on a line', () =>
 	fixture(async (session, root) => {
 		const original = '前 needle middle needle tail';
