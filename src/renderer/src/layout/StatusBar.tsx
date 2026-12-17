@@ -122,12 +122,12 @@ const StatusBar = memo(function StatusBar({
 					<span>{branch}</span>
 				</button>
 			)}
-			{active && (
+			{active && !workspace?.sleeping && (
 				<button aria-label={t('Toggle terminal')} onClick={onToggleTerminal}>
 					{t('Terminal')}
 				</button>
 			)}
-			{active && (
+			{active && workspace?.kind !== 'terminal' && !workspace?.sleeping && (
 				<button aria-label={t('Toggle debugger')} onClick={onToggleDebugger}>
 					{t('Debug')}
 				</button>
