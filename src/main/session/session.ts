@@ -540,51 +540,61 @@ export class Session {
 			return this.terminal;
 		}
 		const generation = this.terminalGeneration;
-		this.terminalStarting ??= (async () => {
-			// A terminal's Neovim shows only shells, so it starts no language servers. Loading
-			// the bundled packs there also ignored the user's choices and could run tool checks
-			// such as `tsc --version` each time the terminal opened.
-			const terminal = await Session.create(this.workspace.root, this.emit, this.resources, {
-				packs: [],
-				disabled: [],
-				errors: []
-			});
-			try {
-				if (this.stopped) {
-					throw new Error('Workspace was closed.');
-				}
-				if (generation !== this.terminalGeneration) {
-					throw new Error('Terminal was closed.');
-				}
-				await terminal.startTerminal(shell);
-				if (this.stopped) {
-					throw new Error('Workspace was closed.');
-				}
-				if (generation !== this.terminalGeneration) {
-					throw new Error('Terminal was closed.');
-				}
-				this.terminal = terminal;
-				this.workspace.terminalId = terminal.workspace.id;
-				const clearTerminal = (): void => {
-					if (this.terminal === terminal) {
-						this.terminal = undefined;
-						this.workspace.terminalId = undefined;
+		if (!this.terminalStarting) {
+			const starting = (async () => {
+				// A terminal's Neovim shows only shells, so it starts no language servers. Loading
+				// the bundled packs there also ignored the user's choices and could run tool checks
+				// such as `tsc --version` each time the terminal opened.
+				const terminal = await Session.create(
+					this.workspace.root,
+					this.emit,
+					this.resources,
+					{
+						packs: [],
+						disabled: [],
+						errors: []
 					}
-				};
-				terminal.process.once('exit', clearTerminal);
-				if (terminal.stopped || terminal.process.exitCode !== null) {
-					clearTerminal();
-				} else {
-					await terminal.syncPalette?.().catch(() => {});
+				);
+				try {
+					if (this.stopped) {
+						throw new Error('Workspace was closed.');
+					}
+					if (generation !== this.terminalGeneration) {
+						throw new Error('Terminal was closed.');
+					}
+					await terminal.startTerminal(shell);
+					if (this.stopped) {
+						throw new Error('Workspace was closed.');
+					}
+					if (generation !== this.terminalGeneration) {
+						throw new Error('Terminal was closed.');
+					}
+					this.terminal = terminal;
+					this.workspace.terminalId = terminal.workspace.id;
+					const clearTerminal = (): void => {
+						if (this.terminal === terminal) {
+							this.terminal = undefined;
+							this.workspace.terminalId = undefined;
+						}
+					};
+					terminal.process.once('exit', clearTerminal);
+					if (terminal.stopped || terminal.process.exitCode !== null) {
+						clearTerminal();
+					} else {
+						await terminal.syncPalette?.().catch(() => {});
+					}
+					return terminal;
+				} catch (error) {
+					await terminal.stop();
+					throw error;
 				}
-				return terminal;
-			} catch (error) {
-				await terminal.stop();
-				throw error;
-			}
-		})().finally(() => {
-			this.terminalStarting = undefined;
-		});
+			})().finally(() => {
+				if (this.terminalStarting === starting) {
+					this.terminalStarting = undefined;
+				}
+			});
+			this.terminalStarting = starting;
+		}
 		return this.terminalStarting;
 	}
 
@@ -791,7 +801,9 @@ end`,
 	/** Stop this workspace's terminal, even when its panel is hidden. */
 	async closeTerminal(): Promise<void> {
 		this.terminalGeneration = (this.terminalGeneration ?? 0) + 1;
-		await this.terminalStarting?.catch(() => {});
+		const starting = this.terminalStarting;
+		this.terminalStarting = undefined;
+		await starting?.catch(() => {});
 		const terminal = this.terminal;
 		if (!terminal) {
 			return;
