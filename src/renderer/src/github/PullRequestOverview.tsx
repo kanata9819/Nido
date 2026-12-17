@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useErrorMessage, useI18n } from '../i18n';
 import type { MergeMethod, PullRequestDetails, ReviewEvent } from '../../../shared/github';
 import { Composer } from './Composer';
@@ -36,11 +36,16 @@ export default function PullRequestOverview({
 	openInBrowser: () => void;
 }): React.JSX.Element {
 	const t = useI18n();
+	const overview = useRef<HTMLDivElement>(null);
+	const cancelForm = (): void => {
+		setForm(undefined);
+		overview.current?.focus();
+	};
 	const open = pr.state === 'OPEN';
 	const canMerge = canMergePullRequest(pr);
 	const canReview = canReviewPullRequest(pr);
 	return (
-		<div className={styles.overview}>
+		<div ref={overview} className={styles.overview} tabIndex={-1}>
 			<PullRequestDescription pr={pr} />
 			{form === 'comment' ? (
 				<Composer
@@ -60,7 +65,7 @@ export default function PullRequestOverview({
 							'Comment posted.'
 						)
 					}
-					onCancel={() => setForm(undefined)}
+					onCancel={cancelForm}
 				/>
 			) : form === 'review' && canReview ? (
 				<ReviewForm
@@ -68,7 +73,7 @@ export default function PullRequestOverview({
 					pr={pr}
 					busy={busy}
 					act={act}
-					cancel={() => setForm(undefined)}
+					cancel={cancelForm}
 				/>
 			) : form === 'merge' && canMerge ? (
 				<MergeForm
@@ -76,7 +81,7 @@ export default function PullRequestOverview({
 					pr={pr}
 					busy={busy}
 					act={act}
-					cancel={() => setForm(undefined)}
+					cancel={cancelForm}
 				/>
 			) : (
 				<div className={`${gitStyles.toolbar} ${styles.actions}`}>

@@ -292,7 +292,10 @@ export default function Issues({
 									submitLabel={t('Comment')}
 									busy={busy}
 									onSubmit={(body) => postComment(selected, body)}
-									onCancel={() => setCommenting(false)}
+									onCancel={() => {
+										setCommenting(false);
+										list.current?.focus();
+									}}
 								/>
 							) : (
 								<div className={`${gitStyles.toolbar} ${styles.actions}`}>
