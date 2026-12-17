@@ -504,3 +504,36 @@ test('reset pauses background checkpoints until start is called again', async (c
 	await save.mock.calls[1].result;
 	assert.deepEqual((await readLayout(path)).workspaces, []);
 });
+
+test('a checkpoint skips instead of reporting an error when a sleeping workspace closes mid-snapshot', async (context) => {
+	let sleepingKnown = true;
+	let releaseMode!: () => void;
+	const modeWait = new Promise<{ mode: string; blocking: boolean }>((resolve) => {
+		releaseMode = () => resolve({ mode: 'n', blocking: false });
+	});
+	const runningSession = {
+		running: true,
+		workspace: { id: 'running' },
+		client: { request: () => modeWait }
+	};
+	const registry = {
+		orderedIds: () => ['running', 'sleeping'],
+		sessions: new Map([['running', runningSession]]),
+		known: (id: string) => id === 'running' || (id === 'sleeping' && sleepingKnown),
+		snapshotOf: async (id: string) => {
+			if (id === 'sleeping' && !sleepingKnown) {
+				throw new Error('Workspace is no longer running.');
+			}
+			return { root: '/tmp/' + id, current: '', files: [] };
+		}
+	} as unknown as WorkspaceRegistry;
+	const { checkpoints, errors } = await blockedCheckpoints(context, registry, {
+		active: 'running'
+	});
+	const pending = checkpoints.saveReplacingBackup();
+	await delay(10);
+	sleepingKnown = false;
+	releaseMode();
+	await pending;
+	assert.deepEqual(errors, []);
+});

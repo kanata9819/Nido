@@ -209,7 +209,10 @@ export class LayoutCheckpoints {
 		} catch (error) {
 			// A workspace closed or put to sleep meanwhile cancels its requests. The next
 			// checkpoint sees the new layout, so this one is skipped instead of reported.
-			if (current.some((s) => !s.running || registry.sessions.get(s.workspace.id) !== s)) {
+			if (
+				current.some((s) => !s.running || registry.sessions.get(s.workspace.id) !== s) ||
+				!ids.every((id) => registry.known(id))
+			) {
 				return;
 			}
 			throw error;
