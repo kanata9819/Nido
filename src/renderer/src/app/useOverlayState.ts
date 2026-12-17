@@ -11,16 +11,27 @@ export function useOverlayState(): {
 	markdownVisible: boolean;
 	setMarkdownVisible: (visible: boolean) => void;
 	toggleMarkdown: () => void;
+	markdownFocusTick: number;
+	requestMarkdownFocus: () => void;
+	consumeMarkdownFocus: () => void;
 	focusTick: number;
 	requestEditorFocus: () => void;
 } {
 	const [markdownVisible, setMarkdownVisible] = useState(false);
+	const [markdownFocusTick, setMarkdownFocusTick] = useState(0);
 	const [leader, setLeader] = useState(false);
 	const [focusTick, setFocusTick] = useState(0);
 	const requestEditorFocus = useCallback(() => setFocusTick((n) => n + 1), []);
+	const requestMarkdownFocus = useCallback(() => setMarkdownFocusTick((n) => n + 1), []);
+	const consumeMarkdownFocus = useCallback(() => setMarkdownFocusTick(0), []);
 	const dismissLeader = useCallback(() => setLeader(false), []);
 	const toggleMarkdown = useCallback((): void => {
-		setMarkdownVisible((visible) => !visible);
+		setMarkdownVisible((visible) => {
+			if (!visible) {
+				setMarkdownFocusTick((n) => n + 1);
+			}
+			return !visible;
+		});
 		requestEditorFocus();
 	}, [requestEditorFocus]);
 	return {
@@ -30,6 +41,9 @@ export function useOverlayState(): {
 		markdownVisible,
 		setMarkdownVisible,
 		toggleMarkdown,
+		markdownFocusTick,
+		requestMarkdownFocus,
+		consumeMarkdownFocus,
 		focusTick,
 		requestEditorFocus
 	};

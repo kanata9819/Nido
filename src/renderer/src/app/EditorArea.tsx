@@ -54,6 +54,8 @@ interface Props {
 	commands: Item[];
 	decorations: Record<string, Decoration>;
 	markdownVisible: boolean;
+	markdownFocusTick: number;
+	consumeMarkdownFocus: () => void;
 	create: () => Promise<void>;
 	closeWorkspace: (id: string) => void;
 	closeMarkdown: () => void;
@@ -168,6 +170,9 @@ export default function EditorArea(props: Props): React.JSX.Element {
 								key={active}
 								workspaceId={active}
 								root={workspace?.root ?? ''}
+								inert={props.blocked || panel === 'extensions'}
+								focusTick={props.markdownFocusTick}
+								onFocusHandled={props.consumeMarkdownFocus}
 								onClose={props.closeMarkdown}
 								focusEditor={props.focusEditor}
 							/>

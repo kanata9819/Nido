@@ -101,11 +101,12 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 	useNativePreferences(settings, report);
 	useSessionSettings(awakeWorkspaces, settings, report);
 	const { showFile, showTab, closeTab } = githubTabs;
-	const { setMarkdownVisible, toggleMarkdown } = overlays;
+	const { setMarkdownVisible, toggleMarkdown, requestMarkdownFocus } = overlays;
 	const toggleMarkdownPreview = useCallback((): void => {
 		if (settings.githubEnabled && githubTabs.selectedUrl) {
 			showFile();
 			setMarkdownVisible(true);
+			requestMarkdownFocus();
 			requestEditorFocus();
 		} else {
 			toggleMarkdown();
@@ -115,6 +116,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		githubTabs.selectedUrl,
 		showFile,
 		setMarkdownVisible,
+		requestMarkdownFocus,
 		requestEditorFocus,
 		toggleMarkdown
 	]);
@@ -647,6 +649,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 						commands={commands}
 						decorations={decorations}
 						markdownVisible={overlays.markdownVisible}
+						markdownFocusTick={overlays.markdownFocusTick}
+						consumeMarkdownFocus={overlays.consumeMarkdownFocus}
 						create={actions.create}
 						closeWorkspace={actions.closeWorkspace}
 						closeMarkdown={closeMarkdown}
