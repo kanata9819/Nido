@@ -58,7 +58,8 @@ export function splitDiff(diff: string): DiffRow[] {
 	for (let start = 0; start < diff.length;) {
 		const boundary = diff.indexOf('\n', start);
 		const end = boundary < 0 ? diff.length : boundary;
-		const line = diff.slice(start, end);
+		const lineEnd = end > start && diff.charCodeAt(end - 1) === 13 ? end - 1 : end;
+		const line = diff.slice(start, lineEnd);
 		start = end + 1;
 		// Git prefixes its localized missing-newline message with a backslash.
 		if (inHunk && line.startsWith('\\ ')) {
