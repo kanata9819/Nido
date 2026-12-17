@@ -954,3 +954,55 @@ test('time machine skips and rejects reply-prompt modes without issuing blocking
 		assert.deepEqual(requests, ['nvim_get_mode', 'nvim_get_mode', 'nvim_get_mode']);
 	}
 });
+
+test('capture and flush isolate a failing buffer so remaining buffers are still recorded', async (context) => {
+	const root = await fixture(context);
+	const directory = join(root, 'history');
+	const store = new LocalHistory(directory);
+	const bad = join(root, 'bad.txt');
+	const good = join(root, 'good.txt');
+	await store.record(bad, content('bad original\n'), 'saved');
+	const historyPath = join(directory, (await readdir(directory))[0]);
+	await writeFile(historyPath, '{damaged');
+
+	let calls = 0;
+	const session = {
+		state: {
+			buffers: [
+				{ id: 1, name: 'bad.txt', path: bad, modified: true },
+				{ id: 2, name: 'good.txt', path: good, modified: true }
+			]
+		},
+		historySnapshots: async (known: [number, number, string, boolean][]) => {
+			calls++;
+			const seen = new Map(known.map(([id, tick]) => [id, tick]));
+			return [
+				{
+					buffer: 1,
+					tick: 2,
+					path: bad,
+					text: 'bad updated\n',
+					fileformat: 'unix' as const,
+					endOfLine: true,
+					modified: true
+				},
+				{
+					buffer: 2,
+					tick: 2,
+					path: good,
+					text: 'good updated\n',
+					fileformat: 'unix' as const,
+					endOfLine: true,
+					modified: true
+				}
+			].filter((entry) => seen.get(entry.buffer) !== entry.tick);
+		}
+	} as unknown as Session;
+
+	const service = new HistoryService(store);
+	await assert.rejects(service.flush(session), SyntaxError);
+	assert.equal(calls, 2);
+	const versions = await store.list(good);
+	assert.equal(versions.length, 1);
+	assert.equal((await store.version(good, versions[0].id)).text, 'good updated\n');
+});

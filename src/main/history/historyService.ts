@@ -108,7 +108,8 @@ export class HistoryService {
 				await this.store.record(value.path, original, 'saved');
 			}
 		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+			const code = (error as NodeJS.ErrnoException).code;
+			if (code !== 'ENOENT' && code !== 'EBUSY' && code !== 'EACCES' && code !== 'EPERM') {
 				throw error;
 			}
 		}
@@ -135,20 +136,35 @@ export class HistoryService {
 		return this.serial(session, async () => {
 			const known = this.tokens.get(session) || new Map<number, HistoryToken>();
 			this.tokens.set(session, known);
+			const failed = new Set<number>();
+			let firstError: unknown;
 			do {
 				const values = await session.historySnapshots([...known.values()]);
 				if (!values.length) {
 					break;
 				}
+				let recorded = 0;
 				for (const value of values) {
-					await this.record(value);
-					// Failed writes never advance the token, so the next pass can retry.
-					known.set(value.buffer, [
-						value.buffer,
-						value.tick,
-						value.fileformat,
-						value.endOfLine
-					]);
+					if (failed.has(value.buffer)) {
+						continue;
+					}
+					try {
+						await this.record(value);
+						// Failed writes never advance the token, so the next pass can retry.
+						known.set(value.buffer, [
+							value.buffer,
+							value.tick,
+							value.fileformat,
+							value.endOfLine
+						]);
+						recorded++;
+					} catch (error) {
+						firstError ??= error;
+						failed.add(value.buffer);
+					}
+				}
+				if (!recorded) {
+					break;
 				}
 			} while (drain);
 			const buffers = new Set(session.state.buffers.map((buffer) => buffer.id));
@@ -156,6 +172,9 @@ export class HistoryService {
 				if (!buffers.has(buffer)) {
 					known.delete(buffer);
 				}
+			}
+			if (firstError !== undefined) {
+				throw firstError;
 			}
 		});
 	}
