@@ -168,6 +168,23 @@ test('status reports a missing gh, a signed-out gh, and the repository and accou
 			assert.equal(status.defaultBranch, 'main');
 		}
 	);
+	const gheCalls = await withReplies(
+		{
+			'api user': 'ghe-user\n',
+			'repo view': {
+				nameWithOwner: 'acme/app',
+				url: 'https://github.enterprise.test/acme/app',
+				defaultBranchRef: { name: 'main' }
+			}
+		},
+		async () => {
+			const status = await githubStatus(folder);
+			assert.equal(status.authenticated, true);
+			assert.equal(status.user, 'ghe-user');
+		}
+	);
+	const userCall = gheCalls.find((call) => call.args.includes('user'));
+	assert.ok(userCall?.args.includes('--hostname=github.enterprise.test'));
 });
 
 test('lists ask gh for the chosen pull requests', async () => {
