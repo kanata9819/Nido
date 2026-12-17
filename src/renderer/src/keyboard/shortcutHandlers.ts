@@ -211,6 +211,7 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 	if (
 		active &&
 		editorWorkspace &&
+		!terminalFocused &&
 		event.ctrlKey &&
 		!event.shiftKey &&
 		!event.altKey &&
