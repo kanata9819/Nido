@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { filterGuideCommands } from '../src/renderer/src/palette/guideCommands';
 import {
 	applyCustomLeaderBindings,
 	leaderKeyLabel,
@@ -86,4 +87,22 @@ test('applyCustomLeaderBindings resolves duplicate keys across overrides without
 	assert.equal(updated.find((c) => c.id === 'Search in files')?.key, 's');
 	const keys = updated.map((c) => c.key).filter(Boolean);
 	assert.equal(new Set(keys).size, keys.length);
+});
+
+test('filterGuideCommands keeps core commands when rebound outside default guide keys', () => {
+	const commands = [
+		makeCommand('Find file', 'f'),
+		makeCommand('Switch file', 'b'),
+		makeCommand('Settings', ',')
+	];
+	const updated = applyCustomLeaderBindings(commands, { 'Find file': 'p' });
+	const shown = filterGuideCommands(updated, ' ');
+	assert.deepEqual(
+		shown.map((c) => [c.id, c.key]),
+		[
+			['Find file', 'p'],
+			['Switch file', 'b'],
+			['Settings', ',']
+		]
+	);
 });
