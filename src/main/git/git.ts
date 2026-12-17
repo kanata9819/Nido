@@ -271,6 +271,9 @@ export async function gitPushBranch(
 	expectedBranch?: string
 ): Promise<{ branch: string; remote: string }> {
 	const { branch, remote, upstream } = await branchDestination(cwd);
+	if (!branch) {
+		throw new Error('Check out a branch first.');
+	}
 	if (expectedBranch !== undefined && branch !== expectedBranch) {
 		throw new Error('The checked-out branch changed. Reopen the GitHub panel and try again.');
 	}
@@ -279,9 +282,6 @@ export async function gitPushBranch(
 	}
 	if (upstream && (!remote || !upstream.startsWith('refs/heads/'))) {
 		throw new Error('Invalid branch name.');
-	}
-	if (!branch) {
-		throw new Error('Check out a branch first.');
 	}
 	const [branchPushRemote, defaultPushRemote] = await Promise.all([
 		git(cwd, ['config', '--get', `branch.${branch}.pushRemote`], true),
