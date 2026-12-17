@@ -138,6 +138,7 @@ export function useBottomPanels({
 	});
 	const workspaceChanged = previous.active !== active;
 	const referencesChanged = workspaceChanged || previous.referenceVersion !== referenceVersion;
+	const newReferences = !workspaceChanged && previous.referenceVersion !== referenceVersion;
 	const debuggerChanged = workspaceChanged || previous.hasDebugger !== hasDebugger;
 	const debugStatusChanged = workspaceChanged || previous.debugStatus !== debugStatus;
 	// Apply new session signals before committing UI, while preserving a user-closed panel.
@@ -146,7 +147,7 @@ export function useBottomPanels({
 		if (referencesChanged && state.references) {
 			const visible = dismissedReferences[active] !== referenceVersion;
 			setReferencesVisible(visible);
-			if (visible) {
+			if (visible && newReferences) {
 				setBottomPanel('references');
 				setReferencesFocusTick((value) => value + 1);
 			}
