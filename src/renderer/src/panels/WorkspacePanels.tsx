@@ -58,6 +58,7 @@ export default function WorkspacePanels({
 							blocked={blocked}
 							state={state.debug}
 							focusTick={panels.debugFocusTick}
+							onFocusHandled={panels.consumeDebugFocus}
 							onClose={panels.closeDebugger}
 							action={panels.debug}
 						/>

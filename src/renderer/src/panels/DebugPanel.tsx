@@ -132,11 +132,13 @@ export default function DebugPanel({
 	state,
 	action,
 	focusTick,
+	onFocusHandled,
 	onClose
 }: {
 	blocked?: boolean;
 	state?: DebugState;
 	focusTick: number;
+	onFocusHandled?: () => void;
 	onClose: () => void;
 	action: Action;
 }): React.JSX.Element {
@@ -147,7 +149,14 @@ export default function DebugPanel({
 	const focused = useRef(false);
 	const awaitingVariables = useRef(false);
 	const [selected, setSelected] = useState<number>();
-	useFocusRestoration(panel, focused, awaitingVariables, focusTick, state?.variables);
+	useFocusRestoration(
+		panel,
+		focused,
+		awaitingVariables,
+		focusTick,
+		state?.variables,
+		onFocusHandled
+	);
 	const paused = state?.status === 'paused';
 	const [showPausedConsole, setShowPausedConsole] = useState(false);
 	const docked = state?.kind === 'debug' && !['idle', 'finished', 'error'].includes(state.status);
@@ -403,17 +412,19 @@ function useFocusRestoration(
 	focusedRef: RefObject<boolean>,
 	awaitingVariablesRef: RefObject<boolean>,
 	focusTick: number,
-	variables: DebugVariable[] | undefined
+	variables: DebugVariable[] | undefined,
+	onFocusHandled?: () => void
 ): void {
 	const lastFocusTick = useRef(0);
 	useEffect(() => {
-		const requested = focusTick !== lastFocusTick.current;
+		const requested = focusTick > 0 && focusTick !== lastFocusTick.current;
 		lastFocusTick.current = focusTick;
 		if (requested) {
 			awaitingVariablesRef.current = !variables?.length;
+			onFocusHandled?.();
 		}
 		if (
-			(focusTick && requested) ||
+			requested ||
 			(focusedRef.current &&
 				(awaitingVariablesRef.current ||
 					!panelRef.current?.contains(document.activeElement)) &&
@@ -432,7 +443,7 @@ function useFocusRestoration(
 				awaitingVariablesRef.current = false;
 			}
 		}
-	}, [panelRef, focusedRef, awaitingVariablesRef, focusTick, variables]);
+	}, [panelRef, focusedRef, awaitingVariablesRef, focusTick, variables, onFocusHandled]);
 }
 
 /** The panel's buttons: run, debug, step and stop, enabled to match the debugger's state. */
