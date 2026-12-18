@@ -138,7 +138,9 @@ export function useCompletionMenu(
 				!(event.ctrlKey && !altGraph) && !(event.altKey && !altGraph) && !event.metaKey;
 			if (
 				navigation ||
-				['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'Dead'].includes(event.key) ||
+				['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'Dead'].includes(
+					event.key
+				) ||
 				(event.ctrlKey && !altGraph && event.code === 'Space') ||
 				(plainModifier && (event.key === 'Backspace' || /^[\p{L}\p{N}_]$/u.test(event.key)))
 			) {
