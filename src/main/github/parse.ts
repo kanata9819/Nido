@@ -237,14 +237,14 @@ export function splitPullRequestDiff(diff: string): Map<string, string> {
 		// Only the header, before the first hunk, names the file; added lines can look alike.
 		const hunk = part.search(/^@@ /m);
 		const header = hunk === -1 ? part : part.slice(0, hunk);
-		const newPath = header.match(/^\+\+\+ ("?b\/.*)$/m)?.[1];
-		const oldPath = header.match(/^--- ("?a\/.*)$/m)?.[1];
-		const renamed = header.match(/^rename to (.*)$/m)?.[1];
+		const newPath = header.match(/^\+\+\+ ("?b\/.*?)\r?$/m)?.[1];
+		const oldPath = header.match(/^--- ("?a\/.*?)\r?$/m)?.[1];
+		const renamed = header.match(/^rename to (.*?)\r?$/m)?.[1];
 		// Without ---/+++ lines (a binary file or a pure rename), the first line names the file.
 		// An unquoted path can itself contain " b/". Match both sides against the same path
 		// before trying the fallback for a header with different paths.
-		const samePath = header.match(/^diff --git a\/(.+) (b\/\1)$/m)?.[2];
-		const named = header.match(/^diff --git (?:"a\/.*" ("b\/.*")|a\/.* (b\/.*))$/m);
+		const samePath = header.match(/^diff --git a\/(.+) (b\/\1)\r?$/m)?.[2];
+		const named = header.match(/^diff --git (?:"a\/.*" ("b\/.*?")|a\/.* (b\/.*?))\r?$/m);
 		const raw = newPath ?? oldPath ?? samePath ?? named?.[1] ?? named?.[2];
 		const path =
 			newPath === undefined && renamed ? diffPath(renamed, false) : raw && diffPath(raw);
