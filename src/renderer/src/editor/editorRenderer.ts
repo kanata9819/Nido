@@ -104,7 +104,6 @@ export class EditorRenderer {
 	private readonly resizer: ReturnType<typeof createEditorResizer>;
 	private readonly observer: ResizeObserver;
 	private resolution?: MediaQueryList;
-	private hostBounds?: DOMRectReadOnly;
 	private readonly unsubscribe: () => void;
 	/** Fills the scroll caches once the editor has been idle for a moment after a jump. */
 	private warmTimer?: ReturnType<typeof setTimeout>;
@@ -152,10 +151,10 @@ export class EditorRenderer {
 				this.receiveRedraw(event);
 			}
 		});
-		this.observer = new ResizeObserver(this.onLayoutChange);
+		this.observer = new ResizeObserver(this.stopMotion);
 		this.observer.observe(host);
 		this.watchResolution();
-		window.addEventListener('resize', this.onLayoutChange);
+		window.addEventListener('resize', this.stopMotion);
 		this.cursor.resetBlink();
 	}
 
@@ -178,8 +177,7 @@ export class EditorRenderer {
 		input.removeEventListener('blur', this.pauseMotion);
 		this.observer.disconnect();
 		this.resolution?.removeEventListener('change', this.resolutionChanged);
-		window.removeEventListener('resize', this.onLayoutChange);
-		this.hostBounds = undefined;
+		window.removeEventListener('resize', this.stopMotion);
 		this.unsubscribe();
 		cancelAnimationFrame(this.frame);
 		this.previousFrame.width = 0;
@@ -252,11 +250,6 @@ export class EditorRenderer {
 	private get animate(): boolean {
 		return this.options.animationsRef.current && !this.reducedMotion.matches;
 	}
-
-	private onLayoutChange = (): void => {
-		this.hostBounds = undefined;
-		this.stopMotion();
-	};
 
 	private stopMotion = (): void => {
 		this.stopMotionForInput();
@@ -340,7 +333,7 @@ export class EditorRenderer {
 
 	private resolutionChanged = (): void => {
 		this.watchResolution();
-		this.onLayoutChange();
+		this.stopMotion();
 	};
 
 	/** Paint one frame, and request another while anything is still animating. */
@@ -348,19 +341,16 @@ export class EditorRenderer {
 		const { id, grid, host, surface, input, pixelScroll, onReady } = this.options;
 		this.frame = 0;
 		if (this.disposed || host.hidden || document.hidden) {
-			this.hostBounds = undefined;
 			return;
 		}
 		this.scrolling.pauseIfDisabled();
 		if (!this.options.scrollEnabledRef.current) {
 			this.deferredScroll = undefined;
 		}
-		const hostBounds = this.hostBounds ?? host.getBoundingClientRect();
+		const hostBounds = host.getBoundingClientRect();
 		if (!hostBounds.width || !hostBounds.height) {
-			this.hostBounds = undefined;
 			return;
 		}
-		this.hostBounds = hostBounds;
 		const now = performance.now();
 		this.advanceScrolling(now);
 		const focused = document.activeElement === input;
