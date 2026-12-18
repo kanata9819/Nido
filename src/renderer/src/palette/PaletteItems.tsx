@@ -131,7 +131,7 @@ export default function PaletteItems({
 			confirmation.confirm();
 			return true;
 		}
-		if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) {
+		if (!['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock'].includes(event.key)) {
 			confirmation.cancel();
 		}
 		return false;
