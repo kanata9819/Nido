@@ -99,12 +99,18 @@ export default memo(MarkdownPreview);
 function MarkdownPreview({
 	workspaceId,
 	root,
+	inert = false,
+	focusTick = 0,
+	onFocusHandled,
 	onClose,
 	focusEditor
 }: {
 	workspaceId: string;
 	/** The workspace's folder, which links to other files are resolved in. */
 	root: string;
+	inert?: boolean;
+	focusTick?: number;
+	onFocusHandled?: () => void;
 	onClose: () => void;
 	focusEditor: () => void;
 }): React.JSX.Element {
@@ -132,7 +138,6 @@ function MarkdownPreview({
 		let pending = false;
 		// Whether the buffer may have changed since the last read.
 		let dirty = true;
-		body.current?.focus();
 		// Read the buffer, at most one read at a time, while the window is visible.
 		const refresh = (): void => {
 			if (cancelled || document.hidden || pending || !dirty) {
@@ -244,8 +249,20 @@ function MarkdownPreview({
 		[workspaceId, path, root, captureFocus, focusEditor]
 	);
 
+	useEffect(() => {
+		if (focusTick > 0 && !inert) {
+			body.current?.focus();
+			onFocusHandled?.();
+		}
+	}, [focusTick, inert, onFocusHandled]);
+
 	return (
-		<section className={styles.pane} aria-label={t('Markdown preview')}>
+		<section
+			className={styles.pane}
+			aria-label={t('Markdown preview')}
+			inert={inert}
+			aria-hidden={inert || undefined}
+		>
 			<header>
 				<strong>{t('Markdown preview')}</strong>
 				<span>Ctrl+J · Ctrl+Shift+V</span>
