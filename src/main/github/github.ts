@@ -73,18 +73,39 @@ function signedOut(error: GhError): boolean {
 /** Whether gh is installed and signed in, and the repository and branch of `cwd`. */
 export async function githubStatus(cwd: string): Promise<GitHubStatus> {
 	repositories.delete(cwd);
-	// Start repo view and current branch lookup in parallel with auth verification to cut a
-	// network round-trip on the happy path; attach catch handlers so early auth exits never leak.
+	// Start repo view and current branch lookup in parallel, then check auth against the
+	// repository's host so GitHub Enterprise Server workspaces query their own user.
 	const branchRequest = gitCurrentBranch(cwd).catch(() => undefined);
-	const repositoryRequest = ghJson<{
+	const repositoryResult = ghJson<{
 		nameWithOwner?: string;
 		url?: string;
 		defaultBranchRef?: { name?: string };
-	}>(cwd, ['repo', 'view', '--json', 'nameWithOwner,url,defaultBranchRef']);
-	repositoryRequest.catch(() => {});
+	}>(cwd, ['repo', 'view', '--json', 'nameWithOwner,url,defaultBranchRef']).then(
+		(repository) => ({ repository, error: undefined }),
+		(error: unknown) => ({ repository: undefined, error })
+	);
+	const { repository, error: repositoryError } = await repositoryResult;
+	let host: string | undefined;
+	if (repository?.url) {
+		try {
+			const parsed = new URL(repository.url);
+			if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') && parsed.hostname) {
+				host = parsed.hostname;
+			}
+		} catch {
+			// Ignore malformed URLs and fall back to gh's default host.
+		}
+	}
 	let user: string;
 	try {
-		user = (await gh(cwd, ['api', 'user', '--jq', '.login'])).trim();
+		const args = [
+			'api',
+			'user',
+			'--jq',
+			'.login',
+			...(host && host !== 'github.com' ? [`--hostname=${host}`] : [])
+		];
+		user = (await gh(cwd, args)).trim();
 	} catch (error) {
 		if (error instanceof GhError && error.missing) {
 			return { installed: false, authenticated: false, message: error.message };
@@ -104,29 +125,28 @@ export async function githubStatus(cwd: string): Promise<GitHubStatus> {
 			message: 'Sign in with `gh auth login`, then refresh.'
 		};
 	}
-	try {
-		const [repository, branch] = await Promise.all([repositoryRequest, branchRequest]);
-		const [owner, name] = (repository.nameWithOwner ?? '').split('/');
-		if (owner && name) {
-			repositories.set(cwd, Promise.resolve({ owner, name }));
-		}
+	if (repositoryError !== undefined || !repository) {
 		return {
 			installed: true,
 			authenticated: true,
 			user,
-			repository: repository.nameWithOwner,
-			url: repository.url,
-			defaultBranch: repository.defaultBranchRef?.name,
-			branch: branch || undefined
-		};
-	} catch (error) {
-		return {
-			installed: true,
-			authenticated: true,
-			user,
-			message: errorText(error)
+			message: errorText(repositoryError)
 		};
 	}
+	const branch = await branchRequest;
+	const [owner, name] = (repository.nameWithOwner ?? '').split('/');
+	if (owner && name) {
+		repositories.set(cwd, Promise.resolve({ owner, name }));
+	}
+	return {
+		installed: true,
+		authenticated: true,
+		user,
+		repository: repository.nameWithOwner,
+		url: repository.url,
+		defaultBranch: repository.defaultBranchRef?.name,
+		branch: branch || undefined
+	};
 }
 
 /** Up to 100 pull requests: open ones, the user's, those awaiting their review, or closed. */
