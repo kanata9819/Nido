@@ -86,9 +86,7 @@ app.whenReady()
 		const height = Math.min(area.height, Math.max(minHeight, validSize ? saved.height : 940));
 		const devIcon = join(neovimResources, 'icon-dev.png');
 		const iconPath =
-			(!app.isPackaged || existsSync(devIcon)) && existsSync(devIcon)
-				? devIcon
-				: join(neovimResources, 'icon.png');
+			!app.isPackaged && existsSync(devIcon) ? devIcon : join(neovimResources, 'icon.png');
 		window = new BrowserWindow({
 			icon: iconPath,
 			title: 'Nido',
