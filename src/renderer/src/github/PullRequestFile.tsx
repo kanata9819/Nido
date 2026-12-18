@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import type {
 	PullRequestDetails,
@@ -42,6 +42,7 @@ export default function PullRequestFile({
 	act
 }: PullRequestFileProps): React.JSX.Element {
 	const t = useI18n();
+	const threadsSection = useRef<HTMLElement>(null);
 	const threads = pr.threads.filter((thread) => thread.path === path);
 	const focusThreads = historical || diff === undefined;
 	const canCommentOnLine = !historical && diff !== undefined && pr.state === 'OPEN';
@@ -67,9 +68,10 @@ export default function PullRequestFile({
 				</div>
 			)}
 			<section
+				ref={threadsSection}
 				className={styles.threads}
 				aria-label={t('Review threads')}
-				tabIndex={focusThreads ? 0 : undefined}
+				tabIndex={focusThreads ? 0 : -1}
 				data-git-summary={focusThreads || undefined}
 			>
 				<header className={styles.threadsHeading}>
@@ -95,7 +97,12 @@ export default function PullRequestFile({
 						diffTarget={diffTarget}
 						busy={busy}
 						act={act}
-						setCommenting={setCommenting}
+						setCommenting={(open) => {
+							setCommenting(open);
+							if (!open) {
+								threadsSection.current?.focus();
+							}
+						}}
 					/>
 				)}
 				{threads.map((thread) => (
@@ -222,6 +229,7 @@ function Thread({
 }): React.JSX.Element {
 	const t = useI18n();
 	const [replying, setReplying] = useState(false);
+	const replyButton = useRef<HTMLButtonElement>(null);
 	return (
 		<article className={styles.thread} data-resolved={thread.isResolved || undefined}>
 			<header>
@@ -237,7 +245,7 @@ function Thread({
 				)}
 				{thread.isResolved && <span className={styles.label}>{t('Resolved')}</span>}
 				<span />
-				<button disabled={busy} onClick={() => setReplying(true)}>
+				<button ref={replyButton} disabled={busy} onClick={() => setReplying(true)}>
 					{t('Reply')}
 				</button>
 				<button
@@ -281,7 +289,10 @@ function Thread({
 							return sent;
 						})
 					}
-					onCancel={() => setReplying(false)}
+					onCancel={() => {
+						setReplying(false);
+						replyButton.current?.focus();
+					}}
 				/>
 			)}
 		</article>

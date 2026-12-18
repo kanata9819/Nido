@@ -1419,7 +1419,7 @@ test('the overview and the issue preview take focus and their keys work there', 
 	await page.keyboard.press('v');
 	await expect(page.getByRole('textbox', { name: 'Review summary' })).toBeFocused();
 	await page.keyboard.press('Escape');
-	await overview.focus();
+	await expect(overview).toBeFocused();
 	await page.keyboard.press('c');
 	await expect(page.getByRole('textbox', { name: 'Comment on the pull request' })).toBeFocused();
 	// While typing, the keys are text.
