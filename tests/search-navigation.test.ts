@@ -34,6 +34,9 @@ test('parseGlobFilter collapses repeated globstars to avoid ReDoS', () => {
 	const start = performance.now();
 	assert.equal(matchesGlobFilter(deepPath, repeated), false);
 	assert.equal(matchesGlobFilter(`${'a/'.repeat(10)}target.ts`, repeated), true);
+	const interleaved = parseGlobFilter('a**a**a**a**a**a**a**a**b');
+	assert.equal(matchesGlobFilter(`${'a'.repeat(40)}c`, interleaved), false);
+	assert.equal(matchesGlobFilter(`${'a'.repeat(10)}b`, interleaved), true);
 	assert.ok(performance.now() - start < 200);
 });
 
