@@ -629,3 +629,70 @@ test('Ctrl+H and Ctrl+J skip Explorer, Debugger and GitHub tab when focus change
 		else Reflect.deleteProperty(globalThis, 'window');
 	}
 });
+
+test('Ctrl+H/J/K/L pass through to the integrated terminal panel when terminalFocused is true', () => {
+	const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+	const unexpected = (): never => {
+		assert.fail('unexpected call');
+	};
+	try {
+		Object.defineProperty(globalThis, 'document', {
+			configurable: true,
+			value: {
+				activeElement: {
+					closest: (): null => null,
+					getAttribute: (name: string): string | null =>
+						name === 'data-editor-input' ? 'terminal' : null,
+					hasAttribute: (): boolean => false
+				},
+				querySelector: (): null => null
+			}
+		});
+		let handler!: ReturnType<typeof createKeyboardHandler>;
+		function Probe(): null {
+			handler = createKeyboardHandler({
+				terminalCopyMode: unexpected,
+				terminalShell: unexpected,
+				toggleTerminalMaximized: unexpected,
+				save: unexpected,
+				panel: null,
+				leader: false,
+				error: '',
+				dismissError: unexpected,
+				focusEditor: unexpected,
+				showExplorer: unexpected,
+				showDebugger: unexpected,
+				closeReferences: unexpected,
+				toggleTerminal: unexpected,
+				restartShell: unexpected,
+				create: unexpected,
+				showPanel: unexpected,
+				nextWorkspace: unexpected,
+				moveWorkspace: unexpected,
+				modal: { current: null },
+				mode: { current: {} },
+				active: 'workspace',
+				workspaces: [{ id: 'workspace', name: 'W', root: '/w', kind: 'editor' }],
+				commands: [],
+				state: { buffers: [{ id: 1 }], current: 1, filetype: 'typescript' },
+				run: unexpected,
+				setLeader: unexpected,
+				activate: unexpected
+			});
+			return null;
+		}
+		renderToStaticMarkup(createElement(Probe));
+		for (const key of ['h', 'j', 'k', 'l']) {
+			handler({
+				...keyEvent(key, false),
+				ctrlKey: true,
+				altKey: false,
+				preventDefault: unexpected,
+				stopPropagation: unexpected
+			} as KeyboardEvent);
+		}
+	} finally {
+		if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+		else Reflect.deleteProperty(globalThis, 'document');
+	}
+});

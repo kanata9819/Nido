@@ -541,7 +541,7 @@ test('terminal toggle, focus, background execution and standalone terminal sessi
 			.toContain('alive');
 		await page.keyboard.press('Control+j');
 		await expect(terminal.getByRole('textbox', { name: 'Terminal input' })).toBeFocused();
-		await page.keyboard.press('Control+k');
+		await page.keyboard.press('Alt+1');
 		await expect(page.getByRole('textbox', { name: 'Neovim input' })).toBeFocused();
 		await page.keyboard.press('Control+j');
 		await expect(terminal.getByRole('textbox', { name: 'Terminal input' })).toBeFocused();

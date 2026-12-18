@@ -433,7 +433,7 @@ test('terminal startup in another workspace cannot take focus from the current e
 	await page.keyboard.press('Control+`');
 	const betaTerminal = page.getByRole('region', { name: 'Terminal', exact: true });
 	await expect(betaTerminal).toBeVisible();
-	await page.keyboard.press('Control+k');
+	await page.keyboard.press('Alt+2');
 	const editor = page.getByRole('textbox', { name: 'Neovim input' });
 	await expect(editor).toBeFocused();
 	await page.evaluate(() =>
@@ -538,7 +538,7 @@ test('a delayed shell restart cannot take focus after returning to the editor', 
 	await expect(page.getByRole('textbox', { name: 'Terminal input' })).toBeFocused();
 	await page.keyboard.press('Control+Shift+r');
 	await expect.poll(() => page.evaluate(() => window.rendererTest?.pending.length)).toBe(1);
-	await page.keyboard.press('Control+k');
+	await page.keyboard.press('Alt+1');
 	await expect(editor).toBeFocused();
 	await page.evaluate(() => window.rendererTest.settle('restartTerminal', 0, undefined));
 	await page.evaluate(
@@ -561,7 +561,7 @@ test('closing an overlay returns focus to the editor or terminal that had it', a
 	await expect(editor).toBeFocused();
 	await page.keyboard.press('Control+`');
 	await expect(terminal).toBeFocused();
-	await page.keyboard.press('Control+k');
+	await page.keyboard.press('Alt+1');
 	await expect(editor).toBeFocused();
 	const frames = (): Promise<unknown> =>
 		page.evaluate(
