@@ -145,7 +145,7 @@ export async function githubStatus(cwd: string): Promise<GitHubStatus> {
 		repository: repository.nameWithOwner,
 		url: repository.url,
 		defaultBranch: repository.defaultBranchRef?.name,
-		branch: branch || undefined
+		branch: branch && !branch.endsWith(' (detached)') ? branch : undefined
 	};
 }
 

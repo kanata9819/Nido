@@ -1374,3 +1374,29 @@ test('splitDiff strips trailing CR so CRLF hunk headers parse and full-line rewr
 	assert.equal(rows[1].before?.text, 'same');
 	assert.equal(changedRange(rows[0].before!.text, rows[0].after!.text), undefined);
 });
+
+test('gitPushBranch reports detached HEAD before expectedBranch mismatch', async (context) => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-git-detached-push-'));
+	context.after(() => rm(root, { recursive: true, force: true }));
+	const git = (...args: string[]): void => {
+		execFileSync('git', args, { cwd: root, windowsHide: true, stdio: 'ignore' });
+	};
+	git('init', '-q', '-b', 'main');
+	git(
+		'-c',
+		'user.name=Test',
+		'-c',
+		'user.email=test@example.com',
+		'-c',
+		'commit.gpgsign=false',
+		'commit',
+		'--allow-empty',
+		'-qm',
+		'initial'
+	);
+	git('checkout', '--detach', 'HEAD');
+	await assert.rejects(
+		gitPushBranch(root, 'main', 'abc1234 (detached)'),
+		/Check out a branch first\./
+	);
+});
