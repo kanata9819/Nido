@@ -185,6 +185,9 @@ export class SessionEvents {
 			// Grid rows and their fractional offset must become visible together.
 			this.pendingRedraw.push(['flush', []]);
 			this.publishPendingRedraw();
+		} else if (this.pendingUI) {
+			this.pendingUI = false;
+			this.publishUI();
 		}
 		if (this.pendingState) {
 			this.pendingState = false;
