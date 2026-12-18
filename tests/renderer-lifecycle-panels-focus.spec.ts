@@ -1034,8 +1034,9 @@ test('maximized terminal restores when focus enters the editor via Explorer', as
 	await page.keyboard.press('Control+Shift+Enter');
 	await expect(panel.getByRole('button', { name: 'Restore terminal size' })).toBeVisible();
 	// Move focus outside the editor container (to Explorer), then into the editor.
-	await page.keyboard.press('Control+h');
-	await expect(page.getByRole('tree', { name: 'Project files' })).toBeFocused();
+	const explorer = page.getByRole('tree', { name: 'Project files' });
+	await explorer.click();
+	await expect(explorer).toBeFocused();
 	await page.keyboard.press('Control+l');
 	await expect(editor).toBeFocused();
 	await expect(panel.getByRole('button', { name: 'Maximize terminal' })).toBeVisible();
