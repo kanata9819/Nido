@@ -429,6 +429,7 @@ export class GridAtlasRows {
 				if (
 					cell &&
 					index >= 0 &&
+					index < columns &&
 					((x + left[index] < pitch && x + right[index] > 0) ||
 						// A background is filled half a pixel into the next cell.
 						(offset === -1 && filled[index]))
@@ -473,6 +474,7 @@ export class GridAtlasRows {
 						if (
 							cell &&
 							index >= 0 &&
+							index < columns &&
 							((x + left[index] < pitch && x + right[index] > 0) ||
 								(offset === -1 && filled[index]))
 						) {
