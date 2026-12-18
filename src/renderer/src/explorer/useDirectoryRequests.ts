@@ -26,6 +26,8 @@ export interface DirectoryRequests {
 	any: () => boolean;
 	/** Reload some folders (`paths`) or all of them. */
 	invalidate: (paths?: string[]) => void;
+	/** Drop cached listings for folders that are no longer watched. */
+	prune: (kept: Set<string>) => void;
 	/** The listing of a folder, reusing a request in progress unless `replace` is set. */
 	request: (path: string, replace?: boolean) => DirectoryRequest;
 }
@@ -131,6 +133,17 @@ export function useDirectoryRequests(workspaceId: string): DirectoryRequests {
 	}, []);
 	const generation = useCallback(() => requestGeneration.current, []);
 	const any = useCallback(() => requests.current.size > 0, []);
+	const watched = useRef(new Set<string>());
+	const prune = useCallback((kept: Set<string>): void => {
+		// Revealing a file can start a child read before its parent expands.
+		// Evict only folders that actually left the watch list.
+		for (const path of watched.current) {
+			if (!kept.has(path)) {
+				requests.current.delete(path);
+			}
+		}
+		watched.current = kept;
+	}, []);
 
-	return { revision, generation, isCurrent, forget, any, invalidate, request };
+	return { revision, generation, isCurrent, forget, any, invalidate, prune, request };
 }

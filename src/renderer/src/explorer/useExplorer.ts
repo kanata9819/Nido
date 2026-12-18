@@ -92,10 +92,10 @@ export function useExplorer({
 
 	// The effects below run in this order; each later one relies on the requests above.
 	const listings = useDirectoryRequests(workspace.id);
-	const { request, isCurrent, forget, invalidate } = listings;
+	const { request, isCurrent, forget, invalidate, prune } = listings;
 	const pageVisible = usePageVisible();
 	const shown = active && pageVisible;
-	useDirectoryWatch(workspace.id, active, pageVisible, watchedDirectories, onError);
+	useDirectoryWatch(workspace.id, active, pageVisible, watchedDirectories, onError, prune);
 	useReloadOnReturn(shown, listings.any, invalidate);
 	useRevealFile({
 		root: workspace.root,
