@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type Ref } from 'react';
 import { useErrorMessage, useI18n } from '../i18n';
 import type { MergeMethod, PullRequestDetails, ReviewEvent } from '../../../shared/github';
 import { Composer } from './Composer';
@@ -36,7 +36,7 @@ export default function PullRequestOverview({
 	openInBrowser: () => void;
 }): React.JSX.Element {
 	const t = useI18n();
-	const overview = useRef<HTMLDivElement>(null);
+	const overview = useRef<HTMLElement>(null);
 	const cancelForm = (): void => {
 		setForm(undefined);
 		overview.current?.focus();
@@ -45,8 +45,8 @@ export default function PullRequestOverview({
 	const canMerge = canMergePullRequest(pr);
 	const canReview = canReviewPullRequest(pr);
 	return (
-		<div ref={overview} className={styles.overview} tabIndex={-1}>
-			<PullRequestDescription pr={pr} />
+		<div className={styles.overview}>
+			<PullRequestDescription ref={overview} pr={pr} />
 			{form === 'comment' ? (
 				<Composer
 					label={t('Comment on the pull request')}
@@ -108,16 +108,19 @@ export default function PullRequestOverview({
 }
 
 export function PullRequestDescription({
+	ref,
 	pr,
 	showLabels = true
 }: {
 	pr: PullRequestDetails;
+	ref?: Ref<HTMLElement>;
 	showLabels?: boolean;
 }): React.JSX.Element {
 	const t = useI18n();
 	const decision = reviewDecisionTitle(pr.reviewDecision);
 	return (
 		<section
+			ref={ref}
 			className={`${gitStyles.commitSummary} ${styles.summary}`}
 			data-git-summary
 			tabIndex={0}
