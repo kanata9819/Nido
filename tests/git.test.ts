@@ -1364,3 +1364,13 @@ test('gitSwitch rejects local branches whose name starts with a dash', async (co
 	git('update-ref', 'refs/heads/-f', 'HEAD');
 	await assert.rejects(gitSwitch(root, 'refs/heads/-f', false), /Invalid branch name/);
 });
+
+test('splitDiff strips trailing CR so CRLF hunk headers parse and full-line rewrites avoid inline emphasis', () => {
+	const rows = splitDiff('@@ -1,2 +1,2 @@ context\r\n-alpha\r\n+omega\r\n same\r\n');
+	assert.equal(rows.length, 2);
+	assert.deepEqual(rows[0].hunk, { before: 1, after: 1, context: 'context' });
+	assert.equal(rows[0].before?.text, 'alpha');
+	assert.equal(rows[0].after?.text, 'omega');
+	assert.equal(rows[1].before?.text, 'same');
+	assert.equal(changedRange(rows[0].before!.text, rows[0].after!.text), undefined);
+});
