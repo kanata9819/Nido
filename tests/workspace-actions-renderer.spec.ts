@@ -498,6 +498,8 @@ test('moving focus to the editor restores a maximized terminal so the editor can
 	await page.keyboard.press('Control+Shift+Enter');
 	await expect(panel.getByRole('button', { name: 'Restore terminal size' })).toBeVisible();
 	await page.keyboard.press('Control+k');
+	await expect(input).toBeFocused();
+	await page.keyboard.press('Alt+1');
 	await expect(page.getByRole('textbox', { name: 'Neovim input', exact: true })).toBeFocused();
 	await expect(panel.getByRole('button', { name: 'Maximize terminal' })).toBeVisible();
 	// Going back to the terminal leaves it at its normal size.
