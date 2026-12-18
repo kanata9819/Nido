@@ -32,6 +32,7 @@ export interface BottomPanels {
 	bottomPanel: 'debug' | 'references' | 'terminal';
 	debugVisible: boolean;
 	debugFocusTick: number;
+	consumeDebugFocus: () => void;
 	referencesVisible: boolean;
 	referencesFocusTick: number;
 	terminalVisible: boolean;
@@ -478,10 +479,12 @@ export function useBottomPanels({
 		[active, run]
 	);
 
+	const consumeDebugFocus = useCallback(() => setDebugFocusTick(0), []);
 	return {
 		bottomPanel,
 		debugVisible,
 		debugFocusTick,
+		consumeDebugFocus,
 		referencesVisible,
 		referencesFocusTick,
 		terminalVisible,
