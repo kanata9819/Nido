@@ -143,3 +143,26 @@ test(
 		}
 	}
 );
+
+test(
+	'openTerminal immediately after closeTerminal starts fresh instead of failing with Terminal was closed',
+	{ timeout: 30000 },
+	async () => {
+		const root = await mkdtemp(join(tmpdir(), 'nido-terminal-reopen-race-'));
+		let owner: Session | undefined;
+		try {
+			owner = await Session.create(root, () => {});
+			const first = owner.openTerminal(process.platform === 'win32' ? 'cmd.exe' : 'auto');
+			const closing = owner.closeTerminal();
+			const second = owner.openTerminal(process.platform === 'win32' ? 'cmd.exe' : 'auto');
+			await assert.rejects(first, /Terminal was closed/);
+			await closing;
+			const terminal = await second;
+			assert.equal(terminal.running, true);
+			assert.equal(owner.workspace.terminalId, terminal.workspace.id);
+		} finally {
+			await owner?.stop();
+			await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		}
+	}
+);
