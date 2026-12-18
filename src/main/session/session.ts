@@ -473,7 +473,7 @@ export class Session {
 		if (this.workspace.kind !== 'terminal') {
 			throw new Error('Not a terminal session.');
 		}
-		return this.interaction.enqueue(async () => {
+		return this.interaction.command(async () => {
 			const selected = await this.client.request('nvim_exec_lua', [
 				`return require('nido_terminal').${action}(...)`,
 				[job]
@@ -486,7 +486,7 @@ export class Session {
 	}
 
 	private async runTerminalShell(action: 'start' | 'add', shell: string): Promise<void> {
-		return this.interaction.enqueue(async () => {
+		return this.interaction.command(async () => {
 			this.interaction.forgetCopyMode();
 			if (!terminalShells.includes(shell as TerminalShell)) {
 				throw new Error('Invalid terminal shell.');

@@ -273,3 +273,36 @@ test(
 		}
 	}
 );
+
+test(
+	'shell actions refuse instead of deadlocking when copy mode is waiting for a key',
+	{ timeout: 20000 },
+	async () => {
+		const root = await mkdtemp(join(tmpdir(), 'nido-copy-mode-shell-guard-'));
+		let terminal: Session | undefined;
+		try {
+			terminal = await Session.create(root, () => {});
+			await terminal.startTerminal(shell);
+			await terminal.enterCopyMode();
+			await terminal.input('f');
+
+			await assert.rejects(
+				terminal.addTerminalShell(shell),
+				/Finish the current Neovim command/
+			);
+			await assert.rejects(
+				terminal.selectTerminalShell(terminal.state.terminalShells!.jobs[0]),
+				/Finish the current Neovim command/
+			);
+
+			// Input queue remains unblocked so <Esc> completes/cancels the pending command.
+			await terminal.input('<Esc>');
+			assert.equal(await terminal.inputMode(), 'nt');
+			await terminal.input('q');
+			assert.equal(await terminal.inputMode(), 't');
+		} finally {
+			await terminal?.stop();
+			await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+		}
+	}
+);
