@@ -452,7 +452,7 @@ export function useBottomPanels({
 		}
 	}, [active, workspace?.kind, workspace?.sleeping, bottomPanel, debugVisible, focusEditor]);
 	const toggleReferences = useCallback((): void => {
-		if (!active || workspace?.sleeping) {
+		if (!active || workspace?.kind === 'terminal' || workspace?.sleeping) {
 			return;
 		}
 		const opening = bottomPanel !== 'references' || !referencesVisible;
@@ -465,6 +465,7 @@ export function useBottomPanels({
 		}
 	}, [
 		active,
+		workspace?.kind,
 		workspace?.sleeping,
 		bottomPanel,
 		referencesVisible,
