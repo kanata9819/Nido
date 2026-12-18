@@ -247,7 +247,7 @@ test('upward touchpad gestures stop at the first row while replies are delayed',
 			);
 			await window.nido.input(
 				id,
-				":lua vim.api.nvim_buf_clear_namespace(0,vim.api.nvim_create_namespace('boundary-test'),0,-1); vim.cmd.redraw()<CR>"
+				":lua vim.api.nvim_buf_clear_namespace(0,vim.api.nvim_create_namespace('boundary-test'),0,-1); vim.cmd.redraw({ bang = true })<CR>"
 			);
 			await window.nido.inputMode(id);
 		}, restored.active);

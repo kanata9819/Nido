@@ -122,20 +122,31 @@ test(
 				/lib\.rs/,
 				JSON.stringify({ packs: await session.languagePacks(), messages })
 			);
-			await lua('vim.api.nvim_win_set_cursor(0, {3, 18}); require("nido_references").find()');
-			for (
-				let attempt = 0;
-				attempt < 100 && session.state.references?.loading !== false;
-				attempt++
-			) {
-				await new Promise((done) => setTimeout(done, 100));
+			let referenceList = session.state.references!;
+			let call = -1;
+			for (let retry = 0; retry < 10; retry++) {
+				await lua(
+					'vim.api.nvim_win_set_cursor(0, {3, 18}); require("nido_references").find()'
+				);
+				for (
+					let attempt = 0;
+					attempt < 100 && session.state.references?.loading !== false;
+					attempt++
+				) {
+					await new Promise((done) => setTimeout(done, 100));
+				}
+				referenceList = session.state.references!;
+				assert.equal(referenceList.loading, false);
+				assert.equal(referenceList.error, '');
+				call = referenceList.items.findIndex(
+					(item) => item.path.endsWith('main.rs') && item.line === 3
+				);
+				if (call >= 0) {
+					break;
+				}
+				// rust-analyzer can respond before workspace indexing includes the call site.
+				await new Promise((done) => setTimeout(done, 500));
 			}
-			const referenceList = session.state.references!;
-			assert.equal(referenceList.loading, false);
-			assert.equal(referenceList.error, '');
-			const call = referenceList.items.findIndex(
-				(item) => item.path.endsWith('main.rs') && item.line === 3
-			);
 			assert.ok(call >= 0, 'References include the call site');
 			await lua("vim.api.nvim_exec_autocmds('CursorMoved', {buffer=0})");
 			let highlights: number[][] = [];

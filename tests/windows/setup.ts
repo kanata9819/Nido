@@ -35,7 +35,7 @@ export default async function setup(): Promise<void> {
 			execFileSync(command, ['--version'], {
 				windowsHide: true,
 				stdio: 'pipe',
-				timeout: 30000
+				timeout: 90000
 			});
 		} catch (error) {
 			throw new Error(
