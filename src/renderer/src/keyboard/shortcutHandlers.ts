@@ -189,7 +189,13 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 		}
 		return true;
 	}
-	if (active && !terminalFocused && isUnmodified(event) && debugKeys.includes(event.key)) {
+	if (
+		active &&
+		editorWorkspace &&
+		!terminalFocused &&
+		isUnmodified(event) &&
+		debugKeys.includes(event.key)
+	) {
 		consume();
 		run(window.nido.debug(active, debugActionFor(event)));
 		if (!document.activeElement?.closest('[data-debug-panel]')) {
