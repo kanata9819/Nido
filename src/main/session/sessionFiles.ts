@@ -543,8 +543,8 @@ return tostring(err)`,
 		return files.map((file) => ({ ...file, ignored: ignored.has(file.path) }));
 	}
 
-	cancelFindFiles(): void {
-		this.search.cancelFindFiles();
+	cancelFindFiles(scope: 'files' | 'all' = 'all'): void {
+		this.search.cancelFindFiles(scope);
 	}
 
 	searchText(query: string, options?: SearchOptions): Promise<SearchResults> {
