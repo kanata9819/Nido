@@ -226,16 +226,25 @@ export class SearchMatcher {
 	private worker?: Worker;
 	private sequence = 0;
 	private closed = false;
-	private pending = new Map<
-		number,
-		{ resolve: (value: unknown) => void; reject: (error: Error) => void; timer: NodeJS.Timeout }
-	>();
+	private active?: {
+		id: number;
+		resolve: (value: unknown) => void;
+		reject: (error: Error) => void;
+		timer: NodeJS.Timeout;
+	};
+	private queue: {
+		id: number;
+		payload: Record<string, unknown>;
+		resolve: (value: unknown) => void;
+		reject: (error: Error) => void;
+	}[] = [];
 	private readonly source: string;
 	private readonly flags: string;
 
 	constructor(
 		query: string,
-		private options: SearchOptions
+		private options: SearchOptions,
+		private readonly timeoutMs = 2000
 	) {
 		const source = options.regex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 		this.source = options.wholeWord
@@ -262,35 +271,58 @@ export class SearchMatcher {
 			this.worker.removeAllListeners();
 			this.worker.ref();
 			this.worker.on('message', ({ id, value, error }) => {
-				const pending = this.pending.get(id);
-				if (!pending) {
+				const job = this.active;
+				if (!job || job.id !== id) {
 					return;
 				}
-				this.pending.delete(id);
-				clearTimeout(pending.timer);
+				this.active = undefined;
+				clearTimeout(job.timer);
 				if (error) {
-					pending.reject(new Error(error));
+					job.reject(new Error(error));
 				} else {
-					pending.resolve(value);
+					job.resolve(value);
 				}
+				this.dispatch();
 			});
 			this.worker.on('error', (error) => this.close(error));
 			this.worker.on('exit', () => this.close(new Error('Search worker exited.')));
 		}
 		const id = ++this.sequence;
 		return new Promise<T>((resolve, reject) => {
-			const timer = setTimeout(
-				() => this.close(new Error('Search expression took too long. Simplify it.')),
-				2000
-			);
-			this.pending.set(id, { resolve: (value) => resolve(value as T), reject, timer });
-			this.worker!.postMessage({
+			this.queue.push({
 				id,
-				source: this.source,
-				flags: this.flags,
-				regex: this.options.regex,
-				...value
+				payload: value,
+				resolve: (result) => resolve(result as T),
+				reject
 			});
+			this.dispatch();
+		});
+	}
+
+	private dispatch(): void {
+		if (this.active || this.closed || !this.worker) {
+			return;
+		}
+		const next = this.queue.shift();
+		if (!next) {
+			return;
+		}
+		const timer = setTimeout(
+			() => this.close(new Error('Search expression took too long. Simplify it.')),
+			this.timeoutMs
+		);
+		this.active = {
+			id: next.id,
+			resolve: next.resolve,
+			reject: next.reject,
+			timer
+		};
+		this.worker.postMessage({
+			id: next.id,
+			source: this.source,
+			flags: this.flags,
+			regex: this.options.regex,
+			...next.payload
 		});
 	}
 
@@ -320,12 +352,17 @@ export class SearchMatcher {
 		const worker = this.worker;
 		this.worker = undefined;
 		worker?.removeAllListeners();
-		const reusable = worker && !error && this.pending.size === 0;
-		for (const pending of this.pending.values()) {
-			clearTimeout(pending.timer);
-			pending.reject(error ?? new Error('Search cancelled.'));
+		const reusable = worker && !error && !this.active && this.queue.length === 0;
+		const reason = error ?? new Error('Search cancelled.');
+		if (this.active) {
+			clearTimeout(this.active.timer);
+			this.active.reject(reason);
+			this.active = undefined;
 		}
-		this.pending.clear();
+		for (const queued of this.queue) {
+			queued.reject(reason);
+		}
+		this.queue.length = 0;
 		if (reusable) {
 			clearTimeout(idleTimer);
 			void idleWorker?.terminate();

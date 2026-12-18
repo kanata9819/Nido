@@ -341,6 +341,23 @@ test('slow regex can time out or cancel while the main event loop remains respon
 	await assert.rejects(running, /cancelled/);
 });
 
+test('queued SearchMatcher jobs start their timeout on dispatch rather than enqueue', async (t) => {
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	const matcher = new SearchMatcher('needle', { ...defaultSearchOptions, regex: true }, 100);
+	try {
+		const first = matcher.find('first');
+		const second = matcher.find('second');
+		// The worker dispatches the next job before the first promise resumes.
+		// Each job uses 75 ms of its own budget, but 150 ms elapse since enqueue.
+		t.mock.timers.tick(75);
+		assert.deepEqual(await first, []);
+		t.mock.timers.tick(75);
+		assert.deepEqual(await second, []);
+	} finally {
+		matcher.close();
+	}
+});
+
 test('replacement keeps extmarks on untouched text before, between and after matches on a line', () =>
 	fixture(async (session, root) => {
 		const original = '前 needle middle needle tail';
