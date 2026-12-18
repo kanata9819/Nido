@@ -22,6 +22,10 @@ type Redraw = Extract<NidoEvent, { type: 'redraw' }>;
 type RedrawSummary = ReturnType<typeof summarizeRedraw>;
 type Scroll = NonNullable<RedrawSummary['scroll']>;
 
+const arrowKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+const vimMotionModes = new Set(['normal', 'visual', 'visual_line', 'visual_block']);
+const hjklKeys = new Set(['h', 'j', 'k', 'l']);
+
 /**
  * What an EditorRenderer draws with. The *Ref values are read on every frame, so settings
  * such as animations can change without creating a new renderer.
@@ -100,6 +104,7 @@ export class EditorRenderer {
 	private readonly resizer: ReturnType<typeof createEditorResizer>;
 	private readonly observer: ResizeObserver;
 	private resolution?: MediaQueryList;
+	private hostBounds?: DOMRectReadOnly;
 	private readonly unsubscribe: () => void;
 	/** Fills the scroll caches once the editor has been idle for a moment after a jump. */
 	private warmTimer?: ReturnType<typeof setTimeout>;
@@ -147,10 +152,10 @@ export class EditorRenderer {
 				this.receiveRedraw(event);
 			}
 		});
-		this.observer = new ResizeObserver(this.stopMotion);
+		this.observer = new ResizeObserver(this.onLayoutChange);
 		this.observer.observe(host);
 		this.watchResolution();
-		window.addEventListener('resize', this.stopMotion);
+		window.addEventListener('resize', this.onLayoutChange);
 		this.cursor.resetBlink();
 	}
 
@@ -173,7 +178,8 @@ export class EditorRenderer {
 		input.removeEventListener('blur', this.pauseMotion);
 		this.observer.disconnect();
 		this.resolution?.removeEventListener('change', this.resolutionChanged);
-		window.removeEventListener('resize', this.stopMotion);
+		window.removeEventListener('resize', this.onLayoutChange);
+		this.hostBounds = undefined;
 		this.unsubscribe();
 		cancelAnimationFrame(this.frame);
 		this.previousFrame.width = 0;
@@ -247,6 +253,11 @@ export class EditorRenderer {
 		return this.options.animationsRef.current && !this.reducedMotion.matches;
 	}
 
+	private onLayoutChange = (): void => {
+		this.hostBounds = undefined;
+		this.stopMotion();
+	};
+
 	private stopMotion = (): void => {
 		this.stopMotionForInput();
 		this.schedule();
@@ -277,9 +288,9 @@ export class EditorRenderer {
 	};
 
 	private keyDown = (event: KeyboardEvent): void => {
-		const arrow = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key);
+		const arrow = arrowKeys.has(event.key);
 		const { mode } = this.options.grid;
-		const vimMotion = ['normal', 'visual', 'visual_line', 'visual_block'].includes(mode);
+		const vimMotion = vimMotionModes.has(mode);
 		if (
 			!event.ctrlKey &&
 			!event.altKey &&
@@ -287,8 +298,8 @@ export class EditorRenderer {
 			!event.shiftKey &&
 			!event.isComposing &&
 			(arrow
-				? vimMotion || /^(insert|replace)/.test(mode)
-				: vimMotion && /^[hjkl]$/.test(event.key))
+				? vimMotion || mode.startsWith('insert') || mode.startsWith('replace')
+				: vimMotion && hjklKeys.has(event.key))
 		) {
 			this.repeatedMotionKey = event.repeat ? event.key : undefined;
 			// Keep the current frame until Neovim replies with the new position.
@@ -329,7 +340,7 @@ export class EditorRenderer {
 
 	private resolutionChanged = (): void => {
 		this.watchResolution();
-		this.stopMotion();
+		this.onLayoutChange();
 	};
 
 	/** Paint one frame, and request another while anything is still animating. */
@@ -337,16 +348,19 @@ export class EditorRenderer {
 		const { id, grid, host, surface, input, pixelScroll, onReady } = this.options;
 		this.frame = 0;
 		if (this.disposed || host.hidden || document.hidden) {
+			this.hostBounds = undefined;
 			return;
 		}
 		this.scrolling.pauseIfDisabled();
 		if (!this.options.scrollEnabledRef.current) {
 			this.deferredScroll = undefined;
 		}
-		const hostBounds = host.getBoundingClientRect();
+		const hostBounds = this.hostBounds ?? host.getBoundingClientRect();
 		if (!hostBounds.width || !hostBounds.height) {
+			this.hostBounds = undefined;
 			return;
 		}
+		this.hostBounds = hostBounds;
 		const now = performance.now();
 		this.advanceScrolling(now);
 		const focused = document.activeElement === input;

@@ -4,7 +4,7 @@ import type { Grid } from '../grid/grid';
 interface CachedPosition {
 	left: number;
 	top: number;
-	maxWidth: string;
+	maxWidth: number;
 }
 
 const lastPositions = new WeakMap<HTMLTextAreaElement, CachedPosition>();
@@ -34,11 +34,12 @@ export function positionEditorInput(
 			cursor.column * cellWidth +
 			(cursor.column >= grid.horizontalGutter ? grid.horizontalOffset : 0);
 		const top = bounds.top + grid.rowY(cursor.row);
-		const maxWidth = `${Math.max(2, bounds.left + bounds.width - left)}px`;
+		const maxWidth = Math.max(2, bounds.left + bounds.width - left);
 		const cached = lastPositions.get(input);
 		if (!cached) {
-			if (input.style.maxWidth !== maxWidth) {
-				input.style.maxWidth = maxWidth;
+			const maxWidthCss = `${maxWidth}px`;
+			if (input.style.maxWidth !== maxWidthCss) {
+				input.style.maxWidth = maxWidthCss;
 			}
 			// Unchanged styles wake popup observers and force layout during cursor blinking.
 			if (!(Math.abs(parseFloat(input.style.left) - left) * dpr < 0.01)) {
@@ -51,7 +52,7 @@ export function positionEditorInput(
 			return;
 		}
 		if (cached.maxWidth !== maxWidth) {
-			input.style.maxWidth = maxWidth;
+			input.style.maxWidth = `${maxWidth}px`;
 			cached.maxWidth = maxWidth;
 		}
 		if (Math.abs(cached.left - left) * dpr >= 0.01) {
