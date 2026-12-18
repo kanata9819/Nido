@@ -34,6 +34,7 @@ export function registerGitHandlers({
 }): { changeBranch: <T>(current: Session, change: () => Promise<T>) => Promise<T> } {
 	// Concurrent status requests for one folder share a single `git status` run.
 	const statusRequests = new Map<string, ReturnType<typeof gitStatus>>();
+	const statusGenerations = new Map<string, number>();
 	const remoteSyncRequests = new Map<string, ReturnType<typeof gitRemoteAndSync>>();
 	const previewStatuses = new WeakMap<Session, GitStatus>();
 	const previews = new WeakMap<Session, object>();
@@ -75,6 +76,10 @@ export function registerGitHandlers({
 		await Promise.all(
 			list.map(async (open) => {
 				statusRequests.delete(open.workspace.root);
+				statusGenerations.set(
+					open.workspace.root,
+					(statusGenerations.get(open.workspace.root) ?? 0) + 1
+				);
 				remoteSyncRequests.delete(open.workspace.root);
 				previewStatuses.delete(open);
 				try {
@@ -98,6 +103,7 @@ export function registerGitHandlers({
 	handle('gitStatus', (id, includeRemote) => {
 		const current = session(id);
 		const root = current.workspace.root;
+		const generation = statusGenerations.get(root) ?? 0;
 		let pending = statusRequests.get(root);
 		if (!pending) {
 			pending = gitStatus(root).finally(() => {
@@ -108,7 +114,11 @@ export function registerGitHandlers({
 			statusRequests.set(root, pending);
 		}
 		void pending.then(
-			(snapshot) => previewStatuses.set(current, snapshot),
+			(snapshot) => {
+				if ((statusGenerations.get(root) ?? 0) === generation) {
+					previewStatuses.set(current, snapshot);
+				}
+			},
 			() => {}
 		);
 		if (includeRemote !== true) {
