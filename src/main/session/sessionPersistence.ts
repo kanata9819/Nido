@@ -156,14 +156,25 @@ export class SessionPersistence {
 		};
 		// Drafts that did not change come back without lines; reuse the lines read last time.
 		const { untitled: drafts, ...rest } = data;
-		if (drafts?.some(({ id, lines }) => !lines && !this.drafts.has(id))) {
-			// A concurrent snapshot forgot a draft that this one found unchanged: read all.
+		if (
+			drafts?.some(({ id, tick, lines }) => {
+				if (lines) {
+					return false;
+				}
+				const cached = this.drafts.get(id);
+				return !cached || cached.tick !== tick;
+			})
+		) {
+			// A concurrent snapshot forgot or replaced a draft that this one found unchanged: read all.
 			this.drafts.clear();
 			return this.snapshot({ ...options, restoreScroll: false });
 		}
 		const untitled = drafts?.map(({ tick, lines, ...draft }) => {
-			const known = lines ?? this.drafts.get(draft.id)!.lines;
-			this.drafts.set(draft.id, { tick, lines: known });
+			const cached = this.drafts.get(draft.id);
+			const known = lines ?? cached!.lines;
+			if (!cached || tick >= cached.tick) {
+				this.drafts.set(draft.id, { tick, lines: known });
+			}
 			return { ...draft, lines: known };
 		});
 		if (options.includeUntitled !== false) {
