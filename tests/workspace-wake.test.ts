@@ -1128,3 +1128,61 @@ test('closing or quitting refuses to discard untitled buffers when Save all leav
 	assert.equal(await closeWorkspace(context, 'alpha', () => session), true);
 	assert.equal(stopped, 1);
 });
+
+test('WorkspaceStartup does not prestart an orphaned editor session for saved terminal workspaces', async (t) => {
+	const dir = await mkdtemp(join(tmpdir(), 'nido-terminal-startup-'));
+	t.after(() => rm(dir, { recursive: true, force: true }));
+	const layoutPath = join(dir, 'workspaces.json');
+	await writeFile(
+		layoutPath,
+		JSON.stringify({
+			version: 1,
+			active: 0,
+			workspaces: [{ root: dir, kind: 'terminal', files: [], current: '' }]
+		})
+	);
+
+	const sessions = new Map<string, Session>();
+	const state = {
+		active: '',
+		order: [],
+		closing: false,
+		prompting: false
+	} as unknown as AppState;
+	const { WorkspaceRegistry } = await import('../src/main/workspace/workspaceRegistry');
+	const registry = new WorkspaceRegistry(
+		sessions,
+		state,
+		() => {},
+		(id) => sessions.get(String(id))!
+	);
+	const startedKinds: (string | undefined)[] = [];
+	const startup = new WorkspaceStartup(
+		{
+			window: new EventEmitter(),
+			state,
+			registry,
+			layout: { start: () => {} },
+			loadLanguagePacks: async () => ({ packs: [], disabled: [], errors: [] }),
+			startSession: async (folder, _send, _packs, kind) => {
+				startedKinds.push(kind);
+				return {
+					workspace: {
+						id: 'term-1',
+						root: folder,
+						name: 'Terminal',
+						kind: kind ?? 'editor'
+					},
+					restore: async () => [],
+					stop: async () => {}
+				} as unknown as Session;
+			}
+		} as unknown as WorkspaceContext,
+		layoutPath
+	);
+
+	const restored = await startup.restore('auto');
+	assert.deepEqual(startedKinds, ['terminal']);
+	assert.equal(restored.workspaces.length, 1);
+	assert.equal(sessions.size, 1);
+});

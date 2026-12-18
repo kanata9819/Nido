@@ -91,7 +91,7 @@ export class WorkspaceStartup {
 		return {
 			saved,
 			starts: saved.workspaces.map((workspace, index) => {
-				if (startsAsleep(workspace, index, saved.active)) {
+				if (startsAsleep(workspace, index, saved.active) || workspace.kind === 'terminal') {
 					return undefined;
 				}
 				const events = bufferedEmitter(context.registry.sessionSend);
