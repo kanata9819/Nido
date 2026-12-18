@@ -311,7 +311,7 @@ export function useBottomPanels({
 	// Show the workspace's terminal, starting it first when it has none. A terminal workspace
 	// is a terminal itself, so it only gets focus.
 	const showTerminal = useCallback((): void => {
-		if (!active) {
+		if (!active || workspace?.sleeping) {
 			return;
 		}
 		if (workspace?.kind === 'terminal') {
@@ -353,6 +353,7 @@ export function useBottomPanels({
 		);
 	}, [
 		active,
+		workspace?.sleeping,
 		workspace?.kind,
 		workspace?.terminalId,
 		focusEditor,
@@ -438,14 +439,38 @@ export function useBottomPanels({
 		openDebugger
 	]);
 	const toggleDebugger = useCallback((): void => {
+		if (!active || workspace?.kind === 'terminal' || workspace?.sleeping) {
+			return;
+		}
+		const opening = bottomPanel !== 'debug' || !debugVisible;
 		setBottomPanel('debug');
-		setDebugVisible(bottomPanel !== 'debug' || !debugVisible);
-	}, [bottomPanel, debugVisible]);
+		setDebugVisible(opening);
+		if (opening) {
+			setDebugFocusTick((value) => value + 1);
+		} else {
+			focusEditor();
+		}
+	}, [active, workspace?.kind, workspace?.sleeping, bottomPanel, debugVisible, focusEditor]);
 	const toggleReferences = useCallback((): void => {
+		if (!active || workspace?.sleeping) {
+			return;
+		}
+		const opening = bottomPanel !== 'references' || !referencesVisible;
 		setBottomPanel('references');
-		setReferencesOpen(bottomPanel !== 'references' || !referencesVisible);
-		setReferencesFocusTick((value) => value + 1);
-	}, [bottomPanel, referencesVisible, setReferencesOpen]);
+		setReferencesOpen(opening);
+		if (opening) {
+			setReferencesFocusTick((value) => value + 1);
+		} else {
+			focusEditor();
+		}
+	}, [
+		active,
+		workspace?.sleeping,
+		bottomPanel,
+		referencesVisible,
+		setReferencesOpen,
+		focusEditor
+	]);
 	/** Open a reference and close its result list after the jump succeeds. */
 	const openReference = useCallback(
 		(index: number): void => {
