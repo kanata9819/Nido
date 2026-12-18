@@ -158,8 +158,12 @@ export class DirectoryWatcher {
 				if (!this.current(directory)) {
 					return;
 				}
+				const stamp = await this.stamp(directory.path);
+				if (!this.current(directory)) {
+					return;
+				}
+				directory.stamp = stamp;
 				this.fallback(directory);
-				directory.stamp = await this.stamp(directory.path);
 			}
 			if (this.current(directory)) {
 				// Reconcile changes between the preceding listing and watcher attachment.
