@@ -802,9 +802,9 @@ end`,
 	async closeTerminal(): Promise<void> {
 		this.terminalGeneration = (this.terminalGeneration ?? 0) + 1;
 		const starting = this.terminalStarting;
+		const terminal = this.terminal;
 		this.terminalStarting = undefined;
 		await starting?.catch(() => {});
-		const terminal = this.terminal;
 		if (!terminal) {
 			return;
 		}
