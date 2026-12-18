@@ -121,15 +121,19 @@ export function useCompletionMenu(
 			) {
 				return;
 			}
+			const altGraph = isAltGraph(event);
 			const navigation =
-				['ArrowUp', 'ArrowDown'].includes(event.key) ||
-				(event.ctrlKey && ['n', 'p'].includes(event.key));
+				['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'].includes(event.key) ||
+				(event.ctrlKey &&
+					!altGraph &&
+					!event.altKey &&
+					!event.metaKey &&
+					['n', 'p'].includes(event.key.toLowerCase()));
 			if (currentMenu.current?.pending && (navigation || event.key === 'Tab')) {
 				event.preventDefault();
 				event.stopPropagation();
 				return;
 			}
-			const altGraph = isAltGraph(event);
 			const plainModifier =
 				!(event.ctrlKey && !altGraph) && !(event.altKey && !altGraph) && !event.metaKey;
 			if (
