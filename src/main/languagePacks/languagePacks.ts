@@ -1,4 +1,5 @@
-import { mkdir, readFile, readdir, rename, stat, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type {
 	LanguagePackConfiguration,
@@ -299,12 +300,14 @@ export class LanguagePacks {
 				disabled.add(id);
 			}
 			await mkdir(dirname(this.settingsPath), { recursive: true });
-			await writeFile(
-				this.settingsPath + '.tmp',
-				JSON.stringify({ disabled: [...disabled] }),
-				'utf8'
-			);
-			await rename(this.settingsPath + '.tmp', this.settingsPath);
+			const tempPath = `${this.settingsPath}.${process.pid}.${randomUUID()}.tmp`;
+			try {
+				await writeFile(tempPath, JSON.stringify({ disabled: [...disabled] }), 'utf8');
+				await rename(tempPath, this.settingsPath);
+			} catch (error) {
+				await rm(tempPath, { force: true }).catch(() => {});
+				throw error;
+			}
 		});
 	}
 

@@ -1,4 +1,5 @@
-import { readFile, rename, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import type { FavoriteWorkspace, SavedWorkspace } from '../../shared/types';
 import type { GitHubTab, GitHubTabLayout } from '../../shared/github';
@@ -340,8 +341,14 @@ export async function writeFavorites(path: string, data: FavoriteWorkspace[]): P
 	await writeJson(path, JSON.stringify(data));
 }
 
-/** Write JSON atomically: to a temporary file first, then renamed over the target. */
+/** Write JSON atomically: to a unique temporary file first, then renamed over the target. */
 async function writeJson(path: string, serialized: string): Promise<void> {
-	await writeFile(`${path}.tmp`, serialized, { encoding: 'utf8', mode: 0o600 });
-	await rename(`${path}.tmp`, path);
+	const tempPath = `${path}.${process.pid}.${randomUUID()}.tmp`;
+	try {
+		await writeFile(tempPath, serialized, { encoding: 'utf8', mode: 0o600 });
+		await rename(tempPath, path);
+	} catch (error) {
+		await rm(tempPath, { force: true }).catch(() => {});
+		throw error;
+	}
 }
