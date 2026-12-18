@@ -70,16 +70,39 @@ function sameValue(a: unknown, b: unknown): boolean {
 	if (!a || !b || typeof a !== 'object' || typeof b !== 'object') {
 		return false;
 	}
-	if (Array.isArray(a) !== Array.isArray(b)) {
+	if (Array.isArray(a)) {
+		if (!Array.isArray(b) || a.length !== b.length) {
+			return false;
+		}
+		for (let i = 0; i < a.length; i++) {
+			if (!sameValue(a[i], b[i])) {
+				return false;
+			}
+		}
+		return true;
+	}
+	if (Array.isArray(b)) {
 		return false;
 	}
 	const first = a as Record<string, unknown>;
 	const second = b as Record<string, unknown>;
-	const keys = Object.keys(first);
-	return (
-		keys.length === Object.keys(second).length &&
-		keys.every((key) => Object.hasOwn(second, key) && sameValue(first[key], second[key]))
-	);
+	let firstCount = 0;
+	for (const key in first) {
+		if (!Object.hasOwn(first, key)) {
+			continue;
+		}
+		firstCount++;
+		if (!Object.hasOwn(second, key) || !sameValue(first[key], second[key])) {
+			return false;
+		}
+	}
+	let secondCount = 0;
+	for (const key in second) {
+		if (Object.hasOwn(second, key)) {
+			secondCount++;
+		}
+	}
+	return firstCount === secondCount;
 }
 
 // Own Neovim notifications and publish only complete redraw frames. Redraws are held until

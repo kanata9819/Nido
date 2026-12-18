@@ -22,6 +22,10 @@ type Redraw = Extract<NidoEvent, { type: 'redraw' }>;
 type RedrawSummary = ReturnType<typeof summarizeRedraw>;
 type Scroll = NonNullable<RedrawSummary['scroll']>;
 
+const arrowKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+const vimMotionModes = new Set(['normal', 'visual', 'visual_line', 'visual_block']);
+const hjklKeys = new Set(['h', 'j', 'k', 'l']);
+
 /**
  * What an EditorRenderer draws with. The *Ref values are read on every frame, so settings
  * such as animations can change without creating a new renderer.
@@ -277,9 +281,9 @@ export class EditorRenderer {
 	};
 
 	private keyDown = (event: KeyboardEvent): void => {
-		const arrow = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key);
+		const arrow = arrowKeys.has(event.key);
 		const { mode } = this.options.grid;
-		const vimMotion = ['normal', 'visual', 'visual_line', 'visual_block'].includes(mode);
+		const vimMotion = vimMotionModes.has(mode);
 		if (
 			!event.ctrlKey &&
 			!event.altKey &&
@@ -287,8 +291,8 @@ export class EditorRenderer {
 			!event.shiftKey &&
 			!event.isComposing &&
 			(arrow
-				? vimMotion || /^(insert|replace)/.test(mode)
-				: vimMotion && /^[hjkl]$/.test(event.key))
+				? vimMotion || mode.startsWith('insert') || mode.startsWith('replace')
+				: vimMotion && hjklKeys.has(event.key))
 		) {
 			this.repeatedMotionKey = event.repeat ? event.key : undefined;
 			// Keep the current frame until Neovim replies with the new position.
