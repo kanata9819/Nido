@@ -1365,6 +1365,12 @@ test('gitSwitch rejects local branches whose name starts with a dash', async (co
 	await assert.rejects(gitSwitch(root, 'refs/heads/-f', false), /Invalid branch name/);
 });
 
+test('splitDiff keeps changes after a Unicode line separator in the hunk context', () => {
+	const rows = splitDiff('@@ -1 +1 @@ function\u2028name\n-old\n+new\n');
+	assert.equal(rows[0].after?.text, 'new');
+	assert.equal(rows[0].hunk?.context, 'function\u2028name');
+});
+
 test('splitDiff strips trailing CR so CRLF hunk headers parse and full-line rewrites avoid inline emphasis', () => {
 	const rows = splitDiff('@@ -1,2 +1,2 @@ context\r\n-alpha\r\n+omega\r\n same\r\n');
 	assert.equal(rows.length, 2);
