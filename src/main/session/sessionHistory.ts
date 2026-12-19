@@ -27,9 +27,18 @@ export class SessionHistory {
 			if (await this.awaitingKey()) {
 				return [];
 			}
+			const previous = this.workspace.wsl
+				? tokens.map(([id, tick, format, ending, path]) => [
+						id,
+						tick,
+						format,
+						ending,
+						editorPath(this.workspace.root, path)
+					])
+				: tokens;
 			result = (await this.client.request('nvim_exec_lua', [
 				"return require('nido_history').changed(...)",
-				[tokens]
+				[previous]
 			])) as HistorySnapshot[];
 		} catch (error) {
 			// A workspace closed or put to sleep mid-capture has nothing left to record.

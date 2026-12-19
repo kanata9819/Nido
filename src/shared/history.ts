@@ -59,7 +59,13 @@ export interface HistorySnapshot extends HistoryContent {
  * What was last captured from a buffer. Neovim skips buffers whose token still matches, so
  * unchanged buffers are not sent again.
  */
-export type HistoryToken = [buffer: number, tick: number, fileformat: string, endOfLine: boolean];
+export type HistoryToken = [
+	buffer: number,
+	tick: number,
+	fileformat: string,
+	endOfLine: boolean,
+	path: string
+];
 
 /** The versions stored for one file. */
 export interface HistoryList {

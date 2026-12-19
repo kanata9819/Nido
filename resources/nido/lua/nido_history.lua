@@ -125,7 +125,8 @@ function M.changed(tokens)
     if vim.api.nvim_buf_is_loaded(buffer) then
       local token = previous[buffer]
       if not token or token[2] ~= vim.api.nvim_buf_get_changedtick(buffer)
-          or token[3] ~= vim.bo[buffer].fileformat or token[4] ~= end_of_line(buffer) then
+          or token[3] ~= vim.bo[buffer].fileformat or token[4] ~= end_of_line(buffer)
+          or token[5] ~= vim.api.nvim_buf_get_name(buffer) then
         local value, warning = snapshot(buffer, false)
         if warning and vim.bo[buffer].modified then
           if warned[buffer] ~= warning and vim.g.nido_channel then

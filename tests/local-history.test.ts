@@ -407,7 +407,13 @@ for (const original of ['', '\n']) {
 			assert.equal(initial.endOfLine, original.endsWith('\n'));
 			assert.deepEqual(
 				await session.historySnapshots([
-					[initial.buffer, initial.tick, initial.fileformat, initial.endOfLine]
+					[
+						initial.buffer,
+						initial.tick,
+						initial.fileformat,
+						initial.endOfLine,
+						initial.path
+					]
 				]),
 				[]
 			);
@@ -835,6 +841,28 @@ test('history write failures before restoration keep the buffer intact and failu
 	}
 });
 
+test('Time Machine captures renamed drafts even when the text is unchanged', async (context) => {
+	const root = await fixture(context);
+	const session = await Session.create(root, () => {});
+	const store = new LocalHistory(join(root, 'history'));
+	const service = new HistoryService(store);
+	try {
+		await writeFile(join(root, 'original.txt'), 'saved\n');
+		await session.openFile('original.txt');
+		await session.input('A draft<Esc>');
+		await session.inputMode();
+		await service.capture(session);
+		const renamed = join(root, 'renamed.txt');
+		await session.client.request('nvim_buf_set_name', [0, renamed]);
+		await service.capture(session);
+		const [draft] = await store.list(renamed);
+		assert.equal(draft?.kind, 'draft');
+		assert.equal((await store.version(renamed, draft.id)).text, 'saved draft\n');
+	} finally {
+		await session.stop();
+	}
+});
+
 test('unchanged history transfers no text and oversized buffers stay outside the background capture', async (context) => {
 	const root = await fixture(context);
 	await writeFile(join(root, 'notes.txt'), 'small\n');
@@ -851,7 +879,8 @@ test('unchanged history transfers no text and oversized buffers stay outside the
 			value.buffer,
 			value.tick,
 			value.fileformat,
-			value.endOfLine
+			value.endOfLine,
+			value.path
 		]);
 		assert.deepEqual(await session.historySnapshots(tokens), []);
 		await session.client.request('nvim_exec_lua', [
@@ -919,6 +948,24 @@ test('unchanged history transfers no text and oversized buffers stay outside the
 	} finally {
 		await session.stop();
 	}
+});
+
+test('Time Machine compares WSL capture tokens with Linux buffer names', async () => {
+	const root = '\\\\wsl.localhost\\Fedora\\home\\me';
+	const client = {
+		request: async (name: string, args: unknown[]) => {
+			if (name === 'nvim_get_mode') return { mode: 'n', blocking: false };
+			assert.deepEqual(args[1], [[[1, 2, 'unix', true, '/home/me/file.txt']]]);
+			return [];
+		}
+	} as unknown as SessionClient;
+	const history = new SessionHistory(
+		{ id: 'test', name: 'me', wsl: 'Fedora', root },
+		client,
+		{} as SessionInteraction,
+		() => false
+	);
+	await history.historySnapshots([[1, 2, 'unix', true, root + '\\file.txt']]);
 });
 
 test('time machine skips and rejects reply-prompt modes without issuing blocking Lua RPCs', async () => {
@@ -1001,7 +1048,7 @@ test('capture and flush isolate a failing buffer so remaining buffers are still 
 				{ id: 2, name: 'good.txt', path: good, modified: true }
 			]
 		},
-		historySnapshots: async (known: [number, number, string, boolean][]) => {
+		historySnapshots: async (known: HistoryToken[]) => {
 			calls++;
 			const seen = new Map(known.map(([id, tick]) => [id, tick]));
 			return [
