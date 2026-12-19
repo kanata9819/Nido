@@ -157,6 +157,11 @@ export async function gitCommitFiles(cwd: string, hash: string): Promise<string[
 	return files;
 }
 
+/** A literal path also matches descendants when a file becomes a directory or vice versa. */
+function previewPath(path: string): string[] {
+	return [`:(literal)${path}`, `:(exclude,literal)${path}/`];
+}
+
 /** The diff of one file in a commit, with the whole file as context for the preview. */
 export async function gitCommitDiff(cwd: string, hash: string, path: string): Promise<string> {
 	const root = await gitWorkTreeRoot(cwd);
@@ -167,6 +172,7 @@ export async function gitCommitDiff(cwd: string, hash: string, path: string): Pr
 	}
 	return git(root, [
 		...diffConfig,
+		'--no-literal-pathspecs',
 		'show',
 		'--format=',
 		'--first-parent',
@@ -177,7 +183,7 @@ export async function gitCommitDiff(cwd: string, hash: string, path: string): Pr
 		'--unified=2147483647',
 		commitHash(hash),
 		'--',
-		path
+		...previewPath(path)
 	]);
 }
 
@@ -719,17 +725,26 @@ export async function gitDiff(
 			true
 		);
 	}
+	// A rename into its own former path needs both names, but not added or deleted siblings.
+	const original = change.status === 'R' ? change.original : undefined;
+	const nested = original && (path.startsWith(original + '/') || original.startsWith(path + '/'));
 	return git(root, [
 		...diffConfig,
+		'--no-literal-pathspecs',
 		'diff',
 		...options,
 		// The side-by-side viewer needs one baseline. Compare unresolved paths with HEAD,
 		// since the index has multiple stages and Git would emit a combined diff.
 		...(change.status === 'U' ? ['HEAD'] : staged ? ['--cached'] : []),
-		'--',
-		change.path,
-		// Only renames remove the source. A copy's source may have its own staged edits.
-		...(change.status === 'R' && change.original ? [change.original] : [])
+		...(nested
+			? [
+					'--find-renames',
+					'--diff-filter=R',
+					'--',
+					`:(literal)${path}`,
+					`:(literal)${original}`
+				]
+			: ['--', ...previewPath(path), ...(original ? previewPath(original) : [])])
 	]);
 }
 

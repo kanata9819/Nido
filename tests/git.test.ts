@@ -580,6 +580,43 @@ test('side-by-side diffs align replacements, additions, deletions and source lin
 	);
 });
 
+test('staged and commit previews keep a replaced file separate from its new children', async (t) => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-diff-directory-'));
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }));
+	const git = (...args: string[]): string =>
+		execFileSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true });
+	git('init', '-q');
+	git('config', 'user.name', 'Test');
+	git('config', 'user.email', 'test@example.com');
+	git('config', 'commit.gpgsign', 'false');
+	const path = 'file[1]';
+	git('config', 'status.renames', 'true');
+	await writeFile(join(root, path), 'original\n');
+	git('add', '-A');
+	git('commit', '-qm', 'initial');
+	await rm(join(root, path));
+	await mkdir(join(root, path));
+	await writeFile(join(root, path, 'child.txt'), 'nested\n');
+	await writeFile(join(root, path, 'extra.txt'), 'sibling\n');
+	await writeFile(join(root, 'file1'), 'unrelated\n');
+	git('add', '-A');
+	const staged = await gitDiff(root, path, true, await gitStatus(root));
+	git('commit', '-qm', 'replace file');
+	const hash = git('rev-parse', 'HEAD').trim();
+	for (const diff of [staged, await gitCommitDiff(root, hash, path)]) {
+		assert.match(diff, /-original/);
+		assert.doesNotMatch(diff, /nested|unrelated|sibling/);
+	}
+	assert.match(await gitCommitDiff(root, hash, path + '/child.txt'), /\+nested/);
+	await rename(join(root, path, 'child.txt'), join(root, 'moved'));
+	await rm(join(root, path), { recursive: true });
+	await rename(join(root, 'moved'), join(root, path));
+	git('add', '-A');
+	const moved = await gitDiff(root, path, true);
+	assert.match(moved, /rename from file\[1\]\/child.txt/);
+	assert.doesNotMatch(moved, /sibling/);
+});
+
 test('Git previews keep blank context lines even when Git is configured to suppress their prefix', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-diff-blank-context-'));
 	const git = (...args: string[]): string =>
