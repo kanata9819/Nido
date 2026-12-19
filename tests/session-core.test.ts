@@ -138,7 +138,7 @@ test('normal Ctrl+C avoids the Neovim quit hint while command entry remains visi
 
 test(
 	'terminal sessions run PowerShell, preserve their shell and stop with their workspace',
-	{ timeout: 30000 },
+	{ timeout: 30000, skip: process.platform !== 'win32' && 'Requires a Windows shell' },
 	async () => {
 		const root = await mkdtemp(join(tmpdir(), 'nido-terminal-'));
 		let session: Session | undefined;

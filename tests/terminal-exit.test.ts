@@ -9,7 +9,7 @@ import type { NidoEvent } from '../src/shared/types';
 
 test(
 	'shell exit closes only its terminal, clears ownership and allows a fresh shell',
-	{ timeout: 30000 },
+	{ timeout: 30000, skip: process.platform !== 'win32' && 'Requires a Windows shell' },
 	async () => {
 		const root = await mkdtemp(join(tmpdir(), 'nido-terminal-exit-'));
 		const events: NidoEvent[] = [];
@@ -120,7 +120,7 @@ test(
 
 test(
 	'a standalone shell exits through the normal workspace lifecycle',
-	{ timeout: 15000 },
+	{ timeout: 15000, skip: process.platform !== 'win32' && 'Requires a Windows shell' },
 	async () => {
 		const root = await mkdtemp(join(tmpdir(), 'nido-standalone-exit-'));
 		const events: NidoEvent[] = [];
@@ -146,7 +146,7 @@ test(
 
 test(
 	'openTerminal immediately after closeTerminal starts fresh instead of failing with Terminal was closed',
-	{ timeout: 30000 },
+	{ timeout: 30000, skip: process.platform !== 'win32' && 'Requires a Windows shell' },
 	async () => {
 		const root = await mkdtemp(join(tmpdir(), 'nido-terminal-reopen-race-'));
 		let owner: Session | undefined;
