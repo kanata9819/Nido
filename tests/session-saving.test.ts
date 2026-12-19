@@ -868,6 +868,32 @@ for (const command of ['save', 'saveAll'] as const) {
 	}
 }
 
+test('saveAll writes named acwrite buffers through their BufWriteCmd', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-save-all-acwrite-'));
+	const session = await Session.create(root, () => {});
+	try {
+		await session.client.request('nvim_exec_lua', [
+			`vim.api.nvim_buf_set_name(0, ...)
+vim.bo.buftype = 'acwrite'
+vim.api.nvim_buf_set_lines(0, 0, -1, false, {'draft'})
+vim.api.nvim_create_autocmd('BufWriteCmd', {buffer = 0, callback = function()
+  vim.g.saved_draft = vim.api.nvim_get_current_line()
+  vim.bo.modified = false
+end})
+vim.cmd('enew')`,
+			[join(root, 'custom.txt')]
+		]);
+		assert.equal(await session.modified(), true);
+		await session.saveAll();
+		assert.equal(await session.modified(), false);
+		assert.equal(await session.client.request('nvim_get_var', ['saved_draft']), 'draft');
+		await assert.rejects(readFile(join(root, 'custom.txt')), { code: 'ENOENT' });
+	} finally {
+		await session.stop();
+		await removeSessionWorkspace(root);
+	}
+});
+
 test('saveAll saves modified named buffers while skipping modified untitled buffers', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-save-all-untitled-'));
 	let session: Session | undefined;
