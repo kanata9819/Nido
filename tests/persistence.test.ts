@@ -335,6 +335,30 @@ test('workspace recovery preserves multiple untitled drafts and the active curso
 	}
 });
 
+test('reusing a workspace ID after sleep cannot revive a discarded draft in the backup', async (context) => {
+	const root = await temporaryRoot(context);
+	const path = join(root, 'workspaces.json');
+	const first = await Session.create(root, () => {});
+	const id = first.workspace.id;
+	try {
+		await first.input('idiscarded<Esc>');
+		await writeLayout(path, { version: 1, active: 0, workspaces: [await first.snapshot()] });
+		await first.client.request('nvim_command', ['bwipeout!']);
+		assert.equal(await first.canSleep(), true);
+	} finally {
+		await first.stop();
+	}
+	const awake = await Session.create(root, () => {}, undefined, undefined, id);
+	try {
+		await awake.input('inew draft<Esc>');
+		await writeLayout(path, { version: 1, active: 0, workspaces: [await awake.snapshot()] });
+		assert.deepEqual((await readLayout(path)).workspaces[0].untitled?.[0].lines, ['new draft']);
+		assert.equal((await readLayout(path + '.bak')).workspaces[0].untitled, undefined);
+	} finally {
+		await awake.stop();
+	}
+});
+
 test('checkpoints read an untitled draft again only after it changes', async (context) => {
 	const root = await temporaryRoot(context);
 	const session = await Session.create(root, () => {});
