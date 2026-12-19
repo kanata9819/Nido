@@ -74,7 +74,7 @@ export function splitDiff(diff: string): DiffRow[] {
 		previousBefore = undefined;
 		previousAfter = undefined;
 		const hunk = line.startsWith('@@ ')
-			? /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@ ?(.*)$/.exec(line)
+			? /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@ ?(.*)$/s.exec(line)
 			: null;
 		if (hunk) {
 			flush();
