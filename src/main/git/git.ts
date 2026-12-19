@@ -747,20 +747,45 @@ export async function gitStage(
 	const paths =
 		change.status === 'R' && change.original ? [change.path, change.original] : [change.path];
 	if (!staged) {
+		// Adding a file can implicitly remove an index entry at a parent or child path.
+		if (
+			change.status === '?' &&
+			(await git(root, ['ls-files', '--killed', '-z', '--', path]))
+		) {
+			throw new Error('Stage the deletion before adding the replacement file or folder.');
+		}
 		// A deleted file may now be a folder. Only update its tracked index entry.
 		await git(root, ['add', change.status === 'D' ? '-u' : '-A', '--', ...paths]);
 		return;
 	}
-	let hasHead = true;
-	try {
-		await git(root, ['rev-parse', '--verify', 'HEAD']);
-	} catch {
-		hasHead = false;
+	if (change.status === 'A' || change.status === 'C') {
+		// Resetting a new file to HEAD could also restore a whole directory at that path.
+		await git(root, ['rm', '--cached', '-f', '--', path]);
+		return;
 	}
-	await git(
-		root,
-		hasHead ? ['reset', 'HEAD', '--', ...paths] : ['rm', '--cached', '-f', '--', ...paths]
-	);
+	const restored = change.status === 'D' ? path : change.original;
+	if (restored) {
+		const stagedPaths = await git(root, [
+			'diff',
+			'--cached',
+			'--no-renames',
+			'--name-only',
+			'--diff-filter=d',
+			'-z',
+			'--'
+		]);
+		for (const other of stagedPaths.split('\0')) {
+			if (other === path) {
+				continue;
+			}
+			if (other.startsWith(restored + '/') || restored.startsWith(other + '/')) {
+				throw new Error(
+					'Unstage the replacement file or folder before restoring the deleted path.'
+				);
+			}
+		}
+	}
+	await git(root, ['reset', 'HEAD', '--', ...paths]);
 }
 
 /** Stage every change in the repository. */

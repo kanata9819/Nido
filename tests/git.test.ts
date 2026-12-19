@@ -344,6 +344,55 @@ test('staging a deletion leaves a replacement directory untracked', async (t) =>
 	assert.equal(git('ls-files', '--others', '--exclude-standard'), 'config/new.txt\n');
 });
 
+for (const wasFolder of [false, true]) {
+	test(`single-file staging protects the index when a ${wasFolder ? 'folder becomes a file' : 'file becomes a folder'}`, async (t) => {
+		const root = await mkdtemp(join(tmpdir(), 'nido-index-conflict-'));
+		t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }));
+		const git = (...args: string[]): string =>
+			execFileSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true });
+		const oldPath = wasFolder ? 'config/item' : 'config';
+		const newPath = wasFolder ? 'config' : 'config/item';
+		git('init', '-q');
+		if (wasFolder) await mkdir(join(root, 'config'));
+		await writeFile(join(root, oldPath), 'initial\n');
+		git('add', '-A');
+		git(
+			'-c',
+			'user.name=Test',
+			'-c',
+			'user.email=test@example.com',
+			'-c',
+			'commit.gpgsign=false',
+			'commit',
+			'-qm',
+			'initial'
+		);
+		await writeFile(join(root, oldPath), 'staged old\n');
+		git('add', '-A');
+		await rm(join(root, 'config'), { recursive: true });
+		if (!wasFolder) await mkdir(join(root, 'config'));
+		await writeFile(join(root, newPath), 'staged new\n');
+		await assert.rejects(
+			gitStage(root, newPath, false, await gitStatus(root)),
+			/Stage the deletion/
+		);
+		assert.equal(git('show', ':' + oldPath), 'staged old\n');
+
+		await gitStage(root, oldPath, false);
+		await gitStage(root, newPath, false);
+		await writeFile(join(root, newPath), 'working copy\n');
+		await assert.rejects(
+			gitStage(root, oldPath, true, await gitStatus(root)),
+			/Unstage the replacement/
+		);
+		assert.equal(git('show', ':' + newPath), 'staged new\n');
+		await gitStage(root, newPath, true);
+		assert.equal(git('ls-files'), '');
+		await gitStage(root, oldPath, true);
+		assert.equal(git('show', ':' + oldPath), 'initial\n');
+	});
+}
+
 test('stage all includes the whole repository, deletions and literal names but excludes ignored files', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-stage-all-'));
 	const git = (...args: string[]): string =>
