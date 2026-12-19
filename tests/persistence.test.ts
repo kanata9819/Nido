@@ -72,6 +72,35 @@ test('repairing a corrupt primary preserves its last valid backup', async (conte
 	assert.deepEqual(await readLayout(path), layoutFor(root, 3));
 });
 
+test('repairing a missing or corrupt layout removes discarded drafts from its backup', async (context) => {
+	const root = await temporaryRoot(context);
+	const path = join(root, 'workspaces.json');
+	const saved = layoutFor(root);
+	saved.workspaces[0].untitled = [
+		{
+			id: '00000000-0000-0000-0000-000000000000:1',
+			lines: ['discarded'],
+			endOfLine: true,
+			fileformat: 'unix',
+			line: 1,
+			column: 0
+		}
+	];
+	for (const primary of ['missing', 'corrupt', 'repaired']) {
+		await writeLayout(path, saved, { replaceBackup: true });
+		if (primary === 'repaired') {
+			await writeFile(path, JSON.stringify(layoutFor(root, 2)));
+		} else {
+			if (primary === 'corrupt') await writeFile(path, '{broken');
+			else await rm(path);
+			assert.deepEqual(await readLayout(path), saved);
+		}
+		await writeLayout(path, layoutFor(root, 2));
+		assert.deepEqual(await readLayout(path), layoutFor(root, 2));
+		assert.deepEqual(await readLayout(path + '.bak'), layoutFor(root));
+	}
+});
+
 test('unrecoverable layouts fail instead of silently restoring an empty workspace', async (context) => {
 	const root = await temporaryRoot(context);
 	const path = join(root, 'workspaces.json');

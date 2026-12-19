@@ -192,36 +192,42 @@ export async function writeLayout(
 ): Promise<void> {
 	validateLayout(data);
 	const serialized = JSON.stringify(data);
+	const backup = `${path}.bak`;
+	let afterWrite = options.replaceBackup ? serialized : undefined;
 	if (!options.replaceBackup) {
-		let previous: SavedLayout | undefined;
-		let existing: string | undefined;
-		try {
-			const content = await readFile(path, 'utf8');
-			if (content !== serialized) {
+		for (const source of [path, backup]) {
+			let previous: SavedLayout;
+			let content: string;
+			try {
+				content = await readFile(source, 'utf8');
+				if (content === serialized) {
+					// A prior repair may have written the primary but failed to prune the backup.
+					continue;
+				}
 				previous = parseLayout(content);
-				existing = content;
-			}
-		} catch (error) {
-			if (
-				(error as NodeJS.ErrnoException).code !== 'ENOENT' &&
-				!(error instanceof SyntaxError) &&
-				!(error instanceof Error && error.message === 'Invalid saved workspace data.')
-			) {
+			} catch (error) {
+				if (
+					(error as NodeJS.ErrnoException).code === 'ENOENT' ||
+					error instanceof SyntaxError ||
+					(error instanceof Error && error.message === 'Invalid saved workspace data.')
+				) {
+					continue;
+				}
 				throw error;
 			}
-		}
-		// A damaged primary file must never replace a valid backup.
-		if (previous) {
 			const retained = retainExistingDrafts(previous, data);
-			await writeJson(
-				`${path}.bak`,
-				retained === previous ? existing! : JSON.stringify(retained)
-			);
+			if (source === path) {
+				await writeJson(backup, retained === previous ? content : JSON.stringify(retained));
+			} else if (retained !== previous) {
+				// Keep the only valid copy intact until the repaired primary is on disk.
+				afterWrite = JSON.stringify(retained);
+			}
+			break;
 		}
 	}
 	await writeJson(path, serialized);
-	if (options.replaceBackup) {
-		await writeJson(`${path}.bak`, serialized);
+	if (afterWrite !== undefined) {
+		await writeJson(backup, afterWrite);
 	}
 }
 
