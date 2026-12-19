@@ -242,7 +242,7 @@ export function splitPullRequestDiff(diff: string): Map<string, string> {
 		const header = hunk === -1 ? part : part.slice(0, hunk);
 		const newPath = header.match(/^\+\+\+ ("?b\/.*?)\r?$/m)?.[1];
 		const oldPath = header.match(/^--- ("?a\/.*?)\r?$/m)?.[1];
-		const renamed = header.match(/^rename to (.*?)\r?$/m)?.[1];
+		const destination = header.match(/^(?:rename|copy) to (.*?)\r?$/m)?.[1];
 		// Without ---/+++ lines (a binary file or a pure rename), the first line names the file.
 		// An unquoted path can itself contain " b/". Match both sides against the same path
 		// before trying the fallback for a header with different paths.
@@ -250,7 +250,9 @@ export function splitPullRequestDiff(diff: string): Map<string, string> {
 		const named = header.match(/^diff --git (?:"a\/.*" ("b\/.*?")|a\/.* (b\/.*?))\r?$/m);
 		const raw = newPath ?? oldPath ?? samePath ?? named?.[1] ?? named?.[2];
 		const path =
-			newPath === undefined && renamed ? diffPath(renamed, false) : raw && diffPath(raw);
+			newPath === undefined && destination
+				? diffPath(destination, false)
+				: raw && diffPath(raw);
 		if (path) {
 			files.set(path, part.endsWith('\n') ? part : `${part}\n`);
 		}

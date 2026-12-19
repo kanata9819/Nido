@@ -144,6 +144,11 @@ test('a pull request diff splits into one diff per file, including deleted and r
 	assert.doesNotMatch(files.get('src/app.ts')!, /gone\.txt/);
 });
 
+test('PR diffs use the copy destination even with mixed quoting', () => {
+	const diff = 'diff --git a/x "b/\\346\\227\\245"\ncopy from x\ncopy to "\\346\\227\\245"\n';
+	assert.deepEqual([...splitPullRequestDiff(diff)], [['日', diff]]);
+});
+
 test('status reports a missing gh, a signed-out gh, and the repository and account', async () => {
 	useGhExecutable(join(folder, 'missing-gh'));
 	assert.deepEqual(await githubStatus(folder), {
