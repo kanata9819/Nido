@@ -33,7 +33,7 @@ async function waitFor(check: () => boolean, message: string): Promise<void> {
 
 test(
 	'terminal copy mode accepts a multi-key command one key at a time',
-	{ timeout: 15000 },
+	{ timeout: 15000, skip: process.platform !== 'win32' && 'Requires a Windows shell' },
 	async () => {
 		const root = await mkdtemp(join(tmpdir(), 'nido-copy-mode-prefix-'));
 		let owner: Session | undefined;
@@ -66,7 +66,7 @@ test(
 
 test(
 	'closing a different shell keeps copy mode in the displayed shell',
-	{ timeout: 30000 },
+	{ timeout: 30000, skip: process.platform !== 'win32' && 'Requires a Windows shell' },
 	async () => {
 		const root = await mkdtemp(join(tmpdir(), 'nido-copy-mode-close-shell-'));
 		let owner: Session | undefined;
@@ -108,7 +108,7 @@ test(
 
 test(
 	'shell actions still target the original tab after an earlier shell exits',
-	{ timeout: 30000 },
+	{ timeout: 30000, skip: process.platform !== 'win32' && 'Requires a Windows shell' },
 	async () => {
 		const root = await mkdtemp(join(tmpdir(), 'nido-terminal-tab-target-'));
 		let terminal: Session | undefined;
@@ -162,7 +162,7 @@ test(
 
 test(
 	'q and Escape belong to the search prompt in terminal copy mode',
-	{ timeout: 15000 },
+	{ timeout: 15000, skip: process.platform !== 'win32' && 'Requires a Windows shell' },
 	async () => {
 		const root = await mkdtemp(join(tmpdir(), 'nido-copy-mode-search-'));
 		let owner: Session | undefined;
@@ -206,7 +206,7 @@ test(
 
 test(
 	'terminal copy mode selects output with Vim keys, copies it and returns to the shell',
-	{ timeout: 60000 },
+	{ timeout: 60000, skip: process.platform !== 'win32' && 'Requires a Windows shell' },
 	async () => {
 		const root = await mkdtemp(join(tmpdir(), 'nido-copy-mode-'));
 		const events: NidoEvent[] = [];
@@ -276,7 +276,7 @@ test(
 
 test(
 	'shell actions refuse instead of deadlocking when copy mode is waiting for a key',
-	{ timeout: 20000 },
+	{ timeout: 20000, skip: process.platform !== 'win32' && 'Requires a Windows shell' },
 	async () => {
 		const root = await mkdtemp(join(tmpdir(), 'nido-copy-mode-shell-guard-'));
 		let terminal: Session | undefined;

@@ -71,7 +71,7 @@ test('discovers standard installations without PATH and falls back from saved mi
 test('uses absolute argv for PATH entries with spaces and refreshes changed installations', async () => {
 	await withShellEnvironment(async (root) => {
 		const pathDirectory = join(root, 'Shells with spaces');
-		process.env.PATH = `;"${pathDirectory}";;`;
+		process.env.PATH = `${delimiter}"${pathDirectory}"${delimiter}${delimiter}`;
 		const pathPwsh = await executable(join(pathDirectory, 'pwsh.exe'));
 		const standardPwsh = await executable(join(root, 'PowerShell/7/pwsh.exe'));
 		const cmd = await executable(join(root, 'System32/cmd.exe'));
@@ -109,7 +109,7 @@ test('stops checking PATH at the first usable terminal shell', async (t) => {
 
 test(
 	'a missing PowerShell 7 selection starts an installed shell and failed restarts preserve it',
-	{ timeout: 30000 },
+	{ timeout: 30000, skip: process.platform !== 'win32' && 'Requires a Windows shell' },
 	async () => {
 		const windows = process.env.SystemRoot;
 		assert.ok(windows, 'Windows system directory is required for the headless terminal test');
