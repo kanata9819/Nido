@@ -288,6 +288,36 @@ error('No buffer for ' .. ...)`,
 		assert.deepEqual(await lines(), ['rewritten again']);
 	}));
 
+test('cancellation during final path resolution prevents buffer edits', async (t) => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-cancel-replace-'));
+	t.after(() => rm(root, { recursive: true, force: true }));
+	const path = 'one.txt';
+	const text = 'needle';
+	await writeFile(join(root, path), text);
+	const request = t.mock.fn(async () => {});
+	let applyLookups = 0;
+	const replacement = new WorkspaceReplacement(
+		root,
+		{ request } as unknown as NeovimClient,
+		async (name) => {
+			// Apply resolves the file first for the disk check, then for the editor.
+			if (request.mock.callCount() && ++applyLookups === 2) {
+				replacement.clear();
+			}
+			return join(root, name);
+		}
+	);
+	const token = replacement.complete(
+		text,
+		defaultSearchOptions,
+		[{ path, line: 1, column: 1, text }],
+		new Map([[path, WorkspaceReplacement.hash(text)]])
+	);
+	const preview = await replacement.prepare(token, 'changed', [0]);
+	await assert.rejects(replacement.apply(preview.token), /Search results changed/);
+	assert.equal(request.mock.callCount(), 1);
+});
+
 test('search cancellation invalidates replacement previews and replacement cannot be replayed', () =>
 	fixture(async (session, root) => {
 		await writeFile(join(root, 'one.txt'), 'needle\n');
