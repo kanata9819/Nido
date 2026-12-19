@@ -1,5 +1,7 @@
 // Lightweight glob include/exclude filtering for workspace text search.
 
+import { normalizeChar } from './fuzzy';
+
 export type GlobMatcher = (normalizedPath: string) => boolean;
 
 export interface GlobFilter {
@@ -27,7 +29,7 @@ function compileGlob(raw: string): GlobMatcher {
 	if (!hasSlash) {
 		tokens.push({ kind: 'globstarSlash' });
 	}
-	const chars = Array.from(normalized.toLowerCase());
+	const chars = Array.from(normalized, normalizeChar);
 	for (let i = 0; i < chars.length; i++) {
 		const ch = chars[i];
 		if (ch === '*') {
@@ -50,7 +52,7 @@ function compileGlob(raw: string): GlobMatcher {
 	}
 	// Polynomial-time DP matching avoids catastrophic regex backtracking on repeated `**`.
 	return (normalizedPath: string): boolean => {
-		const path = Array.from(normalizedPath.toLowerCase());
+		const path = Array.from(normalizedPath, normalizeChar);
 		const m = tokens.length;
 		const n = path.length;
 		let prev = new Uint8Array(n + 1);

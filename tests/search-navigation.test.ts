@@ -40,6 +40,13 @@ test('parseGlobFilter collapses repeated globstars to avoid ReDoS', () => {
 	assert.ok(performance.now() - start < 200);
 });
 
+test('glob case folding keeps one character per wildcard and ignores sigma position', () => {
+	assert.equal(matchesGlobFilter('İ.ts', parseGlobFilter('?.ts')), true);
+	assert.equal(matchesGlobFilter('İ.ts', parseGlobFilter('*.ts, !i.ts')), false);
+	assert.equal(matchesGlobFilter('ΟΣΑ.ts', parseGlobFilter('ΟΣ*.ts')), true);
+	assert.equal(matchesGlobFilter('ος.ts', parseGlobFilter('οσ.ts')), true);
+});
+
 test('glob question mark counts Unicode code points in includes and excludes', () => {
 	assert.equal(matchesGlobFilter('src/😀.ts', parseGlobFilter('?.ts')), true);
 	assert.equal(matchesGlobFilter('src/😀.ts', parseGlobFilter('??.ts')), false);
