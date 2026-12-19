@@ -130,7 +130,8 @@ test('recorded history lists contain only committed retained metadata in transac
 	const file = join(root, 'notes.txt');
 	const store = new LocalHistory(directory, {
 		versions: 2,
-		historyBytes: 1800,
+		// Reserve the escaped path separately so the same revisions fit under long temp roots.
+		historyBytes: 1700 + Buffer.byteLength(JSON.stringify(file)),
 		totalBytes: 10000,
 		files: 200
 	});
