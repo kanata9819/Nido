@@ -1099,6 +1099,10 @@ export const japanese: Record<string, string> = {
 	'Enter a commit message (up to 10,000 characters).':
 		'コミットメッセージを入力してください（10,000文字まで）。',
 	'Stage changes before committing.': 'コミットする前に、変更をステージしてください。',
+	'Stage the deletion before adding the replacement file or folder.':
+		'置き換え先のファイルやフォルダーを追加する前に、元のファイルの削除をステージしてください。',
+	'Unstage the replacement file or folder before restoring the deleted path.':
+		'削除したパスを復元する前に、置き換え先のファイルやフォルダーのステージを解除してください。',
 	'This change no longer exists. Refresh the changes list.':
 		'この変更はもうありません。変更の一覧を更新してください。',
 	'File is not part of this commit.': 'このファイルは、このコミットに含まれていません。',
