@@ -247,6 +247,13 @@ test('selected-line replacement includes matches on both sides of an embedded CR
 	}
 });
 
+test('whole-word search validates a regex before adding boundary groups', () => {
+	assert.throws(
+		() => new SearchMatcher('a)(b', { ...defaultSearchOptions, regex: true, wholeWord: true }),
+		/Invalid regular expression/
+	);
+});
+
 test('whole-word search and replacement keep combining marks with their word', async () => {
 	const options = { ...defaultSearchOptions, wholeWord: true };
 	const matcher = new SearchMatcher('か', options);

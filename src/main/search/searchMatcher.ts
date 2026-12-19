@@ -155,13 +155,23 @@ parentPort.on('message', ({ id, source, flags, text, ending, replacement, select
 let idleWorker: Worker | undefined;
 let idleTimer: NodeJS.Timeout | undefined;
 
-/** Build the compiled RegExp for a non-regex search (case-insensitive and/or whole-word). */
+function searchPattern(query: string, options: SearchOptions): { source: string; flags: string } {
+	const raw = options.regex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	const flags = options.caseSensitive ? 'gu' : 'giu';
+	if (!options.wholeWord) {
+		return { source: raw, flags };
+	}
+	if (options.regex) {
+		// Validate the query before wrapping it in a group.
+		new RegExp(raw, flags);
+	}
+	const source = `(?<![\\p{L}\\p{M}\\p{N}_])(?:${raw})(?![\\p{L}\\p{M}\\p{N}_])`;
+	return { source, flags };
+}
+
 export function buildLiteralPattern(query: string, options: SearchOptions): RegExp {
-	const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-	const source = options.wholeWord
-		? `(?<![\\p{L}\\p{M}\\p{N}_])(?:${escaped})(?![\\p{L}\\p{M}\\p{N}_])`
-		: escaped;
-	return new RegExp(source, options.caseSensitive ? 'gu' : 'giu');
+	const { source, flags } = searchPattern(query, { ...options, regex: false });
+	return new RegExp(source, flags);
 }
 
 /**
@@ -238,22 +248,16 @@ export class SearchMatcher {
 		resolve: (value: unknown) => void;
 		reject: (error: Error) => void;
 	}[] = [];
-	private readonly source: string;
-	private readonly flags: string;
+	private readonly pattern: { source: string; flags: string };
 
 	constructor(
 		query: string,
 		private options: SearchOptions,
 		private readonly timeoutMs = 2000
 	) {
-		const source = options.regex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-		this.source = options.wholeWord
-			? `(?<![\\p{L}\\p{M}\\p{N}_])(?:${source})(?![\\p{L}\\p{M}\\p{N}_])`
-			: source;
-		this.flags = options.caseSensitive ? 'gu' : 'giu';
 		try {
-			new RegExp(source, this.flags);
-			new RegExp(this.source, this.flags);
+			this.pattern = searchPattern(query, options);
+			new RegExp(this.pattern.source, this.pattern.flags);
 		} catch {
 			throw new Error('Invalid regular expression.');
 		}
@@ -319,8 +323,7 @@ export class SearchMatcher {
 		};
 		this.worker.postMessage({
 			id: next.id,
-			source: this.source,
-			flags: this.flags,
+			...this.pattern,
 			regex: this.options.regex,
 			...next.payload
 		});
