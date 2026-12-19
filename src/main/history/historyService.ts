@@ -152,7 +152,8 @@ export class HistoryService {
 						value.buffer,
 						value.tick,
 						value.fileformat,
-						value.endOfLine
+						value.endOfLine,
+						value.path
 					];
 					try {
 						await this.record(value);
