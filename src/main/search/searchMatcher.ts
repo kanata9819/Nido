@@ -18,10 +18,38 @@ export interface LineMatch {
 /** A replacement's half-open UTF-8 byte range in the original file and its new text. */
 export type SearchEdit = [start: number, end: number, text: string];
 
+/**
+ * The text shown for a match at `match` on the line [start, end) of `text`: up to 80 UTF-16
+ * units before the match and 220 from it. Text read as UTF-8 has no lone surrogates, so neither
+ * cut may leave half of a pair, which the results list would draw as a replacement character.
+ */
+export function matchPreview(text: string, start: number, end: number, match: number): string {
+	let from = Math.max(start, match - 80);
+	let to = Math.min(end, match + 220);
+	const first = text.charCodeAt(from);
+	if (first >= 0xdc00 && first <= 0xdfff) {
+		from++;
+	}
+	const last = text.charCodeAt(to - 1);
+	if (last >= 0xd800 && last <= 0xdbff) {
+		to--;
+	}
+	return text.slice(from, to).trim();
+}
+
 // User regular expressions run outside Electron's main thread. A slow expression
 // can be cancelled without blocking input, IPC, or other workspaces.
 const matcherWorker = String.raw`
 const { parentPort } = require('node:worker_threads');
+function preview(text, start, end, index) {
+  let from = Math.max(start, index - 80);
+  let to = Math.min(end, index + 220);
+  const first = text.charCodeAt(from);
+  if (first >= 0xdc00 && first <= 0xdfff) from++;
+  const last = text.charCodeAt(to - 1);
+  if (last >= 0xd800 && last <= 0xdbff) to--;
+  return text.slice(from, to).trim();
+}
 let cachedSource;
 let cachedFlags;
 let cachedPattern;
@@ -99,17 +127,11 @@ parentPort.on('message', ({ id, source, flags, text, ending, replacement, select
             end = boundary === -1 ? text.length : boundary;
           }
           if (!match) break;
-          let from = Math.max(start, match.index - 80);
-          let to = Math.min(end, match.index + 220);
-          const first = text.charCodeAt(from);
-          if (first >= 0xdc00 && first <= 0xdfff) from++;
-          const last = text.charCodeAt(to - 1);
-          if (last >= 0xd800 && last <= 0xdbff) to--;
           matches.push({
             line,
             index: match.index - start,
             column: Buffer.byteLength(text.slice(start, match.index)) + 1,
-            text: text.slice(from, to).trim()
+            text: preview(text, start, end, match.index)
           });
           if (boundary === -1 || end + ending.length === text.length || matches.length === 201) {
             break;
@@ -129,16 +151,9 @@ parentPort.on('message', ({ id, source, flags, text, ending, replacement, select
         pattern.lastIndex = 0;
         const match = pattern.exec(line);
         if (match) {
-          // As matchPreview in sessionSearch.ts: never leave half of a surrogate pair.
-          let from = Math.max(0, match.index - 80);
-          let to = Math.min(line.length, match.index + 220);
-          const first = line.charCodeAt(from);
-          if (first >= 0xdc00 && first <= 0xdfff) from++;
-          const last = line.charCodeAt(to - 1);
-          if (last >= 0xd800 && last <= 0xdbff) to--;
           matches.push({ line: number, index: match.index,
             column: Buffer.byteLength(line.slice(0, match.index)) + 1,
-            text: line.slice(from, to).trim() });
+            text: preview(line, 0, line.length, match.index) });
         }
         start = end + ending.length;
         // A final line ending does not introduce another editable Neovim row.
@@ -194,21 +209,11 @@ export function findSingleLinePatternMatches(pattern: RegExp, text: string): Lin
 		if (!match) {
 			break;
 		}
-		let from = Math.max(start, match.index - 80);
-		let to = Math.min(end, match.index + 220);
-		const first = text.charCodeAt(from);
-		if (first >= 0xdc00 && first <= 0xdfff) {
-			from++;
-		}
-		const last = text.charCodeAt(to - 1);
-		if (last >= 0xd800 && last <= 0xdbff) {
-			to--;
-		}
 		matches.push({
 			line,
 			index: match.index - start,
 			column: Buffer.byteLength(text.slice(start, match.index)) + 1,
-			text: text.slice(from, to).trim()
+			text: matchPreview(text, start, end, match.index)
 		});
 		if (boundary === -1 || end + ending.length === text.length || matches.length === 201) {
 			break;

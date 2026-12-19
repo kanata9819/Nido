@@ -214,7 +214,12 @@ test('match previews never cut a surrogate pair in half', async () => {
 		const after = 'needle!' + '😀'.repeat(150);
 		await writeFile(join(root, 'sample.txt'), `${before}\n${after}\n`);
 		const files = new SessionFiles(root, {} as NeovimClient);
-		for (const options of [undefined, defaultSearchOptions]) {
+		for (const options of [
+			undefined,
+			defaultSearchOptions,
+			{ ...defaultSearchOptions, caseSensitive: false },
+			{ ...defaultSearchOptions, regex: true }
+		]) {
 			const result = await files.searchText('needle', options);
 			assert.deepEqual(
 				result.matches.map((match) => match.text),
