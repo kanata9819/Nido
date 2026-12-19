@@ -1,8 +1,8 @@
 // Lightweight glob include/exclude filtering for workspace text search.
 
-import { normalizeChar } from './fuzzy';
+import { normalizedCharacters, startsAt, type Characters } from './fuzzy';
 
-export type GlobMatcher = (normalizedPath: string) => boolean;
+export type GlobMatcher = (normalizedPath: Characters) => boolean;
 
 export interface GlobFilter {
 	include: GlobMatcher[];
@@ -25,11 +25,15 @@ function compileGlob(raw: string): GlobMatcher {
 		.replace(/\*{3,}/g, '**')
 		.replace(/(?:\*\*\/)+/g, '**/')
 		.replace(/\*\*\/\*\*(?!\/)/g, '**');
+	const chars = normalizedCharacters(normalized);
+	if (!hasSlash && /^\*[^*?]*$/.test(normalized)) {
+		const suffix = chars.slice(1);
+		return (path) => startsAt(path, suffix, path.length - suffix.length);
+	}
 	const tokens: Token[] = [];
 	if (!hasSlash) {
 		tokens.push({ kind: 'globstarSlash' });
 	}
-	const chars = Array.from(normalized, normalizeChar);
 	for (let i = 0; i < chars.length; i++) {
 		const ch = chars[i];
 		if (ch === '*') {
@@ -51,8 +55,7 @@ function compileGlob(raw: string): GlobMatcher {
 		}
 	}
 	// Polynomial-time DP matching avoids catastrophic regex backtracking on repeated `**`.
-	return (normalizedPath: string): boolean => {
-		const path = Array.from(normalizedPath, normalizeChar);
+	return (path): boolean => {
 		const m = tokens.length;
 		const n = path.length;
 		let prev = new Uint8Array(n + 1);
@@ -141,7 +144,7 @@ export function matchesGlobFilter(relativePath: string, filter: GlobFilter): boo
 	if (!filter.include.length && !filter.exclude.length) {
 		return true;
 	}
-	const normalized = relativePath.replaceAll('\\', '/');
+	const normalized = normalizedCharacters(relativePath);
 	if (filter.include.length > 0 && !filter.include.some((match) => match(normalized))) {
 		return false;
 	}

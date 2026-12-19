@@ -163,7 +163,7 @@ export function fuzzyMatch(text: string, query: string): FuzzyMatch | null {
 }
 
 // Keep the string fast path unless UTF-16 indexing or lowercasing would split a character.
-type Characters = string | string[];
+export type Characters = string | string[];
 
 function characters(value: string): Characters {
 	// Lowercase Σ in isolation so a query ending there also matches a word prefix.
@@ -176,7 +176,11 @@ function normalize(value: Characters): Characters {
 		: value.map(normalizeChar);
 }
 
-function startsAt(text: Characters, query: Characters, start: number): boolean {
+export function normalizedCharacters(value: string): Characters {
+	return normalize(characters(value));
+}
+
+export function startsAt(text: Characters, query: Characters, start: number): boolean {
 	if (typeof text === 'string' && typeof query === 'string') {
 		return text.startsWith(query, start);
 	}
@@ -194,7 +198,7 @@ export function createFuzzyMatcher(query: string): (text: string) => FuzzyMatch 
 	if (!trimmed) {
 		return () => ({ score: 0, indices: [] });
 	}
-	const tokens = trimmed.split(/\s+/).map((token) => normalize(characters(token)));
+	const tokens = trimmed.split(/\s+/).map(normalizedCharacters);
 	const maxEnds = new Int32Array(tokens.length);
 	let maxTokenLength = 0;
 	for (const token of tokens) {
@@ -298,5 +302,3 @@ export function createFileMatcher(
 		return pathMatch;
 	};
 }
-
-export { normalizeChar };
