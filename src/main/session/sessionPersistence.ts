@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { stat } from 'node:fs/promises';
 import type { SavedWorkspace, Workspace } from '../../shared/types';
 import { editorPath, hostPath } from '../../shared/wsl';
@@ -143,7 +144,8 @@ export class SessionPersistence {
 			readOpenBuffersLua,
 			[
 				options.includeUntitled !== false,
-				this.workspace.id,
+				// Only new drafts use this scope. Waking can reuse both workspace and buffer IDs.
+				randomUUID(),
 				// Drafts whose lines are already held, with their changedtick.
 				Object.fromEntries([...this.drafts].map(([id, { tick }]) => [id, tick]))
 			]
