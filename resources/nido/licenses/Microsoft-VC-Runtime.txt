@@ -1,7 +1,0 @@
-Microsoft Visual C++ Runtime (x64), 14.51.36247.0
-Copyright Microsoft Corporation. All rights reserved.
-
-The Microsoft runtime files are separate from Nido's MIT-licensed code.
-Redistribution is subject to the applicable Microsoft Visual Studio license terms.
-https://visualstudio.microsoft.com/license-terms/
-https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution

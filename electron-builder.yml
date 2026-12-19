@@ -1,6 +1,6 @@
 appId: com.kanata9819.nido
 productName: nido
-afterPack: scripts/after-pack.cjs
+afterPack: scripts/copy-dev-icon.cjs
 directories:
     buildResources: build
 files:
@@ -38,6 +38,10 @@ extraResources:
           - '!.bin/**'
     - from: resources/debug
       to: debug
+      filter:
+          - '**/*'
+          - '!**/vcruntime140*.dll'
+          - '!**/msvcp140*.dll'
     - from: resources/icon.png
       to: icon.png
     - from: resources/nvim-win64

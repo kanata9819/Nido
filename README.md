@@ -27,6 +27,7 @@ Nido builds on Vim-style editing and brings common development tasks into a sing
 ## Platform support
 
 - **Windows x64** is the currently documented supported platform.
+- If prompted at startup, install or repair the [Microsoft Visual C++ v14 Redistributable (x64)](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) and restart Nido. Installation may require administrator permission.
 - macOS and Linux support should not be assumed from the presence of build scripts.
 
 ## Development quick start
