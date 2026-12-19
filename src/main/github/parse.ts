@@ -205,19 +205,19 @@ export function diffPath(raw: string, prefixed = true): string {
 			r: 13,
 			v: 11
 		};
-		const inner = path.slice(1, -1);
+		const inner = Array.from(path.slice(1, -1));
 		for (let i = 0; i < inner.length; i++) {
 			const char = inner[i];
 			if (char !== '\\') {
 				bytes.push(...Buffer.from(char, 'utf8'));
 				continue;
 			}
-			const octal = inner.slice(i + 1, i + 4);
+			const octal = inner.slice(i + 1, i + 4).join('');
 			if (/^[0-7]{3}$/.test(octal)) {
 				bytes.push(parseInt(octal, 8));
 				i += 3;
 			} else {
-				bytes.push(escapes[inner[i + 1]] ?? inner.charCodeAt(i + 1));
+				bytes.push(escapes[inner[i + 1]] ?? inner[i + 1]?.charCodeAt(0));
 				i += 1;
 			}
 		}

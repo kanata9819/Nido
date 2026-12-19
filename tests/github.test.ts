@@ -930,6 +930,7 @@ test('a pull request reads its threads with its details, and again after a repos
 test("diff paths undo git's quoting and keep folders named a or b", () => {
 	assert.equal(diffPath('"b/docs/a \\"quoted\\" name.md"'), 'docs/a "quoted" name.md');
 	assert.equal(diffPath('"b/tab\\tname.txt"'), 'tab\tname.txt');
+	assert.equal(diffPath('"b/🌱\\tname.txt"'), '🌱\tname.txt');
 	assert.equal(diffPath('"b/\\346\\227\\245.ts"'), '日.ts');
 	assert.equal(diffPath('b/my file.txt\t'), 'my file.txt');
 	assert.equal(diffPath('a/b/c.ts'), 'b/c.ts');
