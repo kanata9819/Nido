@@ -28,6 +28,17 @@ test('parseGlobFilter and matchesGlobFilter handle include, exclude, and nested 
 	assert.equal(matchesGlobFilter('src/index.ts', rootFileOnly), false);
 });
 
+test('extension filters preserve Unicode folding, exclusions and root anchoring', () => {
+	const filter = parseGlobFilter('*.TS, *.🌱, !*.test.ts');
+	assert.equal(matchesGlobFilter('src\\İ.test.TS', filter), false);
+	assert.equal(matchesGlobFilter('src\\🌱.ts', filter), true);
+	assert.equal(matchesGlobFilter('src/猫.🌱', filter), true);
+	assert.equal(matchesGlobFilter('src/🌱', parseGlobFilter('*\udf31')), false);
+	assert.equal(matchesGlobFilter('src.ts/notes', filter), false);
+	assert.equal(matchesGlobFilter('src/test.ts', parseGlobFilter('/*.TS')), false);
+	assert.equal(matchesGlobFilter('src/test.ts', parseGlobFilter('*')), true);
+});
+
 test('parseGlobFilter collapses repeated globstars to avoid ReDoS', () => {
 	const repeated = parseGlobFilter(`${'**/'.repeat(30)}target.ts`);
 	const deepPath = `${'a/'.repeat(40)}other.ts`;
