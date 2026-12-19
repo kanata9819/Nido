@@ -136,37 +136,37 @@ export class HistoryService {
 		return this.serial(session, async () => {
 			const known = this.tokens.get(session) || new Map<number, HistoryToken>();
 			this.tokens.set(session, known);
-			const failed = new Set<number>();
+			const failed = new Map<number, HistoryToken>();
 			let firstError: unknown;
-			do {
-				const values = await session.historySnapshots([...known.values()]);
+			for (;;) {
+				// Skip failures only for this pass, so they cannot fill every Neovim batch.
+				const values = (
+					await session.historySnapshots([...known.values(), ...failed.values()])
+				).filter((value) => !failed.has(value.buffer));
 				if (!values.length) {
 					break;
 				}
-				let recorded = 0;
+				let recorded = false;
 				for (const value of values) {
-					if (failed.has(value.buffer)) {
-						continue;
-					}
+					const token: HistoryToken = [
+						value.buffer,
+						value.tick,
+						value.fileformat,
+						value.endOfLine
+					];
 					try {
 						await this.record(value);
-						// Failed writes never advance the token, so the next pass can retry.
-						known.set(value.buffer, [
-							value.buffer,
-							value.tick,
-							value.fileformat,
-							value.endOfLine
-						]);
-						recorded++;
+						known.set(value.buffer, token);
+						recorded = true;
 					} catch (error) {
 						firstError ??= error;
-						failed.add(value.buffer);
+						failed.set(value.buffer, token);
 					}
 				}
-				if (!recorded) {
+				if (!drain && recorded) {
 					break;
 				}
-			} while (drain);
+			}
 			const buffers = new Set(session.state.buffers.map((buffer) => buffer.id));
 			for (const buffer of known.keys()) {
 				if (!buffers.has(buffer)) {

@@ -955,6 +955,34 @@ test('time machine skips and rejects reply-prompt modes without issuing blocking
 	}
 });
 
+test('a failed history batch does not starve later files or prevent retries', async (context) => {
+	const root = await fixture(context);
+	const store = new LocalHistory(join(root, 'history'));
+	const service = new HistoryService(store);
+	const entries = ['bad', 'good'].map((name, buffer) => ({
+		...content(name),
+		buffer: buffer + 1,
+		tick: 1,
+		path: join(root, name),
+		modified: true
+	}));
+	const session = {
+		state: { buffers: entries.map(({ buffer }) => ({ id: buffer })) },
+		historySnapshots: async (known: HistoryToken[]) =>
+			entries.filter((entry) => !known.some(([id]) => id === entry.buffer)).slice(0, 1)
+	} as unknown as Session;
+	const record = store.record.bind(store);
+	store.record = async (path, value, kind) => {
+		if (path === entries[0].path) throw new Error('Cannot record first file');
+		return record(path, value, kind);
+	};
+	await assert.rejects(service.flush(session), /Cannot record first file/);
+	assert.equal((await store.list(entries[1].path)).length, 1);
+	store.record = record;
+	await service.flush(session);
+	assert.equal((await store.list(entries[0].path)).length, 1);
+});
+
 test('capture and flush isolate a failing buffer so remaining buffers are still recorded', async (context) => {
 	const root = await fixture(context);
 	const directory = join(root, 'history');
