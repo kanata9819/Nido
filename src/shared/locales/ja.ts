@@ -3,6 +3,11 @@
 // English source messages are also the fallback for messages from external tools.
 export const japanese: Record<string, string> = {
 	'Nido could not start': 'Nidoを起動できませんでした',
+	'Microsoft Visual C++ v14 Redistributable (x64) is required.':
+		'Microsoft Visual C++ v14 再頒布可能パッケージ（x64）が必要です。',
+	'Install or repair the x64 version from Microsoft, then restart Nido. Administrator permission may be required.':
+		'Microsoft公式サイトからx64版をインストールまたは修復し、Nidoを再起動してください。管理者権限が必要な場合があります。',
+	'Open Microsoft website': 'Microsoft公式サイトを開く',
 	'Toggle line comments': '行コメントを切り替え',
 	Undo: '元に戻す',
 	Redo: 'やり直す',

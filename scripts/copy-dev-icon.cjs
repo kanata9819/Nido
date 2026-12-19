@@ -3,6 +3,7 @@ const { copyFileSync, existsSync } = require('node:fs');
 const { join } = require('node:path');
 
 module.exports = async function copyDevIcon(context) {
+	if (process.env.NIDO_COPY_DEV_ICON !== '1') return;
 	const source = join(context.packager.projectDir, 'resources', 'icon-dev.png');
 	if (!existsSync(source)) {
 		return;

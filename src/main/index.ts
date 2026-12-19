@@ -2,7 +2,8 @@
 // handlers (ipc/handlers.ts) and loads the renderer.
 // First, so that every program started from here on is looked up on PATH.
 import './platform/executableSearch';
-import { app, BrowserWindow, dialog, Menu, screen } from 'electron';
+import { app, BrowserWindow, dialog, Menu, screen, shell } from 'electron';
+import { checkWindowsRuntime } from './platform/vcRuntime';
 import { dirname, join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { autoUpdater } from 'electron-updater';
@@ -70,6 +71,13 @@ if (!app.isPackaged && process.platform === 'win32') {
 app.whenReady()
 	.then(async () => {
 		Menu.setApplicationMenu(null);
+		if (app.isPackaged && process.platform === 'win32') {
+			const language = app.getLocale().toLowerCase().startsWith('ja') ? 'ja' : 'en';
+			if (!(await checkWindowsRuntime(language, dialog, shell))) {
+				app.quit();
+				return;
+			}
+		}
 		const initialLayout = readLayout(join(app.getPath('userData'), 'workspaces.json'));
 		const saved = await initialLayout.then((layout) => layout.window).catch(() => undefined); // Workspace restoration reports invalid saved data to the user.
 		// Reuse the saved window size within the work area, or default to 1440×940.
