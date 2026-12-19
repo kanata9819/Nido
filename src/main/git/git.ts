@@ -288,7 +288,8 @@ export async function gitPushBranch(
 		git(cwd, ['config', '--get', 'remote.pushDefault'], true)
 	]);
 	const trackingRemote = remote && remote !== '.' ? remote : '';
-	const configuredRemote = branchPushRemote.trim() || defaultPushRemote.trim();
+	const configuredRemote =
+		branchPushRemote.replace(/\r?\n$/, '') || defaultPushRemote.replace(/\r?\n$/, '');
 	const pushRemote = configuredRemote || trackingRemote || 'origin';
 	const ref = `refs/heads/${branch}`;
 	const target = {
@@ -363,7 +364,7 @@ async function readRemoteInfo(
 	// Both are independent reads; run their Git processes together.
 	const destination = branchDestination(cwd);
 	destination.catch(() => {});
-	const remotes = (await git(cwd, ['remote'])).trim().split(/\r?\n/).filter(Boolean);
+	const remotes = (await git(cwd, ['remote'])).split(/\r?\n/).filter(Boolean);
 	if (!remotes.length) {
 		return undefined;
 	}
