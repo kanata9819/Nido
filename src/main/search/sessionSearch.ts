@@ -8,7 +8,12 @@ import type { FileEntry, SearchResults } from '../../shared/types';
 import { createFileMatcher } from '../../shared/fuzzy';
 import { matchesGlobFilter, parseGlobFilter } from '../../shared/glob';
 import { defaultSearchOptions, type SearchOptions } from '../../shared/search';
-import { buildLiteralPattern, findSingleLinePatternMatches, SearchMatcher } from './searchMatcher';
+import {
+	buildLiteralPattern,
+	findSingleLinePatternMatches,
+	matchPreview,
+	SearchMatcher
+} from './searchMatcher';
 import { WorkspaceReplacement } from './workspaceReplacement';
 
 /** Folders of dependencies and build output that text and file search never enter. */
@@ -62,25 +67,6 @@ async function readTextFile(
 		}
 		throw error;
 	}
-}
-
-/**
- * The text shown for a match at `match` on the line [start, end) of `text`: up to 80 UTF-16
- * units before the match and 220 from it. Text read as UTF-8 has no lone surrogates, so neither
- * cut may leave half of a pair, which the results list would draw as a replacement character.
- */
-function matchPreview(text: string, start: number, end: number, match: number): string {
-	let from = Math.max(start, match - 80);
-	let to = Math.min(end, match + 220);
-	const first = text.charCodeAt(from);
-	if (first >= 0xdc00 && first <= 0xdfff) {
-		from++;
-	}
-	const last = text.charCodeAt(to - 1);
-	if (last >= 0xd800 && last <= 0xdbff) {
-		to--;
-	}
-	return text.slice(from, to).trim();
 }
 
 /**
