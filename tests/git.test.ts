@@ -881,6 +881,13 @@ test('PR publishing honors push remote precedence and preserves a separate fetch
 		git('commit', '-qm', 'Feature', '--allow-empty');
 		const head = git('rev-parse', 'HEAD');
 		git('config', 'remote.pushDefault', 'default-fork');
+		git('init', '-q', '--bare', join(root, 'other.git'));
+		git('remote', 'add', 'fork\u3000', join(root, 'other.git'));
+		git('config', 'branch.feature.pushRemote', 'fork\u3000');
+		assert.equal((await gitPushBranch(root, 'main', 'feature')).remote, 'fork\u3000');
+		assert.equal(git('--git-dir=fork.git', 'for-each-ref', 'refs/heads/feature'), '');
+		assert.equal(git('--git-dir=other.git', 'rev-parse', 'refs/heads/feature'), head);
+
 		git('config', 'branch.feature.pushRemote', 'fork');
 		assert.deepEqual(await gitPushBranch(root, 'main', 'feature'), {
 			branch: 'feature',
@@ -1334,6 +1341,9 @@ test('remote actions preserve full-width spaces in branch and upstream names', a
 	assert.equal(await gitCurrentBranch(root), branch);
 	git('tag', branch);
 	assert.equal(await gitCurrentBranch(root), branch);
+	git('remote', 'add', 'origin\u3000', '.');
+	assert.equal((await gitRemoteInfo(root))?.remote, 'origin\u3000');
+	git('remote', 'remove', 'origin\u3000');
 	git('remote', 'add', 'origin', '.');
 	git('update-ref', `refs/remotes/origin/${branch}`, 'HEAD');
 	git('branch', '--set-upstream-to', `origin/${branch}`);
