@@ -307,6 +307,7 @@ export class WorkspaceReplacement {
 	 * open are loaded into hidden buffers first, so they show up as modified tabs.
 	 */
 	private async edit(files: ReplacementFile[], apply: boolean): Promise<void> {
+		const generation = this.generation;
 		const targets = await Promise.all(
 			files.map(async (file) => ({
 				path: editorPath(this.root, await this.path(file.path)),
@@ -316,6 +317,9 @@ export class WorkspaceReplacement {
 				edits: apply ? file.edits : []
 			}))
 		);
+		if (generation !== this.generation) {
+			throw new Error(stale);
+		}
 		await this.client
 			.request('nvim_exec_lua', [
 				`local files, apply = ...
