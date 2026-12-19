@@ -112,6 +112,11 @@ test('checks combine into failing, pending or passing', () => {
 	assert.equal(combinedChecks([]), 'none');
 });
 
+test('PR diffs keep header-like text inside a changed line', () => {
+	const diff = 'diff --git a/x b/x\n@@ -0,0 +1 @@\n+text\rdiff --git a/y b/y\n';
+	assert.deepEqual([...splitPullRequestDiff(diff)], [['x', diff]]);
+});
+
 test('a pull request diff splits into one diff per file, including deleted and renamed files', () => {
 	const diff = [
 		'diff --git a/src/app.ts b/src/app.ts',

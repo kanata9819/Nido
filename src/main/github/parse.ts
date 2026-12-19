@@ -232,7 +232,10 @@ export function diffPath(raw: string, prefixed = true): string {
  */
 export function splitPullRequestDiff(diff: string): Map<string, string> {
 	const files = new Map<string, string>();
-	const parts = diff.split(/^(?=diff --git )/m).filter((part) => part.startsWith('diff --git '));
+	// Only LF separates Git records. A bare CR or Unicode separator can be file content.
+	const parts = diff
+		.split(/(?<=\n)(?=diff --git )/)
+		.filter((part) => part.startsWith('diff --git '));
 	for (const part of parts) {
 		// Only the header, before the first hunk, names the file; added lines can look alike.
 		const hunk = part.search(/^@@ /m);
