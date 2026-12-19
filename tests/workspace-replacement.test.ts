@@ -213,6 +213,26 @@ test('replacement edits literal bracketed file names without changing a similarl
 		assert.equal(await readFile(join(root, 'file1.txt'), 'utf8'), 'needle\n');
 	}));
 
+test('replacement aborts if loading a target unloads a previous buffer', () =>
+	fixture(async (session, root) => {
+		await writeFile(join(root, 'a.txt'), 'needle\n');
+		await writeFile(join(root, 'b.txt'), 'needle\n');
+		const result = await session.searchText('needle', defaultSearchOptions);
+		const preview = await session.previewReplacement(result.token!, 'changed', [0, 1]);
+		await session.client.request('nvim_exec_lua', [
+			`vim.api.nvim_create_autocmd('BufReadPost', {
+  pattern = 'b.txt', once = true,
+  callback = function()
+    local buf = vim.fn.bufnr('a.txt')
+    vim.api.nvim_buf_delete(buf, {unload = true})
+  end
+})`,
+			[]
+		]);
+		await assert.rejects(session.applyReplacement(preview.token), /Search results changed/);
+		assert.equal(await session.modified(), false);
+	}));
+
 test('replacement rejects unsaved or externally changed targets before touching any file', () =>
 	fixture(async (session, root) => {
 		await writeFile(join(root, 'a.txt'), 'needle\n');

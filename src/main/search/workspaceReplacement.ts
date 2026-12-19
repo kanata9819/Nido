@@ -369,6 +369,8 @@ for _, item in ipairs(files) do
     end
   end
 end
+-- Loading a later target can trigger an autocommand that unloads an earlier one.
+assert(not apply or #edits == #files, 'Search results changed. Search again.')
 for _, edit in ipairs(edits) do
   vim.bo[edit.buf].buflisted = true
   vim.bo[edit.buf].endofline = edit.hasEnding
