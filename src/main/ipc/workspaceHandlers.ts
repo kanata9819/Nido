@@ -17,6 +17,7 @@ import { WorkspaceStartup } from '../workspace/workspaceStartup';
 import { sleepWorkspace, wakeWorkspace } from '../workspace/workspaceSleep';
 import { closeWorkspace, prepareToQuit, quitOnWindowClose } from '../workspace/workspaceClosing';
 import { createWorkspace, workspaceRoot } from '../workspace/workspaceCreation';
+import { discoverWorkspaceTasks } from '../tasks/tasks';
 
 export function registerWorkspaceHandlers({
 	window,
@@ -143,6 +144,8 @@ export function registerWorkspaceHandlers({
 		const key = text(id);
 		return registry.exclusive(key, () => closeWorkspace(context, key, () => session(key)));
 	});
+
+	handle('workspaceTasks', (id) => discoverWorkspaceTasks(session(id).workspace.root));
 
 	function syncFocus(): void {
 		const focused = !window.isDestroyed() && window.isFocused();

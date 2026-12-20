@@ -146,6 +146,7 @@ export const shortcutCatalog: readonly ShortcutEntry[] = [
 	},
 	{ category: 'Terminal & debug', title: 'New / close terminal shell', keys: 'Ctrl+Shift+T / W' },
 	{ category: 'Terminal & debug', title: 'Restart shell', keys: 'Ctrl+Shift+R' },
+	{ category: 'Terminal & debug', title: 'Run task', keys: 'Ctrl+Shift+B' },
 	{ category: 'Terminal & debug', title: 'Open debug panel', keys: 'Space Shift+D · Ctrl+J' },
 	{ category: 'Terminal & debug', title: 'Start / stop debugging', keys: 'F5 / Shift+F5' },
 	{ category: 'Terminal & debug', title: 'Toggle breakpoint', keys: 'F9' },

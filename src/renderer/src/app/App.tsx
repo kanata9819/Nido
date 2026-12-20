@@ -21,7 +21,8 @@ import { useGitFileStatus } from '../git/useGitFileStatus';
 import { useKeyboardShortcuts } from '../keyboard/useKeyboardShortcuts';
 import { usePointerVisibility } from './usePointerVisibility';
 import { initialSessionState, useWorkspaceSessions } from '../workspace/useWorkspaceSessions';
-import { uiThemes, type Workspace } from '../../../shared/types';
+import { uiThemes, type Workspace, type WorkspaceTask } from '../../../shared/types';
+import { getLastTask, setLastTask } from '../palette/lastTask';
 import type { WorkspaceState } from '../types';
 import { useFocusGuard } from './useFocusGuard';
 import { useInitializedEditors } from '../editor/useInitializedEditors';
@@ -369,6 +370,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			setTheme
 		]
 	);
+	const { openDebugger, runInTerminal } = panels;
+	const workspaceRoot = workspace?.root ?? '';
 	const commandCallbacks = useMemo(
 		() => ({
 			create: actions.create,
@@ -388,7 +391,21 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			githubTabActions: selectedGitHubUrl ? githubTabActions : undefined,
 			captureFocus,
 			showExplorer,
-			openDebugger: panels.openDebugger,
+			openDebugger,
+			runTask: (task: WorkspaceTask) => {
+				if (workspaceRoot) {
+					setLastTask(workspaceRoot, task);
+				}
+				runInTerminal(task.command);
+			},
+			rerunLastTask: () => {
+				const last = workspaceRoot ? getLastTask(workspaceRoot) : undefined;
+				if (last) {
+					runInTerminal(last.command);
+				} else {
+					showPanel('tasks');
+				}
+			},
 			openFile,
 			toggleFavorite,
 			sleepWorkspace: requestSleep,
@@ -417,7 +434,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			githubTabActions,
 			captureFocus,
 			showExplorer,
-			panels.openDebugger,
+			openDebugger,
+			runInTerminal,
+			workspaceRoot,
 			openFile,
 			toggleFavorite,
 			requestSleep,
@@ -718,6 +737,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 				focusEditor={focusEditor}
 				focusFile={focusFile}
 				openGitHubTab={handleOpenGitHubTab}
+				onRunTask={(task) => panels.runInTerminal(task.command)}
 				setQuery={palette.setQuery}
 				setSelection={palette.setSelection}
 				confirmation={confirmation}

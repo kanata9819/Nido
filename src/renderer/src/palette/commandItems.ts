@@ -1,5 +1,5 @@
 import type { Panel, Item, WorkspaceState } from '../types';
-import type { DebugAction, Indentation, Workspace } from '../../../shared/types';
+import type { DebugAction, Indentation, Workspace, WorkspaceTask } from '../../../shared/types';
 import type { Translator } from '../../../shared/i18n';
 import { moveEditorTab, tabId, type EditorTabs } from '../github/useGitHubTabs';
 import type { GitHubTabActions } from '../github/githubModel';
@@ -31,6 +31,8 @@ export interface CommandsCallbacks {
 	showFavorites: () => Promise<void>;
 	showExplorer: () => void;
 	openDebugger: () => void;
+	runTask?: (task: WorkspaceTask) => void;
+	rerunLastTask?: () => void;
 	openFile: (path: string, onResult?: (opened: boolean) => void) => void;
 	activate: (id: string) => void;
 	toggleFavorite: () => void;
@@ -330,6 +332,20 @@ function editingCommands(context: CommandContext): Item[] {
 			detail: 'Focus debugger',
 			run: callbacks.openDebugger
 		},
+		{
+			key: 'r',
+			title: 'Run task',
+			detail: 'Run a project script or task · Ctrl+Shift+B',
+			run: () => callbacks.showPanel('tasks')
+		},
+		...when(callbacks.rerunLastTask, () => [
+			{
+				key: '',
+				title: 'Re-run last task',
+				detail: 'Run the most recent workspace task again',
+				run: () => callbacks.rerunLastTask!()
+			}
+		]),
 		{
 			key: '|',
 			title: 'Split editor right',

@@ -7,7 +7,7 @@ import PaletteItems, { type PaletteConfirmation } from '../palette/PaletteItems'
 import WorkspaceSearch from '../search/WorkspaceSearch';
 import styles from '../palette/Palette.module.css';
 import FolderPicker from '../workspace/FolderPicker';
-import type { DocumentSymbolList, FavoriteWorkspace } from '../../../shared/types';
+import type { DocumentSymbolList, FavoriteWorkspace, WorkspaceTask } from '../../../shared/types';
 import OverlayPresence from '../ui/OverlayPresence';
 import { PanelHeadingSlot } from '../ui/panelHeading';
 import type { OpenGitHubTab } from '../github/githubModel';
@@ -18,6 +18,7 @@ const TimeMachine = lazy(() => import('../history/TimeMachine'));
 const SymbolPalette = lazy(() => import('../palette/SymbolPalette'));
 const ShortcutsPanel = lazy(() => import('../palette/ShortcutsPanel'));
 const WorkspaceSymbolPalette = lazy(() => import('../palette/WorkspaceSymbolPalette'));
+const TaskPalette = lazy(() => import('../palette/TaskPalette'));
 
 // The modal panel over the editor that hosts the palettes, Git, Time Machine, search and settings.
 interface PanelProps {
@@ -43,6 +44,7 @@ interface PanelProps {
 	focusEditor: () => void;
 	focusFile: () => void;
 	openGitHubTab: OpenGitHubTab;
+	onRunTask: (task: WorkspaceTask) => void;
 	setQuery: (value: string) => void;
 	setSelection: React.Dispatch<React.SetStateAction<number>>;
 	/** A pending action in the workspace list that Enter confirms. */
@@ -65,6 +67,7 @@ const panelTitles = {
 	buffers: 'Open files',
 	settings: 'Settings',
 	shortcuts: 'Keyboard shortcuts',
+	tasks: 'Run task',
 	commands: 'All commands'
 };
 
@@ -107,6 +110,7 @@ export function Panel({
 	focusEditor,
 	focusFile,
 	openGitHubTab,
+	onRunTask,
 	setQuery,
 	setSelection,
 	confirmation
@@ -144,6 +148,17 @@ export function Panel({
 					key={workspaceId}
 					workspaceId={workspaceId}
 					focusEditor={focusEditor}
+				/>
+			);
+			break;
+		case 'tasks':
+			content = (
+				<TaskPalette
+					key={workspaceId}
+					workspaceId={workspaceId}
+					workspaceRoot={initialFolder}
+					onRunTask={onRunTask}
+					onClose={focusEditor}
 				/>
 			);
 			break;

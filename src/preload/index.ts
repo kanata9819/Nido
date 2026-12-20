@@ -87,6 +87,7 @@ const api: NidoAPI = {
 		ipcRenderer.invoke('nido:favorite', path, kind, enabled),
 	createWorkspace: (path, kind, shell) => ipcRenderer.invoke('nido:create', path, kind, shell),
 	openTerminal: (id, shell) => ipcRenderer.invoke('nido:openTerminal', id, shell),
+	workspaceTasks: (id) => ipcRenderer.invoke('nido:workspaceTasks', id),
 	restartTerminal: (id, shell) => ipcRenderer.invoke('nido:restartTerminal', id, shell),
 	addTerminalShell: (id, shell) => ipcRenderer.invoke('nido:addTerminalShell', id, shell),
 	selectTerminalShell: (id, job) => ipcRenderer.invoke('nido:selectTerminalShell', id, job),
