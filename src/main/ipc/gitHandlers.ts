@@ -2,10 +2,13 @@ import { dirname, isAbsolute } from 'node:path';
 import { workspaceRelative as relative } from '../workspace/workspacePaths';
 import type { Session } from '../session/session';
 import type { GitStatus, NidoEvent } from '../../shared/types';
+import { integer } from './validation';
 import {
 	gitStatus,
 	gitDiff,
 	gitStage,
+	gitStageHunk,
+	gitBlameLine,
 	gitStageAll,
 	gitCommit,
 	gitHistory,
@@ -281,6 +284,27 @@ export function registerGitHandlers({
 		await gitStage(current.workspace.root, text(path), isStaged, previewStatuses.get(current));
 		previewStatuses.delete(current);
 		await refreshGitState();
+	});
+	handle('gitStageHunk', async (id, path, line, staged) => {
+		const isStaged = stagedFlag(staged);
+		const current = session(id);
+		await gitStageHunk(current.workspace.root, text(path), integer(line), isStaged);
+		previewStatuses.delete(current);
+		await refreshGitState();
+	});
+	handle('gitBlameLine', async (id, path, line) => {
+		const current = session(id);
+		const info = await gitBlameLine(current.workspace.root, text(path), integer(line));
+		send({
+			type: 'notification',
+			id: current.workspace.id,
+			title: 'Git blame',
+			message: info.uncommitted
+				? 'Not committed yet'
+				: `${info.shortHash} · ${info.author} (${info.date}) — ${info.summary}`,
+			severity: 'info'
+		});
+		return info;
 	});
 	handle('gitStageAll', async (id) => {
 		await gitStageAll(session(id).workspace.root);

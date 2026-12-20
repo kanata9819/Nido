@@ -398,6 +398,16 @@ export interface GitBranchEntry {
 	remote: boolean;
 }
 
+/** Blame details for a single line in a tracked file. */
+export interface GitBlameInfo {
+	hash: string;
+	shortHash: string;
+	author: string;
+	date: string;
+	summary: string;
+	uncommitted: boolean;
+}
+
 export type {
 	AppAPI,
 	BufferAPI,

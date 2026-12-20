@@ -501,6 +501,20 @@ vim.keymap.set('n', ']d', function() diagnostics.jump(1) end)
 vim.keymap.set('n', '[d', function() diagnostics.jump(-1) end)
 vim.keymap.set('n', ']D', function() diagnostics.jump_to_end(1) end)
 vim.keymap.set('n', '[D', function() diagnostics.jump_to_end(-1) end)
+vim.keymap.set('n', ']c', function()
+  if vim.wo.diff then
+    vim.cmd.normal({ args = { ']c' }, bang = true, mods = { silent = true } })
+  else
+    require('nido_git_signs').jump_hunk(1)
+  end
+end, { silent = true })
+vim.keymap.set('n', '[c', function()
+  if vim.wo.diff then
+    vim.cmd.normal({ args = { '[c' }, bang = true, mods = { silent = true } })
+  else
+    require('nido_git_signs').jump_hunk(-1)
+  end
+end, { silent = true })
 -- Neovim's gO lists the document symbols; Nido shows them in its symbol palette.
 vim.keymap.set('n', 'gO', function()
   if vim.g.nido_channel then vim.rpcnotify(vim.g.nido_channel, 'nido:showSymbols') end
