@@ -1377,6 +1377,22 @@ export const japanese: Record<string, string> = {
 	'Each leader key can only be assigned to one command.':
 		'同じリーダーキーを複数のコマンドに割り当てることはできません。',
 	'Reset keybindings': 'キーバインドを初期設定に戻す',
+	'Custom global shortcuts': 'カスタムグローバルショートカット',
+	'Map English command titles to modifier shortcuts such as Ctrl+Alt+T.':
+		'英語のコマンド名を Ctrl+Alt+T などの修飾キー付きショートカットに割り当てます。',
+	'Enter a valid JSON object, such as {"Run task": "Ctrl+Alt+T"}.':
+		'{"Run task": "Ctrl+Alt+T"} のような有効なJSONオブジェクトを入力してください。',
+	'Each command must map to a modifier shortcut such as Ctrl+Alt+T.':
+		'各コマンドには Ctrl+Alt+T のような修飾キー付きショートカットを指定してください。',
+	'Each global shortcut can only be assigned to one command.':
+		'同じグローバルショートカットを複数のコマンドに割り当てることはできません。',
+	'Export settings': '設定をエクスポート',
+	'Import settings': '設定をインポート',
+	'Settings exported.': '設定をエクスポートしました。',
+	'Export or import your Nido settings as JSON. Workspace overrides live in .nido/settings.json.':
+		'Nidoの設定をJSONとしてエクスポート／インポートします。ワークスペース別設定は .nido/settings.json に保存できます。',
+	'Invalid settings JSON.': '設定のJSON形式が正しくありません。',
+	'Settings file is too large.': '設定ファイルが大きすぎます。',
 	'Invalid window direction.': 'ウィンドウの移動方向が正しくありません。',
 	'Split editor right': 'エディタを左右に分割',
 	'Open a vertical split · :vsplit': '縦方向の分割ウィンドウを開く · :vsplit',

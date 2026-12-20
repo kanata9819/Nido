@@ -31,7 +31,8 @@ export function useAppCommands({
 	runThenFocus,
 	callbacks,
 	customLeaderBindings,
-	leaderKey
+	leaderKey,
+	hasCustomGlobalShortcuts = false
 }: {
 	active: string;
 	panel: Panel;
@@ -45,6 +46,7 @@ export function useAppCommands({
 	callbacks: Callbacks;
 	customLeaderBindings?: CustomLeaderBindings;
 	leaderKey?: LeaderKey;
+	hasCustomGlobalShortcuts?: boolean;
 }): { commands: Item[]; filtered: Item[] } {
 	const t = useI18n();
 	const openProblem = useCallback(
@@ -67,6 +69,7 @@ export function useAppCommands({
 	// Build the command list independently of `query` and skip it for palettes that never show it.
 	const needsCommands =
 		leader ||
+		hasCustomGlobalShortcuts ||
 		panel === 'commands' ||
 		(!!panel &&
 			panel !== 'problems' &&
