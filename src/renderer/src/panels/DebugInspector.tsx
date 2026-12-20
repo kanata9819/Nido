@@ -159,6 +159,21 @@ function Breakpoints({ state, action }: { state: DebugState; action: Action }): 
 	const input = useRef<HTMLInputElement>(null);
 	return (
 		<div className={styles.list}>
+			{state.breakpoints?.map((point, i) => (
+				<button
+					key={point.path + ':' + point.line}
+					tabIndex={-1}
+					title={point.condition ? `${point.path} (if ${point.condition})` : point.path}
+					onClick={() => action('gotoBreakpoint', i + 1)}
+				>
+					<span>
+						● {point.path.split(/[\\/]/).pop()}
+						{point.condition ? ` · if ${point.condition}` : ''}
+					</span>
+					<small>{point.line}</small>
+				</button>
+			))}
+			{!state.breakpoints?.length && <p>{t('F9 · Toggle breakpoint')}</p>}
 			<form
 				onSubmit={(event) => {
 					event.preventDefault();
@@ -171,6 +186,7 @@ function Breakpoints({ state, action }: { state: DebugState; action: Action }): 
 				<input
 					ref={input}
 					data-breakpoint-condition-input
+					tabIndex={-1}
 					type="text"
 					maxLength={1024}
 					aria-label={t('Breakpoint condition at cursor')}
@@ -191,21 +207,6 @@ function Breakpoints({ state, action }: { state: DebugState; action: Action }): 
 					}}
 				/>
 			</form>
-			{state.breakpoints?.map((point, i) => (
-				<button
-					key={point.path + ':' + point.line}
-					tabIndex={-1}
-					title={point.condition ? `${point.path} (if ${point.condition})` : point.path}
-					onClick={() => action('gotoBreakpoint', i + 1)}
-				>
-					<span>
-						● {point.path.split(/[\\/]/).pop()}
-						{point.condition ? ` · if ${point.condition}` : ''}
-					</span>
-					<small>{point.line}</small>
-				</button>
-			))}
-			{!state.breakpoints?.length && <p>{t('F9 · Toggle breakpoint')}</p>}
 		</div>
 	);
 }
