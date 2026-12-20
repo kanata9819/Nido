@@ -567,6 +567,8 @@ vim.api.nvim_create_autocmd('LspAttach', {
     vim.keymap.set('n', 'grr', function() require('nido_references').find() end, opts)
     vim.keymap.set('n', 'gri', go_to('implementation', 'implementations'), opts)
     vim.keymap.set('n', 'gy', go_to('type_definition', 'type definitions'), opts)
+    vim.keymap.set('n', '<M-S-i>', function() require('nido_references').call_hierarchy('incoming') end, opts)
+    vim.keymap.set('n', '<M-S-o>', function() require('nido_references').call_hierarchy('outgoing') end, opts)
     vim.keymap.set('n', 'gra', vim.lsp.buf.code_action, opts)
     vim.keymap.set('n', 'g=', function() vim.lsp.buf.format({ async = true }) end, opts)
     local client = vim.lsp.get_client_by_id(event.data.client_id)

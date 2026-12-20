@@ -226,7 +226,7 @@ export class SessionInteraction {
 			};
 			// Reply prompts (r/rm/r?) can report blocking=false.
 			if (mode.blocking || mode.mode.startsWith('r')) {
-				return mode.mode === 'n' ? 'pending' : mode.mode;
+				return mode.mode === 'n' || mode.mode === 'nt' ? 'pending' : mode.mode;
 			}
 			if (!completed) {
 				await new Promise((resolve) => setTimeout(resolve, 1));

@@ -443,11 +443,29 @@ function languageCommands(context: CommandContext): Item[] {
 				)
 			)
 		),
-		...when(state.lsp, () =>
-			lspCommandList.map(([title, detail, keys]) =>
+		...when(state.lsp, () => [
+			...lspCommandList.map(([title, detail, keys]) =>
 				keysCommand(context, title, detail, `<Esc>${keys}`)
-			)
-		)
+			),
+			{
+				key: '',
+				title: 'Show incoming calls',
+				detail: 'Call hierarchy · Alt+Shift+I',
+				run: () => {
+					context.callbacks.run(window.nido.callHierarchy(context.active, 'incoming'));
+					context.callbacks.focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Show outgoing calls',
+				detail: 'Call hierarchy · Alt+Shift+O',
+				run: () => {
+					context.callbacks.run(window.nido.callHierarchy(context.active, 'outgoing'));
+					context.callbacks.focusEditor();
+				}
+			}
+		])
 	];
 }
 

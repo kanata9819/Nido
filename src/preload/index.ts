@@ -147,6 +147,7 @@ const api: NidoAPI = {
 	navigateWindow: (id, direction) => ipcRenderer.invoke('nido:navigateWindow', id, direction),
 	openReference: (id, index, version) =>
 		ipcRenderer.invoke('nido:openReference', id, index, version),
+	callHierarchy: (id, direction) => ipcRenderer.invoke('nido:callHierarchy', id, direction),
 	openProblem: (id, index, version) => ipcRenderer.invoke('nido:openProblem', id, index, version),
 	previewReference: (id, index, version) =>
 		ipcRenderer.invoke('nido:previewReference', id, index, version),

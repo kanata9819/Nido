@@ -166,24 +166,30 @@ function registerBufferHandlers({ window, state, handle, session }: EditorHandle
 	handle('closeBuffer', async (id, value) => {
 		const s = session(id);
 		const buffer = integer(value);
-		const modified = await s.bufferModified(buffer);
-		if (modified && !(await confirmDiscard(window, state))) {
+		const reason = await s.bufferCloseReason(buffer);
+		if (reason && !(await confirmDiscard(window, state, reason))) {
 			return false;
 		}
-		await s.closeBuffer(buffer, modified);
+		await s.closeBuffer(buffer, !!reason);
 		return true;
 	});
 	handle('save', (id, format) => session(id).save(format === true));
 	handle('saveAll', (id) => session(id).saveAll());
 }
 
-/** Ask whether to discard a file's unsaved changes. */
-async function confirmDiscard(window: BrowserWindow, state: AppState): Promise<boolean> {
+async function confirmDiscard(
+	window: BrowserWindow,
+	state: AppState,
+	reason: 'terminal' | 'modified'
+): Promise<boolean> {
 	const t = (message: string): string => translate(state.language ?? 'en', message);
 	const { response } = await dialog.showMessageBox(window, {
 		type: 'warning',
-		message: t('Discard this file’s unsaved changes?'),
-		buttons: [t('Cancel'), t('Discard')],
+		message:
+			reason === 'terminal'
+				? t('Stop the running terminal process and close this tab?')
+				: t('Discard this file’s unsaved changes?'),
+		buttons: [t('Cancel'), reason === 'terminal' ? t('Stop') : t('Discard')],
 		defaultId: 0,
 		cancelId: 0,
 		noLink: true
@@ -217,6 +223,12 @@ function registerNavigationHandlers({ handle, session }: EditorHandlerDeps): voi
 	handle('openReference', (id, index, version) =>
 		session(id).openReference(integer(index), integer(version))
 	);
+	handle('callHierarchy', (id, direction) => {
+		if (direction !== 'incoming' && direction !== 'outgoing') {
+			throw new Error('Invalid call hierarchy direction.');
+		}
+		return session(id).callHierarchy(direction);
+	});
 	handle('openProblem', (id, index, version) =>
 		session(id).openProblem(integer(index), integer(version))
 	);

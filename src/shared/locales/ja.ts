@@ -692,6 +692,12 @@ export const japanese: Record<string, string> = {
 	Definitions: '定義',
 	'Type definitions': '型定義',
 	Implementations: '実装',
+	'Incoming calls': '呼び出し元',
+	'Outgoing calls': '呼び出し先',
+	'Show incoming calls': '呼び出し元を表示',
+	'Show outgoing calls': '呼び出し先を表示',
+	'Call hierarchy · Alt+Shift+I': '呼び出し階層 · Alt+Shift+I',
+	'Call hierarchy · Alt+Shift+O': '呼び出し階層 · Alt+Shift+O',
 	'Hide references': '参照を非表示',
 	'Reference results': '参照の検索結果',
 	'No references found.': '参照が見つかりませんでした。',
@@ -971,6 +977,8 @@ export const japanese: Record<string, string> = {
 	'Open this workspace again to save its untitled buffers.':
 		'無題のバッファーを保存するには、このワークスペースをもう一度開いてください。',
 	'Discard this file’s unsaved changes?': 'このファイルの未保存の変更を破棄しますか？',
+	'Stop the running terminal process and close this tab?':
+		'実行中の端末プロセスを停止して、このタブを閉じますか？',
 	Discard: '破棄',
 	'Neovim command line': 'Neovimコマンドライン',
 	Search: '検索',
@@ -1121,6 +1129,11 @@ export const japanese: Record<string, string> = {
 	'Language server request failed.': '言語サーバーへの要求に失敗しました。',
 	'No language server supports references for this file.':
 		'このファイルの参照に対応した言語サーバーがありません。',
+	'No language server supports call hierarchy for this file.':
+		'このファイルの呼び出し階層に対応した言語サーバーがありません。',
+	'The call hierarchy request timed out.': '呼び出し階層の取得がタイムアウトしました。',
+	'The language server could not accept the call hierarchy request.':
+		'言語サーバーが呼び出し階層の要求を受け付けられませんでした。',
 	'No references found at the cursor.': 'カーソル位置の参照は見つかりませんでした。',
 	'References changed. Select a result again.':
 		'参照の一覧が変わりました。もう一度選んでください。',
