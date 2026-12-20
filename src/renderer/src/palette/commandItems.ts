@@ -206,7 +206,8 @@ function launchCommands({ callbacks }: CommandContext): Item[] {
 }
 
 /** Favorites, Problems, Git, Time Machine and the Markdown preview of the active workspace. */
-function overviewCommands({ state, callbacks, editor }: CommandContext): Item[] {
+function overviewCommands(context: CommandContext): Item[] {
+	const { state, callbacks, editor } = context;
 	const { showPanel, focusEditor, githubTabActions } = callbacks;
 	const namedFile = state.buffers.some((buffer) => buffer.id === state.current && buffer.name);
 	return [
@@ -235,6 +236,32 @@ function overviewCommands({ state, callbacks, editor }: CommandContext): Item[] 
 			detail: 'Git changes, diff and commits · Ctrl+Shift+G',
 			run: () => showPanel('git')
 		},
+		...when(editor, () => [
+			{
+				key: '',
+				title: 'Git stashes',
+				detail: 'List, create, pop and drop stashes',
+				run: () => showPanel('stashes')
+			},
+			{
+				key: '',
+				title: 'Git stash push',
+				detail: 'Save uncommitted changes to a new stash',
+				run: () => {
+					callbacks.run(window.nido.gitStashPush(context.active));
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Git stash pop latest',
+				detail: 'Apply and remove the most recent stash',
+				run: () => {
+					callbacks.run(window.nido.gitStashApply(context.active, 'stash@{0}', true));
+					focusEditor();
+				}
+			}
+		]),
 		...when(callbacks.githubEnabled && editor, () => [
 			{
 				key: 'G',
@@ -271,7 +298,37 @@ function overviewCommands({ state, callbacks, editor }: CommandContext): Item[] 
 				title: 'Time Machine',
 				detail: 'Recover earlier edits · Ctrl+Shift+H',
 				run: () => showPanel('history')
-			}
+			},
+			keysCommand(
+				context,
+				'Next merge conflict',
+				'Jump to the next conflict marker in the file',
+				"<Esc>:<C-u>lua require('nido_conflicts').jump(1)<CR>"
+			),
+			keysCommand(
+				context,
+				'Previous merge conflict',
+				'Jump to the previous conflict marker in the file',
+				"<Esc>:<C-u>lua require('nido_conflicts').jump(-1)<CR>"
+			),
+			keysCommand(
+				context,
+				'Accept current change (ours)',
+				'Keep the current branch version of this conflict',
+				"<Esc>:<C-u>lua require('nido_conflicts').resolve('ours')<CR>"
+			),
+			keysCommand(
+				context,
+				'Accept incoming change (theirs)',
+				'Keep the incoming branch version of this conflict',
+				"<Esc>:<C-u>lua require('nido_conflicts').resolve('theirs')<CR>"
+			),
+			keysCommand(
+				context,
+				'Accept both changes',
+				'Keep both current and incoming versions of this conflict',
+				"<Esc>:<C-u>lua require('nido_conflicts').resolve('both')<CR>"
+			)
 		]),
 		...when(state.filetype === 'markdown', () => [
 			{

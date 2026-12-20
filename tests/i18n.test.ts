@@ -269,6 +269,7 @@ const untranslatedMessages = new Set([
 	'Invalid number.',
 	'Invalid scroll distance',
 	'Invalid session type.',
+	'Invalid stash reference.',
 	'Invalid symbol list',
 	'Invalid target buffer',
 	'Invalid terminal command.',

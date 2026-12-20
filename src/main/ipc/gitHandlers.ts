@@ -8,6 +8,10 @@ import {
 	gitStage,
 	gitStageAll,
 	gitCommit,
+	gitStashes,
+	gitStashPush,
+	gitStashApply,
+	gitStashDrop,
 	gitHistory,
 	gitCommitFiles,
 	gitCommitDiff,
@@ -290,6 +294,24 @@ export function registerGitHandlers({
 		const result = await gitCommit(session(id).workspace.root, text(message));
 		await refreshGitState();
 		return result;
+	});
+	handle('gitStashes', (id) => gitStashes(session(id).workspace.root));
+	handle('gitStashPush', async (id, message) => {
+		const current = session(id);
+		await changeBranch(current, () =>
+			gitStashPush(current.workspace.root, message === undefined ? undefined : text(message))
+		);
+	});
+	handle('gitStashApply', async (id, ref, pop) => {
+		if (typeof pop !== 'boolean') {
+			throw new Error('Invalid Git selection.');
+		}
+		const current = session(id);
+		await changeBranch(current, () => gitStashApply(current.workspace.root, text(ref), pop));
+	});
+	handle('gitStashDrop', async (id, ref) => {
+		await gitStashDrop(session(id).workspace.root, text(ref));
+		await refreshGitState();
 	});
 	return { changeBranch };
 }

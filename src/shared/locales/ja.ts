@@ -101,6 +101,28 @@ export const japanese: Record<string, string> = {
 	'Enter a single-line search up to 1,000 characters.':
 		'検索文字列は改行なし・1,000文字以内で入力してください。',
 	'Time Machine': '編集タイムマシン',
+	'Git stashes': 'Gitスタッシュ一覧',
+	'List, create, pop and drop stashes': 'スタッシュの一覧・作成・適用・削除',
+	'Stash current changes': '現在の変更をスタッシュに退避',
+	'Save uncommitted changes to a new stash': '未コミットの変更を新しいスタッシュに保存',
+	'Git stash push': '変更をスタッシュに退避',
+	'Git stash pop latest': '最新のスタッシュを適用して削除',
+	'Apply and remove the most recent stash': '最新のスタッシュを適用して一覧から削除',
+	'No stashes found.': 'スタッシュが見つかりません。',
+	'No matching stashes.': '一致するスタッシュがありません。',
+	'Next merge conflict': '次のマージコンフリクトへ移動',
+	'Jump to the next conflict marker in the file': 'ファイル内の次のコンフリクトマーカーへ移動',
+	'Previous merge conflict': '前のマージコンフリクトへ移動',
+	'Jump to the previous conflict marker in the file':
+		'ファイル内の前のコンフリクトマーカーへ移動',
+	'Accept current change (ours)': '現在の変更を採用 (ours)',
+	'Keep the current branch version of this conflict': 'このコンフリクトで現在のブランチ側を残す',
+	'Accept incoming change (theirs)': '取り込む変更を採用 (theirs)',
+	'Keep the incoming branch version of this conflict':
+		'このコンフリクトで取り込むブランチ側を残す',
+	'Accept both changes': '両方の変更を採用',
+	'Keep both current and incoming versions of this conflict':
+		'このコンフリクトで両方の変更を残す',
 	'Time Machine only supports text files.':
 		'編集タイムマシンはテキストファイルに対応しています。',
 	'Time Machine (Ctrl+Shift+H / Space h)': '編集タイムマシン（Ctrl+Shift+H / Space h）',
@@ -391,6 +413,7 @@ export const japanese: Record<string, string> = {
 	'Workspace symbol is no longer available.': 'ワークスペースシンボルは利用できなくなりました。',
 	'workspaces palette': 'ワークスペース一覧',
 	'buffers palette': '開いているファイル',
+	'stashes palette': 'Gitスタッシュ',
 	'commands palette': 'すべてのコマンド',
 	'Settings (Space ,)': '設定（Space ,）',
 	Navigation: 'ナビゲーション',

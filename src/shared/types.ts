@@ -398,6 +398,14 @@ export interface GitBranchEntry {
 	remote: boolean;
 }
 
+/** A saved Git stash entry. */
+export interface GitStashEntry {
+	ref: string;
+	index: number;
+	message: string;
+	date: string;
+}
+
 export type {
 	AppAPI,
 	BufferAPI,
