@@ -22,6 +22,9 @@ import { useKeyboardShortcuts } from '../keyboard/useKeyboardShortcuts';
 import { usePointerVisibility } from './usePointerVisibility';
 import { initialSessionState, useWorkspaceSessions } from '../workspace/useWorkspaceSessions';
 import { uiThemes, type Workspace } from '../../../shared/types';
+import { onNidoEvent } from '../nidoEvents';
+import { extractFileLocation } from '../../../shared/terminalLinks';
+import { relativeFilePath } from '../layout/tabActions';
 import type { WorkspaceState } from '../types';
 import { useFocusGuard } from './useFocusGuard';
 import { useInitializedEditors } from '../editor/useInitializedEditors';
@@ -240,6 +243,95 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		run
 	});
 	const creating = actions.creating || restoring;
+	const workspacesRef = useRef(workspaces);
+	useLayoutEffect(() => {
+		workspacesRef.current = workspaces;
+	}, [workspaces]);
+
+	useEffect(() => {
+		const normalizePath = (value: string): string =>
+			value.replaceAll('\\', '/').replace(/\/+$/, '');
+		const samePath = (a: string, b: string): boolean =>
+			normalizePath(a).toLowerCase() === normalizePath(b).toLowerCase();
+		const parentDir = (filePath: string): string => {
+			const norm = normalizePath(filePath);
+			const slash = norm.lastIndexOf('/');
+			return slash > 0 ? norm.slice(0, slash) : norm;
+		};
+		const relativeWithin = (root: string, target: string): string | undefined => {
+			const normRoot = normalizePath(root);
+			const normTarget = normalizePath(target);
+			if (samePath(normRoot, normTarget)) {
+				return undefined;
+			}
+			const prefix = `${normRoot}/`.toLowerCase();
+			if (normTarget.toLowerCase().startsWith(prefix)) {
+				return normTarget.slice(prefix.length);
+			}
+			return undefined;
+		};
+
+		return onNidoEvent((event) => {
+			if (event.type === 'openTarget') {
+				const { target } = event;
+				const editorWorkspaces = workspacesRef.current.filter(
+					(ws) => (ws.kind || 'editor') === 'editor'
+				);
+				if (target.directory) {
+					const existing = editorWorkspaces.find((ws) => samePath(ws.root, target.path));
+					if (existing) {
+						actions.activate(existing.id);
+					} else {
+						void actions.openWorkspace(target.path, 'editor');
+					}
+					return;
+				}
+				const matched = editorWorkspaces.find(
+					(ws) => relativeWithin(ws.root, target.path) !== undefined
+				);
+				if (matched) {
+					const rel = relativeWithin(matched.root, target.path)!;
+					actions.activate(matched.id);
+					runThenFocus(() =>
+						window.nido.openFile(matched.id, rel, target.line, target.column)
+					);
+					return;
+				}
+				const dir = parentDir(target.path);
+				void actions.openWorkspace(dir, 'editor').then((created) => {
+					if (!created) {
+						return;
+					}
+					const rel = relativeFilePath(created.root, target.path);
+					runThenFocus(() =>
+						window.nido.openFile(created.id, rel, target.line, target.column)
+					);
+				});
+			} else if (event.type === 'terminalLink') {
+				const loc = extractFileLocation(event.text, event.column);
+				if (!loc) {
+					return;
+				}
+				const owner = workspacesRef.current.find(
+					(ws) =>
+						(ws.kind || 'editor') === 'editor' &&
+						(ws.terminalId === event.id || ws.id === event.id)
+				);
+				if (!owner) {
+					return;
+				}
+				const isAbs = /^[A-Za-z]:[\\/]/.test(loc.path) || loc.path.startsWith('/');
+				const rel = isAbs
+					? relativeWithin(owner.root, loc.path)
+					: loc.path.replaceAll('\\', '/');
+				if (!rel) {
+					return;
+				}
+				actions.activate(owner.id);
+				runThenFocus(() => window.nido.openFile(owner.id, rel, loc.line, loc.column));
+			}
+		});
+	}, [actions, runThenFocus]);
 	const { requestSleep, confirmation } = useSleepConfirmation({
 		workspaces,
 		panel,
@@ -708,7 +800,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 				openFavorite={actions.openFavorite}
 				removeFavorite={favorites.toggleFavorite}
 				creating={creating}
-				openWorkspace={actions.openWorkspace}
+				openWorkspace={async (path, kind) => {
+					await actions.openWorkspace(path, kind);
+				}}
 				panel={panel}
 				filtered={filtered}
 				selection={palette.selection}
