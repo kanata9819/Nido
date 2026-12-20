@@ -154,6 +154,62 @@ function Watches({ state, action }: { state: DebugState; action: Action }): Reac
 	);
 }
 
+function Breakpoints({ state, action }: { state: DebugState; action: Action }): React.JSX.Element {
+	const t = useI18n();
+	const input = useRef<HTMLInputElement>(null);
+	return (
+		<div className={styles.list}>
+			<form
+				onSubmit={(event) => {
+					event.preventDefault();
+					const field = input.current!;
+					action('conditionalBreakpoint', field.value.trim());
+					field.value = '';
+					field.focus();
+				}}
+			>
+				<input
+					ref={input}
+					data-breakpoint-condition-input
+					type="text"
+					maxLength={1024}
+					aria-label={t('Breakpoint condition at cursor')}
+					placeholder={t('Breakpoint condition at cursor')}
+					onKeyDown={(event) => {
+						if (event.nativeEvent.isComposing) {
+							return;
+						}
+						if (event.key === 'Escape') {
+							event.preventDefault();
+							event.stopPropagation();
+							(
+								event.currentTarget
+									.closest('[data-debug-section]')
+									?.querySelector('button') as HTMLButtonElement | null
+							)?.focus();
+						}
+					}}
+				/>
+			</form>
+			{state.breakpoints?.map((point, i) => (
+				<button
+					key={point.path + ':' + point.line}
+					tabIndex={-1}
+					title={point.condition ? `${point.path} (if ${point.condition})` : point.path}
+					onClick={() => action('gotoBreakpoint', i + 1)}
+				>
+					<span>
+						● {point.path.split(/[\\/]/).pop()}
+						{point.condition ? ` · if ${point.condition}` : ''}
+					</span>
+					<small>{point.line}</small>
+				</button>
+			))}
+			{!state.breakpoints?.length && <p>{t('F9 · Toggle breakpoint')}</p>}
+		</div>
+	);
+}
+
 export default function DebugInspector({
 	state,
 	action,
@@ -212,20 +268,7 @@ export default function DebugInspector({
 				</div>
 			</Section>
 			<Section shortcut="b" label={t('Breakpoints')} count={state.breakpoints?.length ?? 0}>
-				<div className={styles.list}>
-					{state.breakpoints?.map((point, i) => (
-						<button
-							key={point.path + ':' + point.line}
-							tabIndex={-1}
-							title={point.path}
-							onClick={() => action('gotoBreakpoint', i + 1)}
-						>
-							<span>● {point.path.split(/[\\/]/).pop()}</span>
-							<small>{point.line}</small>
-						</button>
-					))}
-					{!state.breakpoints?.length && <p>{t('F9 · Toggle breakpoint')}</p>}
-				</div>
+				<Breakpoints state={state} action={action} />
 			</Section>
 			<div
 				className={styles.splitter}

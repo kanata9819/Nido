@@ -337,3 +337,28 @@
 .splitter:active {
 	background: var(--ui-accent, #a8cf9e);
 }
+.debugEvalForm {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 8px;
+	border-top: 1px solid var(--ui-border, #2c3136);
+	font-family: var(--editor-font, monospace);
+	font-size: 12px;
+}
+.debugEvalForm span {
+	color: var(--ui-accent, #a8cf9e);
+	user-select: none;
+}
+.debugEvalForm input {
+	flex: 1;
+	min-width: 0;
+	font: inherit;
+	color: inherit;
+	background: transparent;
+	border: 0;
+	padding: 2px 0;
+}
+.debugEvalForm input:focus-visible {
+	outline: none;
+}
