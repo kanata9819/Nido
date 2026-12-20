@@ -50,19 +50,11 @@ export default function LanguagePacksPanel({
 		}
 		const request = ++sequence.current.value;
 		try {
-			const [next, nextHealth] = await Promise.all([
-				window.nido.languagePacks(workspaceId),
-				window.nido.languagePackHealth().catch(() => [])
-			]);
+			const next = await window.nido.languagePacks(workspaceId);
 			if (alive.current && request === sequence.current.value && next) {
 				setSnapshot((previous) =>
 					JSON.stringify(previous) === JSON.stringify(next) ? previous : next
 				);
-				const healthMap: Record<string, boolean> = {};
-				for (const entry of nextHealth) {
-					healthMap[entry.id] = entry.available;
-				}
-				setHealth(healthMap);
 				setError('');
 			}
 		} catch (error) {
@@ -75,6 +67,28 @@ export default function LanguagePacksPanel({
 			}
 		}
 	}, [workspaceId]);
+	useEffect(() => {
+		if (typeof window.nido?.languagePackHealth !== 'function') {
+			return;
+		}
+		let active = true;
+		void window.nido
+			.languagePackHealth()
+			.then((entries) => {
+				if (!active || !Array.isArray(entries)) {
+					return;
+				}
+				const healthMap: Record<string, boolean> = {};
+				for (const entry of entries) {
+					healthMap[entry.id] = entry.available;
+				}
+				setHealth(healthMap);
+			})
+			.catch(() => {});
+		return () => {
+			active = false;
+		};
+	}, []);
 	useEffect(() => {
 		alive.current = true;
 		let pending = false;
