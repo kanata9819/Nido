@@ -1387,6 +1387,7 @@ export const japanese: Record<string, string> = {
 	'Each global shortcut can only be assigned to one command.':
 		'同じグローバルショートカットを複数のコマンドに割り当てることはできません。',
 	'Export settings': '設定をエクスポート',
+	'Backup and sync': 'バックアップと同期',
 	'Import settings': '設定をインポート',
 	'Settings exported.': '設定をエクスポートしました。',
 	'Export or import your Nido settings as JSON. Workspace overrides live in .nido/settings.json.':

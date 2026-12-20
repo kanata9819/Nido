@@ -56,7 +56,8 @@ export default function SettingsPanel(settings: SettingsPanelProps): React.JSX.E
 				terminalFontSize={settings.terminalFontSize}
 				setTerminalFontSize={settings.setTerminalFontSize}
 			/>
-		) : null
+		) : null,
+		<PortabilitySettings key="portability" filter={filter} />
 	];
 	return (
 		<div ref={panelRef} className={styles.settings} onKeyDown={settingsKeyDown}>
@@ -642,9 +643,21 @@ function SavingSettings(s: SectionProps): React.JSX.Element | null {
 							<Hint text="Time Machine keeps recent edits on this computer, including unsaved drafts. Ctrl+Shift+H to recover." />
 						</>
 					)
-				},
+				}
+			]}
+		/>
+	);
+}
+
+function PortabilitySettings({ filter }: { filter: string }): React.JSX.Element | null {
+	return (
+		<FilteredSection
+			id="settings-portability"
+			heading="Backup and sync"
+			filter={filter}
+			items={[
 				{
-					keywords: ['Export settings', 'Import settings', 'JSON'],
+					keywords: ['Export settings', 'Import settings', 'JSON', 'Backup'],
 					node: <SettingsPortability />
 				}
 			]}
