@@ -41,6 +41,8 @@ import { useOverlayState } from './useOverlayState';
 import { useAutoSave } from './useAutoSave';
 import { useRequests } from './useRequests';
 import { seedWorkspaceSearch, stepLastSearchMatch } from '../search/lastSearchState';
+import { togglePinnedFile } from '../palette/pinnedFiles';
+import { relativeFilePath } from '../layout/tabActions';
 import type { GitHubTabActions } from '../github/githubModel';
 
 // Provide the language and animation settings to every component.
@@ -369,6 +371,16 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			setTheme
 		]
 	);
+	const currentBufferName =
+		state.buffers.find((buffer) => buffer.id === state.current)?.name ?? '';
+	const workspaceRoot = workspace?.root ?? '';
+	const togglePinCurrentFile = useCallback((): void => {
+		if (!workspaceRoot || !currentBufferName) {
+			return;
+		}
+		togglePinnedFile(workspaceRoot, relativeFilePath(workspaceRoot, currentBufferName));
+	}, [workspaceRoot, currentBufferName]);
+
 	const commandCallbacks = useMemo(
 		() => ({
 			create: actions.create,
@@ -396,7 +408,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			githubEnabled: settings.githubEnabled,
 			quickSettings,
 			searchWordUnderCursor,
-			stepSearchMatch
+			stepSearchMatch,
+			togglePinCurrentFile: workspace?.kind !== 'terminal' ? togglePinCurrentFile : undefined
 		}),
 		[
 			actions.create,
@@ -425,7 +438,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			settings.githubEnabled,
 			quickSettings,
 			searchWordUnderCursor,
-			stepSearchMatch
+			stepSearchMatch,
+			togglePinCurrentFile,
+			workspace?.kind
 		]
 	);
 	const { commands, filtered } = useAppCommands({
@@ -718,6 +733,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 				focusEditor={focusEditor}
 				focusFile={focusFile}
 				openGitHubTab={handleOpenGitHubTab}
+				openFile={openFile}
 				setQuery={palette.setQuery}
 				setSelection={palette.setSelection}
 				confirmation={confirmation}

@@ -29,6 +29,7 @@ import type {
 	GitRemoteInfo,
 	GitStatus,
 	Indentation,
+	JumpListItem,
 	MarkdownSnapshot,
 	NidoEvent,
 	ReferencePreview,
@@ -46,8 +47,10 @@ import type {
 /** Language packs on the Extensions page (ipc/languagePackHandlers.ts). */
 export interface LanguagePackAPI {
 	languagePacks(id?: string): Promise<LanguagePackSnapshot>;
+	languagePackHealth(): Promise<{ id: string; executable: string; available: boolean }[]>;
 	setLanguagePackEnabled(id: string, enabled: boolean): Promise<void>;
 	installLanguagePack(): Promise<void>;
+	installLanguagePackPreset(id: string): Promise<void>;
 	reloadLanguagePacks(): Promise<void>;
 	openLanguagePackFolder(): Promise<void>;
 }
@@ -211,6 +214,7 @@ export interface BufferAPI {
 	openReference(id: string, index: number, version: number): Promise<void>;
 	openProblem(id: string, index: number, version: number): Promise<void>;
 	findSymbols(id: string): Promise<number>;
+	jumpList(id: string): Promise<JumpListItem[]>;
 	findWorkspaceSymbols(id: string, query: string): Promise<WorkspaceSymbolItem[]>;
 	openWorkspaceSymbol(id: string, path: string, line?: number, column?: number): Promise<void>;
 	cursorWord(id: string): Promise<string>;

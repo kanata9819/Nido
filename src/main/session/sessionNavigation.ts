@@ -1,5 +1,10 @@
 import { stat } from 'node:fs/promises';
-import type { ReferencePreview, Workspace, WorkspaceSymbolItem } from '../../shared/types';
+import type {
+	JumpListItem,
+	ReferencePreview,
+	Workspace,
+	WorkspaceSymbolItem
+} from '../../shared/types';
 import { maxDiffHighlightLength } from '../../shared/nidoApi';
 import { editorPath, hostPath } from '../../shared/wsl';
 import { workspaceRelative } from '../workspace/workspacePaths';
@@ -35,6 +40,46 @@ export class SessionNavigation {
 	/** Request the current buffer's symbols. Returns the request's version. */
 	async findSymbols(): Promise<number> {
 		return this.client.request('nvim_exec_lua', ["return require('nido_symbols').find()", []]);
+	}
+
+	/** Return recent file jump locations from Neovim's jumplist, newest first. */
+	async jumpList(): Promise<JumpListItem[]> {
+		const raw = (await this.client.request('nvim_exec_lua', [
+			`local list = vim.fn.getjumplist()[1] or {}
+local items = {}
+local seen = {}
+for i = #list, 1, -1 do
+  local entry = list[i]
+  local bufnr = entry.bufnr or 0
+  local path = bufnr > 0 and vim.api.nvim_buf_is_valid(bufnr) and vim.api.nvim_buf_get_name(bufnr) or entry.filename or ''
+  if path ~= '' and (bufnr == 0 or not vim.api.nvim_buf_is_valid(bufnr) or vim.bo[bufnr].buftype == '') then
+    local line = math.max(1, tonumber(entry.lnum) or 1)
+    local key = path .. ':' .. line
+    if not seen[key] then
+      seen[key] = true
+      local text = ''
+      if bufnr > 0 and vim.api.nvim_buf_is_loaded(bufnr) then
+        text = vim.trim(vim.api.nvim_buf_get_lines(bufnr, line - 1, line, false)[1] or '')
+      end
+      items[#items + 1] = {
+        path = path,
+        line = line,
+        column = math.max(1, (tonumber(entry.col) or 0) + 1),
+        text = text,
+      }
+      if #items >= 50 then break end
+    end
+  end
+end
+return items`,
+			[]
+		])) as JumpListItem[];
+		return (raw || []).map((item) => {
+			const host = hostPath(this.workspace.root, item.path);
+			const rel = workspaceRelative(this.workspace.root, host).replaceAll('\\', '/');
+			const path = rel && rel !== '..' && !rel.startsWith('../') ? rel : host;
+			return { ...item, path };
+		});
 	}
 
 	/** Request symbols across the workspace from attached LSP servers via workspace/symbol. */

@@ -194,6 +194,7 @@ async function confirmDiscard(window: BrowserWindow, state: AppState): Promise<b
 /** Symbols, references and problems, by their index in the list the renderer shows. */
 function registerNavigationHandlers({ handle, session }: EditorHandlerDeps): void {
 	handle('findSymbols', (id) => session(id).findSymbols());
+	handle('jumpList', (id) => session(id).jumpList());
 	handle('findWorkspaceSymbols', (id, query) =>
 		session(id).findWorkspaceSymbols(query === undefined ? '' : text(query))
 	);

@@ -896,6 +896,10 @@ end`,
 		return this.navigation.findSymbols();
 	}
 
+	jumpList(): Promise<import('../../shared/types').JumpListItem[]> {
+		return this.navigation.jumpList();
+	}
+
 	findWorkspaceSymbols(
 		query: string
 	): Promise<import('../../shared/types').WorkspaceSymbolItem[]> {

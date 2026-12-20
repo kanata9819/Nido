@@ -18,6 +18,8 @@ const TimeMachine = lazy(() => import('../history/TimeMachine'));
 const SymbolPalette = lazy(() => import('../palette/SymbolPalette'));
 const ShortcutsPanel = lazy(() => import('../palette/ShortcutsPanel'));
 const WorkspaceSymbolPalette = lazy(() => import('../palette/WorkspaceSymbolPalette'));
+const PinnedFilesPalette = lazy(() => import('../palette/PinnedFilesPalette'));
+const JumpListPalette = lazy(() => import('../palette/JumpListPalette'));
 
 // The modal panel over the editor that hosts the palettes, Git, Time Machine, search and settings.
 interface PanelProps {
@@ -43,6 +45,7 @@ interface PanelProps {
 	focusEditor: () => void;
 	focusFile: () => void;
 	openGitHubTab: OpenGitHubTab;
+	openFile: (path: string) => void;
 	setQuery: (value: string) => void;
 	setSelection: React.Dispatch<React.SetStateAction<number>>;
 	/** A pending action in the workspace list that Enter confirms. */
@@ -65,6 +68,8 @@ const panelTitles = {
 	buffers: 'Open files',
 	settings: 'Settings',
 	shortcuts: 'Keyboard shortcuts',
+	pins: 'Pinned files',
+	jumps: 'Jump list',
 	commands: 'All commands'
 };
 
@@ -107,6 +112,7 @@ export function Panel({
 	focusEditor,
 	focusFile,
 	openGitHubTab,
+	openFile,
 	setQuery,
 	setSelection,
 	confirmation
@@ -141,6 +147,25 @@ export function Panel({
 		case 'workspaceSymbols':
 			content = (
 				<WorkspaceSymbolPalette
+					key={workspaceId}
+					workspaceId={workspaceId}
+					focusEditor={focusEditor}
+				/>
+			);
+			break;
+		case 'pins':
+			content = (
+				<PinnedFilesPalette
+					key={workspaceId}
+					workspaceRoot={initialFolder}
+					openFile={openFile}
+					onClose={focusEditor}
+				/>
+			);
+			break;
+		case 'jumps':
+			content = (
+				<JumpListPalette
 					key={workspaceId}
 					workspaceId={workspaceId}
 					focusEditor={focusEditor}
