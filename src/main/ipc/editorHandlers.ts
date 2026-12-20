@@ -131,7 +131,8 @@ function registerSettingHandlers({ handle, session }: EditorHandlerDeps): void {
 		methodSeparators: [
 			'Invalid method separator setting.',
 			(s, on) => s.setMethodSeparators(on)
-		]
+		],
+		inlayHints: ['Invalid inlay hints setting.', (s, on) => s.setInlayHints(on)]
 	} satisfies Record<string, [string, (s: Session, enabled: boolean) => unknown]>;
 	for (const [name, [message, apply]] of Object.entries(toggles)) {
 		handle(name, (id, enabled) => apply(session(id), boolean(enabled, message)));

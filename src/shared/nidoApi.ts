@@ -160,6 +160,7 @@ export interface EditorAPI {
 	setRelativeLineNumbers(id: string, enabled: boolean): Promise<void>;
 	setWordWrap(id: string, enabled: boolean): Promise<void>;
 	setMethodSeparators(id: string, enabled: boolean): Promise<void>;
+	setInlayHints(id: string, enabled: boolean): Promise<void>;
 	setEditorConfig(id: string, enabled: boolean): Promise<void>;
 	click(id: string, row: number, column: number): Promise<void>;
 	runTest(id: string, row: number, column: number, debug: boolean): Promise<void>;
