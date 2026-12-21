@@ -40,7 +40,8 @@ import type {
 	UpdateState,
 	WindowState,
 	Workspace,
-	WorkspaceSymbolItem
+	WorkspaceSymbolItem,
+	WorkspaceTask
 } from './types';
 
 /** Language packs on the Extensions page (ipc/languagePackHandlers.ts). */
@@ -116,6 +117,7 @@ export interface WorkspaceAPI {
 		shell?: TerminalShell
 	): Promise<Workspace | null>;
 	openTerminal(id: string, shell?: TerminalShell): Promise<Workspace>;
+	workspaceTasks(id: string): Promise<WorkspaceTask[]>;
 	restartTerminal(id: string, shell?: TerminalShell): Promise<void>;
 	/** Start another shell in a terminal workspace and show it. */
 	addTerminalShell(id: string, shell?: TerminalShell): Promise<void>;

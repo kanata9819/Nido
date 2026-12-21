@@ -428,6 +428,17 @@ export interface GitBranchEntry {
 	remote: boolean;
 }
 
+export type WorkspaceTaskSource = 'nido' | 'npm' | 'pnpm' | 'yarn' | 'bun' | 'deno' | 'cargo';
+
+/** A runnable project task discovered from .nido/tasks.json, package.json, deno.json or Cargo.toml. */
+export interface WorkspaceTask {
+	id: string;
+	label: string;
+	command: string;
+	source: WorkspaceTaskSource;
+	detail?: string;
+}
+
 export type {
 	AppAPI,
 	BufferAPI,
