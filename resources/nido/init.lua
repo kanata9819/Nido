@@ -491,7 +491,10 @@ vim.o.winborder = 'rounded'
 vim.api.nvim_set_hl(0, 'NormalFloat', {fg='#d4d4d4', bg='#1b1e21'})
 vim.api.nvim_set_hl(0, 'FloatBorder', {fg='#65717d', bg='#1b1e21'})
 vim.api.nvim_set_hl(0, 'FloatTitle', {fg='#a8cf9e', bg='#1b1e21', bold=true})
+vim.api.nvim_set_hl(0, 'LspInlayHint', {fg='#7f8994', italic=true})
+require('nido_inlay_hints')
 local show_type_information = require('nido_hover').show
+local show_signature_help = function() require('nido_signature').show(false) end
 local diagnostics = require('nido_diagnostics')
 vim.keymap.set('n', 'gl', function() diagnostics.show() end)
 -- Neovim's own keys for the diagnostic float show the same card.
@@ -561,6 +564,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
     vim.keymap.set('n', 'gr', function() require('nido_references').find() end, opts)
     vim.keymap.set('n', '<S-F12>', function() require('nido_references').find() end, opts)
     vim.keymap.set('n', 'K', show_type_information, opts)
+    vim.keymap.set({ 'n', 'i' }, '<C-S-Space>', show_signature_help, { buffer = event.buf, silent = true })
     vim.keymap.set('n', '<F12>', go_to('definition', 'definitions'), opts)
     vim.keymap.set('n', 'gI', go_to('implementation', 'implementations'), opts)
     -- Neovim's own grr and gri use the same panel instead of the quickfix window.
