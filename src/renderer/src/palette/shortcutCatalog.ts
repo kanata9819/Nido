@@ -107,6 +107,9 @@ export const shortcutCatalog: readonly ShortcutEntry[] = [
 	{ category: 'Editing', title: 'Code actions', keys: 'gra' },
 	{ category: 'Editing', title: 'Format file', keys: 'g=' },
 	{ category: 'Editing', title: 'Show documentation', keys: 'K' },
+	{ category: 'Editing', title: 'Signature help', keys: 'Ctrl+Shift+Space' },
+	{ category: 'Editing', title: 'Show incoming calls', keys: 'Alt+Shift+I' },
+	{ category: 'Editing', title: 'Show outgoing calls', keys: 'Alt+Shift+O' },
 	{ category: 'Editing', title: 'Show diagnostic', keys: 'gl' },
 	{ category: 'Editing', title: 'Next diagnostic', keys: ']d' },
 
@@ -139,6 +142,7 @@ export const shortcutCatalog: readonly ShortcutEntry[] = [
 	// Terminal & debug
 	{ category: 'Terminal & debug', title: 'Toggle terminal', keys: 'Ctrl+` · Ctrl+@' },
 	{ category: 'Terminal & debug', title: 'Terminal copy mode', keys: 'Ctrl+Shift+C' },
+	{ category: 'Terminal & debug', title: 'Jump to file from terminal', keys: 'gf (copy mode)' },
 	{
 		category: 'Terminal & debug',
 		title: 'Maximize / restore terminal',

@@ -108,6 +108,7 @@ const api: NidoAPI = {
 	setEditorConfig: (id, enabled) => ipcRenderer.invoke('nido:editorConfig', id, enabled),
 	setWordWrap: (id, enabled) => ipcRenderer.invoke('nido:wordWrap', id, enabled),
 	setMethodSeparators: (id, enabled) => ipcRenderer.invoke('nido:methodSeparators', id, enabled),
+	setInlayHints: (id, enabled) => ipcRenderer.invoke('nido:inlayHints', id, enabled),
 	setRelativeLineNumbers: (id, enabled) =>
 		ipcRenderer.invoke('nido:relativeLineNumbers', id, enabled),
 	openDocumentation: (url) => ipcRenderer.invoke('nido:openDocumentation', url),
@@ -148,6 +149,7 @@ const api: NidoAPI = {
 	navigateWindow: (id, direction) => ipcRenderer.invoke('nido:navigateWindow', id, direction),
 	openReference: (id, index, version) =>
 		ipcRenderer.invoke('nido:openReference', id, index, version),
+	callHierarchy: (id, direction) => ipcRenderer.invoke('nido:callHierarchy', id, direction),
 	openProblem: (id, index, version) => ipcRenderer.invoke('nido:openProblem', id, index, version),
 	previewReference: (id, index, version) =>
 		ipcRenderer.invoke('nido:previewReference', id, index, version),
