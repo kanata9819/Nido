@@ -134,6 +134,7 @@ export const shortcutCatalog: readonly ShortcutEntry[] = [
 
 	// Panels & Git
 	{ category: 'Panels', title: 'Source control', keys: 'Ctrl+Shift+G · Space g' },
+	{ category: 'Panels', title: 'Next / previous Git change', keys: ']c / [c' },
 	{ category: 'Panels', title: 'Problems', keys: 'Ctrl+Shift+M · Space m' },
 	{ category: 'Panels', title: 'Time Machine', keys: 'Ctrl+Shift+H · Space h' },
 	{ category: 'Panels', title: 'Markdown preview', keys: 'Ctrl+Shift+V · Space v' },

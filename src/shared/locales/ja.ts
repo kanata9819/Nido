@@ -101,6 +101,19 @@ export const japanese: Record<string, string> = {
 	'Enter a single-line search up to 1,000 characters.':
 		'検索文字列は改行なし・1,000文字以内で入力してください。',
 	'Time Machine': '編集タイムマシン',
+	'Next Git change': '次のGit変更箇所へ移動',
+	'Previous Git change': '前のGit変更箇所へ移動',
+	'Next / previous Git change': '次 / 前のGit変更箇所へ移動',
+	'Revert Git hunk at cursor': 'カーソル位置のGitハンクを元に戻す',
+	'Restore the hunk at the cursor to HEAD': 'カーソル位置の変更ハンクをHEADの状態に戻します',
+	'Stage Git hunk at cursor': 'カーソル位置のGitハンクをステージ',
+	'Stage the change hunk containing the cursor': 'カーソル位置を含む変更ハンクをステージします',
+	'Unstage Git hunk at cursor': 'カーソル位置のGitハンクをアンステージ',
+	'Unstage the staged hunk containing the cursor':
+		'カーソル位置を含むステージ済みハンクを戻します',
+	'Git blame line': 'この行のGit Blameを表示',
+	'Show commit author, date and summary for the current line':
+		'現在行のコミット作成者・日付・概要を表示します',
 	'Time Machine only supports text files.':
 		'編集タイムマシンはテキストファイルに対応しています。',
 	'Time Machine (Ctrl+Shift+H / Space h)': '編集タイムマシン（Ctrl+Shift+H / Space h）',
@@ -1131,6 +1144,7 @@ export const japanese: Record<string, string> = {
 	'Enter a commit message (up to 10,000 characters).':
 		'コミットメッセージを入力してください（10,000文字まで）。',
 	'Stage changes before committing.': 'コミットする前に、変更をステージしてください。',
+	'No Git hunk found at the current line.': '現在の行にGitの変更ハンクが見つかりません。',
 	'Stage the deletion before adding the replacement file or folder.':
 		'置き換え先のファイルやフォルダーを追加する前に、元のファイルの削除をステージしてください。',
 	'Unstage the replacement file or folder before restoring the deleted path.':

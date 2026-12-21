@@ -23,6 +23,7 @@ import type {
 	FavoriteWorkspace,
 	FileAction,
 	FileEntry,
+	GitBlameInfo,
 	GitBranchEntry,
 	GitCommitEntry,
 	GitRemoteAction,
@@ -89,6 +90,8 @@ export interface GitAPI {
 	): Promise<number | undefined>;
 	gitDiff(id: string, path: string, staged: boolean): Promise<string>;
 	gitStage(id: string, path: string, staged: boolean): Promise<void>;
+	gitStageHunk(id: string, path: string, line: number, staged: boolean): Promise<void>;
+	gitBlameLine(id: string, path: string, line: number): Promise<GitBlameInfo>;
 	gitStageAll(id: string): Promise<void>;
 	gitCommit(id: string, message: string): Promise<string>;
 }

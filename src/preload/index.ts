@@ -33,6 +33,9 @@ const api: NidoAPI = {
 		ipcRenderer.invoke('nido:gitRemoteAction', id, action, expected),
 	gitDiff: (id, path, staged) => ipcRenderer.invoke('nido:gitDiff', id, path, staged),
 	gitStage: (id, path, staged) => ipcRenderer.invoke('nido:gitStage', id, path, staged),
+	gitStageHunk: (id, path, line, staged) =>
+		ipcRenderer.invoke('nido:gitStageHunk', id, path, line, staged),
+	gitBlameLine: (id, path, line) => ipcRenderer.invoke('nido:gitBlameLine', id, path, line),
 	gitStageAll: (id) => ipcRenderer.invoke('nido:gitStageAll', id),
 	gitCommit: (id, message) => ipcRenderer.invoke('nido:gitCommit', id, message),
 	githubStatus: (id) => ipcRenderer.invoke('nido:githubStatus', id),

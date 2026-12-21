@@ -56,6 +56,9 @@ export interface CommandsCallbacks {
 	searchWordUnderCursor?: () => void;
 	/** Step to the next or previous match from the last workspace search. */
 	stepSearchMatch?: (offset: 1 | -1) => void;
+	/** Show git blame for the current line, or stage/unstage the current hunk. */
+	gitBlame?: () => void;
+	gitStageHunk?: (staged: boolean) => void;
 }
 
 /** Status bar label for an indentation, e.g. "Spaces: 4". */
@@ -209,7 +212,8 @@ function launchCommands({ callbacks }: CommandContext): Item[] {
 }
 
 /** Favorites, Problems, Git, Time Machine and the Markdown preview of the active workspace. */
-function overviewCommands({ state, callbacks, editor }: CommandContext): Item[] {
+function overviewCommands(context: CommandContext): Item[] {
+	const { state, callbacks, editor } = context;
 	const { showPanel, focusEditor, githubTabActions } = callbacks;
 	const namedFile = state.buffers.some((buffer) => buffer.id === state.current && buffer.name);
 	return [
@@ -274,7 +278,46 @@ function overviewCommands({ state, callbacks, editor }: CommandContext): Item[] 
 				title: 'Time Machine',
 				detail: 'Recover earlier edits · Ctrl+Shift+H',
 				run: () => showPanel('history')
-			}
+			},
+			keysCommand(context, 'Next Git change', ']c', '<Esc>]c'),
+			keysCommand(context, 'Previous Git change', '[c', '<Esc>[c'),
+			keysCommand(
+				context,
+				'Revert Git hunk at cursor',
+				'Restore the hunk at the cursor to HEAD',
+				"<Esc>:<C-u>lua require('nido_git_signs').revert_hunk()<CR>"
+			),
+			...when(callbacks.gitStageHunk, () => [
+				{
+					key: '',
+					title: 'Stage Git hunk at cursor',
+					detail: 'Stage the change hunk containing the cursor',
+					run: () => {
+						callbacks.gitStageHunk!(false);
+						focusEditor();
+					}
+				},
+				{
+					key: '',
+					title: 'Unstage Git hunk at cursor',
+					detail: 'Unstage the staged hunk containing the cursor',
+					run: () => {
+						callbacks.gitStageHunk!(true);
+						focusEditor();
+					}
+				}
+			]),
+			...when(callbacks.gitBlame, () => [
+				{
+					key: '',
+					title: 'Git blame line',
+					detail: 'Show commit author, date and summary for the current line',
+					run: () => {
+						callbacks.gitBlame!();
+						focusEditor();
+					}
+				}
+			])
 		]),
 		...when(state.filetype === 'markdown', () => [
 			{

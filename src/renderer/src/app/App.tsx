@@ -465,8 +465,34 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			setTheme
 		]
 	);
-	const { openDebugger, runInTerminal } = panels;
+	const positionsRef = useRef(positions);
+	useLayoutEffect(() => {
+		positionsRef.current = positions;
+	}, [positions]);
 	const workspaceRoot = workspace?.root ?? '';
+	const currentBufferName =
+		state.buffers.find((buffer) => buffer.id === state.current)?.name ?? '';
+	const gitBlame = useCallback((): void => {
+		if (!active || !workspaceRoot || !currentBufferName) {
+			return;
+		}
+		const line = positionsRef.current[active]?.line ?? 1;
+		const rel = relativeFilePath(workspaceRoot, currentBufferName);
+		run(window.nido.gitBlameLine(active, rel, line));
+	}, [active, workspaceRoot, currentBufferName, run]);
+	const gitStageHunk = useCallback(
+		(staged: boolean): void => {
+			if (!active || !workspaceRoot || !currentBufferName) {
+				return;
+			}
+			const line = positionsRef.current[active]?.line ?? 1;
+			const rel = relativeFilePath(workspaceRoot, currentBufferName);
+			run(window.nido.gitStageHunk(active, rel, line, staged));
+		},
+		[active, workspaceRoot, currentBufferName, run]
+	);
+
+	const { openDebugger, runInTerminal } = panels;
 	const commandCallbacks = useMemo(
 		() => ({
 			create: actions.create,
@@ -508,7 +534,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			githubEnabled: settings.githubEnabled,
 			quickSettings,
 			searchWordUnderCursor,
-			stepSearchMatch
+			stepSearchMatch,
+			gitBlame,
+			gitStageHunk
 		}),
 		[
 			actions.create,
@@ -539,7 +567,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			settings.githubEnabled,
 			quickSettings,
 			searchWordUnderCursor,
-			stepSearchMatch
+			stepSearchMatch,
+			gitBlame,
+			gitStageHunk
 		]
 	);
 	const { commands, filtered } = useAppCommands({

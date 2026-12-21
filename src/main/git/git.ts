@@ -4,6 +4,7 @@ import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type {
+	GitBlameInfo,
 	GitChange,
 	GitStatus,
 	GitCommitEntry,
@@ -821,4 +822,104 @@ export async function gitCommit(cwd: string, message: string): Promise<string> {
 		throw new Error('Stage changes before committing.');
 	}
 	return git(status.root, ['commit', '-m', message.trim()]);
+}
+
+/**
+ * Extract a single-hunk unified diff patch containing `line` (1-based) on the staged (old) or
+ * unstaged (new) side, or `null` if no hunk covers `line`.
+ */
+export function extractHunkPatch(diff: string, line: number, staged: boolean): string | null {
+	if (!diff || line < 1) {
+		return null;
+	}
+	const lines = diff.split(/\r?\n/);
+	const firstHunk = lines.findIndex((entry) => entry.startsWith('@@ '));
+	if (firstHunk < 0) {
+		return null;
+	}
+	const header = lines.slice(0, firstHunk).join('\n');
+	const hunks: string[][] = [];
+	for (let i = firstHunk; i < lines.length; i++) {
+		if (lines[i].startsWith('@@ ')) {
+			hunks.push([lines[i]]);
+		} else if (hunks.length > 0) {
+			hunks[hunks.length - 1].push(lines[i]);
+		}
+	}
+	for (const hunk of hunks) {
+		const match = hunk[0].match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
+		if (!match) {
+			continue;
+		}
+		const start = Number(staged ? match[1] : match[3]);
+		const countRaw = staged ? match[2] : match[4];
+		const count = countRaw === undefined ? 1 : Number(countRaw);
+		const end = count === 0 ? start : start + count - 1;
+		const covers =
+			count === 0 ? line === start || line === start + 1 : line >= start && line <= end;
+		if (covers) {
+			while (hunk.length > 1 && hunk[hunk.length - 1] === '') {
+				hunk.pop();
+			}
+			return `${header}\n${hunk.join('\n')}\n`;
+		}
+	}
+	return null;
+}
+
+/** Stage (`staged = false`) or unstage (`staged = true`) the single Git hunk at `line`. */
+export async function gitStageHunk(
+	cwd: string,
+	path: string,
+	line: number,
+	staged: boolean
+): Promise<void> {
+	const root = await gitWorkTreeRoot(cwd);
+	const diff = await git(root, [
+		...diffConfig,
+		'diff',
+		'--no-ext-diff',
+		'-U3',
+		...(staged ? ['--cached'] : []),
+		'--',
+		path
+	]);
+	const patch = extractHunkPatch(diff, line, staged);
+	if (!patch) {
+		throw new Error('No Git hunk found at the current line.');
+	}
+	const args = ['apply', '--cached', ...(staged ? ['--reverse'] : []), '--unidiff-zero', '-'];
+	await git(root, args, false, patch);
+}
+
+/** Blame metadata for `line` (1-based) in `path`. */
+export async function gitBlameLine(cwd: string, path: string, line: number): Promise<GitBlameInfo> {
+	const root = await gitWorkTreeRoot(cwd);
+	const output = await git(root, ['blame', '--porcelain', `-L${line},${line}`, '--', path]);
+	const lines = output.split(/\r?\n/);
+	const hash = lines[0]?.split(/\s+/)[0] ?? '';
+	const uncommitted = /^0+$/.test(hash);
+	let author = '';
+	let summary = '';
+	let date = '';
+	for (const entry of lines) {
+		if (entry.startsWith('author ')) {
+			author = entry.slice('author '.length).trim();
+		} else if (entry.startsWith('author-time ')) {
+			const seconds = Number(entry.slice('author-time '.length).trim());
+			if (Number.isFinite(seconds) && seconds > 0) {
+				date = new Date(seconds * 1000).toISOString().slice(0, 10);
+			}
+		} else if (entry.startsWith('summary ')) {
+			summary = entry.slice('summary '.length).trim();
+		}
+	}
+	return {
+		hash,
+		shortHash: uncommitted ? '0000000' : hash.slice(0, 7),
+		author,
+		date,
+		summary,
+		uncommitted
+	};
 }

@@ -430,6 +430,16 @@ export interface GitBranchEntry {
 	remote: boolean;
 }
 
+/** Blame details for a single line in a tracked file. */
+export interface GitBlameInfo {
+	hash: string;
+	shortHash: string;
+	author: string;
+	date: string;
+	summary: string;
+	uncommitted: boolean;
+}
+
 export type WorkspaceTaskSource = 'nido' | 'npm' | 'pnpm' | 'yarn' | 'bun' | 'deno' | 'cargo';
 
 /** A runnable project task discovered from .nido/tasks.json, package.json, deno.json or Cargo.toml. */
