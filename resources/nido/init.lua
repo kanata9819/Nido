@@ -491,7 +491,10 @@ vim.o.winborder = 'rounded'
 vim.api.nvim_set_hl(0, 'NormalFloat', {fg='#d4d4d4', bg='#1b1e21'})
 vim.api.nvim_set_hl(0, 'FloatBorder', {fg='#65717d', bg='#1b1e21'})
 vim.api.nvim_set_hl(0, 'FloatTitle', {fg='#a8cf9e', bg='#1b1e21', bold=true})
+vim.api.nvim_set_hl(0, 'LspInlayHint', {fg='#7f8994', italic=true})
+require('nido_inlay_hints')
 local show_type_information = require('nido_hover').show
+local show_signature_help = function() require('nido_signature').show(false) end
 local diagnostics = require('nido_diagnostics')
 vim.keymap.set('n', 'gl', function() diagnostics.show() end)
 -- Neovim's own keys for the diagnostic float show the same card.
@@ -501,6 +504,20 @@ vim.keymap.set('n', ']d', function() diagnostics.jump(1) end)
 vim.keymap.set('n', '[d', function() diagnostics.jump(-1) end)
 vim.keymap.set('n', ']D', function() diagnostics.jump_to_end(1) end)
 vim.keymap.set('n', '[D', function() diagnostics.jump_to_end(-1) end)
+vim.keymap.set('n', ']c', function()
+  if vim.wo.diff then
+    vim.cmd.normal({ args = { ']c' }, bang = true, mods = { silent = true } })
+  else
+    require('nido_git_signs').jump_hunk(1)
+  end
+end, { silent = true })
+vim.keymap.set('n', '[c', function()
+  if vim.wo.diff then
+    vim.cmd.normal({ args = { '[c' }, bang = true, mods = { silent = true } })
+  else
+    require('nido_git_signs').jump_hunk(-1)
+  end
+end, { silent = true })
 -- Neovim's gO lists the document symbols; Nido shows them in its symbol palette.
 vim.keymap.set('n', 'gO', function()
   if vim.g.nido_channel then vim.rpcnotify(vim.g.nido_channel, 'nido:showSymbols') end
@@ -561,12 +578,15 @@ vim.api.nvim_create_autocmd('LspAttach', {
     vim.keymap.set('n', 'gr', function() require('nido_references').find() end, opts)
     vim.keymap.set('n', '<S-F12>', function() require('nido_references').find() end, opts)
     vim.keymap.set('n', 'K', show_type_information, opts)
+    vim.keymap.set({ 'n', 'i' }, '<C-S-Space>', show_signature_help, { buffer = event.buf, silent = true })
     vim.keymap.set('n', '<F12>', go_to('definition', 'definitions'), opts)
     vim.keymap.set('n', 'gI', go_to('implementation', 'implementations'), opts)
     -- Neovim's own grr and gri use the same panel instead of the quickfix window.
     vim.keymap.set('n', 'grr', function() require('nido_references').find() end, opts)
     vim.keymap.set('n', 'gri', go_to('implementation', 'implementations'), opts)
     vim.keymap.set('n', 'gy', go_to('type_definition', 'type definitions'), opts)
+    vim.keymap.set('n', '<M-S-i>', function() require('nido_references').call_hierarchy('incoming') end, opts)
+    vim.keymap.set('n', '<M-S-o>', function() require('nido_references').call_hierarchy('outgoing') end, opts)
     vim.keymap.set('n', 'gra', vim.lsp.buf.code_action, opts)
     vim.keymap.set('n', 'g=', function() vim.lsp.buf.format({ async = true }) end, opts)
     local client = vim.lsp.get_client_by_id(event.data.client_id)

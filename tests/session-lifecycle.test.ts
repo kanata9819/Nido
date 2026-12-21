@@ -391,6 +391,37 @@ test('queued relative tab navigation uses the live buffer and custom tab order',
 	}
 });
 
+test(':terminal returns to terminal-normal mode and closes after confirmation', async () => {
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'nido-terminal-tab-')));
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, 'notes.txt'), 'saved\n');
+		session = await Session.create(root, () => {});
+		await session.openFile('notes.txt');
+		await session.input(':terminal<CR>');
+		assert.equal(await session.inputMode(), 'nt');
+		const buffer = (await session.client.request('nvim_eval', ['bufnr()'])) as number;
+		await session.input('i');
+		assert.equal(await session.inputMode(), 't');
+		await session.input('<C-\\><C-n>');
+		assert.equal(await session.inputMode(), 'nt');
+		await session.input('f');
+		assert.notEqual(await session.inputMode(), 'nt');
+		await session.input('<Space>');
+		assert.equal(await session.inputMode(), 'nt');
+		assert.equal(await session.bufferCloseReason(buffer), 'terminal');
+		await session.closeBuffer(buffer, true);
+		assert.equal(await session.inputMode(), 'n');
+		assert.equal(
+			await session.client.request('nvim_buf_get_name', [0]),
+			join(root, 'notes.txt')
+		);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
+
 test('file tabs reorder, reopen in their original positions and retain their cursor', async () => {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'nido-tab-order-')));
 	let session: Session | undefined;

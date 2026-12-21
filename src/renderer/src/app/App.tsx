@@ -21,7 +21,11 @@ import { useGitFileStatus } from '../git/useGitFileStatus';
 import { useKeyboardShortcuts } from '../keyboard/useKeyboardShortcuts';
 import { usePointerVisibility } from './usePointerVisibility';
 import { initialSessionState, useWorkspaceSessions } from '../workspace/useWorkspaceSessions';
-import { uiThemes, type Workspace } from '../../../shared/types';
+import { uiThemes, type Workspace, type WorkspaceTask } from '../../../shared/types';
+import { getLastTask, setLastTask } from '../palette/lastTask';
+import { onNidoEvent } from '../nidoEvents';
+import { extractFileLocation } from '../../../shared/terminalLinks';
+import { relativeFilePath } from '../layout/tabActions';
 import type { WorkspaceState } from '../types';
 import { useFocusGuard } from './useFocusGuard';
 import { useInitializedEditors } from '../editor/useInitializedEditors';
@@ -240,6 +244,95 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		run
 	});
 	const creating = actions.creating || restoring;
+	const workspacesRef = useRef(workspaces);
+	useLayoutEffect(() => {
+		workspacesRef.current = workspaces;
+	}, [workspaces]);
+
+	useEffect(() => {
+		const normalizePath = (value: string): string =>
+			value.replaceAll('\\', '/').replace(/\/+$/, '');
+		const samePath = (a: string, b: string): boolean =>
+			normalizePath(a).toLowerCase() === normalizePath(b).toLowerCase();
+		const parentDir = (filePath: string): string => {
+			const norm = normalizePath(filePath);
+			const slash = norm.lastIndexOf('/');
+			return slash > 0 ? norm.slice(0, slash) : norm;
+		};
+		const relativeWithin = (root: string, target: string): string | undefined => {
+			const normRoot = normalizePath(root);
+			const normTarget = normalizePath(target);
+			if (samePath(normRoot, normTarget)) {
+				return undefined;
+			}
+			const prefix = `${normRoot}/`.toLowerCase();
+			if (normTarget.toLowerCase().startsWith(prefix)) {
+				return normTarget.slice(prefix.length);
+			}
+			return undefined;
+		};
+
+		return onNidoEvent((event) => {
+			if (event.type === 'openTarget') {
+				const { target } = event;
+				const editorWorkspaces = workspacesRef.current.filter(
+					(ws) => (ws.kind || 'editor') === 'editor'
+				);
+				if (target.directory) {
+					const existing = editorWorkspaces.find((ws) => samePath(ws.root, target.path));
+					if (existing) {
+						actions.activate(existing.id);
+					} else {
+						void actions.openWorkspace(target.path, 'editor');
+					}
+					return;
+				}
+				const matched = editorWorkspaces.find(
+					(ws) => relativeWithin(ws.root, target.path) !== undefined
+				);
+				if (matched) {
+					const rel = relativeWithin(matched.root, target.path)!;
+					actions.activate(matched.id);
+					runThenFocus(() =>
+						window.nido.openFile(matched.id, rel, target.line, target.column)
+					);
+					return;
+				}
+				const dir = parentDir(target.path);
+				void actions.openWorkspace(dir, 'editor').then((created) => {
+					if (!created) {
+						return;
+					}
+					const rel = relativeFilePath(created.root, target.path);
+					runThenFocus(() =>
+						window.nido.openFile(created.id, rel, target.line, target.column)
+					);
+				});
+			} else if (event.type === 'terminalLink') {
+				const loc = extractFileLocation(event.text, event.column);
+				if (!loc) {
+					return;
+				}
+				const owner = workspacesRef.current.find(
+					(ws) =>
+						(ws.kind || 'editor') === 'editor' &&
+						(ws.terminalId === event.id || ws.id === event.id)
+				);
+				if (!owner) {
+					return;
+				}
+				const isAbs = /^[A-Za-z]:[\\/]/.test(loc.path) || loc.path.startsWith('/');
+				const rel = isAbs
+					? relativeWithin(owner.root, loc.path)
+					: loc.path.replaceAll('\\', '/');
+				if (!rel) {
+					return;
+				}
+				actions.activate(owner.id);
+				runThenFocus(() => window.nido.openFile(owner.id, rel, loc.line, loc.column));
+			}
+		});
+	}, [actions, runThenFocus]);
 	const { requestSleep, confirmation } = useSleepConfirmation({
 		workspaces,
 		panel,
@@ -343,6 +436,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		setCompactMode,
 		setFormatOnSave,
 		setStickyScroll,
+		setInlayHints,
 		setTheme
 	} = settings;
 	const quickSettings = useMemo(
@@ -352,6 +446,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			toggleCompactMode: () => setCompactMode((value) => !value),
 			toggleFormatOnSave: () => setFormatOnSave((value) => !value),
 			toggleStickyScroll: () => setStickyScroll((value) => !value),
+			toggleInlayHints: () => setInlayHints((value) => !value),
 			toggleSidebar: () => setSidebar((value) => !value),
 			cycleTheme: () =>
 				setTheme(
@@ -365,10 +460,39 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			setCompactMode,
 			setFormatOnSave,
 			setStickyScroll,
+			setInlayHints,
 			setSidebar,
 			setTheme
 		]
 	);
+	const positionsRef = useRef(positions);
+	useLayoutEffect(() => {
+		positionsRef.current = positions;
+	}, [positions]);
+	const workspaceRoot = workspace?.root ?? '';
+	const currentBufferName =
+		state.buffers.find((buffer) => buffer.id === state.current)?.name ?? '';
+	const gitBlame = useCallback((): void => {
+		if (!active || !workspaceRoot || !currentBufferName) {
+			return;
+		}
+		const line = positionsRef.current[active]?.line ?? 1;
+		const rel = relativeFilePath(workspaceRoot, currentBufferName);
+		run(window.nido.gitBlameLine(active, rel, line));
+	}, [active, workspaceRoot, currentBufferName, run]);
+	const gitStageHunk = useCallback(
+		(staged: boolean): void => {
+			if (!active || !workspaceRoot || !currentBufferName) {
+				return;
+			}
+			const line = positionsRef.current[active]?.line ?? 1;
+			const rel = relativeFilePath(workspaceRoot, currentBufferName);
+			run(window.nido.gitStageHunk(active, rel, line, staged));
+		},
+		[active, workspaceRoot, currentBufferName, run]
+	);
+
+	const { openDebugger, runInTerminal } = panels;
 	const commandCallbacks = useMemo(
 		() => ({
 			create: actions.create,
@@ -388,7 +512,21 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			githubTabActions: selectedGitHubUrl ? githubTabActions : undefined,
 			captureFocus,
 			showExplorer,
-			openDebugger: panels.openDebugger,
+			openDebugger,
+			runTask: (task: WorkspaceTask) => {
+				if (workspaceRoot) {
+					setLastTask(workspaceRoot, task);
+				}
+				runInTerminal(task.command);
+			},
+			rerunLastTask: () => {
+				const last = workspaceRoot ? getLastTask(workspaceRoot) : undefined;
+				if (last) {
+					runInTerminal(last.command);
+				} else {
+					showPanel('tasks');
+				}
+			},
 			openFile,
 			toggleFavorite,
 			sleepWorkspace: requestSleep,
@@ -396,7 +534,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			githubEnabled: settings.githubEnabled,
 			quickSettings,
 			searchWordUnderCursor,
-			stepSearchMatch
+			stepSearchMatch,
+			gitBlame,
+			gitStageHunk
 		}),
 		[
 			actions.create,
@@ -417,7 +557,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			githubTabActions,
 			captureFocus,
 			showExplorer,
-			panels.openDebugger,
+			openDebugger,
+			runInTerminal,
+			workspaceRoot,
 			openFile,
 			toggleFavorite,
 			requestSleep,
@@ -425,7 +567,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			settings.githubEnabled,
 			quickSettings,
 			searchWordUnderCursor,
-			stepSearchMatch
+			stepSearchMatch,
+			gitBlame,
+			gitStageHunk
 		]
 	);
 	const { commands, filtered } = useAppCommands({
@@ -708,7 +852,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 				openFavorite={actions.openFavorite}
 				removeFavorite={favorites.toggleFavorite}
 				creating={creating}
-				openWorkspace={actions.openWorkspace}
+				openWorkspace={async (path, kind) => {
+					await actions.openWorkspace(path, kind);
+				}}
 				panel={panel}
 				filtered={filtered}
 				selection={palette.selection}
@@ -718,6 +864,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 				focusEditor={focusEditor}
 				focusFile={focusFile}
 				openGitHubTab={handleOpenGitHubTab}
+				onRunTask={(task) => panels.runInTerminal(task.command)}
 				setQuery={palette.setQuery}
 				setSelection={palette.setSelection}
 				confirmation={confirmation}

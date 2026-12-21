@@ -23,6 +23,7 @@ import type {
 	FavoriteWorkspace,
 	FileAction,
 	FileEntry,
+	GitBlameInfo,
 	GitBranchEntry,
 	GitCommitEntry,
 	GitRemoteAction,
@@ -41,7 +42,8 @@ import type {
 	UpdateState,
 	WindowState,
 	Workspace,
-	WorkspaceSymbolItem
+	WorkspaceSymbolItem,
+	WorkspaceTask
 } from './types';
 
 /** Language packs on the Extensions page (ipc/languagePackHandlers.ts). */
@@ -89,6 +91,8 @@ export interface GitAPI {
 	): Promise<number | undefined>;
 	gitDiff(id: string, path: string, staged: boolean): Promise<string>;
 	gitStage(id: string, path: string, staged: boolean): Promise<void>;
+	gitStageHunk(id: string, path: string, line: number, staged: boolean): Promise<void>;
+	gitBlameLine(id: string, path: string, line: number): Promise<GitBlameInfo>;
 	gitStageAll(id: string): Promise<void>;
 	gitCommit(id: string, message: string): Promise<string>;
 	gitStashes(id: string): Promise<GitStashEntry[]>;
@@ -121,6 +125,7 @@ export interface WorkspaceAPI {
 		shell?: TerminalShell
 	): Promise<Workspace | null>;
 	openTerminal(id: string, shell?: TerminalShell): Promise<Workspace>;
+	workspaceTasks(id: string): Promise<WorkspaceTask[]>;
 	restartTerminal(id: string, shell?: TerminalShell): Promise<void>;
 	/** Start another shell in a terminal workspace and show it. */
 	addTerminalShell(id: string, shell?: TerminalShell): Promise<void>;
@@ -165,6 +170,7 @@ export interface EditorAPI {
 	setRelativeLineNumbers(id: string, enabled: boolean): Promise<void>;
 	setWordWrap(id: string, enabled: boolean): Promise<void>;
 	setMethodSeparators(id: string, enabled: boolean): Promise<void>;
+	setInlayHints(id: string, enabled: boolean): Promise<void>;
 	setEditorConfig(id: string, enabled: boolean): Promise<void>;
 	click(id: string, row: number, column: number): Promise<void>;
 	runTest(id: string, row: number, column: number, debug: boolean): Promise<void>;
@@ -214,6 +220,7 @@ export interface FileAPI {
 /** File tabs, saving, and jumps to symbols, references and problems (ipc/editorHandlers.ts). */
 export interface BufferAPI {
 	openReference(id: string, index: number, version: number): Promise<void>;
+	callHierarchy(id: string, direction: 'incoming' | 'outgoing'): Promise<void>;
 	openProblem(id: string, index: number, version: number): Promise<void>;
 	findSymbols(id: string): Promise<number>;
 	findWorkspaceSymbols(id: string, query: string): Promise<WorkspaceSymbolItem[]>;

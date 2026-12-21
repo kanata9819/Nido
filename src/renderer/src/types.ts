@@ -27,6 +27,7 @@ export type Panel =
 	| 'extensions'
 	| 'history'
 	| 'stashes'
+	| 'tasks'
 	| null;
 
 /** A row of a palette. `key` is shown as a shortcut or tag; `run` performs the item. */
