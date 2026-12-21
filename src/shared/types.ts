@@ -307,6 +307,24 @@ export interface DiagnosticDetails {
 	code: string;
 	message: string;
 }
+/** A parameter inside an LSP signature help entry. */
+export interface SignatureParameter {
+	label: string | [number, number];
+	documentation?: string;
+}
+/** A single overload signature returned by textDocument/signatureHelp. */
+export interface SignatureInfo {
+	label: string;
+	documentation?: string;
+	parameters: SignatureParameter[];
+	activeParameter?: number;
+}
+/** Active signature help state sent to the editor popup. */
+export interface SignatureHelpState {
+	signatures: SignatureInfo[];
+	activeSignature: number;
+	activeParameter: number;
+}
 /**
  * Events the main process sends to the renderer. Events with an `id` belong to that workspace;
  * the others concern the whole app.
@@ -328,6 +346,7 @@ export type NidoEvent =
 			filetype: string;
 			codeBlocks: ReferencePreview['lines'][];
 	  }
+	| { type: 'signatureHelp'; id: string; signature: SignatureHelpState | null }
 	| { type: 'diagnostics'; id: string; items: DiagnosticDetails[]; focus: boolean }
 	/** Neovim asked for the symbol palette (gO). */
 	| { type: 'gGuide'; id: string; visible: boolean; rust: boolean; lsp: boolean }

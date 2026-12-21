@@ -258,6 +258,7 @@ const untranslatedMessages = new Set([
 	'Invalid Git selection.',
 	'Invalid history offset.',
 	'Invalid history setting.',
+	'Invalid inlay hints setting.',
 	'Invalid indent size',
 	'Invalid indentation',
 	'Invalid language pack selection.',

@@ -621,6 +621,10 @@ export class Session {
 		return this.options.setMethodSeparators(enabled);
 	}
 
+	setInlayHints(enabled: boolean): Promise<void> {
+		return this.options.setInlayHints(enabled);
+	}
+
 	setWordWrap(enabled: boolean): Promise<void> {
 		return this.options.setWordWrap(enabled);
 	}

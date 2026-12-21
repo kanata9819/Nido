@@ -374,6 +374,19 @@ function AppearanceSettings(s: SectionProps): React.JSX.Element | null {
 					)
 				},
 				{
+					keywords: ['Inlay hints', 'LSP'],
+					node: (
+						<>
+							<Toggle
+								label="Inlay hints"
+								checked={s.inlayHints}
+								onChange={s.setInlayHints}
+							/>
+							<Hint text="Show inline type and parameter hints from language servers. The selection is saved." />
+						</>
+					)
+				},
+				{
 					keywords: ['Sticky Scroll', 'Sticky Scroll maximum lines'],
 					node: (
 						<>

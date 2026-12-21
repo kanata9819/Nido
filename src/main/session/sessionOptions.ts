@@ -44,6 +44,17 @@ end`,
 		]);
 	}
 
+	/** Show or hide LSP inlay hints across open buffers. */
+	async setInlayHints(enabled: boolean): Promise<void> {
+		if (this.workspace.kind === 'terminal') {
+			return;
+		}
+		await this.client.request('nvim_exec_lua', [
+			"require('nido_inlay_hints').set_enabled(...)",
+			[enabled]
+		]);
+	}
+
 	async setWordWrap(enabled: boolean): Promise<void> {
 		if (this.workspace.kind === 'terminal') {
 			return;

@@ -343,6 +343,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		setCompactMode,
 		setFormatOnSave,
 		setStickyScroll,
+		setInlayHints,
 		setTheme
 	} = settings;
 	const quickSettings = useMemo(
@@ -352,6 +353,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			toggleCompactMode: () => setCompactMode((value) => !value),
 			toggleFormatOnSave: () => setFormatOnSave((value) => !value),
 			toggleStickyScroll: () => setStickyScroll((value) => !value),
+			toggleInlayHints: () => setInlayHints((value) => !value),
 			toggleSidebar: () => setSidebar((value) => !value),
 			cycleTheme: () =>
 				setTheme(
@@ -365,6 +367,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			setCompactMode,
 			setFormatOnSave,
 			setStickyScroll,
+			setInlayHints,
 			setSidebar,
 			setTheme
 		]

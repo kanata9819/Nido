@@ -323,6 +323,11 @@ export const japanese: Record<string, string> = {
 	'Method separators': 'メソッドセパレータ',
 	'Show horizontal lines above functions and methods. The selection is saved.':
 		'関数・メソッドの上に区切り線を表示します。選択は保存されます。',
+	'Inlay hints': 'インレイヒント',
+	'Show inline type and parameter hints from language servers. The selection is saved.':
+		'言語サーバーの型・引数ヒントを行内に表示します。選択は保存されます。',
+	'Toggle inlay hints': 'インレイヒントの切り替え',
+	'Show or hide inline type and parameter hints': '型や引数のインレイヒントを表示/非表示にします',
 	'Wrap long lines at the editor width. The selection is saved.':
 		'長い行をエディターの幅で折り返します。選択は保存されます。',
 	'Sticky Scroll': 'スティッキースクロール',
@@ -606,6 +611,10 @@ export const japanese: Record<string, string> = {
 	'Go to implementation': '実装に移動',
 	'Go to type definition': '型定義に移動',
 	'Show documentation': 'ドキュメントを表示',
+	'Signature help': 'シグネチャヘルプ',
+	'Previous signature': '前のシグネチャ',
+	'Next signature': '次のシグネチャ',
+	'Close signature help': 'シグネチャヘルプを閉じる',
 	'Rename symbol': 'シンボルの名前を変更',
 	'Code actions': 'コードアクション',
 	'Format file': 'ファイルを整形',
