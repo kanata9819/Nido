@@ -1,5 +1,5 @@
 import type { Panel, Item, WorkspaceState } from '../types';
-import type { DebugAction, Indentation, Workspace } from '../../../shared/types';
+import type { DebugAction, Indentation, Workspace, WorkspaceTask } from '../../../shared/types';
 import type { Translator } from '../../../shared/i18n';
 import { moveEditorTab, tabId, type EditorTabs } from '../github/useGitHubTabs';
 import type { GitHubTabActions } from '../github/githubModel';
@@ -31,6 +31,8 @@ export interface CommandsCallbacks {
 	showFavorites: () => Promise<void>;
 	showExplorer: () => void;
 	openDebugger: () => void;
+	runTask?: (task: WorkspaceTask) => void;
+	rerunLastTask?: () => void;
 	openFile: (path: string, onResult?: (opened: boolean) => void) => void;
 	activate: (id: string) => void;
 	toggleFavorite: () => void;
@@ -46,6 +48,7 @@ export interface CommandsCallbacks {
 		toggleCompactMode: () => void;
 		toggleFormatOnSave: () => void;
 		toggleStickyScroll: () => void;
+		toggleInlayHints: () => void;
 		toggleSidebar: () => void;
 		cycleTheme: () => void;
 	};
@@ -374,6 +377,20 @@ function editingCommands(context: CommandContext): Item[] {
 			run: callbacks.openDebugger
 		},
 		{
+			key: 'r',
+			title: 'Run task',
+			detail: 'Run a project script or task · Ctrl+Shift+B',
+			run: () => callbacks.showPanel('tasks')
+		},
+		...when(callbacks.rerunLastTask, () => [
+			{
+				key: '',
+				title: 'Re-run last task',
+				detail: 'Run the most recent workspace task again',
+				run: () => callbacks.rerunLastTask!()
+			}
+		]),
+		{
 			key: '|',
 			title: 'Split editor right',
 			detail: 'Open a vertical split · :vsplit',
@@ -462,6 +479,7 @@ const lspCommandList = [
 	['Go to implementation', 'gI', 'gI'],
 	['Go to type definition', 'gy', 'gy'],
 	['Show documentation', 'K', 'K'],
+	['Signature help', 'Ctrl+Shift+Space', '<C-S-Space>'],
 	['Rename symbol', 'F2', '<F2>'],
 	['Code actions', 'gra', 'gra'],
 	['Format file', 'g=', 'g='],
@@ -486,11 +504,29 @@ function languageCommands(context: CommandContext): Item[] {
 				)
 			)
 		),
-		...when(state.lsp, () =>
-			lspCommandList.map(([title, detail, keys]) =>
+		...when(state.lsp, () => [
+			...lspCommandList.map(([title, detail, keys]) =>
 				keysCommand(context, title, detail, `<Esc>${keys}`)
-			)
-		)
+			),
+			{
+				key: '',
+				title: 'Show incoming calls',
+				detail: 'Call hierarchy · Alt+Shift+I',
+				run: () => {
+					context.callbacks.run(window.nido.callHierarchy(context.active, 'incoming'));
+					context.callbacks.focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Show outgoing calls',
+				detail: 'Call hierarchy · Alt+Shift+O',
+				run: () => {
+					context.callbacks.run(window.nido.callHierarchy(context.active, 'outgoing'));
+					context.callbacks.focusEditor();
+				}
+			}
+		])
 	];
 }
 
@@ -760,6 +796,15 @@ function windowCommands({ callbacks }: CommandContext): Item[] {
 				detail: 'Show or hide enclosing scope headers',
 				run: () => {
 					callbacks.quickSettings!.toggleStickyScroll();
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Toggle inlay hints',
+				detail: 'Show or hide inline type and parameter hints',
+				run: () => {
+					callbacks.quickSettings!.toggleInlayHints();
 					focusEditor();
 				}
 			},

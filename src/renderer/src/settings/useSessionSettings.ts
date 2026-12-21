@@ -5,7 +5,12 @@ import type { EditorSettings } from './useEditorSettings';
 /** The settings that each workspace's Neovim applies. */
 export type SessionSettings = Pick<
 	EditorSettings,
-	'clipboardSharing' | 'relativeLineNumbers' | 'editorConfig' | 'wordWrap' | 'methodSeparators'
+	| 'clipboardSharing'
+	| 'relativeLineNumbers'
+	| 'editorConfig'
+	| 'wordWrap'
+	| 'methodSeparators'
+	| 'inlayHints'
 >;
 
 /**
@@ -19,7 +24,8 @@ export function useSessionSettings(
 		relativeLineNumbers,
 		editorConfig,
 		wordWrap,
-		methodSeparators
+		methodSeparators,
+		inlayHints
 	}: SessionSettings,
 	setError: (message: string) => void
 ): void {
@@ -75,6 +81,7 @@ export function useSessionSettings(
 					methodSeparators,
 					window.nido.setMethodSeparators
 				);
+				apply(workspace.id, 'inlayHints', inlayHints, window.nido.setInlayHints);
 				apply(
 					workspace.id,
 					'relativeLineNumbers',
@@ -96,6 +103,7 @@ export function useSessionSettings(
 		editorConfig,
 		wordWrap,
 		methodSeparators,
+		inlayHints,
 		workspaces,
 		setError
 	]);

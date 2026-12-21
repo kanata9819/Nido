@@ -17,6 +17,7 @@ import {
 } from './editorClick';
 import styles from './Editor.module.css';
 import TypeInformation from './popups/TypeInformation';
+import SignatureHelp from './popups/SignatureHelp';
 import DiagnosticInformation from './popups/DiagnosticInformation';
 import CompletionMenu from './popups/CompletionMenu';
 import GKeyGuide from '../palette/GKeyGuide';
@@ -333,6 +334,12 @@ function Editor({
 			{!terminal && (
 				<>
 					<TypeInformation
+						id={id}
+						input={input}
+						fontFamily={fontFamily}
+						hidden={!active || blocked}
+					/>
+					<SignatureHelp
 						id={id}
 						input={input}
 						fontFamily={fontFamily}

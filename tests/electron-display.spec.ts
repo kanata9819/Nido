@@ -1008,6 +1008,7 @@ test('settings can be navigated and changed entirely with the keyboard', async (
 			'Relative line numbers',
 			'Word wrap',
 			'Method separators',
+			'Inlay hints',
 			'Sticky Scroll'
 		]) {
 			await page.keyboard.press('j');

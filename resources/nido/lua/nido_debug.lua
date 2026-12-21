@@ -41,7 +41,8 @@ local function collect_breakpoints()
   for buf, points in pairs(require('dap.breakpoints').get()) do
     local path = vim.api.nvim_buf_get_name(buf)
     for _, point in ipairs(points) do
-      table.insert(rows, {path=path, line=point.line})
+      local cond = type(point.condition) == 'string' and point.condition ~= '' and point.condition or nil
+      table.insert(rows, {path=path, line=point.line, condition=cond})
     end
   end
   table.sort(rows, function(a, b)
@@ -292,6 +293,49 @@ local function check_saved()
   end
 end
 
+local launch_configs = {}
+
+--- Read `.nido/launch.json` if present and register any custom adapters.
+local function load_launch_config()
+  local path = root .. '/.nido/launch.json'
+  if vim.fn.filereadable(path) ~= 1 then
+    return {}
+  end
+  local ok_read, lines = pcall(vim.fn.readfile, path)
+  if not ok_read or type(lines) ~= 'table' then
+    return {}
+  end
+  local ok_json, parsed = pcall(vim.json.decode, table.concat(lines, '\n'))
+  if not ok_json or type(parsed) ~= 'table' then
+    return {}
+  end
+  if type(parsed.adapters) == 'table' then
+    for name, adapter in pairs(parsed.adapters) do
+      if type(name) == 'string' and type(adapter) == 'table' then
+        dap.adapters[name] = adapter
+      end
+    end
+  end
+  local configs = {}
+  if type(parsed.configurations) == 'table' then
+    for _, cfg in ipairs(parsed.configurations) do
+      if type(cfg) == 'table' and type(cfg.name) == 'string' and type(cfg.type) == 'string' then
+        table.insert(configs, cfg)
+      end
+    end
+  end
+  return configs
+end
+
+local function start_launch_config(cfg)
+  check_saved()
+  close_output()
+  state = {status='starting', kind='debug', output='Starting ' .. cfg.name .. '…\n', variables={}, targets={}}
+  reset_variables(true)
+  publish()
+  dap.run(cfg)
+end
+
 --- Build the debug targets with Cargo (args from a rust-analyzer runnable, or all binaries),
 --- then debug the only target or let the user choose one.
 local function start_build(args)
@@ -422,6 +466,12 @@ local function action_impl(action, rpc, index)
     dap.toggle_breakpoint()
     state.breakpoints = collect_breakpoints()
     publish()
+  elseif action == 'conditionalBreakpoint' then
+    assert(vim.bo.buftype == '' and vim.api.nvim_buf_get_name(0) ~= '', 'Open a source file first')
+    local condition = type(index) == 'string' and vim.trim(index) or ''
+    dap.set_breakpoint(condition ~= '' and condition or nil)
+    state.breakpoints = collect_breakpoints()
+    publish()
   elseif action == 'gotoBreakpoint' then
     local point = (state.breakpoints or {})[index]
     if not point then return end
@@ -449,6 +499,22 @@ local function action_impl(action, rpc, index)
   elseif action == 'unwatch' then
     if watches[index] then pending_watches[table.remove(watches, index)] = nil end
     publish()
+  elseif action == 'eval' then
+    local expression = type(index) == 'string' and vim.trim(index) or ''
+    if expression == '' or #expression > 4096 then return end
+    local session = dap.session()
+    assert(session and session.stopped_thread_id, 'Pause the debugger before evaluating expressions')
+    local frame_id = session.current_frame and session.current_frame.id or nil
+    session:request('evaluate', { expression = expression, frameId = frame_id, context = 'repl' }, function(err, response)
+      vim.schedule(function()
+        if err then
+          output('> ' .. expression .. '\nError: ' .. tostring(err.message or err) .. '\n')
+        else
+          output('> ' .. expression .. '\n' .. tostring(response and response.result or '') .. '\n')
+        end
+        publish()
+      end)
+    end)
   elseif action == 'listBreakpoints' then
     dap.list_breakpoints(true)
   elseif action == 'clearBreakpoints' then
@@ -468,9 +534,31 @@ local function action_impl(action, rpc, index)
     if build then
       return
     end
+    local configs = load_launch_config()
+    if #configs == 1 then
+      launch_configs = {}
+      start_launch_config(configs[1])
+      return
+    elseif #configs > 1 then
+      launch_configs = configs
+      local targets = {}
+      for _, cfg in ipairs(configs) do
+        table.insert(targets, { name = cfg.name, path = cfg.type })
+      end
+      state = { status = 'select', kind = 'debug', output = '', variables = {}, targets = targets }
+      publish()
+      return
+    end
+    launch_configs = {}
     start_build(nil)
   elseif action == 'launch' then
     assert(state.status == 'select', 'No target selection pending')
+    if launch_configs[index] then
+      local cfg = launch_configs[index]
+      launch_configs = {}
+      start_launch_config(cfg)
+      return
+    end
     launch(index)
   elseif action == 'stop' then
     generation=generation+1

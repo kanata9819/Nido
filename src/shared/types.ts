@@ -162,7 +162,12 @@ export interface ReferenceList {
 	version: number;
 	search?: number;
 	/** What the list holds: references (absent), or where a go-to command (gd) leads. */
-	kind?: 'definitions' | 'type definitions' | 'implementations';
+	kind?:
+		| 'definitions'
+		| 'type definitions'
+		| 'implementations'
+		| 'incoming calls'
+		| 'outgoing calls';
 	loading: boolean;
 	error: string;
 	items: { path: string; line: number; column: number; text: string }[];
@@ -216,6 +221,7 @@ export interface StickyScrollState {
 export type DebugAction =
 	| 'start'
 	| 'breakpoint'
+	| 'conditionalBreakpoint'
 	| 'clearBreakpoints'
 	| 'listBreakpoints'
 	| 'over'
@@ -228,7 +234,8 @@ export type DebugAction =
 	| 'frame'
 	| 'gotoBreakpoint'
 	| 'watch'
-	| 'unwatch';
+	| 'unwatch'
+	| 'eval';
 /** A row of the debugger's variable tree; `depth` and `parent` place it in the tree. */
 export interface DebugVariable {
 	id: number;
@@ -254,7 +261,7 @@ export interface DebugState {
 	location?: string;
 	variables: DebugVariable[];
 	frames?: { name: string; path?: string; line: number; current: boolean }[];
-	breakpoints?: { path: string; line: number }[];
+	breakpoints?: { path: string; line: number; condition?: string }[];
 	watches?: { expression: string; value?: string; error?: string }[];
 	targets: { name: string; path: string }[];
 }
@@ -307,6 +314,24 @@ export interface DiagnosticDetails {
 	code: string;
 	message: string;
 }
+/** A parameter inside an LSP signature help entry. */
+export interface SignatureParameter {
+	label: string | [number, number];
+	documentation?: string;
+}
+/** A single overload signature returned by textDocument/signatureHelp. */
+export interface SignatureInfo {
+	label: string;
+	documentation?: string;
+	parameters: SignatureParameter[];
+	activeParameter?: number;
+}
+/** Active signature help state sent to the editor popup. */
+export interface SignatureHelpState {
+	signatures: SignatureInfo[];
+	activeSignature: number;
+	activeParameter: number;
+}
 /**
  * Events the main process sends to the renderer. Events with an `id` belong to that workspace;
  * the others concern the whole app.
@@ -328,6 +353,7 @@ export type NidoEvent =
 			filetype: string;
 			codeBlocks: ReferencePreview['lines'][];
 	  }
+	| { type: 'signatureHelp'; id: string; signature: SignatureHelpState | null }
 	| { type: 'diagnostics'; id: string; items: DiagnosticDetails[]; focus: boolean }
 	/** Neovim asked for the symbol palette (gO). */
 	| { type: 'gGuide'; id: string; visible: boolean; rust: boolean; lsp: boolean }
@@ -340,7 +366,13 @@ export type NidoEvent =
 	| { type: 'state'; id: string; state: SessionState }
 	| { type: 'statePatch'; id: string; state: Partial<SessionState> }
 	| { type: 'exit'; id: string }
-	| { type: 'error'; id: string; message: string };
+	| { type: 'error'; id: string; message: string }
+	| {
+			type: 'openTarget';
+			id?: never;
+			target: { path: string; directory: boolean; line?: number; column?: number };
+	  }
+	| { type: 'terminalLink'; id: string; text: string; column: number };
 /** A changed file in Git status. `original` is the old path of a renamed file. */
 export interface GitChange {
 	path: string;
@@ -406,6 +438,17 @@ export interface GitBlameInfo {
 	date: string;
 	summary: string;
 	uncommitted: boolean;
+}
+
+export type WorkspaceTaskSource = 'nido' | 'npm' | 'pnpm' | 'yarn' | 'bun' | 'deno' | 'cargo';
+
+/** A runnable project task discovered from .nido/tasks.json, package.json, deno.json or Cargo.toml. */
+export interface WorkspaceTask {
+	id: string;
+	label: string;
+	command: string;
+	source: WorkspaceTaskSource;
+	detail?: string;
 }
 
 export type {

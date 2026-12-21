@@ -1131,7 +1131,7 @@ test('Debug inspector supports keyboard navigation, mouse resizing and restoring
 	await expect(variables).toHaveAttribute('aria-expanded', 'true');
 	await page.keyboard.press('Tab');
 	await page.keyboard.press('l');
-	const input = inspector.getByRole('textbox');
+	const input = inspector.getByRole('textbox', { name: 'Watch expression' });
 	await expect(input).toBeFocused();
 	await page.keyboard.type('hello + k');
 	await expect(input).toHaveValue('hello + k');
