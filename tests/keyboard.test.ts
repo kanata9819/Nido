@@ -393,6 +393,8 @@ test('Meta+leaderKey is ignored and Ctrl+K queues for mode verification before w
 		throw new Error('Should not have been invoked.');
 	};
 	let modeChecks = 0;
+	let actualMode = 'i';
+	const mode = { current: { workspace: 'normal' } };
 	let navigated = 0;
 	try {
 		Object.defineProperty(globalThis, 'KeyboardEvent', {
@@ -412,7 +414,7 @@ test('Meta+leaderKey is ignored and Ctrl+K queues for mode verification before w
 				nido: {
 					inputMode: async () => {
 						modeChecks++;
-						return 'i';
+						return actualMode;
 					},
 					navigateWindow: async () => {
 						navigated++;
@@ -452,7 +454,7 @@ test('Meta+leaderKey is ignored and Ctrl+K queues for mode verification before w
 				dismissError: unexpected,
 				focusEditor: unexpected,
 				modal: { current: null },
-				mode: { current: { workspace: 'normal' } },
+				mode,
 				active: 'workspace',
 				workspaces: [{ id: 'workspace', name: 'W', root: '/w' }],
 				nextWorkspace: unexpected,
@@ -500,6 +502,21 @@ test('Meta+leaderKey is ignored and Ctrl+K queues for mode verification before w
 		assert.equal(modeChecks, 1);
 		assert.equal(navigated, 0);
 		assert.equal(dispatched.length, 1);
+		for (const [actual, expected] of [
+			['nt', 'normal'],
+			['t', 't']
+		]) {
+			actualMode = actual;
+			handler({
+				...keyEvent(' ', false),
+				ctrlKey: false,
+				altKey: false,
+				preventDefault: () => {},
+				stopPropagation: () => {}
+			} as KeyboardEvent);
+			await new Promise((resolve) => setImmediate(resolve));
+			assert.equal(mode.current.workspace, expected);
+		}
 	} finally {
 		if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
 		else Reflect.deleteProperty(globalThis, 'document');

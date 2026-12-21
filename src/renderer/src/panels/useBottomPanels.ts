@@ -41,6 +41,7 @@ export interface BottomPanels {
 	closeDebugger: () => void;
 	closeTerminal: () => void;
 	toggleTerminal: () => void;
+	runInTerminal: (command: string) => void;
 	restartShell: (id: string) => void;
 	/** Height of the terminal panel in pixels, and whether it covers the editor. */
 	terminalHeight: number;
@@ -386,6 +387,72 @@ export function useBottomPanels({
 		closeTerminal,
 		showTerminal
 	]);
+
+	/** Run `command` in the workspace's terminal, opening it first if needed. */
+	const runInTerminal = useCallback(
+		(command: string): void => {
+			if (!active || workspace?.sleeping) {
+				return;
+			}
+			const sendCommand = (terminalId: string): void => {
+				run(window.nido.paste(terminalId, `${command}\r`));
+			};
+			if (workspace?.kind === 'terminal') {
+				focusEditor();
+				sendCommand(active);
+				return;
+			}
+			dismissLeader();
+			if (workspace?.terminalId) {
+				revealTerminal();
+				sendCommand(workspace.terminalId);
+				return;
+			}
+			const owner = active;
+			const pending = startingTerminals.current.get(owner);
+			if (pending) {
+				pending.show = true;
+				pending.canFocus = captureFocus();
+				return;
+			}
+			const request = { show: true, canFocus: captureFocus(), exited: new Set<string>() };
+			startingTerminals.current.set(owner, request);
+			run(
+				window.nido
+					.openTerminal(owner, terminalShell)
+					.then((terminal) => {
+						if (request.exited.has(terminal.id)) {
+							return;
+						}
+						setWorkspaces((old) =>
+							old.map((w) => (w.id === owner ? { ...w, terminalId: terminal.id } : w))
+						);
+						if (request.show && request.canFocus()) {
+							revealTerminal();
+						}
+						window.setTimeout(() => {
+							if (!request.exited.has(terminal.id)) {
+								sendCommand(terminal.id);
+							}
+						}, 150);
+					})
+					.finally(() => {
+						startingTerminals.current.delete(owner);
+					})
+			);
+		},
+		[
+			active,
+			workspace,
+			focusEditor,
+			dismissLeader,
+			revealTerminal,
+			captureFocus,
+			run,
+			terminalShell,
+			setWorkspaces
+		]
+	);
 	/** Restart a terminal's shell, then focus it again. */
 	const restartShell = useCallback(
 		(id: string): void => {
@@ -520,6 +587,7 @@ export function useBottomPanels({
 		closeDebugger,
 		closeTerminal,
 		toggleTerminal,
+		runInTerminal,
 		restartShell,
 		terminalHeight,
 		resizeTerminal,

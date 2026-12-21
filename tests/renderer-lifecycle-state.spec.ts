@@ -327,6 +327,7 @@ test('settings ignore obsolete failures after a newer request for the same value
 				relativeLineNumbers: true,
 				editorConfig: true,
 				methodSeparators: false,
+				inlayHints: false,
 				wordWrap: true
 			}
 		})
@@ -339,6 +340,7 @@ test('settings ignore obsolete failures after a newer request for the same value
 				relativeLineNumbers: true,
 				editorConfig: true,
 				methodSeparators: false,
+				inlayHints: false,
 				wordWrap: false
 			}
 		})

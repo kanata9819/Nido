@@ -35,7 +35,7 @@ interface WorkspaceActions {
 	/** Open the folder picker on its favorites view. */
 	showFavorites: () => Promise<void>;
 	activate: (id: string) => void;
-	openWorkspace: (path: string, kind: 'editor' | 'terminal') => Promise<void>;
+	openWorkspace: (path: string, kind: 'editor' | 'terminal') => Promise<Workspace | undefined>;
 	openFavorite: (favorite: FavoriteWorkspace) => Promise<void>;
 	nextWorkspace: (offset: number) => void;
 	moveWorkspace: (offset: number) => void;
@@ -92,14 +92,14 @@ export function useWorkspaceActions({
 	const createTerminal = useCallback(() => create('terminal'), [create]);
 	const showFavorites = useCallback(() => create('editor', true), [create]);
 	const openWorkspace = useCallback(
-		async (path: string, kind: 'editor' | 'terminal'): Promise<void> => {
+		async (path: string, kind: 'editor' | 'terminal'): Promise<Workspace | undefined> => {
 			const {
 				creating: isCreating,
 				restoring: isRestoring,
 				terminalShell: shell
 			} = latestRef.current;
 			if (isCreating || creatingRef.current || isRestoring) {
-				return;
+				return undefined;
 			}
 			creatingRef.current = true;
 			setCreating(true);
@@ -114,9 +114,12 @@ export function useWorkspaceActions({
 						setActive(added.id);
 						closeOverlay();
 					}
+					return added;
 				}
+				return undefined;
 			} catch (error) {
 				report(String(error));
+				return undefined;
 			} finally {
 				creatingRef.current = false;
 				setCreating(false);

@@ -1,0 +1,101 @@
+.card {
+	position: absolute;
+	z-index: 7;
+	display: flex;
+	flex-direction: column;
+	width: min(500px, calc(100% - 24px));
+	max-height: min(260px, calc(100% - 24px));
+	color: #dce3e8;
+	background: var(--surface-popover, #1b2025);
+	backdrop-filter: var(--glass-blur, none);
+	border: 1px solid var(--ui-border-strong, #46574c);
+	border-radius: 8px;
+	box-shadow: 0 10px 32px #0008;
+	overflow: hidden;
+	pointer-events: auto;
+}
+
+.header {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 10px;
+	border-bottom: 1px solid #ffffff0d;
+	background: #ffffff04;
+	font-family: var(--editor-font, monospace);
+	font-size: 12.5px;
+	line-height: 1.45;
+}
+
+.signature {
+	flex: 1;
+	min-width: 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	color: #cfd8df;
+}
+
+.activeParam {
+	color: var(--ui-accent, #afd2a3);
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.overloads {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	flex-shrink: 0;
+	font-family: var(--ui-font, sans-serif);
+	font-size: 11px;
+	color: #9eacb6;
+}
+
+.overloads button {
+	display: grid;
+	place-items: center;
+	padding: 2px;
+	border-radius: 4px;
+	color: inherit;
+}
+
+.overloads button:hover {
+	background: #ffffff14;
+	color: #fff;
+}
+
+.body {
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: 7px 10px;
+	font-size: 12px;
+	line-height: 1.45;
+	color: #bac6cf;
+}
+
+.paramDoc {
+	margin: 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.paramDoc strong {
+	color: var(--ui-accent, #afd2a3);
+	font-family: var(--editor-font, monospace);
+	font-weight: 600;
+}
+
+.sigDoc {
+	margin: 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	color: #99a7b2;
+}
+
+.paramDoc + .sigDoc {
+	margin-top: 6px;
+	padding-top: 6px;
+	border-top: 1px solid #ffffff0b;
+}
