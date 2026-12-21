@@ -849,8 +849,12 @@ end`,
 		return this.buffers.reopenBuffer();
 	}
 
-	bufferModified(buffer: number): Promise<boolean> {
-		return this.buffers.bufferModified(buffer);
+	bufferCloseReason(buffer: number): Promise<'terminal' | 'modified' | false> {
+		return this.buffers.bufferCloseReason(buffer);
+	}
+
+	async bufferModified(buffer: number): Promise<boolean> {
+		return (await this.bufferCloseReason(buffer)) === 'modified';
 	}
 
 	// Files, explorer, search and replacement (see SessionFiles).

@@ -75,7 +75,7 @@ function replayText(target: Element, event: KeyboardEvent): void {
 
 /** The mode name the shortcuts use, from Neovim's mode() value. */
 function modeName(mode: string): string {
-	if (mode === 'n') {
+	if (mode === 'n' || mode === 'nt') {
 		return 'normal';
 	}
 	return mode.startsWith('i') ? 'insert' : mode;

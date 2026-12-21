@@ -980,6 +980,8 @@ export const japanese: Record<string, string> = {
 	'Open this workspace again to save its untitled buffers.':
 		'無題のバッファーを保存するには、このワークスペースをもう一度開いてください。',
 	'Discard this file’s unsaved changes?': 'このファイルの未保存の変更を破棄しますか？',
+	'Stop the running terminal process and close this tab?':
+		'実行中の端末プロセスを停止して、このタブを閉じますか？',
 	Discard: '破棄',
 	'Neovim command line': 'Neovimコマンドライン',
 	Search: '検索',
