@@ -247,6 +247,7 @@ const untranslatedMessages = new Set([
 	'Expected a WSL file path.',
 	'Invalid buffer',
 	'Invalid branch action.',
+	'Invalid call hierarchy direction.',
 	'Invalid clipboard setting.',
 	'Invalid commit.',
 	'Invalid completion index.',

@@ -224,6 +224,12 @@ function registerNavigationHandlers({ handle, session }: EditorHandlerDeps): voi
 	handle('openReference', (id, index, version) =>
 		session(id).openReference(integer(index), integer(version))
 	);
+	handle('callHierarchy', (id, direction) => {
+		if (direction !== 'incoming' && direction !== 'outgoing') {
+			throw new Error('Invalid call hierarchy direction.');
+		}
+		return session(id).callHierarchy(direction);
+	});
 	handle('openProblem', (id, index, version) =>
 		session(id).openProblem(integer(index), integer(version))
 	);

@@ -162,7 +162,12 @@ export interface ReferenceList {
 	version: number;
 	search?: number;
 	/** What the list holds: references (absent), or where a go-to command (gd) leads. */
-	kind?: 'definitions' | 'type definitions' | 'implementations';
+	kind?:
+		| 'definitions'
+		| 'type definitions'
+		| 'implementations'
+		| 'incoming calls'
+		| 'outgoing calls';
 	loading: boolean;
 	error: string;
 	items: { path: string; line: number; column: number; text: string }[];

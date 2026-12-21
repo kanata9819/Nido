@@ -900,6 +900,10 @@ end`,
 		return this.navigation.openReference(index, version);
 	}
 
+	callHierarchy(direction: 'incoming' | 'outgoing'): Promise<void> {
+		return this.navigation.callHierarchy(direction);
+	}
+
 	findSymbols(): Promise<number> {
 		return this.navigation.findSymbols();
 	}
