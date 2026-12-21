@@ -160,6 +160,7 @@ export interface EditorAPI {
 	setRelativeLineNumbers(id: string, enabled: boolean): Promise<void>;
 	setWordWrap(id: string, enabled: boolean): Promise<void>;
 	setMethodSeparators(id: string, enabled: boolean): Promise<void>;
+	setInlayHints(id: string, enabled: boolean): Promise<void>;
 	setEditorConfig(id: string, enabled: boolean): Promise<void>;
 	click(id: string, row: number, column: number): Promise<void>;
 	runTest(id: string, row: number, column: number, debug: boolean): Promise<void>;
@@ -209,6 +210,7 @@ export interface FileAPI {
 /** File tabs, saving, and jumps to symbols, references and problems (ipc/editorHandlers.ts). */
 export interface BufferAPI {
 	openReference(id: string, index: number, version: number): Promise<void>;
+	callHierarchy(id: string, direction: 'incoming' | 'outgoing'): Promise<void>;
 	openProblem(id: string, index: number, version: number): Promise<void>;
 	findSymbols(id: string): Promise<number>;
 	findWorkspaceSymbols(id: string, query: string): Promise<WorkspaceSymbolItem[]>;

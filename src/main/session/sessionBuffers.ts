@@ -120,13 +120,18 @@ end`,
 		);
 	}
 
-	async bufferModified(buffer: number): Promise<boolean> {
+	async bufferCloseReason(buffer: number): Promise<'terminal' | 'modified' | false> {
 		return (await this.interaction.command(() =>
 			this.client.request('nvim_exec_lua', [
 				`local buf = ...
-return vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_get_option_value('modified', { buf = buf }) or false`,
+if not vim.api.nvim_buf_is_valid(buf) then return false end
+if vim.bo[buf].buftype == 'terminal' then
+  local job = vim.b[buf].terminal_job_id
+  if job and vim.fn.jobwait({job}, 0)[1] == -1 then return 'terminal' end
+end
+return vim.bo[buf].modified and 'modified' or false`,
 				[buffer]
 			])
-		)) as boolean;
+		)) as 'terminal' | 'modified' | false;
 	}
 }

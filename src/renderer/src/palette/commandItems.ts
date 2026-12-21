@@ -46,6 +46,7 @@ export interface CommandsCallbacks {
 		toggleCompactMode: () => void;
 		toggleFormatOnSave: () => void;
 		toggleStickyScroll: () => void;
+		toggleInlayHints: () => void;
 		toggleSidebar: () => void;
 		cycleTheme: () => void;
 	};
@@ -419,6 +420,7 @@ const lspCommandList = [
 	['Go to implementation', 'gI', 'gI'],
 	['Go to type definition', 'gy', 'gy'],
 	['Show documentation', 'K', 'K'],
+	['Signature help', 'Ctrl+Shift+Space', '<C-S-Space>'],
 	['Rename symbol', 'F2', '<F2>'],
 	['Code actions', 'gra', 'gra'],
 	['Format file', 'g=', 'g='],
@@ -443,11 +445,29 @@ function languageCommands(context: CommandContext): Item[] {
 				)
 			)
 		),
-		...when(state.lsp, () =>
-			lspCommandList.map(([title, detail, keys]) =>
+		...when(state.lsp, () => [
+			...lspCommandList.map(([title, detail, keys]) =>
 				keysCommand(context, title, detail, `<Esc>${keys}`)
-			)
-		)
+			),
+			{
+				key: '',
+				title: 'Show incoming calls',
+				detail: 'Call hierarchy · Alt+Shift+I',
+				run: () => {
+					context.callbacks.run(window.nido.callHierarchy(context.active, 'incoming'));
+					context.callbacks.focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Show outgoing calls',
+				detail: 'Call hierarchy · Alt+Shift+O',
+				run: () => {
+					context.callbacks.run(window.nido.callHierarchy(context.active, 'outgoing'));
+					context.callbacks.focusEditor();
+				}
+			}
+		])
 	];
 }
 
@@ -717,6 +737,15 @@ function windowCommands({ callbacks }: CommandContext): Item[] {
 				detail: 'Show or hide enclosing scope headers',
 				run: () => {
 					callbacks.quickSettings!.toggleStickyScroll();
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Toggle inlay hints',
+				detail: 'Show or hide inline type and parameter hints',
+				run: () => {
+					callbacks.quickSettings!.toggleInlayHints();
 					focusEditor();
 				}
 			},
