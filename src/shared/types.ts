@@ -221,6 +221,7 @@ export interface StickyScrollState {
 export type DebugAction =
 	| 'start'
 	| 'breakpoint'
+	| 'conditionalBreakpoint'
 	| 'clearBreakpoints'
 	| 'listBreakpoints'
 	| 'over'
@@ -233,7 +234,8 @@ export type DebugAction =
 	| 'frame'
 	| 'gotoBreakpoint'
 	| 'watch'
-	| 'unwatch';
+	| 'unwatch'
+	| 'eval';
 /** A row of the debugger's variable tree; `depth` and `parent` place it in the tree. */
 export interface DebugVariable {
 	id: number;
@@ -259,7 +261,7 @@ export interface DebugState {
 	location?: string;
 	variables: DebugVariable[];
 	frames?: { name: string; path?: string; line: number; current: boolean }[];
-	breakpoints?: { path: string; line: number }[];
+	breakpoints?: { path: string; line: number; condition?: string }[];
 	watches?: { expression: string; value?: string; error?: string }[];
 	targets: { name: string; path: string }[];
 }

@@ -669,6 +669,8 @@ export const japanese: Record<string, string> = {
 	'Debug inspector': 'デバッグ情報',
 	Watch: 'ウォッチ',
 	'Watch expression': 'ウォッチ式',
+	'Breakpoint condition at cursor': 'カーソル行のブレークポイント条件',
+	'Evaluate expression': '式を評価',
 	'Add watch': '式を追加',
 	'Remove watch {name}': '{name} をウォッチから削除',
 	'Call stack': 'コールスタック',
@@ -1172,6 +1174,8 @@ export const japanese: Record<string, string> = {
 	'Only Cargo runnables are supported': 'Cargoの実行対象にのみ対応しています',
 	'Open a source file first': '先にソースファイルを開いてください',
 	'Pause the debugger before stepping': 'ステップ実行の前に、デバッガーを一時停止してください',
+	'Pause the debugger before evaluating expressions':
+		'式を評価する前に、デバッガーを一時停止してください',
 	'Save modified files before debugging or running':
 		'デバッグや実行の前に、変更したファイルを保存してください',
 	'Stop the current run or debugger first':
