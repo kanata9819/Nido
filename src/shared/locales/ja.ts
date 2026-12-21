@@ -1443,6 +1443,7 @@ export const japanese: Record<string, string> = {
 	'Reorder workspace tabs': 'ワークスペースタブを並び替え',
 	'Focus session tabs': 'セッションタブにフォーカス',
 	'Terminal copy mode': 'ターミナルのコピーモード',
+	'Jump to file from terminal': 'ターミナルからファイルへ移動',
 	'Maximize / restore terminal': 'ターミナルの最大化・復元',
 	'New / close terminal shell': 'ターミナルシェルの追加・終了',
 	'Start / stop debugging': 'デバッグを開始・停止',

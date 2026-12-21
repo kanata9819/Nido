@@ -364,7 +364,13 @@ export type NidoEvent =
 	| { type: 'state'; id: string; state: SessionState }
 	| { type: 'statePatch'; id: string; state: Partial<SessionState> }
 	| { type: 'exit'; id: string }
-	| { type: 'error'; id: string; message: string };
+	| { type: 'error'; id: string; message: string }
+	| {
+			type: 'openTarget';
+			id?: never;
+			target: { path: string; directory: boolean; line?: number; column?: number };
+	  }
+	| { type: 'terminalLink'; id: string; text: string; column: number };
 /** A changed file in Git status. `original` is the old path of a renamed file. */
 export interface GitChange {
 	path: string;

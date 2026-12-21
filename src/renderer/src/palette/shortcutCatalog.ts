@@ -142,6 +142,7 @@ export const shortcutCatalog: readonly ShortcutEntry[] = [
 	// Terminal & debug
 	{ category: 'Terminal & debug', title: 'Toggle terminal', keys: 'Ctrl+` · Ctrl+@' },
 	{ category: 'Terminal & debug', title: 'Terminal copy mode', keys: 'Ctrl+Shift+C' },
+	{ category: 'Terminal & debug', title: 'Jump to file from terminal', keys: 'gf (copy mode)' },
 	{
 		category: 'Terminal & debug',
 		title: 'Maximize / restore terminal',

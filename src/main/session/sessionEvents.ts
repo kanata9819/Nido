@@ -362,6 +362,17 @@ export class SessionEvents {
 				});
 				break;
 			}
+			case 'nido:terminal_open_link': {
+				if (typeof args[0] === 'string') {
+					this.sendToRenderer({
+						type: 'terminalLink',
+						id: this.workspaceId,
+						text: args[0],
+						column: typeof args[1] === 'number' ? args[1] : 0
+					});
+				}
+				break;
+			}
 			case 'nido:scroll': {
 				this.queuePending(['nido_scroll', args[0] as unknown[]]);
 				break;
