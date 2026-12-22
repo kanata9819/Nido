@@ -11,6 +11,7 @@ import type {
 	GitBranchEntry,
 	GitRemoteAction,
 	GitRemoteInfo,
+	GitStashEntry,
 	GitSyncState
 } from '../../shared/types';
 import { parseWslPath, wslHostPath } from '../../shared/wsl';
@@ -822,6 +823,58 @@ export async function gitCommit(cwd: string, message: string): Promise<string> {
 		throw new Error('Stage changes before committing.');
 	}
 	return git(status.root, ['commit', '-m', message.trim()]);
+}
+
+function stashRef(value: string): string {
+	const match = value.trim().match(/^stash@\{(\d+)\}$/);
+	if (!match) {
+		throw new Error('Invalid stash reference.');
+	}
+	return `stash@{${match[1]}}`;
+}
+
+/** List all saved Git stashes in the repository, newest first. */
+export async function gitStashes(cwd: string): Promise<GitStashEntry[]> {
+	const root = await gitWorkTreeRoot(cwd);
+	const output = await git(root, ['stash', 'list', '--format=%gd%x00%aI%x00%gs']);
+	const entries: GitStashEntry[] = [];
+	for (const line of output.split(/\r?\n/)) {
+		if (!line) {
+			continue;
+		}
+		const [ref, date, ...rest] = line.split('\0');
+		const match = ref?.match(/^stash@\{(\d+)\}$/);
+		if (!match) {
+			continue;
+		}
+		entries.push({
+			ref,
+			index: Number(match[1]),
+			date: date ?? '',
+			message: rest.join('\0')
+		});
+	}
+	return entries;
+}
+
+/** Save uncommitted and untracked changes to a new Git stash. */
+export async function gitStashPush(cwd: string, message?: string): Promise<void> {
+	const root = await gitWorkTreeRoot(cwd);
+	const trimmed = message?.trim();
+	const args = ['stash', 'push', '--include-untracked', ...(trimmed ? ['-m', trimmed] : [])];
+	await git(root, args);
+}
+
+/** Apply (or pop when `pop` is true) a Git stash by reference. */
+export async function gitStashApply(cwd: string, ref: string, pop: boolean): Promise<void> {
+	const root = await gitWorkTreeRoot(cwd);
+	await git(root, ['stash', pop ? 'pop' : 'apply', '--', stashRef(ref)]);
+}
+
+/** Drop a Git stash by reference. */
+export async function gitStashDrop(cwd: string, ref: string): Promise<void> {
+	const root = await gitWorkTreeRoot(cwd);
+	await git(root, ['stash', 'drop', '--', stashRef(ref)]);
 }
 
 /**

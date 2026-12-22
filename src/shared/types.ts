@@ -430,6 +430,14 @@ export interface GitBranchEntry {
 	remote: boolean;
 }
 
+/** A saved Git stash entry. */
+export interface GitStashEntry {
+	ref: string;
+	index: number;
+	message: string;
+	date: string;
+}
+
 /** Blame details for a single line in a tracked file. */
 export interface GitBlameInfo {
 	hash: string;

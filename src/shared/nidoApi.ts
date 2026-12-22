@@ -28,6 +28,7 @@ import type {
 	GitCommitEntry,
 	GitRemoteAction,
 	GitRemoteInfo,
+	GitStashEntry,
 	GitStatus,
 	Indentation,
 	MarkdownSnapshot,
@@ -94,6 +95,10 @@ export interface GitAPI {
 	gitBlameLine(id: string, path: string, line: number): Promise<GitBlameInfo>;
 	gitStageAll(id: string): Promise<void>;
 	gitCommit(id: string, message: string): Promise<string>;
+	gitStashes(id: string): Promise<GitStashEntry[]>;
+	gitStashPush(id: string, message?: string): Promise<void>;
+	gitStashApply(id: string, ref: string, pop: boolean): Promise<void>;
+	gitStashDrop(id: string, ref: string): Promise<void>;
 }
 
 /** Opening, restoring, sleeping and closing workspaces, and the folder picker (ipc/workspaceHandlers.ts). */
