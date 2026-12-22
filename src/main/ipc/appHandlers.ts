@@ -1,4 +1,5 @@
-import { nativeTheme, shell, type BrowserWindow } from 'electron';
+import { dialog, nativeTheme, shell, type BrowserWindow } from 'electron';
+import { readFile, writeFile } from 'node:fs/promises';
 import { release } from 'node:os';
 import { glassThemes, uiThemes, type UITheme } from '../../shared/types';
 import type { Updates } from '../platform/updater';
@@ -39,6 +40,32 @@ export function registerAppHandlers({
 		return shell.openExternal(url.href);
 	});
 	handle('writeClipboard', (value) => clipboardWriter.write(text(value)));
+	handle('exportSettings', async (json) => {
+		const content = text(json);
+		const { canceled, filePath } = await dialog.showSaveDialog(window, {
+			defaultPath: 'nido-settings.json',
+			filters: [{ name: 'JSON', extensions: ['json'] }]
+		});
+		if (canceled || !filePath) {
+			return false;
+		}
+		await writeFile(filePath, content, 'utf8');
+		return true;
+	});
+	handle('importSettings', async () => {
+		const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+			properties: ['openFile'],
+			filters: [{ name: 'JSON', extensions: ['json'] }]
+		});
+		if (canceled || filePaths.length === 0) {
+			return null;
+		}
+		const content = await readFile(filePaths[0], 'utf8');
+		if (Buffer.byteLength(content, 'utf8') > 1_048_576) {
+			throw new Error('Settings file is too large.');
+		}
+		return content;
+	});
 	registerUpdateHandlers(handle, updates);
 	registerWindowHandlers(handle, window, sessions);
 }

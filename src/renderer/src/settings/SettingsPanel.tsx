@@ -7,9 +7,12 @@ import TerminalSettings from './TerminalSettings';
 import { Choice, Hint, NumberField, Toggle } from './fields/SettingFields';
 import {
 	defaultLeaderKey,
+	parseCustomGlobalShortcuts,
 	parseCustomLeaderBindings,
+	validateCustomGlobalShortcuts,
 	validateCustomLeaderBindings
 } from '../keyboard/customKeybindings';
+import { exportSettingsSnapshot, importSettingsSnapshot } from './settingsExport';
 
 /** Every editor setting with its setter, except the sidebar width, which is set by dragging. */
 export type SettingsPanelProps = Omit<EditorSettings, 'sidebarWidth' | 'resizeSidebar'>;
@@ -53,7 +56,8 @@ export default function SettingsPanel(settings: SettingsPanelProps): React.JSX.E
 				terminalFontSize={settings.terminalFontSize}
 				setTerminalFontSize={settings.setTerminalFontSize}
 			/>
-		) : null
+		) : null,
+		<PortabilitySettings key="portability" filter={filter} />
 	];
 	return (
 		<div ref={panelRef} className={styles.settings} onKeyDown={settingsKeyDown}>
@@ -420,6 +424,11 @@ function KeyboardSettings(s: SectionProps): React.JSX.Element | null {
 		: '';
 	const [draft, setDraft] = useState(serialized);
 	const error = validateCustomLeaderBindings(draft);
+	const serializedGlobal = Object.keys(s.customGlobalShortcuts).length
+		? JSON.stringify(s.customGlobalShortcuts)
+		: '';
+	const [globalDraft, setGlobalDraft] = useState(serializedGlobal);
+	const globalError = validateCustomGlobalShortcuts(globalDraft);
 	return (
 		<FilteredSection
 			id="settings-keyboard"
@@ -475,18 +484,54 @@ function KeyboardSettings(s: SectionProps): React.JSX.Element | null {
 								<Hint text="Map English command titles to a single leader key, or an empty string to unbind." />
 							)}
 							{(s.leaderKey !== defaultLeaderKey ||
-								Object.keys(s.customLeaderBindings).length > 0) && (
+								Object.keys(s.customLeaderBindings).length > 0 ||
+								Object.keys(s.customGlobalShortcuts).length > 0) && (
 								<button
 									type="button"
 									className={styles.resetButton}
 									onClick={() => {
 										s.setLeaderKey(defaultLeaderKey);
 										s.setCustomLeaderBindings({});
+										s.setCustomGlobalShortcuts({});
 										setDraft('');
+										setGlobalDraft('');
 									}}
 								>
 									{t('Reset keybindings')}
 								</button>
+							)}
+						</>
+					)
+				},
+				{
+					keywords: ['Custom global shortcuts', 'keybindings'],
+					node: (
+						<>
+							<label className={styles.fontField}>
+								<span>{t('Custom global shortcuts')}</span>
+								<input
+									type="text"
+									value={globalDraft}
+									placeholder='{"Run task": "Ctrl+Alt+T"}'
+									spellCheck={false}
+									autoComplete="off"
+									onChange={(event) => {
+										const next = event.target.value;
+										setGlobalDraft(next);
+										if (!validateCustomGlobalShortcuts(next)) {
+											s.setCustomGlobalShortcuts(
+												parseCustomGlobalShortcuts(next)
+											);
+										}
+									}}
+								/>
+							</label>
+							{globalError ? (
+								<small role="alert" className={styles.validationError}>
+									{t(globalError)}
+								</small>
+							) : (
+								<Hint text="Map English command titles to modifier shortcuts such as Ctrl+Alt+T." />
 							)}
 						</>
 					)
@@ -614,5 +659,81 @@ function SavingSettings(s: SectionProps): React.JSX.Element | null {
 				}
 			]}
 		/>
+	);
+}
+
+function PortabilitySettings({ filter }: { filter: string }): React.JSX.Element | null {
+	return (
+		<FilteredSection
+			id="settings-portability"
+			heading="Backup and sync"
+			filter={filter}
+			items={[
+				{
+					keywords: ['Export settings', 'Import settings', 'JSON', 'Backup'],
+					node: <SettingsPortability />
+				}
+			]}
+		/>
+	);
+}
+
+function SettingsPortability(): React.JSX.Element {
+	const t = useI18n();
+	const [status, setStatus] = useState('');
+	const [error, setError] = useState('');
+	return (
+		<>
+			<div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+				<button
+					type="button"
+					className={styles.resetButton}
+					onClick={() => {
+						setError('');
+						setStatus('');
+						const snapshot = exportSettingsSnapshot(localStorage);
+						void window.nido
+							.exportSettings(snapshot)
+							.then((saved) => {
+								if (saved) {
+									setStatus(t('Settings exported.'));
+								}
+							})
+							.catch((err) => setError(String(err)));
+					}}
+				>
+					{t('Export settings')}
+				</button>
+				<button
+					type="button"
+					className={styles.resetButton}
+					onClick={() => {
+						setError('');
+						setStatus('');
+						void window.nido
+							.importSettings()
+							.then((raw) => {
+								if (raw === null) {
+									return;
+								}
+								importSettingsSnapshot(raw, localStorage);
+								window.location.reload();
+							})
+							.catch((err) => setError(String(err)));
+					}}
+				>
+					{t('Import settings')}
+				</button>
+			</div>
+			{error ? (
+				<small role="alert" className={styles.validationError}>
+					{t(error)}
+				</small>
+			) : status ? (
+				<small>{status}</small>
+			) : (
+				<Hint text="Export or import your Nido settings as JSON. Workspace overrides live in .nido/settings.json." />
+			)}
+		</>
 	);
 }

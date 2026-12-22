@@ -42,6 +42,7 @@ import type {
 	UpdateState,
 	WindowState,
 	Workspace,
+	WorkspaceSettings,
 	WorkspaceSymbolItem,
 	WorkspaceTask
 } from './types';
@@ -125,6 +126,7 @@ export interface WorkspaceAPI {
 		shell?: TerminalShell
 	): Promise<Workspace | null>;
 	openTerminal(id: string, shell?: TerminalShell): Promise<Workspace>;
+	workspaceSettings(id: string): Promise<WorkspaceSettings>;
 	workspaceTasks(id: string): Promise<WorkspaceTask[]>;
 	restartTerminal(id: string, shell?: TerminalShell): Promise<void>;
 	/** Start another shell in a terminal workspace and show it. */
@@ -311,6 +313,8 @@ export interface GitHubAPI {
 export interface AppAPI {
 	openDocumentation(url: string): Promise<void>;
 	writeClipboard(text: string): Promise<void>;
+	exportSettings(json: string): Promise<boolean>;
+	importSettings(): Promise<string | null>;
 	setTheme(theme: UITheme): Promise<void>;
 	setLanguage(language: Language): Promise<void>;
 	updateState(): Promise<UpdateState>;

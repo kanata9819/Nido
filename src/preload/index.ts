@@ -94,6 +94,7 @@ const api: NidoAPI = {
 		ipcRenderer.invoke('nido:favorite', path, kind, enabled),
 	createWorkspace: (path, kind, shell) => ipcRenderer.invoke('nido:create', path, kind, shell),
 	openTerminal: (id, shell) => ipcRenderer.invoke('nido:openTerminal', id, shell),
+	workspaceSettings: (id) => ipcRenderer.invoke('nido:workspaceSettings', id),
 	workspaceTasks: (id) => ipcRenderer.invoke('nido:workspaceTasks', id),
 	restartTerminal: (id, shell) => ipcRenderer.invoke('nido:restartTerminal', id, shell),
 	addTerminalShell: (id, shell) => ipcRenderer.invoke('nido:addTerminalShell', id, shell),
@@ -120,6 +121,8 @@ const api: NidoAPI = {
 		ipcRenderer.invoke('nido:relativeLineNumbers', id, enabled),
 	openDocumentation: (url) => ipcRenderer.invoke('nido:openDocumentation', url),
 	writeClipboard: (text) => ipcRenderer.invoke('nido:writeClipboard', text),
+	exportSettings: (json) => ipcRenderer.invoke('nido:exportSettings', json),
+	importSettings: () => ipcRenderer.invoke('nido:importSettings'),
 	click: (id, row, column) => ipcRenderer.invoke('nido:click', id, row, column),
 	runTest: (id, row, column, debug) => ipcRenderer.invoke('nido:runTest', id, row, column, debug),
 	scroll: (id, lines, follow, pixel, columns) =>

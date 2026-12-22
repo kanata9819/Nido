@@ -3,7 +3,7 @@
 // such as workspace/useWorkspaceSessions and keyboard/useKeyboardShortcuts; the editor area
 // is drawn by EditorArea.tsx.
 import { LanguageContext, useI18n } from '../i18n';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Notification from './Notification';
 import NavigationRail from '../layout/NavigationRail';
 import { useSessionSettings } from '../settings/useSessionSettings';
@@ -21,7 +21,12 @@ import { useGitFileStatus } from '../git/useGitFileStatus';
 import { useKeyboardShortcuts } from '../keyboard/useKeyboardShortcuts';
 import { usePointerVisibility } from './usePointerVisibility';
 import { initialSessionState, useWorkspaceSessions } from '../workspace/useWorkspaceSessions';
-import { uiThemes, type Workspace, type WorkspaceTask } from '../../../shared/types';
+import {
+	uiThemes,
+	type Workspace,
+	type WorkspaceSettings,
+	type WorkspaceTask
+} from '../../../shared/types';
 import { getLastTask, setLastTask } from '../palette/lastTask';
 import { onNidoEvent } from '../nidoEvents';
 import { extractFileLocation } from '../../../shared/terminalLinks';
@@ -103,7 +108,32 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 	const favoriteBusy = !favorites.ready || favorites.busy;
 	const { sidebar, setSidebar, formatOnSave } = settings;
 	useNativePreferences(settings, report);
-	useSessionSettings(awakeWorkspaces, settings, report);
+	const [workspaceOverrides, setWorkspaceOverrides] = useState<Record<string, WorkspaceSettings>>(
+		{}
+	);
+	useEffect(() => {
+		let cancelled = false;
+		for (const ws of awakeWorkspaces) {
+			if (ws.kind === 'terminal' || Object.hasOwn(workspaceOverrides, ws.id)) {
+				continue;
+			}
+			void window.nido
+				.workspaceSettings(ws.id)
+				.then((loaded) => {
+					if (!cancelled) {
+						setWorkspaceOverrides((prev) =>
+							Object.hasOwn(prev, ws.id) ? prev : { ...prev, [ws.id]: loaded }
+						);
+					}
+				})
+				.catch(() => {});
+		}
+		return () => {
+			cancelled = true;
+		};
+	}, [awakeWorkspaces, workspaceOverrides]);
+
+	useSessionSettings(awakeWorkspaces, settings, report, workspaceOverrides);
 	const { showFile, showTab, closeTab } = githubTabs;
 	const { setMarkdownVisible, toggleMarkdown, requestMarkdownFocus } = overlays;
 	const toggleMarkdownPreview = useCallback((): void => {
@@ -370,17 +400,22 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		);
 	}, [workspace?.kind, focusEditor, setLeader, closePanel, setSidebar]);
 
+	const activeOverride = workspaceOverrides[active];
+	const effectiveFormatOnSave = activeOverride?.formatOnSave ?? formatOnSave;
+	const effectiveAutoSave = activeOverride?.autoSave ?? settings.autoSave;
+
 	/** Save the current file, formatting it first when format on save is on. */
 	const save = useCallback(
-		(): void => run(afterEditorClick(active, () => window.nido.save(active, formatOnSave))),
-		[active, formatOnSave, run]
+		(): void =>
+			run(afterEditorClick(active, () => window.nido.save(active, effectiveFormatOnSave))),
+		[active, effectiveFormatOnSave, run]
 	);
 	const hasModifiedNamedBuffers = useMemo(
 		() => state.buffers.some((buffer) => buffer.modified && !!buffer.name),
 		[state.buffers]
 	);
 	useAutoSave({
-		autoSave: settings.autoSave,
+		autoSave: effectiveAutoSave,
 		active,
 		workspace,
 		hasModifiedNamedBuffers
@@ -583,7 +618,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		runThenFocus,
 		callbacks: commandCallbacks,
 		customLeaderBindings: settings.customLeaderBindings,
-		leaderKey: settings.leaderKey
+		leaderKey: settings.leaderKey,
+		hasCustomGlobalShortcuts: Object.keys(settings.customGlobalShortcuts).length > 0
 	});
 
 	const { create: createWorkspaceAction } = actions;
@@ -686,7 +722,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		run,
 		setLeader,
 		activate: actions.activate,
-		stepSearchMatch
+		stepSearchMatch,
+		customGlobalShortcuts: settings.customGlobalShortcuts
 	});
 
 	// Handle shortcuts before any element sees the key (capture phase). Keep one listener

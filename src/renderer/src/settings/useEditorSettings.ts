@@ -9,8 +9,10 @@ import {
 } from 'react';
 import { parseLanguage, type Language } from '../../../shared/i18n';
 import {
+	parseCustomGlobalShortcuts,
 	parseCustomLeaderBindings,
 	parseLeaderKey,
+	type CustomGlobalShortcuts,
 	type CustomLeaderBindings,
 	type LeaderKey
 } from '../keyboard/customKeybindings';
@@ -183,6 +185,11 @@ export function useEditorSettings(): EditorSettings {
 		parseCustomLeaderBindings,
 		(value) => JSON.stringify(value)
 	);
+	const [customGlobalShortcuts, setCustomGlobalShortcuts] = useStoredState<CustomGlobalShortcuts>(
+		'nido.customGlobalShortcuts',
+		parseCustomGlobalShortcuts,
+		(value) => JSON.stringify(value)
+	);
 	// The default font gained Meiryo. A font saved before that change that is still the old
 	// default moves to the new one once; the migration flag keeps a later choice of it.
 	const [fontFamily, setFontFamily] = useStoredState('nido.fontFamily', (saved) => {
@@ -288,6 +295,8 @@ export function useEditorSettings(): EditorSettings {
 		setLeaderKey,
 		customLeaderBindings,
 		setCustomLeaderBindings,
+		customGlobalShortcuts,
+		setCustomGlobalShortcuts,
 		fontFamily,
 		setFontFamily,
 		fontWeight,
@@ -356,6 +365,8 @@ export interface EditorSettings {
 	setLeaderKey: Dispatch<SetStateAction<LeaderKey>>;
 	customLeaderBindings: CustomLeaderBindings;
 	setCustomLeaderBindings: Dispatch<SetStateAction<CustomLeaderBindings>>;
+	customGlobalShortcuts: CustomGlobalShortcuts;
+	setCustomGlobalShortcuts: Dispatch<SetStateAction<CustomGlobalShortcuts>>;
 	fontFamily: string;
 	setFontFamily: Dispatch<SetStateAction<string>>;
 	fontWeight: number;

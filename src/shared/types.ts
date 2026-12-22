@@ -430,6 +430,16 @@ export interface GitBranchEntry {
 	remote: boolean;
 }
 
+/** Per-workspace setting overrides read from `.nido/settings.json`. */
+export interface WorkspaceSettings {
+	wordWrap?: boolean;
+	relativeLineNumbers?: boolean;
+	editorConfig?: boolean;
+	methodSeparators?: boolean;
+	formatOnSave?: boolean;
+	autoSave?: 'off' | 'onFocusChange' | 'afterDelay';
+}
+
 /** A saved Git stash entry. */
 export interface GitStashEntry {
 	ref: string;
