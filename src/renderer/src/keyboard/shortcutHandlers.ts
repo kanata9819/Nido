@@ -147,6 +147,13 @@ export function handlePanelToggles(context: ShortcutContext, shortcut: Shortcut)
 		}
 		return true;
 	}
+	if (active && !terminalFocused && editorWorkspace && isCtrlShift(event, 'b')) {
+		consume();
+		if (!event.repeat) {
+			showPanel('tasks');
+		}
+		return true;
+	}
 	return false;
 }
 

@@ -145,6 +145,7 @@ export default function DebugPanel({
 	const t = useI18n();
 	const panel = useRef<HTMLElement>(null);
 	const variableList = useRef<HTMLDivElement>(null);
+	const evalInput = useRef<HTMLInputElement>(null);
 	const closePrefix = useRef(false);
 	const focused = useRef(false);
 	const awaitingVariables = useRef(false);
@@ -396,6 +397,31 @@ export default function DebugPanel({
 							t('CodeLLDB · Save files, set a breakpoint and press F5.')}
 						{state?.terminal && `\n${state.terminal}`}
 					</pre>
+					{consoleExpanded && paused && (
+						<form
+							className={styles.debugEvalForm}
+							onSubmit={(event) => {
+								event.preventDefault();
+								const field = evalInput.current!;
+								const expr = field.value.trim();
+								if (expr) {
+									action('eval', expr);
+									field.value = '';
+								}
+								field.focus();
+							}}
+						>
+							<span aria-hidden="true">&gt;</span>
+							<input
+								ref={evalInput}
+								data-debug-eval-input
+								type="text"
+								maxLength={4096}
+								aria-label={t('Evaluate expression')}
+								placeholder={t('Evaluate expression')}
+							/>
+						</form>
+					)}
 				</div>
 			</div>
 		</section>

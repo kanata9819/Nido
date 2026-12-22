@@ -457,4 +457,118 @@ function M.go_to(method, kind)
   vim.lsp.buf[method]({ on_list = function(options) show_locations(kind, options, win, tag) end })
 end
 
+--- Request incoming or outgoing call hierarchy for the symbol under the cursor.
+function M.call_hierarchy(direction)
+  local kind = direction == 'outgoing' and 'outgoing calls' or 'incoming calls'
+  local method = direction == 'outgoing' and 'callHierarchy/outgoingCalls' or 'callHierarchy/incomingCalls'
+  local current = start_list()
+  local buffer = vim.api.nvim_get_current_buf()
+  local clients = vim.lsp.get_clients({ bufnr = buffer, method = 'textDocument/prepareCallHierarchy' })
+  local state = { version = version, search = current, kind = kind, items = {}, loading = true, error = '' }
+  items = {}
+  publish(state)
+  if #clients == 0 then
+    state.loading = false
+    state.error = 'No language server supports call hierarchy for this file.'
+    publish(state)
+    return
+  end
+
+  local remaining = #clients
+  local seen = {}
+  deadline = vim.defer_fn(function()
+    if current ~= search then return end
+    for _, request in ipairs(pending) do
+      if not request.done then
+        if request.id then pcall(request.client.cancel_request, request.client, request.id) end
+        request.finish({ message = 'The call hierarchy request timed out.' })
+      end
+    end
+  end, 10000)
+
+  local function finish_client(request, err, entries)
+    if current ~= search or request.done then
+      return
+    end
+    request.done = true
+    local added = false
+    if err then
+      state.error = err.message or tostring(err)
+    elseif type(entries) == 'table' then
+      for _, call in ipairs(entries) do
+        local target = direction == 'outgoing' and call.to or call.from
+        if type(target) == 'table' and type(target.uri) == 'string' and target.uri ~= '' then
+          local filename = vim.uri_to_fname(target.uri)
+          local range = (type(call.fromRanges) == 'table' and call.fromRanges[1])
+            or target.selectionRange
+            or target.range
+          local start = type(range) == 'table' and type(range.start) == 'table' and range.start or {}
+          local lnum = math.max(1, (type(start.line) == 'number' and math.floor(start.line) or 0) + 1)
+          local col = math.max(1, (type(start.character) == 'number' and math.floor(start.character) or 0) + 1)
+          local key = filename .. ':' .. lnum .. ':' .. col
+          if not seen[key] then
+            seen[key] = true
+            local name = type(target.name) == 'string' and target.name or ''
+            local detail = type(target.detail) == 'string' and target.detail ~= '' and (' · ' .. target.detail) or ''
+            table.insert(items, { filename = filename, lnum = lnum, col = col, text = name .. detail })
+            added = true
+          end
+        end
+      end
+    end
+    remaining = remaining - 1
+    if added then
+      table.sort(items, function(a, b)
+        if a.filename ~= b.filename then return a.filename < b.filename end
+        if a.lnum ~= b.lnum then return a.lnum < b.lnum end
+        return a.col < b.col
+      end)
+      state.items = {}
+      for _, item in ipairs(items) do
+        table.insert(state.items, { path = item.filename, line = item.lnum, column = item.col, text = item.text or '' })
+      end
+      version = version + 1
+      state.version = version
+    end
+    state.loading = remaining > 0
+    publish(state)
+    if remaining == 0 then
+      stop_deadline()
+      pending = {}
+    end
+  end
+
+  for _, client in ipairs(clients) do
+    local request = { client = client, done = false }
+    request.finish = function(err, entries)
+      finish_client(request, err, entries)
+    end
+    table.insert(pending, request)
+    local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
+    local accepted, id = client:request('textDocument/prepareCallHierarchy', params, function(err, prepared)
+      if current ~= search or request.done then return end
+      if err then
+        finish_client(request, err)
+        return
+      end
+      local item = type(prepared) == 'table' and prepared[1] or nil
+      if type(item) ~= 'table' then
+        finish_client(request, nil, {})
+        return
+      end
+      local ok2, id2 = client:request(method, { item = item }, function(err2, entries)
+        finish_client(request, err2, entries)
+      end, buffer)
+      request.id = id2
+      if not ok2 then
+        finish_client(request, { message = 'The language server could not accept the call hierarchy request.' })
+      end
+    end, buffer)
+    request.id = id
+    if not accepted then
+      finish_client(request, { message = 'The language server could not accept the call hierarchy request.' })
+    end
+  end
+end
+
 return M

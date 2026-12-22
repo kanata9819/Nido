@@ -33,8 +33,15 @@ const api: NidoAPI = {
 		ipcRenderer.invoke('nido:gitRemoteAction', id, action, expected),
 	gitDiff: (id, path, staged) => ipcRenderer.invoke('nido:gitDiff', id, path, staged),
 	gitStage: (id, path, staged) => ipcRenderer.invoke('nido:gitStage', id, path, staged),
+	gitStageHunk: (id, path, line, staged) =>
+		ipcRenderer.invoke('nido:gitStageHunk', id, path, line, staged),
+	gitBlameLine: (id, path, line) => ipcRenderer.invoke('nido:gitBlameLine', id, path, line),
 	gitStageAll: (id) => ipcRenderer.invoke('nido:gitStageAll', id),
 	gitCommit: (id, message) => ipcRenderer.invoke('nido:gitCommit', id, message),
+	gitStashes: (id) => ipcRenderer.invoke('nido:gitStashes', id),
+	gitStashPush: (id, message) => ipcRenderer.invoke('nido:gitStashPush', id, message),
+	gitStashApply: (id, ref, pop) => ipcRenderer.invoke('nido:gitStashApply', id, ref, pop),
+	gitStashDrop: (id, ref) => ipcRenderer.invoke('nido:gitStashDrop', id, ref),
 	githubStatus: (id) => ipcRenderer.invoke('nido:githubStatus', id),
 	githubPullRequests: (id, filter) => ipcRenderer.invoke('nido:githubPullRequests', id, filter),
 	githubPullRequest: (id, number, url) =>
@@ -88,6 +95,7 @@ const api: NidoAPI = {
 	createWorkspace: (path, kind, shell) => ipcRenderer.invoke('nido:create', path, kind, shell),
 	openTerminal: (id, shell) => ipcRenderer.invoke('nido:openTerminal', id, shell),
 	workspaceSettings: (id) => ipcRenderer.invoke('nido:workspaceSettings', id),
+	workspaceTasks: (id) => ipcRenderer.invoke('nido:workspaceTasks', id),
 	restartTerminal: (id, shell) => ipcRenderer.invoke('nido:restartTerminal', id, shell),
 	addTerminalShell: (id, shell) => ipcRenderer.invoke('nido:addTerminalShell', id, shell),
 	selectTerminalShell: (id, job) => ipcRenderer.invoke('nido:selectTerminalShell', id, job),
@@ -108,6 +116,7 @@ const api: NidoAPI = {
 	setEditorConfig: (id, enabled) => ipcRenderer.invoke('nido:editorConfig', id, enabled),
 	setWordWrap: (id, enabled) => ipcRenderer.invoke('nido:wordWrap', id, enabled),
 	setMethodSeparators: (id, enabled) => ipcRenderer.invoke('nido:methodSeparators', id, enabled),
+	setInlayHints: (id, enabled) => ipcRenderer.invoke('nido:inlayHints', id, enabled),
 	setRelativeLineNumbers: (id, enabled) =>
 		ipcRenderer.invoke('nido:relativeLineNumbers', id, enabled),
 	openDocumentation: (url) => ipcRenderer.invoke('nido:openDocumentation', url),
@@ -150,6 +159,7 @@ const api: NidoAPI = {
 	navigateWindow: (id, direction) => ipcRenderer.invoke('nido:navigateWindow', id, direction),
 	openReference: (id, index, version) =>
 		ipcRenderer.invoke('nido:openReference', id, index, version),
+	callHierarchy: (id, direction) => ipcRenderer.invoke('nido:callHierarchy', id, direction),
 	openProblem: (id, index, version) => ipcRenderer.invoke('nido:openProblem', id, index, version),
 	previewReference: (id, index, version) =>
 		ipcRenderer.invoke('nido:previewReference', id, index, version),

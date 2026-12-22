@@ -1,5 +1,5 @@
 import type { Panel, Item, WorkspaceState } from '../types';
-import type { DebugAction, Indentation, Workspace } from '../../../shared/types';
+import type { DebugAction, Indentation, Workspace, WorkspaceTask } from '../../../shared/types';
 import type { Translator } from '../../../shared/i18n';
 import { moveEditorTab, tabId, type EditorTabs } from '../github/useGitHubTabs';
 import type { GitHubTabActions } from '../github/githubModel';
@@ -31,6 +31,8 @@ export interface CommandsCallbacks {
 	showFavorites: () => Promise<void>;
 	showExplorer: () => void;
 	openDebugger: () => void;
+	runTask?: (task: WorkspaceTask) => void;
+	rerunLastTask?: () => void;
 	openFile: (path: string, onResult?: (opened: boolean) => void) => void;
 	activate: (id: string) => void;
 	toggleFavorite: () => void;
@@ -46,6 +48,7 @@ export interface CommandsCallbacks {
 		toggleCompactMode: () => void;
 		toggleFormatOnSave: () => void;
 		toggleStickyScroll: () => void;
+		toggleInlayHints: () => void;
 		toggleSidebar: () => void;
 		cycleTheme: () => void;
 	};
@@ -53,6 +56,9 @@ export interface CommandsCallbacks {
 	searchWordUnderCursor?: () => void;
 	/** Step to the next or previous match from the last workspace search. */
 	stepSearchMatch?: (offset: 1 | -1) => void;
+	/** Show git blame for the current line, or stage/unstage the current hunk. */
+	gitBlame?: () => void;
+	gitStageHunk?: (staged: boolean) => void;
 }
 
 /** Status bar label for an indentation, e.g. "Spaces: 4". */
@@ -206,7 +212,8 @@ function launchCommands({ callbacks }: CommandContext): Item[] {
 }
 
 /** Favorites, Problems, Git, Time Machine and the Markdown preview of the active workspace. */
-function overviewCommands({ state, callbacks, editor }: CommandContext): Item[] {
+function overviewCommands(context: CommandContext): Item[] {
+	const { state, callbacks, editor } = context;
 	const { showPanel, focusEditor, githubTabActions } = callbacks;
 	const namedFile = state.buffers.some((buffer) => buffer.id === state.current && buffer.name);
 	return [
@@ -235,6 +242,32 @@ function overviewCommands({ state, callbacks, editor }: CommandContext): Item[] 
 			detail: 'Git changes, diff and commits · Ctrl+Shift+G',
 			run: () => showPanel('git')
 		},
+		...when(editor, () => [
+			{
+				key: '',
+				title: 'Git stashes',
+				detail: 'List, create, pop and drop stashes',
+				run: () => showPanel('stashes')
+			},
+			{
+				key: '',
+				title: 'Git stash push',
+				detail: 'Save uncommitted changes to a new stash',
+				run: () => {
+					callbacks.run(window.nido.gitStashPush(context.active));
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Git stash pop latest',
+				detail: 'Apply and remove the most recent stash',
+				run: () => {
+					callbacks.run(window.nido.gitStashApply(context.active, 'stash@{0}', true));
+					focusEditor();
+				}
+			}
+		]),
 		...when(callbacks.githubEnabled && editor, () => [
 			{
 				key: 'G',
@@ -271,7 +304,76 @@ function overviewCommands({ state, callbacks, editor }: CommandContext): Item[] 
 				title: 'Time Machine',
 				detail: 'Recover earlier edits · Ctrl+Shift+H',
 				run: () => showPanel('history')
-			}
+			},
+			keysCommand(
+				context,
+				'Next merge conflict',
+				'Jump to the next conflict marker in the file',
+				"<Esc>:<C-u>lua require('nido_conflicts').jump(1)<CR>"
+			),
+			keysCommand(
+				context,
+				'Previous merge conflict',
+				'Jump to the previous conflict marker in the file',
+				"<Esc>:<C-u>lua require('nido_conflicts').jump(-1)<CR>"
+			),
+			keysCommand(
+				context,
+				'Accept current change (ours)',
+				'Keep the current branch version of this conflict',
+				"<Esc>:<C-u>lua require('nido_conflicts').resolve('ours')<CR>"
+			),
+			keysCommand(
+				context,
+				'Accept incoming change (theirs)',
+				'Keep the incoming branch version of this conflict',
+				"<Esc>:<C-u>lua require('nido_conflicts').resolve('theirs')<CR>"
+			),
+			keysCommand(
+				context,
+				'Accept both changes',
+				'Keep both current and incoming versions of this conflict',
+				"<Esc>:<C-u>lua require('nido_conflicts').resolve('both')<CR>"
+			),
+			keysCommand(context, 'Next Git change', ']c', '<Esc>]c'),
+			keysCommand(context, 'Previous Git change', '[c', '<Esc>[c'),
+			keysCommand(
+				context,
+				'Revert Git hunk at cursor',
+				'Restore the hunk at the cursor to HEAD',
+				"<Esc>:<C-u>lua require('nido_git_signs').revert_hunk()<CR>"
+			),
+			...when(callbacks.gitStageHunk, () => [
+				{
+					key: '',
+					title: 'Stage Git hunk at cursor',
+					detail: 'Stage the change hunk containing the cursor',
+					run: () => {
+						callbacks.gitStageHunk!(false);
+						focusEditor();
+					}
+				},
+				{
+					key: '',
+					title: 'Unstage Git hunk at cursor',
+					detail: 'Unstage the staged hunk containing the cursor',
+					run: () => {
+						callbacks.gitStageHunk!(true);
+						focusEditor();
+					}
+				}
+			]),
+			...when(callbacks.gitBlame, () => [
+				{
+					key: '',
+					title: 'Git blame line',
+					detail: 'Show commit author, date and summary for the current line',
+					run: () => {
+						callbacks.gitBlame!();
+						focusEditor();
+					}
+				}
+			])
 		]),
 		...when(state.filetype === 'markdown', () => [
 			{
@@ -330,6 +432,20 @@ function editingCommands(context: CommandContext): Item[] {
 			detail: 'Focus debugger',
 			run: callbacks.openDebugger
 		},
+		{
+			key: 'r',
+			title: 'Run task',
+			detail: 'Run a project script or task · Ctrl+Shift+B',
+			run: () => callbacks.showPanel('tasks')
+		},
+		...when(callbacks.rerunLastTask, () => [
+			{
+				key: '',
+				title: 'Re-run last task',
+				detail: 'Run the most recent workspace task again',
+				run: () => callbacks.rerunLastTask!()
+			}
+		]),
 		{
 			key: '|',
 			title: 'Split editor right',
@@ -419,6 +535,7 @@ const lspCommandList = [
 	['Go to implementation', 'gI', 'gI'],
 	['Go to type definition', 'gy', 'gy'],
 	['Show documentation', 'K', 'K'],
+	['Signature help', 'Ctrl+Shift+Space', '<C-S-Space>'],
 	['Rename symbol', 'F2', '<F2>'],
 	['Code actions', 'gra', 'gra'],
 	['Format file', 'g=', 'g='],
@@ -443,11 +560,29 @@ function languageCommands(context: CommandContext): Item[] {
 				)
 			)
 		),
-		...when(state.lsp, () =>
-			lspCommandList.map(([title, detail, keys]) =>
+		...when(state.lsp, () => [
+			...lspCommandList.map(([title, detail, keys]) =>
 				keysCommand(context, title, detail, `<Esc>${keys}`)
-			)
-		)
+			),
+			{
+				key: '',
+				title: 'Show incoming calls',
+				detail: 'Call hierarchy · Alt+Shift+I',
+				run: () => {
+					context.callbacks.run(window.nido.callHierarchy(context.active, 'incoming'));
+					context.callbacks.focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Show outgoing calls',
+				detail: 'Call hierarchy · Alt+Shift+O',
+				run: () => {
+					context.callbacks.run(window.nido.callHierarchy(context.active, 'outgoing'));
+					context.callbacks.focusEditor();
+				}
+			}
+		])
 	];
 }
 
@@ -717,6 +852,15 @@ function windowCommands({ callbacks }: CommandContext): Item[] {
 				detail: 'Show or hide enclosing scope headers',
 				run: () => {
 					callbacks.quickSettings!.toggleStickyScroll();
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Toggle inlay hints',
+				detail: 'Show or hide inline type and parameter hints',
+				run: () => {
+					callbacks.quickSettings!.toggleInlayHints();
 					focusEditor();
 				}
 			},

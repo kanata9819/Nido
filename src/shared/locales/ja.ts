@@ -101,6 +101,41 @@ export const japanese: Record<string, string> = {
 	'Enter a single-line search up to 1,000 characters.':
 		'検索文字列は改行なし・1,000文字以内で入力してください。',
 	'Time Machine': '編集タイムマシン',
+	'Git stashes': 'Gitスタッシュ一覧',
+	'List, create, pop and drop stashes': 'スタッシュの一覧・作成・適用・削除',
+	'Stash current changes': '現在の変更をスタッシュに退避',
+	'Save uncommitted changes to a new stash': '未コミットの変更を新しいスタッシュに保存',
+	'Git stash push': '変更をスタッシュに退避',
+	'Git stash pop latest': '最新のスタッシュを適用して削除',
+	'Apply and remove the most recent stash': '最新のスタッシュを適用して一覧から削除',
+	'No stashes found.': 'スタッシュが見つかりません。',
+	'No matching stashes.': '一致するスタッシュがありません。',
+	'Next merge conflict': '次のマージコンフリクトへ移動',
+	'Jump to the next conflict marker in the file': 'ファイル内の次のコンフリクトマーカーへ移動',
+	'Previous merge conflict': '前のマージコンフリクトへ移動',
+	'Jump to the previous conflict marker in the file':
+		'ファイル内の前のコンフリクトマーカーへ移動',
+	'Accept current change (ours)': '現在の変更を採用 (ours)',
+	'Keep the current branch version of this conflict': 'このコンフリクトで現在のブランチ側を残す',
+	'Accept incoming change (theirs)': '取り込む変更を採用 (theirs)',
+	'Keep the incoming branch version of this conflict':
+		'このコンフリクトで取り込むブランチ側を残す',
+	'Accept both changes': '両方の変更を採用',
+	'Keep both current and incoming versions of this conflict':
+		'このコンフリクトで両方の変更を残す',
+	'Next Git change': '次のGit変更箇所へ移動',
+	'Previous Git change': '前のGit変更箇所へ移動',
+	'Next / previous Git change': '次 / 前のGit変更箇所へ移動',
+	'Revert Git hunk at cursor': 'カーソル位置のGitハンクを元に戻す',
+	'Restore the hunk at the cursor to HEAD': 'カーソル位置の変更ハンクをHEADの状態に戻します',
+	'Stage Git hunk at cursor': 'カーソル位置のGitハンクをステージ',
+	'Stage the change hunk containing the cursor': 'カーソル位置を含む変更ハンクをステージします',
+	'Unstage Git hunk at cursor': 'カーソル位置のGitハンクをアンステージ',
+	'Unstage the staged hunk containing the cursor':
+		'カーソル位置を含むステージ済みハンクを戻します',
+	'Git blame line': 'この行のGit Blameを表示',
+	'Show commit author, date and summary for the current line':
+		'現在行のコミット作成者・日付・概要を表示します',
 	'Time Machine only supports text files.':
 		'編集タイムマシンはテキストファイルに対応しています。',
 	'Time Machine (Ctrl+Shift+H / Space h)': '編集タイムマシン（Ctrl+Shift+H / Space h）',
@@ -323,6 +358,11 @@ export const japanese: Record<string, string> = {
 	'Method separators': 'メソッドセパレータ',
 	'Show horizontal lines above functions and methods. The selection is saved.':
 		'関数・メソッドの上に区切り線を表示します。選択は保存されます。',
+	'Inlay hints': 'インレイヒント',
+	'Show inline type and parameter hints from language servers. The selection is saved.':
+		'言語サーバーの型・引数ヒントを行内に表示します。選択は保存されます。',
+	'Toggle inlay hints': 'インレイヒントの切り替え',
+	'Show or hide inline type and parameter hints': '型や引数のインレイヒントを表示/非表示にします',
 	'Wrap long lines at the editor width. The selection is saved.':
 		'長い行をエディターの幅で折り返します。選択は保存されます。',
 	'Sticky Scroll': 'スティッキースクロール',
@@ -391,6 +431,8 @@ export const japanese: Record<string, string> = {
 	'Workspace symbol is no longer available.': 'ワークスペースシンボルは利用できなくなりました。',
 	'workspaces palette': 'ワークスペース一覧',
 	'buffers palette': '開いているファイル',
+	'stashes palette': 'Gitスタッシュ',
+	'tasks palette': 'タスクを実行',
 	'commands palette': 'すべてのコマンド',
 	'Settings (Space ,)': '設定（Space ,）',
 	Navigation: 'ナビゲーション',
@@ -588,6 +630,13 @@ export const japanese: Record<string, string> = {
 	'Git changes, diff and commits · Ctrl+Shift+G': 'Gitの変更・差分・コミット · Ctrl+Shift+G',
 	'Preview current edits · Ctrl+Shift+V': '編集中の内容をプレビュー · Ctrl+Shift+V',
 	'Open debug panel': 'デバッグパネルを開く',
+	'Run task': 'タスクを実行',
+	'Run a project script or task · Ctrl+Shift+B':
+		'プロジェクトのスクリプトやタスクを実行 · Ctrl+Shift+B',
+	'Re-run last task': '前回のタスクを再実行',
+	'Run the most recent workspace task again': '最後に実行したワークスペースのタスクを再実行',
+	'No matching tasks.': '一致するタスクがありません。',
+	'No tasks found in this workspace.': 'このワークスペースにタスクが見つかりません。',
 	'Focus debugger · Space then Shift+D': 'デバッガーにフォーカス · Spaceの後にShift+D',
 	'Start / continue debugging': 'デバッグを開始／続行',
 	'Toggle breakpoint': 'ブレークポイントを切り替え',
@@ -606,6 +655,10 @@ export const japanese: Record<string, string> = {
 	'Go to implementation': '実装に移動',
 	'Go to type definition': '型定義に移動',
 	'Show documentation': 'ドキュメントを表示',
+	'Signature help': 'シグネチャヘルプ',
+	'Previous signature': '前のシグネチャ',
+	'Next signature': '次のシグネチャ',
+	'Close signature help': 'シグネチャヘルプを閉じる',
 	'Rename symbol': 'シンボルの名前を変更',
 	'Code actions': 'コードアクション',
 	'Format file': 'ファイルを整形',
@@ -652,6 +705,8 @@ export const japanese: Record<string, string> = {
 	'Debug inspector': 'デバッグ情報',
 	Watch: 'ウォッチ',
 	'Watch expression': 'ウォッチ式',
+	'Breakpoint condition at cursor': 'カーソル行のブレークポイント条件',
+	'Evaluate expression': '式を評価',
 	'Add watch': '式を追加',
 	'Remove watch {name}': '{name} をウォッチから削除',
 	'Call stack': 'コールスタック',
@@ -692,6 +747,12 @@ export const japanese: Record<string, string> = {
 	Definitions: '定義',
 	'Type definitions': '型定義',
 	Implementations: '実装',
+	'Incoming calls': '呼び出し元',
+	'Outgoing calls': '呼び出し先',
+	'Show incoming calls': '呼び出し元を表示',
+	'Show outgoing calls': '呼び出し先を表示',
+	'Call hierarchy · Alt+Shift+I': '呼び出し階層 · Alt+Shift+I',
+	'Call hierarchy · Alt+Shift+O': '呼び出し階層 · Alt+Shift+O',
 	'Hide references': '参照を非表示',
 	'Reference results': '参照の検索結果',
 	'No references found.': '参照が見つかりませんでした。',
@@ -971,6 +1032,8 @@ export const japanese: Record<string, string> = {
 	'Open this workspace again to save its untitled buffers.':
 		'無題のバッファーを保存するには、このワークスペースをもう一度開いてください。',
 	'Discard this file’s unsaved changes?': 'このファイルの未保存の変更を破棄しますか？',
+	'Stop the running terminal process and close this tab?':
+		'実行中の端末プロセスを停止して、このタブを閉じますか？',
 	Discard: '破棄',
 	'Neovim command line': 'Neovimコマンドライン',
 	Search: '検索',
@@ -1104,6 +1167,7 @@ export const japanese: Record<string, string> = {
 	'Enter a commit message (up to 10,000 characters).':
 		'コミットメッセージを入力してください（10,000文字まで）。',
 	'Stage changes before committing.': 'コミットする前に、変更をステージしてください。',
+	'No Git hunk found at the current line.': '現在の行にGitの変更ハンクが見つかりません。',
 	'Stage the deletion before adding the replacement file or folder.':
 		'置き換え先のファイルやフォルダーを追加する前に、元のファイルの削除をステージしてください。',
 	'Unstage the replacement file or folder before restoring the deleted path.':
@@ -1121,6 +1185,11 @@ export const japanese: Record<string, string> = {
 	'Language server request failed.': '言語サーバーへの要求に失敗しました。',
 	'No language server supports references for this file.':
 		'このファイルの参照に対応した言語サーバーがありません。',
+	'No language server supports call hierarchy for this file.':
+		'このファイルの呼び出し階層に対応した言語サーバーがありません。',
+	'The call hierarchy request timed out.': '呼び出し階層の取得がタイムアウトしました。',
+	'The language server could not accept the call hierarchy request.':
+		'言語サーバーが呼び出し階層の要求を受け付けられませんでした。',
 	'No references found at the cursor.': 'カーソル位置の参照は見つかりませんでした。',
 	'References changed. Select a result again.':
 		'参照の一覧が変わりました。もう一度選んでください。',
@@ -1142,6 +1211,8 @@ export const japanese: Record<string, string> = {
 	'Only Cargo runnables are supported': 'Cargoの実行対象にのみ対応しています',
 	'Open a source file first': '先にソースファイルを開いてください',
 	'Pause the debugger before stepping': 'ステップ実行の前に、デバッガーを一時停止してください',
+	'Pause the debugger before evaluating expressions':
+		'式を評価する前に、デバッガーを一時停止してください',
 	'Save modified files before debugging or running':
 		'デバッグや実行の前に、変更したファイルを保存してください',
 	'Stop the current run or debugger first':
@@ -1438,6 +1509,7 @@ export const japanese: Record<string, string> = {
 	'Reorder workspace tabs': 'ワークスペースタブを並び替え',
 	'Focus session tabs': 'セッションタブにフォーカス',
 	'Terminal copy mode': 'ターミナルのコピーモード',
+	'Jump to file from terminal': 'ターミナルからファイルへ移動',
 	'Maximize / restore terminal': 'ターミナルの最大化・復元',
 	'New / close terminal shell': 'ターミナルシェルの追加・終了',
 	'Start / stop debugging': 'デバッグを開始・停止',
