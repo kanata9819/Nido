@@ -56,6 +56,8 @@ export interface CommandsCallbacks {
 	searchWordUnderCursor?: () => void;
 	/** Step to the next or previous match from the last workspace search. */
 	stepSearchMatch?: (offset: 1 | -1) => void;
+	/** Toggle pin on the currently open file. */
+	togglePinCurrentFile?: () => void;
 	/** Show git blame for the current line, or stage/unstage the current hunk. */
 	gitBlame?: () => void;
 	gitStageHunk?: (staged: boolean) => void;
@@ -649,6 +651,29 @@ function navigationCommands({ active, callbacks, editor }: CommandContext): Item
 			detail: 'Open buffers in this workspace',
 			run: () => showPanel('buffers')
 		},
+		...when(callbacks.togglePinCurrentFile !== undefined, () => [
+			{
+				key: '',
+				title: 'Pinned files',
+				detail: 'Quickly jump between pinned files',
+				run: () => showPanel('pins')
+			},
+			{
+				key: '',
+				title: 'Pin or unpin current file',
+				detail: 'Toggle the current file in your pinned list',
+				run: () => {
+					callbacks.togglePinCurrentFile!();
+					focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Jump list',
+				detail: 'Browse recent cursor jump locations',
+				run: () => showPanel('jumps')
+			}
+		]),
 		{
 			key: 'e',
 			title: 'Focus explorer',

@@ -30,7 +30,6 @@ import {
 import { getLastTask, setLastTask } from '../palette/lastTask';
 import { onNidoEvent } from '../nidoEvents';
 import { extractFileLocation } from '../../../shared/terminalLinks';
-import { relativeFilePath } from '../layout/tabActions';
 import type { WorkspaceState } from '../types';
 import { useFocusGuard } from './useFocusGuard';
 import { useInitializedEditors } from '../editor/useInitializedEditors';
@@ -50,6 +49,8 @@ import { useOverlayState } from './useOverlayState';
 import { useAutoSave } from './useAutoSave';
 import { useRequests } from './useRequests';
 import { seedWorkspaceSearch, stepLastSearchMatch } from '../search/lastSearchState';
+import { togglePinnedFile } from '../palette/pinnedFiles';
+import { relativeFilePath } from '../layout/tabActions';
 import type { GitHubTabActions } from '../github/githubModel';
 
 // Provide the language and animation settings to every component.
@@ -528,6 +529,13 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 	);
 
 	const { openDebugger, runInTerminal } = panels;
+	const togglePinCurrentFile = useCallback((): void => {
+		if (!workspaceRoot || !currentBufferName) {
+			return;
+		}
+		togglePinnedFile(workspaceRoot, relativeFilePath(workspaceRoot, currentBufferName));
+	}, [workspaceRoot, currentBufferName]);
+
 	const commandCallbacks = useMemo(
 		() => ({
 			create: actions.create,
@@ -570,6 +578,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			quickSettings,
 			searchWordUnderCursor,
 			stepSearchMatch,
+			togglePinCurrentFile: workspace?.kind !== 'terminal' ? togglePinCurrentFile : undefined,
 			gitBlame,
 			gitStageHunk
 		}),
@@ -603,6 +612,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			quickSettings,
 			searchWordUnderCursor,
 			stepSearchMatch,
+			togglePinCurrentFile,
+			workspace?.kind,
 			gitBlame,
 			gitStageHunk
 		]
@@ -901,6 +912,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 				focusEditor={focusEditor}
 				focusFile={focusFile}
 				openGitHubTab={handleOpenGitHubTab}
+				openFile={openFile}
 				onRunTask={(task) => panels.runInTerminal(task.command)}
 				setQuery={palette.setQuery}
 				setSelection={palette.setSelection}

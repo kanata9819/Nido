@@ -1,5 +1,7 @@
 import { dialog, shell, type BrowserWindow } from 'electron';
 import type { LanguagePackSnapshot } from '../../shared/languagePacks';
+import { languagePackPresets } from '../../shared/languagePackPresets';
+import { checkLanguagePackHealth } from '../languagePacks/languagePackHealth';
 import type { NidoEvent } from '../../shared/types';
 import type { AppState } from './handlers';
 import type { LanguagePacks } from '../languagePacks/languagePacks';
@@ -75,6 +77,19 @@ export function registerLanguagePackHandlers({
 		return updatePacks(() => languagePacks.setEnabled(id, enabled));
 	});
 	handle('reloadLanguagePacks', () => updatePacks(async () => {}));
+	handle('languagePackHealth', async () =>
+		checkLanguagePackHealth((await languagePacks.load()).packs)
+	);
+	handle('installLanguagePackPreset', (presetId) => {
+		if (typeof presetId !== 'string') {
+			throw new Error('Invalid language pack selection.');
+		}
+		const preset = languagePackPresets.find((item) => item.id === presetId);
+		if (!preset) {
+			throw new Error('Unknown language pack preset.');
+		}
+		return updatePacks(() => languagePacks.installManifest(preset));
+	});
 	handle('installLanguagePack', async () => {
 		const result = await dialog.showOpenDialog(window, {
 			properties: ['openFile'],

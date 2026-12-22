@@ -318,20 +318,32 @@ export class LanguagePacks {
 				throw new Error('Language pack exceeds 128 KB.');
 			}
 			const pack = validateLanguagePack(JSON.parse(await readFile(path, 'utf8')));
-			const config = await this.read();
-			if (
-				config.packs.some(
-					(other) => other.id === pack.id || other.serverName === pack.serverName
-				)
-			) {
-				throw new Error('A pack with this id or language server is already installed.');
-			}
-			await mkdir(this.directory, { recursive: true });
-			const target = join(this.directory, `${pack.id}.json`);
-			await writeFile(target, JSON.stringify(pack, null, 4) + '\n', {
-				encoding: 'utf8',
-				flag: 'wx'
-			});
+			await this.installValidated(pack);
+		});
+	}
+
+	/** Install an in-memory language pack manifest (e.g., a built-in preset). */
+	installManifest(manifest: LanguagePackManifest): Promise<void> {
+		return this.enqueue(async () => {
+			const pack = validateLanguagePack(manifest);
+			await this.installValidated(pack);
+		});
+	}
+
+	private async installValidated(pack: LanguagePackManifest): Promise<void> {
+		const config = await this.read();
+		if (
+			config.packs.some(
+				(other) => other.id === pack.id || other.serverName === pack.serverName
+			)
+		) {
+			throw new Error('A pack with this id or language server is already installed.');
+		}
+		await mkdir(this.directory, { recursive: true });
+		const target = join(this.directory, `${pack.id}.json`);
+		await writeFile(target, JSON.stringify(pack, null, 4) + '\n', {
+			encoding: 'utf8',
+			flag: 'wx'
 		});
 	}
 }

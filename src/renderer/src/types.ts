@@ -26,6 +26,8 @@ export type Panel =
 	| 'markdown'
 	| 'extensions'
 	| 'history'
+	| 'pins'
+	| 'jumps'
 	| 'stashes'
 	| 'tasks'
 	| null;

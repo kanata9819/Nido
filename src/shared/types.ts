@@ -294,6 +294,13 @@ export interface WorkspaceSymbolItem {
 	line: number;
 	column: number;
 }
+/** One entry from Neovim's jumplist. */
+export interface JumpListItem {
+	path: string;
+	line: number;
+	column: number;
+	text: string;
+}
 /** The current buffer's text for the Markdown preview; `text` is absent when it has not changed. */
 export interface MarkdownSnapshot {
 	token: string;

@@ -18,6 +18,8 @@ const TimeMachine = lazy(() => import('../history/TimeMachine'));
 const SymbolPalette = lazy(() => import('../palette/SymbolPalette'));
 const ShortcutsPanel = lazy(() => import('../palette/ShortcutsPanel'));
 const WorkspaceSymbolPalette = lazy(() => import('../palette/WorkspaceSymbolPalette'));
+const PinnedFilesPalette = lazy(() => import('../palette/PinnedFilesPalette'));
+const JumpListPalette = lazy(() => import('../palette/JumpListPalette'));
 const StashPalette = lazy(() => import('../palette/StashPalette'));
 const TaskPalette = lazy(() => import('../palette/TaskPalette'));
 
@@ -45,6 +47,7 @@ interface PanelProps {
 	focusEditor: () => void;
 	focusFile: () => void;
 	openGitHubTab: OpenGitHubTab;
+	openFile: (path: string) => void;
 	onRunTask: (task: WorkspaceTask) => void;
 	setQuery: (value: string) => void;
 	setSelection: React.Dispatch<React.SetStateAction<number>>;
@@ -68,6 +71,8 @@ const panelTitles = {
 	buffers: 'Open files',
 	settings: 'Settings',
 	shortcuts: 'Keyboard shortcuts',
+	pins: 'Pinned files',
+	jumps: 'Jump list',
 	stashes: 'Git stashes',
 	tasks: 'Run task',
 	commands: 'All commands'
@@ -112,6 +117,7 @@ export function Panel({
 	focusEditor,
 	focusFile,
 	openGitHubTab,
+	openFile,
 	onRunTask,
 	setQuery,
 	setSelection,
@@ -153,6 +159,16 @@ export function Panel({
 				/>
 			);
 			break;
+		case 'pins':
+			content = (
+				<PinnedFilesPalette
+					key={workspaceId}
+					workspaceRoot={initialFolder}
+					openFile={openFile}
+					onClose={focusEditor}
+				/>
+			);
+			break;
 		case 'tasks':
 			content = (
 				<TaskPalette
@@ -161,6 +177,15 @@ export function Panel({
 					workspaceRoot={initialFolder}
 					onRunTask={onRunTask}
 					onClose={focusEditor}
+				/>
+			);
+			break;
+		case 'jumps':
+			content = (
+				<JumpListPalette
+					key={workspaceId}
+					workspaceId={workspaceId}
+					focusEditor={focusEditor}
 				/>
 			);
 			break;

@@ -8,9 +8,11 @@ import type { NidoAPI, NidoEvent } from '../shared/types';
 /** Each method forwards its arguments to the matching IPC handler and returns its result. */
 const api: NidoAPI = {
 	languagePacks: (id) => ipcRenderer.invoke('nido:languagePacks', id),
+	languagePackHealth: () => ipcRenderer.invoke('nido:languagePackHealth'),
 	setLanguagePackEnabled: (id, enabled) =>
 		ipcRenderer.invoke('nido:setLanguagePackEnabled', id, enabled),
 	installLanguagePack: () => ipcRenderer.invoke('nido:installLanguagePack'),
+	installLanguagePackPreset: (id) => ipcRenderer.invoke('nido:installLanguagePackPreset', id),
 	reloadLanguagePacks: () => ipcRenderer.invoke('nido:reloadLanguagePacks'),
 	openLanguagePackFolder: () => ipcRenderer.invoke('nido:openLanguagePackFolder'),
 	wslDistributions: () => ipcRenderer.invoke('nido:wslDistributions'),
@@ -151,6 +153,7 @@ const api: NidoAPI = {
 	openFile: (id, path, line, column) =>
 		ipcRenderer.invoke('nido:openFile', id, path, line, column),
 	findSymbols: (id) => ipcRenderer.invoke('nido:findSymbols', id),
+	jumpList: (id) => ipcRenderer.invoke('nido:jumpList', id),
 	findWorkspaceSymbols: (id, query) => ipcRenderer.invoke('nido:findWorkspaceSymbols', id, query),
 	openWorkspaceSymbol: (id, path, line, column) =>
 		ipcRenderer.invoke('nido:openWorkspaceSymbol', id, path, line, column),

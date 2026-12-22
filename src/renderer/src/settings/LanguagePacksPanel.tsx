@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LanguagePackSnapshot } from '../../../shared/languagePacks';
+import { languagePackPresets } from '../../../shared/languagePackPresets';
 import { useErrorMessage, useI18n } from '../i18n';
 import styles from './ExtensionsPage.module.css';
 
@@ -32,6 +33,7 @@ export default function LanguagePacksPanel({
 	const t = useI18n();
 	const errorMessage = useErrorMessage();
 	const [snapshot, setSnapshot] = useState<LanguagePackSnapshot>({ packs: [], errors: [] });
+	const [health, setHealth] = useState<Record<string, boolean>>({});
 	const [error, setError] = useState('');
 	const [actionError, setActionError] = useState('');
 	const [busy, setBusy] = useState(false);
@@ -65,6 +67,28 @@ export default function LanguagePacksPanel({
 			}
 		}
 	}, [workspaceId]);
+	useEffect(() => {
+		if (typeof window.nido?.languagePackHealth !== 'function') {
+			return;
+		}
+		let active = true;
+		void window.nido
+			.languagePackHealth()
+			.then((entries) => {
+				if (!active || !Array.isArray(entries)) {
+					return;
+				}
+				const healthMap: Record<string, boolean> = {};
+				for (const entry of entries) {
+					healthMap[entry.id] = entry.available;
+				}
+				setHealth(healthMap);
+			})
+			.catch(() => {});
+		return () => {
+			active = false;
+		};
+	}, []);
 	useEffect(() => {
 		alive.current = true;
 		let pending = false;
@@ -251,12 +275,38 @@ export default function LanguagePacksPanel({
 						{pack.message && (
 							<p className={styles.packError}>{errorMessage(pack.message)}</p>
 						)}
+						{pack.enabled && health[pack.id] === false && (
+							<p className={styles.packError}>{t('Not found on PATH')}</p>
+						)}
 						{pack.setup && (
 							<code className={styles.installCommand}>{t(pack.setup)}</code>
 						)}
 					</li>
 				))}
 			</ul>
+			{category === 'language' && !query.trim() && (
+				<div className={styles.actions}>
+					<span>{t('Quick presets')}:</span>
+					{languagePackPresets
+						.filter(
+							(preset) =>
+								!snapshot.packs.some((installed) => installed.id === preset.id)
+						)
+						.map((preset) => (
+							<button
+								key={preset.id}
+								disabled={busy}
+								onClick={() =>
+									void perform(() =>
+										window.nido.installLanguagePackPreset(preset.id)
+									)
+								}
+							>
+								{t('Install')} {preset.title}
+							</button>
+						))}
+				</div>
+			)}
 			{!loading && !packs.length && !builtIn && (
 				<p className={styles.empty}>
 					{t(
