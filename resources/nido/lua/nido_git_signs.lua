@@ -21,6 +21,7 @@ end
 local bases = {}
 local decoded = {}
 local rendered = {}
+local buffer_hunks = {}
 local active = {}
 local stopped = false
 local M = {}
@@ -123,6 +124,7 @@ function M.refresh(buffer, text_only)
       decoded[buffer] = nil
     end
     local hunks = decoded_base and vim.text.diff(decoded_base, text, { result_type = 'indices' }) or {}
+    buffer_hunks[buffer] = hunks
     local wanted = {}
     local function sign(row, group, symbol)
       row = math.max(0, math.min(row, #lines - 1))
@@ -294,6 +296,7 @@ local function forget(buffer)
   bases[buffer] = nil
   decoded[buffer] = nil
   rendered[buffer] = nil
+  buffer_hunks[buffer] = nil
 end
 api.nvim_create_autocmd({'BufDelete', 'BufUnload', 'BufWipeout'}, { callback = function(event)
   forget(event.buf)
@@ -316,5 +319,74 @@ api.nvim_create_autocmd('VimLeavePre', { callback = function()
   for _, process in ipairs(processes) do process:wait(250) end
   for buffer in pairs(active) do forget(buffer) end
 end })
+
+--- Jump to the next (`delta > 0`) or previous (`delta < 0`) Git hunk in the current buffer.
+function M.jump_hunk(delta)
+  local buf = api.nvim_get_current_buf()
+  local list = buffer_hunks[buf]
+  if not list or #list == 0 then
+    return false
+  end
+  local line = api.nvim_win_get_cursor(0)[1]
+  local target
+  if delta > 0 then
+    for _, hunk in ipairs(list) do
+      local start = math.max(1, hunk[3])
+      if start > line then
+        target = start
+        break
+      end
+    end
+    target = target or math.max(1, list[1][3])
+  else
+    for i = #list, 1, -1 do
+      local start = math.max(1, list[i][3])
+      if start < line then
+        target = start
+        break
+      end
+    end
+    target = target or math.max(1, list[#list][3])
+  end
+  local max_line = math.max(1, api.nvim_buf_line_count(buf))
+  api.nvim_win_set_cursor(0, { math.min(target, max_line), 0 })
+  require('nido_scroll').center()
+  return true
+end
+
+--- Revert the Git hunk at the cursor in the current buffer back to HEAD.
+function M.revert_hunk()
+  local buf = api.nvim_get_current_buf()
+  local list = buffer_hunks[buf]
+  local cache = decoded[buf]
+  if not list or #list == 0 or not cache or type(cache.text) ~= 'string' then
+    return false
+  end
+  local line = api.nvim_win_get_cursor(0)[1]
+  local match
+  for _, hunk in ipairs(list) do
+    local start_b, count_b = hunk[3], hunk[4]
+    local anchor = math.max(1, start_b)
+    local end_b = count_b == 0 and anchor or (start_b + count_b - 1)
+    if line >= anchor and line <= end_b then
+      match = hunk
+      break
+    end
+  end
+  if not match then
+    return false
+  end
+  local start_a, count_a, start_b, count_b = match[1], match[2], match[3], match[4]
+  local base_lines = vim.split(cache.text, '\n', { plain = true })
+  local replacement = {}
+  for i = start_a, start_a + count_a - 1 do
+    table.insert(replacement, base_lines[i] or '')
+  end
+  local replace_start = count_b == 0 and start_b or (start_b - 1)
+  local replace_end = replace_start + count_b
+  api.nvim_buf_set_lines(buf, replace_start, replace_end, false, replacement)
+  M.refresh(buf, true)
+  return true
+end
 
 return M

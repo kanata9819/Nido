@@ -1008,6 +1008,7 @@ test('settings can be navigated and changed entirely with the keyboard', async (
 			'Relative line numbers',
 			'Word wrap',
 			'Method separators',
+			'Inlay hints',
 			'Sticky Scroll'
 		]) {
 			await page.keyboard.press('j');
@@ -1035,6 +1036,10 @@ test('settings can be navigated and changed entirely with the keyboard', async (
 		await page.keyboard.press('Control+j');
 		await expect(
 			page.getByRole('textbox', { name: 'Custom leader bindings (JSON)', exact: true })
+		).toBeFocused();
+		await page.keyboard.press('Control+j');
+		await expect(
+			page.getByRole('textbox', { name: 'Custom global shortcuts', exact: true })
 		).toBeFocused();
 		await page.keyboard.press('Control+j');
 		await expect(page.getByRole('checkbox', { name: 'Format on save' })).toBeFocused();
@@ -1100,6 +1105,14 @@ test('settings can be navigated and changed entirely with the keyboard', async (
 		await expect(page.getByRole('searchbox', { name: 'Filter settings' })).toBeFocused();
 		await page.keyboard.press('Shift+Tab');
 		await expect(page.getByRole('button', { name: 'Close palette' })).toBeFocused();
+		await page.keyboard.press('Shift+Tab');
+		await expect(
+			page.getByRole('button', { name: 'Import settings', exact: true })
+		).toBeFocused();
+		await page.keyboard.press('Shift+Tab');
+		await expect(
+			page.getByRole('button', { name: 'Export settings', exact: true })
+		).toBeFocused();
 		await page.keyboard.press('Shift+Tab');
 		await expect(matchEditor).toBeFocused();
 		await page.screenshot({ path: 'test-results/settings-keyboard.png' });

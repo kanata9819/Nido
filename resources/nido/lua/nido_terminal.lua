@@ -113,6 +113,15 @@ local function spawn(shell, command, unset)
   -- Entering the new buffer ran the editor window autocommand; undo its columns.
   window_options()
   vim.bo[shell.buffer].scrollback = 10000
+  local function open_link()
+    if vim.g.nido_channel then
+      local line = vim.api.nvim_get_current_line()
+      local col = vim.api.nvim_win_get_cursor(0)[2]
+      vim.rpcnotify(vim.g.nido_channel, 'nido:terminal_open_link', line, col)
+    end
+  end
+  vim.keymap.set('n', 'gf', open_link, { buffer = shell.buffer, silent = true })
+  vim.keymap.set('n', 'gF', open_link, { buffer = shell.buffer, silent = true })
   shell.name = vim.fn.fnamemodify(command[1], ':t:r')
   -- jobstart() copies Nvim's environment and cannot leave a variable out, so those variables
   -- are removed from it while the shell starts, then restored.

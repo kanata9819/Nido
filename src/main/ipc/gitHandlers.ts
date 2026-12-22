@@ -2,12 +2,19 @@ import { dirname, isAbsolute } from 'node:path';
 import { workspaceRelative as relative } from '../workspace/workspacePaths';
 import type { Session } from '../session/session';
 import type { GitStatus, NidoEvent } from '../../shared/types';
+import { integer } from './validation';
 import {
 	gitStatus,
 	gitDiff,
 	gitStage,
+	gitStageHunk,
+	gitBlameLine,
 	gitStageAll,
 	gitCommit,
+	gitStashes,
+	gitStashPush,
+	gitStashApply,
+	gitStashDrop,
 	gitHistory,
 	gitCommitFiles,
 	gitCommitDiff,
@@ -282,6 +289,27 @@ export function registerGitHandlers({
 		previewStatuses.delete(current);
 		await refreshGitState();
 	});
+	handle('gitStageHunk', async (id, path, line, staged) => {
+		const isStaged = stagedFlag(staged);
+		const current = session(id);
+		await gitStageHunk(current.workspace.root, text(path), integer(line), isStaged);
+		previewStatuses.delete(current);
+		await refreshGitState();
+	});
+	handle('gitBlameLine', async (id, path, line) => {
+		const current = session(id);
+		const info = await gitBlameLine(current.workspace.root, text(path), integer(line));
+		send({
+			type: 'notification',
+			id: current.workspace.id,
+			title: 'Git blame',
+			message: info.uncommitted
+				? 'Not committed yet'
+				: `${info.shortHash} · ${info.author} (${info.date}) — ${info.summary}`,
+			severity: 'info'
+		});
+		return info;
+	});
 	handle('gitStageAll', async (id) => {
 		await gitStageAll(session(id).workspace.root);
 		await refreshGitState();
@@ -290,6 +318,24 @@ export function registerGitHandlers({
 		const result = await gitCommit(session(id).workspace.root, text(message));
 		await refreshGitState();
 		return result;
+	});
+	handle('gitStashes', (id) => gitStashes(session(id).workspace.root));
+	handle('gitStashPush', async (id, message) => {
+		const current = session(id);
+		await changeBranch(current, () =>
+			gitStashPush(current.workspace.root, message === undefined ? undefined : text(message))
+		);
+	});
+	handle('gitStashApply', async (id, ref, pop) => {
+		if (typeof pop !== 'boolean') {
+			throw new Error('Invalid Git selection.');
+		}
+		const current = session(id);
+		await changeBranch(current, () => gitStashApply(current.workspace.root, text(ref), pop));
+	});
+	handle('gitStashDrop', async (id, ref) => {
+		await gitStashDrop(session(id).workspace.root, text(ref));
+		await refreshGitState();
 	});
 	return { changeBranch };
 }

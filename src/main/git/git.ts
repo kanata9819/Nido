@@ -4,12 +4,14 @@ import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type {
+	GitBlameInfo,
 	GitChange,
 	GitStatus,
 	GitCommitEntry,
 	GitBranchEntry,
 	GitRemoteAction,
 	GitRemoteInfo,
+	GitStashEntry,
 	GitSyncState
 } from '../../shared/types';
 import { parseWslPath, wslHostPath } from '../../shared/wsl';
@@ -821,4 +823,156 @@ export async function gitCommit(cwd: string, message: string): Promise<string> {
 		throw new Error('Stage changes before committing.');
 	}
 	return git(status.root, ['commit', '-m', message.trim()]);
+}
+
+function stashRef(value: string): string {
+	const match = value.trim().match(/^stash@\{(\d+)\}$/);
+	if (!match) {
+		throw new Error('Invalid stash reference.');
+	}
+	return `stash@{${match[1]}}`;
+}
+
+/** List all saved Git stashes in the repository, newest first. */
+export async function gitStashes(cwd: string): Promise<GitStashEntry[]> {
+	const root = await gitWorkTreeRoot(cwd);
+	const output = await git(root, ['stash', 'list', '--format=%gd%x00%aI%x00%gs']);
+	const entries: GitStashEntry[] = [];
+	for (const line of output.split(/\r?\n/)) {
+		if (!line) {
+			continue;
+		}
+		const [ref, date, ...rest] = line.split('\0');
+		const match = ref?.match(/^stash@\{(\d+)\}$/);
+		if (!match) {
+			continue;
+		}
+		entries.push({
+			ref,
+			index: Number(match[1]),
+			date: date ?? '',
+			message: rest.join('\0')
+		});
+	}
+	return entries;
+}
+
+/** Save uncommitted and untracked changes to a new Git stash. */
+export async function gitStashPush(cwd: string, message?: string): Promise<void> {
+	const root = await gitWorkTreeRoot(cwd);
+	const trimmed = message?.trim();
+	const args = ['stash', 'push', '--include-untracked', ...(trimmed ? ['-m', trimmed] : [])];
+	await git(root, args);
+}
+
+/** Apply (or pop when `pop` is true) a Git stash by reference. */
+export async function gitStashApply(cwd: string, ref: string, pop: boolean): Promise<void> {
+	const root = await gitWorkTreeRoot(cwd);
+	await git(root, ['stash', pop ? 'pop' : 'apply', '--', stashRef(ref)]);
+}
+
+/** Drop a Git stash by reference. */
+export async function gitStashDrop(cwd: string, ref: string): Promise<void> {
+	const root = await gitWorkTreeRoot(cwd);
+	await git(root, ['stash', 'drop', '--', stashRef(ref)]);
+}
+
+/**
+ * Extract a single-hunk unified diff patch containing `line` (1-based) on the staged (old) or
+ * unstaged (new) side, or `null` if no hunk covers `line`.
+ */
+export function extractHunkPatch(diff: string, line: number, staged: boolean): string | null {
+	if (!diff || line < 1) {
+		return null;
+	}
+	const lines = diff.split(/\r?\n/);
+	const firstHunk = lines.findIndex((entry) => entry.startsWith('@@ '));
+	if (firstHunk < 0) {
+		return null;
+	}
+	const header = lines.slice(0, firstHunk).join('\n');
+	const hunks: string[][] = [];
+	for (let i = firstHunk; i < lines.length; i++) {
+		if (lines[i].startsWith('@@ ')) {
+			hunks.push([lines[i]]);
+		} else if (hunks.length > 0) {
+			hunks[hunks.length - 1].push(lines[i]);
+		}
+	}
+	for (const hunk of hunks) {
+		const match = hunk[0].match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
+		if (!match) {
+			continue;
+		}
+		const start = Number(staged ? match[1] : match[3]);
+		const countRaw = staged ? match[2] : match[4];
+		const count = countRaw === undefined ? 1 : Number(countRaw);
+		const end = count === 0 ? start : start + count - 1;
+		const covers =
+			count === 0 ? line === start || line === start + 1 : line >= start && line <= end;
+		if (covers) {
+			while (hunk.length > 1 && hunk[hunk.length - 1] === '') {
+				hunk.pop();
+			}
+			return `${header}\n${hunk.join('\n')}\n`;
+		}
+	}
+	return null;
+}
+
+/** Stage (`staged = false`) or unstage (`staged = true`) the single Git hunk at `line`. */
+export async function gitStageHunk(
+	cwd: string,
+	path: string,
+	line: number,
+	staged: boolean
+): Promise<void> {
+	const root = await gitWorkTreeRoot(cwd);
+	const diff = await git(root, [
+		...diffConfig,
+		'diff',
+		'--no-ext-diff',
+		'-U3',
+		...(staged ? ['--cached'] : []),
+		'--',
+		path
+	]);
+	const patch = extractHunkPatch(diff, line, staged);
+	if (!patch) {
+		throw new Error('No Git hunk found at the current line.');
+	}
+	const args = ['apply', '--cached', ...(staged ? ['--reverse'] : []), '--unidiff-zero', '-'];
+	await git(root, args, false, patch);
+}
+
+/** Blame metadata for `line` (1-based) in `path`. */
+export async function gitBlameLine(cwd: string, path: string, line: number): Promise<GitBlameInfo> {
+	const root = await gitWorkTreeRoot(cwd);
+	const output = await git(root, ['blame', '--porcelain', `-L${line},${line}`, '--', path]);
+	const lines = output.split(/\r?\n/);
+	const hash = lines[0]?.split(/\s+/)[0] ?? '';
+	const uncommitted = /^0+$/.test(hash);
+	let author = '';
+	let summary = '';
+	let date = '';
+	for (const entry of lines) {
+		if (entry.startsWith('author ')) {
+			author = entry.slice('author '.length).trim();
+		} else if (entry.startsWith('author-time ')) {
+			const seconds = Number(entry.slice('author-time '.length).trim());
+			if (Number.isFinite(seconds) && seconds > 0) {
+				date = new Date(seconds * 1000).toISOString().slice(0, 10);
+			}
+		} else if (entry.startsWith('summary ')) {
+			summary = entry.slice('summary '.length).trim();
+		}
+	}
+	return {
+		hash,
+		shortHash: uncommitted ? '0000000' : hash.slice(0, 7),
+		author,
+		date,
+		summary,
+		uncommitted
+	};
 }

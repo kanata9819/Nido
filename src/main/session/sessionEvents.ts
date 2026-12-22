@@ -4,7 +4,8 @@ import type {
 	Redraw,
 	SessionState,
 	ReferencePreview,
-	DiagnosticDetails
+	DiagnosticDetails,
+	SignatureHelpState
 } from '../../shared/types';
 import { applyNeovimUI, emptyNeovimUI, type NeovimUIPatch } from '../../shared/neovimUI';
 
@@ -321,6 +322,21 @@ export class SessionEvents {
 				}
 				break;
 			}
+			case 'nido:signature': {
+				const raw = args[0];
+				const signature =
+					raw &&
+					typeof raw === 'object' &&
+					Array.isArray((raw as SignatureHelpState).signatures)
+						? (raw as SignatureHelpState)
+						: null;
+				this.sendToRenderer({
+					type: 'signatureHelp',
+					id: this.workspaceId,
+					signature
+				});
+				break;
+			}
 			case 'nido:gGuide': {
 				this.sendToRenderer({
 					type: 'gGuide',
@@ -344,6 +360,17 @@ export class SessionEvents {
 						? this.hostPaths(args[0] as DiagnosticDetails[])
 						: []
 				});
+				break;
+			}
+			case 'nido:terminal_open_link': {
+				if (typeof args[0] === 'string') {
+					this.sendToRenderer({
+						type: 'terminalLink',
+						id: this.workspaceId,
+						text: args[0],
+						column: typeof args[1] === 'number' ? args[1] : 0
+					});
+				}
 				break;
 			}
 			case 'nido:scroll': {

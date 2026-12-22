@@ -3,7 +3,7 @@
 // such as workspace/useWorkspaceSessions and keyboard/useKeyboardShortcuts; the editor area
 // is drawn by EditorArea.tsx.
 import { LanguageContext, useI18n } from '../i18n';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Notification from './Notification';
 import NavigationRail from '../layout/NavigationRail';
 import { useSessionSettings } from '../settings/useSessionSettings';
@@ -21,7 +21,15 @@ import { useGitFileStatus } from '../git/useGitFileStatus';
 import { useKeyboardShortcuts } from '../keyboard/useKeyboardShortcuts';
 import { usePointerVisibility } from './usePointerVisibility';
 import { initialSessionState, useWorkspaceSessions } from '../workspace/useWorkspaceSessions';
-import { uiThemes, type Workspace } from '../../../shared/types';
+import {
+	uiThemes,
+	type Workspace,
+	type WorkspaceSettings,
+	type WorkspaceTask
+} from '../../../shared/types';
+import { getLastTask, setLastTask } from '../palette/lastTask';
+import { onNidoEvent } from '../nidoEvents';
+import { extractFileLocation } from '../../../shared/terminalLinks';
 import type { WorkspaceState } from '../types';
 import { useFocusGuard } from './useFocusGuard';
 import { useInitializedEditors } from '../editor/useInitializedEditors';
@@ -101,7 +109,32 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 	const favoriteBusy = !favorites.ready || favorites.busy;
 	const { sidebar, setSidebar, formatOnSave } = settings;
 	useNativePreferences(settings, report);
-	useSessionSettings(awakeWorkspaces, settings, report);
+	const [workspaceOverrides, setWorkspaceOverrides] = useState<Record<string, WorkspaceSettings>>(
+		{}
+	);
+	useEffect(() => {
+		let cancelled = false;
+		for (const ws of awakeWorkspaces) {
+			if (ws.kind === 'terminal' || Object.hasOwn(workspaceOverrides, ws.id)) {
+				continue;
+			}
+			void window.nido
+				.workspaceSettings(ws.id)
+				.then((loaded) => {
+					if (!cancelled) {
+						setWorkspaceOverrides((prev) =>
+							Object.hasOwn(prev, ws.id) ? prev : { ...prev, [ws.id]: loaded }
+						);
+					}
+				})
+				.catch(() => {});
+		}
+		return () => {
+			cancelled = true;
+		};
+	}, [awakeWorkspaces, workspaceOverrides]);
+
+	useSessionSettings(awakeWorkspaces, settings, report, workspaceOverrides);
 	const { showFile, showTab, closeTab } = githubTabs;
 	const { setMarkdownVisible, toggleMarkdown, requestMarkdownFocus } = overlays;
 	const toggleMarkdownPreview = useCallback((): void => {
@@ -242,6 +275,95 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		run
 	});
 	const creating = actions.creating || restoring;
+	const workspacesRef = useRef(workspaces);
+	useLayoutEffect(() => {
+		workspacesRef.current = workspaces;
+	}, [workspaces]);
+
+	useEffect(() => {
+		const normalizePath = (value: string): string =>
+			value.replaceAll('\\', '/').replace(/\/+$/, '');
+		const samePath = (a: string, b: string): boolean =>
+			normalizePath(a).toLowerCase() === normalizePath(b).toLowerCase();
+		const parentDir = (filePath: string): string => {
+			const norm = normalizePath(filePath);
+			const slash = norm.lastIndexOf('/');
+			return slash > 0 ? norm.slice(0, slash) : norm;
+		};
+		const relativeWithin = (root: string, target: string): string | undefined => {
+			const normRoot = normalizePath(root);
+			const normTarget = normalizePath(target);
+			if (samePath(normRoot, normTarget)) {
+				return undefined;
+			}
+			const prefix = `${normRoot}/`.toLowerCase();
+			if (normTarget.toLowerCase().startsWith(prefix)) {
+				return normTarget.slice(prefix.length);
+			}
+			return undefined;
+		};
+
+		return onNidoEvent((event) => {
+			if (event.type === 'openTarget') {
+				const { target } = event;
+				const editorWorkspaces = workspacesRef.current.filter(
+					(ws) => (ws.kind || 'editor') === 'editor'
+				);
+				if (target.directory) {
+					const existing = editorWorkspaces.find((ws) => samePath(ws.root, target.path));
+					if (existing) {
+						actions.activate(existing.id);
+					} else {
+						void actions.openWorkspace(target.path, 'editor');
+					}
+					return;
+				}
+				const matched = editorWorkspaces.find(
+					(ws) => relativeWithin(ws.root, target.path) !== undefined
+				);
+				if (matched) {
+					const rel = relativeWithin(matched.root, target.path)!;
+					actions.activate(matched.id);
+					runThenFocus(() =>
+						window.nido.openFile(matched.id, rel, target.line, target.column)
+					);
+					return;
+				}
+				const dir = parentDir(target.path);
+				void actions.openWorkspace(dir, 'editor').then((created) => {
+					if (!created) {
+						return;
+					}
+					const rel = relativeFilePath(created.root, target.path);
+					runThenFocus(() =>
+						window.nido.openFile(created.id, rel, target.line, target.column)
+					);
+				});
+			} else if (event.type === 'terminalLink') {
+				const loc = extractFileLocation(event.text, event.column);
+				if (!loc) {
+					return;
+				}
+				const owner = workspacesRef.current.find(
+					(ws) =>
+						(ws.kind || 'editor') === 'editor' &&
+						(ws.terminalId === event.id || ws.id === event.id)
+				);
+				if (!owner) {
+					return;
+				}
+				const isAbs = /^[A-Za-z]:[\\/]/.test(loc.path) || loc.path.startsWith('/');
+				const rel = isAbs
+					? relativeWithin(owner.root, loc.path)
+					: loc.path.replaceAll('\\', '/');
+				if (!rel) {
+					return;
+				}
+				actions.activate(owner.id);
+				runThenFocus(() => window.nido.openFile(owner.id, rel, loc.line, loc.column));
+			}
+		});
+	}, [actions, runThenFocus]);
 	const { requestSleep, confirmation } = useSleepConfirmation({
 		workspaces,
 		panel,
@@ -279,17 +401,22 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		);
 	}, [workspace?.kind, focusEditor, setLeader, closePanel, setSidebar]);
 
+	const activeOverride = workspaceOverrides[active];
+	const effectiveFormatOnSave = activeOverride?.formatOnSave ?? formatOnSave;
+	const effectiveAutoSave = activeOverride?.autoSave ?? settings.autoSave;
+
 	/** Save the current file, formatting it first when format on save is on. */
 	const save = useCallback(
-		(): void => run(afterEditorClick(active, () => window.nido.save(active, formatOnSave))),
-		[active, formatOnSave, run]
+		(): void =>
+			run(afterEditorClick(active, () => window.nido.save(active, effectiveFormatOnSave))),
+		[active, effectiveFormatOnSave, run]
 	);
 	const hasModifiedNamedBuffers = useMemo(
 		() => state.buffers.some((buffer) => buffer.modified && !!buffer.name),
 		[state.buffers]
 	);
 	useAutoSave({
-		autoSave: settings.autoSave,
+		autoSave: effectiveAutoSave,
 		active,
 		workspace,
 		hasModifiedNamedBuffers
@@ -345,6 +472,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		setCompactMode,
 		setFormatOnSave,
 		setStickyScroll,
+		setInlayHints,
 		setTheme
 	} = settings;
 	const quickSettings = useMemo(
@@ -354,6 +482,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			toggleCompactMode: () => setCompactMode((value) => !value),
 			toggleFormatOnSave: () => setFormatOnSave((value) => !value),
 			toggleStickyScroll: () => setStickyScroll((value) => !value),
+			toggleInlayHints: () => setInlayHints((value) => !value),
 			toggleSidebar: () => setSidebar((value) => !value),
 			cycleTheme: () =>
 				setTheme(
@@ -367,13 +496,39 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			setCompactMode,
 			setFormatOnSave,
 			setStickyScroll,
+			setInlayHints,
 			setSidebar,
 			setTheme
 		]
 	);
+	const positionsRef = useRef(positions);
+	useLayoutEffect(() => {
+		positionsRef.current = positions;
+	}, [positions]);
+	const workspaceRoot = workspace?.root ?? '';
 	const currentBufferName =
 		state.buffers.find((buffer) => buffer.id === state.current)?.name ?? '';
-	const workspaceRoot = workspace?.root ?? '';
+	const gitBlame = useCallback((): void => {
+		if (!active || !workspaceRoot || !currentBufferName) {
+			return;
+		}
+		const line = positionsRef.current[active]?.line ?? 1;
+		const rel = relativeFilePath(workspaceRoot, currentBufferName);
+		run(window.nido.gitBlameLine(active, rel, line));
+	}, [active, workspaceRoot, currentBufferName, run]);
+	const gitStageHunk = useCallback(
+		(staged: boolean): void => {
+			if (!active || !workspaceRoot || !currentBufferName) {
+				return;
+			}
+			const line = positionsRef.current[active]?.line ?? 1;
+			const rel = relativeFilePath(workspaceRoot, currentBufferName);
+			run(window.nido.gitStageHunk(active, rel, line, staged));
+		},
+		[active, workspaceRoot, currentBufferName, run]
+	);
+
+	const { openDebugger, runInTerminal } = panels;
 	const togglePinCurrentFile = useCallback((): void => {
 		if (!workspaceRoot || !currentBufferName) {
 			return;
@@ -400,7 +555,21 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			githubTabActions: selectedGitHubUrl ? githubTabActions : undefined,
 			captureFocus,
 			showExplorer,
-			openDebugger: panels.openDebugger,
+			openDebugger,
+			runTask: (task: WorkspaceTask) => {
+				if (workspaceRoot) {
+					setLastTask(workspaceRoot, task);
+				}
+				runInTerminal(task.command);
+			},
+			rerunLastTask: () => {
+				const last = workspaceRoot ? getLastTask(workspaceRoot) : undefined;
+				if (last) {
+					runInTerminal(last.command);
+				} else {
+					showPanel('tasks');
+				}
+			},
 			openFile,
 			toggleFavorite,
 			sleepWorkspace: requestSleep,
@@ -409,7 +578,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			quickSettings,
 			searchWordUnderCursor,
 			stepSearchMatch,
-			togglePinCurrentFile: workspace?.kind !== 'terminal' ? togglePinCurrentFile : undefined
+			togglePinCurrentFile: workspace?.kind !== 'terminal' ? togglePinCurrentFile : undefined,
+			gitBlame,
+			gitStageHunk
 		}),
 		[
 			actions.create,
@@ -430,7 +601,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			githubTabActions,
 			captureFocus,
 			showExplorer,
-			panels.openDebugger,
+			openDebugger,
+			runInTerminal,
+			workspaceRoot,
 			openFile,
 			toggleFavorite,
 			requestSleep,
@@ -440,7 +613,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			searchWordUnderCursor,
 			stepSearchMatch,
 			togglePinCurrentFile,
-			workspace?.kind
+			workspace?.kind,
+			gitBlame,
+			gitStageHunk
 		]
 	);
 	const { commands, filtered } = useAppCommands({
@@ -454,7 +629,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		runThenFocus,
 		callbacks: commandCallbacks,
 		customLeaderBindings: settings.customLeaderBindings,
-		leaderKey: settings.leaderKey
+		leaderKey: settings.leaderKey,
+		hasCustomGlobalShortcuts: Object.keys(settings.customGlobalShortcuts).length > 0
 	});
 
 	const { create: createWorkspaceAction } = actions;
@@ -557,7 +733,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		run,
 		setLeader,
 		activate: actions.activate,
-		stepSearchMatch
+		stepSearchMatch,
+		customGlobalShortcuts: settings.customGlobalShortcuts
 	});
 
 	// Handle shortcuts before any element sees the key (capture phase). Keep one listener
@@ -723,7 +900,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 				openFavorite={actions.openFavorite}
 				removeFavorite={favorites.toggleFavorite}
 				creating={creating}
-				openWorkspace={actions.openWorkspace}
+				openWorkspace={async (path, kind) => {
+					await actions.openWorkspace(path, kind);
+				}}
 				panel={panel}
 				filtered={filtered}
 				selection={palette.selection}
@@ -734,6 +913,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 				focusFile={focusFile}
 				openGitHubTab={handleOpenGitHubTab}
 				openFile={openFile}
+				onRunTask={(task) => panels.runInTerminal(task.command)}
 				setQuery={palette.setQuery}
 				setSelection={palette.setSelection}
 				confirmation={confirmation}

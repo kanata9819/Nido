@@ -77,7 +77,9 @@ const listTitles = {
 	references: 'References',
 	definitions: 'Definitions',
 	'type definitions': 'Type definitions',
-	implementations: 'Implementations'
+	implementations: 'Implementations',
+	'incoming calls': 'Incoming calls',
+	'outgoing calls': 'Outgoing calls'
 } as const;
 
 export default function ReferencesPanel({
@@ -297,6 +299,23 @@ export default function ReferencesPanel({
 					{t(listTitles[state.kind ?? 'references'])}{' '}
 					<span>{state.loading ? t('Searching…') : state.items.length}</span>
 				</strong>
+				{(state.kind === 'incoming calls' || state.kind === 'outgoing calls') && (
+					<button
+						type="button"
+						onClick={() =>
+							void window.nido.callHierarchy(
+								workspaceId,
+								state.kind === 'incoming calls' ? 'outgoing' : 'incoming'
+							)
+						}
+					>
+						{t(
+							state.kind === 'incoming calls'
+								? 'Show outgoing calls'
+								: 'Show incoming calls'
+						)}
+					</button>
+				)}
 				<span>{t('j/k Select · Enter Jump · Ctrl+J Return · Esc / Space d Close')}</span>
 				<button aria-label={t('Hide references')} onClick={onClose}>
 					×
@@ -347,6 +366,17 @@ export default function ReferencesPanel({
 						event.altKey ||
 						event.metaKey
 					) {
+						return;
+					}
+					if (
+						event.key === 'Tab' &&
+						(state.kind === 'incoming calls' || state.kind === 'outgoing calls')
+					) {
+						event.preventDefault();
+						void window.nido.callHierarchy(
+							workspaceId,
+							state.kind === 'incoming calls' ? 'outgoing' : 'incoming'
+						);
 						return;
 					}
 					if (['j', 'k', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {

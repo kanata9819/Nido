@@ -6,6 +6,137 @@ export type LeaderKey = (typeof leaderKeys)[number];
 export const defaultLeaderKey: LeaderKey = ' ';
 
 export type CustomLeaderBindings = Record<string, string>;
+export type CustomGlobalShortcuts = Record<string, string>;
+
+/** Normalize a shortcut chord such as `Ctrl+Shift+K` or `Alt+P`, or return `null` if invalid. */
+export function normalizeChord(raw: string): string | null {
+	const parts = raw
+		.split('+')
+		.map((part) => part.trim())
+		.filter(Boolean);
+	if (parts.length < 2) {
+		return null;
+	}
+	let ctrl = false;
+	let alt = false;
+	let shift = false;
+	const keyPart = parts[parts.length - 1];
+	for (let i = 0; i < parts.length - 1; i++) {
+		const mod = parts[i].toLowerCase();
+		if (mod === 'ctrl' || mod === 'control') {
+			ctrl = true;
+		} else if (mod === 'alt') {
+			alt = true;
+		} else if (mod === 'shift') {
+			shift = true;
+		} else {
+			return null;
+		}
+	}
+	if (!ctrl && !alt && !shift) {
+		return null;
+	}
+	let normalizedKey: string;
+	if (/^f\d{1,2}$/i.test(keyPart)) {
+		normalizedKey = keyPart.toUpperCase();
+	} else if (keyPart.toLowerCase() === 'space') {
+		normalizedKey = 'Space';
+	} else if ([...keyPart].length === 1) {
+		normalizedKey = keyPart.toUpperCase();
+	} else if (['Tab', 'Enter', 'Escape', 'Backspace', 'Delete'].includes(keyPart)) {
+		normalizedKey = keyPart;
+	} else {
+		return null;
+	}
+	return [ctrl ? 'Ctrl' : '', alt ? 'Alt' : '', shift ? 'Shift' : '', normalizedKey]
+		.filter(Boolean)
+		.join('+');
+}
+
+/** Parses a JSON map of `{ "Command title": "Ctrl+Shift+K" }`. */
+export function parseCustomGlobalShortcuts(raw: string | null): CustomGlobalShortcuts {
+	if (!raw || !raw.trim()) {
+		return {};
+	}
+	try {
+		const parsed: unknown = JSON.parse(raw);
+		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+			return {};
+		}
+		const result: CustomGlobalShortcuts = {};
+		for (const [id, chord] of Object.entries(parsed)) {
+			if (id.trim() && typeof chord === 'string') {
+				const normalized = normalizeChord(chord);
+				if (normalized) {
+					result[id] = normalized;
+				}
+			}
+		}
+		return result;
+	} catch {
+		return {};
+	}
+}
+
+/** Validates user-entered JSON for custom global shortcuts; returns an error message or ''. */
+export function validateCustomGlobalShortcuts(raw: string): string {
+	if (!raw.trim()) {
+		return '';
+	}
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(raw);
+	} catch {
+		return 'Enter a valid JSON object, such as {"Run task": "Ctrl+Alt+T"}.';
+	}
+	if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+		return 'Enter a valid JSON object, such as {"Run task": "Ctrl+Alt+T"}.';
+	}
+	const seen = new Set<string>();
+	for (const [id, chord] of Object.entries(parsed)) {
+		if (!id.trim() || typeof chord !== 'string') {
+			return 'Each command must map to a modifier shortcut such as Ctrl+Alt+T.';
+		}
+		const normalized = normalizeChord(chord);
+		if (!normalized) {
+			return 'Each command must map to a modifier shortcut such as Ctrl+Alt+T.';
+		}
+		if (seen.has(normalized)) {
+			return 'Each global shortcut can only be assigned to one command.';
+		}
+		seen.add(normalized);
+	}
+	return '';
+}
+
+/** Whether a keyboard event matches a normalized shortcut chord. */
+export function matchesChord(
+	event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'>,
+	chord: string
+): boolean {
+	if (event.metaKey) {
+		return false;
+	}
+	const normalized = normalizeChord(chord);
+	if (!normalized) {
+		return false;
+	}
+	const parts = normalized.split('+');
+	const expectedKey = parts[parts.length - 1];
+	const expectCtrl = parts.includes('Ctrl');
+	const expectAlt = parts.includes('Alt');
+	const expectShift = parts.includes('Shift');
+	if (
+		event.ctrlKey !== expectCtrl ||
+		event.altKey !== expectAlt ||
+		event.shiftKey !== expectShift
+	) {
+		return false;
+	}
+	const actualKey =
+		event.key === ' ' ? 'Space' : event.key.length === 1 ? event.key.toUpperCase() : event.key;
+	return actualKey === expectedKey;
+}
 
 export function parseLeaderKey(saved: string | null): LeaderKey {
 	if (saved && (leaderKeys as readonly string[]).includes(saved)) {

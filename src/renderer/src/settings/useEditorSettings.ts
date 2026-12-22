@@ -9,8 +9,10 @@ import {
 } from 'react';
 import { parseLanguage, type Language } from '../../../shared/i18n';
 import {
+	parseCustomGlobalShortcuts,
 	parseCustomLeaderBindings,
 	parseLeaderKey,
+	type CustomGlobalShortcuts,
 	type CustomLeaderBindings,
 	type LeaderKey
 } from '../keyboard/customKeybindings';
@@ -136,6 +138,7 @@ export function useEditorSettings(): EditorSettings {
 	const [wordWrap, setWordWrap] = useStoredFlag('nido.wordWrap', true);
 	const [historyEnabled, setHistoryEnabled] = useStoredFlag('nido.historyEnabled', true);
 	const [methodSeparators, setMethodSeparators] = useStoredFlag('nido.methodSeparators', false);
+	const [inlayHints, setInlayHints] = useStoredFlag('nido.inlayHints', false);
 	// The GitHub extension (pull requests and issues) is off until enabled on the Extensions page.
 	const [githubEnabled, setGithubEnabled] = useStoredFlag('nido.githubEnabled', false);
 	const [stickyScroll, setStickyScroll] = useStoredFlag('nido.stickyScroll', true);
@@ -180,6 +183,11 @@ export function useEditorSettings(): EditorSettings {
 	const [customLeaderBindings, setCustomLeaderBindings] = useStoredState<CustomLeaderBindings>(
 		'nido.customLeaderBindings',
 		parseCustomLeaderBindings,
+		(value) => JSON.stringify(value)
+	);
+	const [customGlobalShortcuts, setCustomGlobalShortcuts] = useStoredState<CustomGlobalShortcuts>(
+		'nido.customGlobalShortcuts',
+		parseCustomGlobalShortcuts,
 		(value) => JSON.stringify(value)
 	);
 	// The default font gained Meiryo. A font saved before that change that is still the old
@@ -251,6 +259,8 @@ export function useEditorSettings(): EditorSettings {
 		setWordWrap,
 		methodSeparators,
 		setMethodSeparators,
+		inlayHints,
+		setInlayHints,
 		stickyScroll,
 		setStickyScroll,
 		stickyScrollMaxLines,
@@ -285,6 +295,8 @@ export function useEditorSettings(): EditorSettings {
 		setLeaderKey,
 		customLeaderBindings,
 		setCustomLeaderBindings,
+		customGlobalShortcuts,
+		setCustomGlobalShortcuts,
 		fontFamily,
 		setFontFamily,
 		fontWeight,
@@ -317,6 +329,8 @@ export interface EditorSettings {
 	setWordWrap: Dispatch<SetStateAction<boolean>>;
 	methodSeparators: boolean;
 	setMethodSeparators: Dispatch<SetStateAction<boolean>>;
+	inlayHints: boolean;
+	setInlayHints: Dispatch<SetStateAction<boolean>>;
 	stickyScroll: boolean;
 	setStickyScroll: Dispatch<SetStateAction<boolean>>;
 	stickyScrollMaxLines: number;
@@ -351,6 +365,8 @@ export interface EditorSettings {
 	setLeaderKey: Dispatch<SetStateAction<LeaderKey>>;
 	customLeaderBindings: CustomLeaderBindings;
 	setCustomLeaderBindings: Dispatch<SetStateAction<CustomLeaderBindings>>;
+	customGlobalShortcuts: CustomGlobalShortcuts;
+	setCustomGlobalShortcuts: Dispatch<SetStateAction<CustomGlobalShortcuts>>;
 	fontFamily: string;
 	setFontFamily: Dispatch<SetStateAction<string>>;
 	fontWeight: number;

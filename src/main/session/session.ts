@@ -621,6 +621,10 @@ export class Session {
 		return this.options.setMethodSeparators(enabled);
 	}
 
+	setInlayHints(enabled: boolean): Promise<void> {
+		return this.options.setInlayHints(enabled);
+	}
+
 	setWordWrap(enabled: boolean): Promise<void> {
 		return this.options.setWordWrap(enabled);
 	}
@@ -845,8 +849,12 @@ end`,
 		return this.buffers.reopenBuffer();
 	}
 
-	bufferModified(buffer: number): Promise<boolean> {
-		return this.buffers.bufferModified(buffer);
+	bufferCloseReason(buffer: number): Promise<'terminal' | 'modified' | false> {
+		return this.buffers.bufferCloseReason(buffer);
+	}
+
+	async bufferModified(buffer: number): Promise<boolean> {
+		return (await this.bufferCloseReason(buffer)) === 'modified';
 	}
 
 	// Files, explorer, search and replacement (see SessionFiles).
@@ -890,6 +898,10 @@ end`,
 	// Code navigation: references, symbols and problems (see SessionNavigation).
 	openReference(index: number, version: number): Promise<void> {
 		return this.navigation.openReference(index, version);
+	}
+
+	callHierarchy(direction: 'incoming' | 'outgoing'): Promise<void> {
+		return this.navigation.callHierarchy(direction);
 	}
 
 	findSymbols(): Promise<number> {

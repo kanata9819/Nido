@@ -1,4 +1,5 @@
 import { isAltGraph } from './keyboard';
+import { matchesChord, type CustomGlobalShortcuts } from './customKeybindings';
 import { afterEditorClick } from '../editor/editorClick';
 import { isCtrl, isOwnedByFocusedElement, isUnmodified, trapTabFocus } from './shortcutKeys';
 import { useKeyboardModeQueue } from './useKeyboardModeQueue';
@@ -59,6 +60,7 @@ export interface UseKeyboardShortcutsParams {
 	setLeader: (value: boolean) => void;
 	activate: (id: string) => void;
 	stepSearchMatch?: (offset: 1 | -1) => void;
+	customGlobalShortcuts?: CustomGlobalShortcuts;
 }
 
 /**
@@ -147,6 +149,20 @@ export function useKeyboardShortcuts(
 				shortcut.consume();
 			}
 			return;
+		}
+		if (params.customGlobalShortcuts) {
+			for (const [id, chord] of Object.entries(params.customGlobalShortcuts)) {
+				if (matchesChord(event, chord)) {
+					const match = params.commands.find((c) => (c.id ?? c.title) === id);
+					if (match) {
+						shortcut.consume();
+						if (!event.repeat) {
+							match.run();
+						}
+						return;
+					}
+				}
+			}
 		}
 		if (handleWorkspaceShortcuts(context, shortcut)) {
 			return;

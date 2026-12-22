@@ -1,11 +1,16 @@
 import { useEffect, useRef } from 'react';
-import type { Workspace } from '../../../shared/types';
+import type { Workspace, WorkspaceSettings } from '../../../shared/types';
 import type { EditorSettings } from './useEditorSettings';
 
 /** The settings that each workspace's Neovim applies. */
 export type SessionSettings = Pick<
 	EditorSettings,
-	'clipboardSharing' | 'relativeLineNumbers' | 'editorConfig' | 'wordWrap' | 'methodSeparators'
+	| 'clipboardSharing'
+	| 'relativeLineNumbers'
+	| 'editorConfig'
+	| 'wordWrap'
+	| 'methodSeparators'
+	| 'inlayHints'
 >;
 
 /**
@@ -19,9 +24,11 @@ export function useSessionSettings(
 		relativeLineNumbers,
 		editorConfig,
 		wordWrap,
-		methodSeparators
+		methodSeparators,
+		inlayHints
 	}: SessionSettings,
-	setError: (message: string) => void
+	setError: (message: string) => void,
+	overrides: Record<string, WorkspaceSettings> = {}
 ): void {
 	// The value last sent per workspace and setting.
 	const applied = useRef(
@@ -68,20 +75,32 @@ export function useSessionSettings(
 				);
 			}
 			if (workspace.kind !== 'terminal') {
-				apply(workspace.id, 'wordWrap', wordWrap, window.nido.setWordWrap);
+				const wsOverride = overrides[workspace.id];
+				apply(
+					workspace.id,
+					'wordWrap',
+					wsOverride?.wordWrap ?? wordWrap,
+					window.nido.setWordWrap
+				);
 				apply(
 					workspace.id,
 					'methodSeparators',
-					methodSeparators,
+					wsOverride?.methodSeparators ?? methodSeparators,
 					window.nido.setMethodSeparators
 				);
+				apply(workspace.id, 'inlayHints', inlayHints, window.nido.setInlayHints);
 				apply(
 					workspace.id,
 					'relativeLineNumbers',
-					relativeLineNumbers,
+					wsOverride?.relativeLineNumbers ?? relativeLineNumbers,
 					window.nido.setRelativeLineNumbers
 				);
-				apply(workspace.id, 'editorConfig', editorConfig, window.nido.setEditorConfig);
+				apply(
+					workspace.id,
+					'editorConfig',
+					wsOverride?.editorConfig ?? editorConfig,
+					window.nido.setEditorConfig
+				);
 			}
 		}
 		// Forget workspaces that closed.
@@ -96,7 +115,9 @@ export function useSessionSettings(
 		editorConfig,
 		wordWrap,
 		methodSeparators,
+		inlayHints,
 		workspaces,
+		overrides,
 		setError
 	]);
 }

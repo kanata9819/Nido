@@ -530,7 +530,8 @@ test('settings switch the UI language immediately, persist it and switch back to
 		'カーソル・操作',
 		'キーボード',
 		'保存・履歴',
-		'ターミナル'
+		'ターミナル',
+		'バックアップと同期'
 	]);
 	await expect(
 		japaneseSettings

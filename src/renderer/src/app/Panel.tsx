@@ -7,7 +7,7 @@ import PaletteItems, { type PaletteConfirmation } from '../palette/PaletteItems'
 import WorkspaceSearch from '../search/WorkspaceSearch';
 import styles from '../palette/Palette.module.css';
 import FolderPicker from '../workspace/FolderPicker';
-import type { DocumentSymbolList, FavoriteWorkspace } from '../../../shared/types';
+import type { DocumentSymbolList, FavoriteWorkspace, WorkspaceTask } from '../../../shared/types';
 import OverlayPresence from '../ui/OverlayPresence';
 import { PanelHeadingSlot } from '../ui/panelHeading';
 import type { OpenGitHubTab } from '../github/githubModel';
@@ -20,6 +20,8 @@ const ShortcutsPanel = lazy(() => import('../palette/ShortcutsPanel'));
 const WorkspaceSymbolPalette = lazy(() => import('../palette/WorkspaceSymbolPalette'));
 const PinnedFilesPalette = lazy(() => import('../palette/PinnedFilesPalette'));
 const JumpListPalette = lazy(() => import('../palette/JumpListPalette'));
+const StashPalette = lazy(() => import('../palette/StashPalette'));
+const TaskPalette = lazy(() => import('../palette/TaskPalette'));
 
 // The modal panel over the editor that hosts the palettes, Git, Time Machine, search and settings.
 interface PanelProps {
@@ -46,6 +48,7 @@ interface PanelProps {
 	focusFile: () => void;
 	openGitHubTab: OpenGitHubTab;
 	openFile: (path: string) => void;
+	onRunTask: (task: WorkspaceTask) => void;
 	setQuery: (value: string) => void;
 	setSelection: React.Dispatch<React.SetStateAction<number>>;
 	/** A pending action in the workspace list that Enter confirms. */
@@ -70,6 +73,8 @@ const panelTitles = {
 	shortcuts: 'Keyboard shortcuts',
 	pins: 'Pinned files',
 	jumps: 'Jump list',
+	stashes: 'Git stashes',
+	tasks: 'Run task',
 	commands: 'All commands'
 };
 
@@ -113,6 +118,7 @@ export function Panel({
 	focusFile,
 	openGitHubTab,
 	openFile,
+	onRunTask,
 	setQuery,
 	setSelection,
 	confirmation
@@ -163,6 +169,17 @@ export function Panel({
 				/>
 			);
 			break;
+		case 'tasks':
+			content = (
+				<TaskPalette
+					key={workspaceId}
+					workspaceId={workspaceId}
+					workspaceRoot={initialFolder}
+					onRunTask={onRunTask}
+					onClose={focusEditor}
+				/>
+			);
+			break;
 		case 'jumps':
 			content = (
 				<JumpListPalette
@@ -190,6 +207,11 @@ export function Panel({
 		case 'git':
 			content = (
 				<GitBrowser key={workspaceId} workspaceId={workspaceId} onClose={focusEditor} />
+			);
+			break;
+		case 'stashes':
+			content = (
+				<StashPalette key={workspaceId} workspaceId={workspaceId} onClose={focusEditor} />
 			);
 			break;
 		case 'github':
