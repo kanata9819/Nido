@@ -1598,5 +1598,22 @@ export const japanese: Record<string, string> = {
 	Revert: '元に戻す',
 	'Close (Esc)': '閉じる (Esc)',
 	'Invalid hunk direction.': '無効なハンク移動方向です。',
-	'Editor scrollbar': 'エディターのスクロールバー'
+	'Editor scrollbar': 'エディターのスクロールバー',
+	'Git blame': 'Git blame',
+	'No Git blame available for this file.': 'このファイルではGit blameを利用できません。',
+	'Invalid inline Git blame setting.': '無効なインラインGit blame設定です。',
+	'Inline Git blame': 'インラインGit blame',
+	'Show commit author and summary at the end of the current line. Hover or press gB for details.':
+		'現在行の末尾にコミット作成者と要約を表示します。ホバーまたは gB で詳細を開きます。',
+	'Git blame details': 'Git blameの詳細',
+	Uncommitted: '未コミット',
+	'Copy commit hash (c)': 'コミットハッシュをコピー (c)',
+	'Copy hash': 'ハッシュをコピー',
+	'Not committed yet — modified in your working tree.':
+		'まだコミットされていません（作業ツリーで変更されています）。',
+	'Show commit author, date and summary for the current line · gB':
+		'現在行のコミット作成者・日時・要約を表示 · gB',
+	'Toggle inline Git blame': 'インラインGit blameを切り替え',
+	'Show or hide inline Git blame annotations at the end of the line':
+		'行末のインラインGit blame表示を切り替えます'
 };

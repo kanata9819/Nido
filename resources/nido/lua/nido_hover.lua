@@ -74,6 +74,7 @@ end
 function M.clear()
   invalidate()
   if visible then send('') end
+  pcall(function() require('nido_git_blame').clear_card(true) end)
 end
 
 local function clear_if_mouse()
@@ -333,6 +334,11 @@ function M.show_at(row, col)
   if (m ~= 'n' and m ~= 'i') or vim.fn.pumvisible() ~= 0 then return end
   local win, buf, line0, col0, is_ws = resolve_screen_position(row + 1, col + 1, true)
   if not win then
+    if require('nido_git_blame').hover_at(row + 1, col + 1) then
+      invalidate()
+      if visible then send('') end
+      return
+    end
     clear_if_mouse()
     return
   end

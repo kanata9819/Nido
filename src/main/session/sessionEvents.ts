@@ -7,6 +7,7 @@ import type {
 	DiagnosticDetails,
 	GitHunkPreviewState,
 	EditorOverviewState,
+	GitBlameCardState,
 	SignatureHelpState
 } from '../../shared/types';
 import { applyNeovimUI, emptyNeovimUI, type NeovimUIPatch } from '../../shared/neovimUI';
@@ -415,6 +416,46 @@ export class SessionEvents {
 					type: 'overview',
 					id: this.workspaceId,
 					state
+				});
+				break;
+			}
+			case 'nido:gitBlameCard': {
+				const raw = args[0] as Partial<GitBlameCardState> | null | undefined;
+				if (!raw || typeof raw !== 'object' || !raw.info) {
+					this.sendToRenderer({
+						type: 'gitBlameCard',
+						id: this.workspaceId,
+						card: null
+					});
+					break;
+				}
+				const card: GitBlameCardState = {
+					generation: typeof raw.generation === 'number' ? raw.generation : 0,
+					source: raw.source === 'mouse' ? 'mouse' : 'keyboard',
+					focus: raw.focus === true,
+					line: typeof raw.line === 'number' ? raw.line : 1,
+					info: {
+						hash: typeof raw.info.hash === 'string' ? raw.info.hash : '',
+						shortHash: typeof raw.info.shortHash === 'string' ? raw.info.shortHash : '',
+						author: typeof raw.info.author === 'string' ? raw.info.author : '',
+						date: typeof raw.info.date === 'string' ? raw.info.date : '',
+						summary: typeof raw.info.summary === 'string' ? raw.info.summary : '',
+						uncommitted: raw.info.uncommitted === true,
+						authorMail:
+							typeof raw.info.authorMail === 'string'
+								? raw.info.authorMail
+								: undefined,
+						relativeTime:
+							typeof raw.info.relativeTime === 'string'
+								? raw.info.relativeTime
+								: undefined
+					},
+					body: typeof raw.body === 'string' ? raw.body : ''
+				};
+				this.sendToRenderer({
+					type: 'gitBlameCard',
+					id: this.workspaceId,
+					card
 				});
 				break;
 			}

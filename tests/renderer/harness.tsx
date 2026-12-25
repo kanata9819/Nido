@@ -295,6 +295,7 @@ let props: HarnessProps = {
 		editorConfig: true,
 		methodSeparators: false,
 		inlayHints: false,
+		inlineGitBlame: false,
 		wordWrap: false
 	},
 	workspaceId: 'alpha',

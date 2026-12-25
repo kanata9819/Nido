@@ -49,6 +49,7 @@ export interface CommandsCallbacks {
 		toggleFormatOnSave: () => void;
 		toggleStickyScroll: () => void;
 		toggleInlayHints: () => void;
+		toggleInlineGitBlame: () => void;
 		toggleSidebar: () => void;
 		cycleTheme: () => void;
 	};
@@ -375,9 +376,18 @@ function overviewCommands(context: CommandContext): Item[] {
 				{
 					key: '',
 					title: 'Git blame line',
-					detail: 'Show commit author, date and summary for the current line',
+					detail: 'Show commit author, date and summary for the current line · gB',
 					run: () => {
 						callbacks.gitBlame!();
+						focusEditor();
+					}
+				},
+				{
+					key: '',
+					title: 'Toggle inline Git blame',
+					detail: 'Show or hide inline Git blame annotations at the end of the line',
+					run: () => {
+						callbacks.quickSettings?.toggleInlineGitBlame();
 						focusEditor();
 					}
 				}

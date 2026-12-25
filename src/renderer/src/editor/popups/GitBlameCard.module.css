@@ -1,0 +1,142 @@
+.card {
+	position: absolute;
+	z-index: 25;
+	width: min(480px, calc(100% - 24px));
+	max-height: 320px;
+	display: flex;
+	flex-direction: column;
+	background: var(--bg-overlay, #1b1e21);
+	color: var(--fg-primary, #d4d4d4);
+	border: 1px solid var(--border-subtle, #3a4048);
+	border-radius: 6px;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+	outline: none;
+	overflow: hidden;
+}
+
+.header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 6px 8px 6px 10px;
+	border-bottom: 1px solid var(--border-subtle, #2d333b);
+	font-size: 12px;
+	background: rgba(255, 255, 255, 0.02);
+}
+
+.headerLeft {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.hash {
+	font-family: monospace;
+	font-size: 11px;
+	padding: 1px 6px;
+	border-radius: 4px;
+	background: rgba(88, 166, 255, 0.16);
+	color: #79c0ff;
+}
+
+.uncommittedBadge {
+	font-size: 11px;
+	font-weight: 600;
+	padding: 1px 6px;
+	border-radius: 4px;
+	background: rgba(210, 153, 34, 0.2);
+	color: #e3b341;
+}
+
+.lineLabel {
+	color: var(--fg-muted, #9da5b4);
+}
+
+.actions {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex-shrink: 0;
+}
+
+.actionButton {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 3px 7px;
+	font-size: 11px;
+	border: 0;
+	border-radius: 4px;
+	background: rgba(255, 255, 255, 0.07);
+	color: var(--fg-primary, #d4d4d4);
+	cursor: pointer;
+}
+
+.actionButton:hover {
+	background: rgba(255, 255, 255, 0.14);
+}
+
+.iconButton {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--fg-muted, #9da5b4);
+	cursor: pointer;
+}
+
+.iconButton:hover {
+	background: rgba(255, 255, 255, 0.1);
+	color: var(--fg-primary, #d4d4d4);
+}
+
+.body {
+	padding: 10px 12px;
+	overflow: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	font-size: 12.5px;
+	line-height: 1.45;
+	user-select: text;
+}
+
+.metaRow {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	color: var(--fg-muted, #9da5b4);
+	font-size: 12px;
+}
+
+.author {
+	color: var(--fg-primary, #e6edf3);
+	font-weight: 600;
+}
+
+.summary {
+	color: var(--fg-primary, #e6edf3);
+	font-weight: 500;
+	word-break: break-word;
+}
+
+.commitBody {
+	margin: 2px 0 0;
+	white-space: pre-wrap;
+	word-break: break-word;
+	color: var(--fg-muted, #b1bac4);
+	font-size: 12px;
+	font-family: inherit;
+}
+
+.uncommittedText {
+	color: var(--fg-muted, #b1bac4);
+}

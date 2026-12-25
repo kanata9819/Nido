@@ -5,7 +5,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import type { GitHunkPreviewState } from '../src/shared/types';
+import type { GitBlameCardState, GitHunkPreviewState } from '../src/shared/types';
 import { extractHunkPatch, gitBlameLine, gitDiff, gitStageHunk } from '../src/main/git/git';
 import { Session } from '../src/main/session/session';
 import { removeSessionWorkspace } from './helpers/files';
@@ -211,6 +211,95 @@ end, 20))`,
 			[]
 		]);
 		assert.equal(line12, 'line 12');
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
+
+test('nido_git_blame renders eol ghost extmark, tracks unsaved edits via --contents -, and shows commit detail card', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-inline-blame-'));
+	let session: Session | undefined;
+	const cards: (GitBlameCardState | null)[] = [];
+	try {
+		await runGit(root, ['init']);
+		await runGit(root, ['config', 'user.name', 'Alice Dev']);
+		await runGit(root, ['config', 'user.email', 'alice@example.com']);
+
+		await writeFile(join(root, 'app.ts'), 'const a = 1;\nconst b = 2;\n');
+		await runGit(root, ['add', 'app.ts']);
+		await runGit(root, [
+			'commit',
+			'-m',
+			'Add initial constants',
+			'-m',
+			'Detailed commit body line 1\nDetailed commit body line 2'
+		]);
+
+		session = await Session.create(root, (event) => {
+			if (event.type === 'gitBlameCard') {
+				cards.push(event.card);
+			}
+		});
+		await session.attach(80, 24);
+		await session.openFile('app.ts');
+		await session.setInlineGitBlame(true);
+
+		// Wait for NidoGitBlame extmark on line 1.
+		const committedText = (await session.client.request('nvim_exec_lua', [
+			`local ns = vim.api.nvim_get_namespaces().nido_git_blame
+local ok = vim.wait(3000, function()
+  local marks = vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, { details = true })
+  return #marks == 1
+end, 20)
+assert(ok, 'Expected NidoGitBlame extmark')
+local marks = vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, { details = true })
+return marks[1][4].virt_text[1][1]`,
+			[]
+		])) as string;
+		assert.match(committedText, /Alice Dev/);
+		assert.match(committedText, /Add initial constants/);
+
+		// Request commit detail card via keyboard.
+		await session.showGitBlameCard();
+		const deadline = Date.now() + 3000;
+		while (Date.now() < deadline && !cards.some((c) => c !== null)) {
+			await new Promise((r) => setTimeout(r, 20));
+		}
+		const card = cards.at(-1);
+		assert.ok(card, 'Expected gitBlameCard event');
+		assert.equal(card.info.author, 'Alice Dev');
+		assert.equal(card.info.summary, 'Add initial constants');
+		assert.equal(card.info.uncommitted, false);
+		assert.match(card.body, /Detailed commit body line 1/);
+
+		// Unsaved edit on line 1 updates blame via --contents - to uncommitted.
+		await session.client.request('nvim_buf_set_lines', [0, 0, 1, false, ['const a = 99;']]);
+		await session.client.request('nvim_exec_lua', [
+			`vim.api.nvim_exec_autocmds('CursorMoved', { buffer = 0 })`,
+			[]
+		]);
+		const uncommittedText = (await session.client.request('nvim_exec_lua', [
+			`local ns = vim.api.nvim_get_namespaces().nido_git_blame
+local ok = vim.wait(3000, function()
+  local marks = vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, { details = true })
+  return #marks == 1 and string.find(marks[1][4].virt_text[1][1], 'Uncommitted', 1, true) ~= nil
+end, 20)
+assert(ok, 'Expected uncommitted blame extmark')
+local marks = vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, { details = true })
+return marks[1][4].virt_text[1][1]`,
+			[]
+		])) as string;
+		assert.match(uncommittedText, /Uncommitted changes/);
+
+		// Disabling inline Git blame removes the extmark.
+		await session.setInlineGitBlame(false);
+		const remaining = await session.client.request('nvim_exec_lua', [
+			`local ns = vim.api.nvim_get_namespaces().nido_git_blame
+return #vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, {})`,
+			[]
+		]);
+		assert.equal(remaining, 0);
 	} finally {
 		await session?.stop();
 		await removeSessionWorkspace(root);

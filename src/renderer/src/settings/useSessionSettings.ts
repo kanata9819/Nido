@@ -11,6 +11,7 @@ export type SessionSettings = Pick<
 	| 'wordWrap'
 	| 'methodSeparators'
 	| 'inlayHints'
+	| 'inlineGitBlame'
 >;
 
 /**
@@ -25,7 +26,8 @@ export function useSessionSettings(
 		editorConfig,
 		wordWrap,
 		methodSeparators,
-		inlayHints
+		inlayHints,
+		inlineGitBlame
 	}: SessionSettings,
 	setError: (message: string) => void,
 	overrides: Record<string, WorkspaceSettings> = {}
@@ -91,6 +93,12 @@ export function useSessionSettings(
 				apply(workspace.id, 'inlayHints', inlayHints, window.nido.setInlayHints);
 				apply(
 					workspace.id,
+					'inlineGitBlame',
+					inlineGitBlame,
+					window.nido.setInlineGitBlame
+				);
+				apply(
+					workspace.id,
 					'relativeLineNumbers',
 					wsOverride?.relativeLineNumbers ?? relativeLineNumbers,
 					window.nido.setRelativeLineNumbers
@@ -116,6 +124,7 @@ export function useSessionSettings(
 		wordWrap,
 		methodSeparators,
 		inlayHints,
+		inlineGitBlame,
 		workspaces,
 		overrides,
 		setError

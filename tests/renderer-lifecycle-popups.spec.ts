@@ -1518,3 +1518,86 @@ test('editor overview ruler renders markers, jumps on track click, and drags thu
 		.toBe(true);
 	await expect(editor).toBeFocused();
 });
+
+test('inline Git blame card renders commit details, copies hash, displays uncommitted state, and closes on Escape', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	await expect(editor).toBeFocused();
+
+	const fullHash = '0123456789abcdef0123456789abcdef01234567';
+	await page.evaluate((hash) => {
+		window.rendererTest.emit({
+			type: 'gitBlameCard',
+			id: 'alpha',
+			card: {
+				generation: 1,
+				source: 'keyboard',
+				focus: true,
+				line: 12,
+				info: {
+					hash,
+					shortHash: '0123456',
+					author: 'Alice Dev',
+					date: '2026-12-20',
+					relativeTime: '6d ago',
+					summary: 'Refactor hover positioning',
+					uncommitted: false
+				},
+				body: 'Aligns popup anchor calculation across cards.'
+			}
+		});
+	}, fullHash);
+
+	const dialog = page.getByRole('dialog', { name: 'Git blame details', exact: true });
+	await expect(dialog).toBeVisible();
+	await expect(dialog).toBeFocused();
+	await expect(dialog.getByText('0123456')).toBeVisible();
+	await expect(dialog.getByText('Alice Dev')).toBeVisible();
+	await expect(dialog.getByText('Refactor hover positioning')).toBeVisible();
+	await expect(dialog.getByText('Aligns popup anchor calculation across cards.')).toBeVisible();
+
+	await dialog.getByRole('button', { name: 'Copy hash', exact: true }).click();
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.calls
+					.filter((call) => call.method === 'writeClipboard')
+					.map((call) => call.args)
+			)
+		)
+		.toEqual([[fullHash]]);
+
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+	await expect(editor).toBeFocused();
+
+	// Uncommitted state.
+	await page.evaluate(() => {
+		window.rendererTest.emit({
+			type: 'gitBlameCard',
+			id: 'alpha',
+			card: {
+				generation: 2,
+				source: 'keyboard',
+				focus: true,
+				line: 13,
+				info: {
+					hash: '0000000000000000000000000000000000000000',
+					shortHash: '0000000',
+					author: '',
+					date: '',
+					summary: '',
+					uncommitted: true
+				},
+				body: ''
+			}
+		});
+	});
+	await expect(dialog).toBeVisible();
+	await expect(dialog.getByText('Uncommitted', { exact: true })).toBeVisible();
+	await expect(
+		dialog.getByText('Not committed yet — modified in your working tree.')
+	).toBeVisible();
+});

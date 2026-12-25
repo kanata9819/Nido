@@ -25,7 +25,7 @@ export function isUnmodified(event: Modifiers): boolean {
 
 /** Elements that handle their own keyboard input and must not see app shortcuts. */
 const selfHandledRegions =
-	'[data-type-information], [data-diagnostic-information], [data-code-actions], [data-git-hunk-preview], [data-explorer-commands], [data-neovim-ui]';
+	'[data-type-information], [data-diagnostic-information], [data-code-actions], [data-git-hunk-preview], [data-git-blame-card], [data-explorer-commands], [data-neovim-ui]';
 
 /**
  * Keys that app shortcuts must leave alone entirely because the focused element,

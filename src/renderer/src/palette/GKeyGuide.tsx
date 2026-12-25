@@ -74,7 +74,8 @@ export default function GKeyGuide({
 		['i', t('Resume insertion')],
 		['O', t('File symbols')],
 		['l', t('Show diagnostic')],
-		['h', t('Preview Git hunk')]
+		['h', t('Preview Git hunk')],
+		['B', t('Git blame details')]
 	];
 	if (guide.lsp) {
 		keys.push(

@@ -480,6 +480,33 @@ export class SessionInteraction {
 			}
 		});
 	}
+
+	/** Show the Git blame commit detail card for the current cursor line. */
+	showGitBlameCard(): Promise<void> {
+		return this.enqueue(async () => {
+			if (this.stopped || (await this.awaitingKey())) {
+				return;
+			}
+			await this.restoreScroll();
+			await this.client.request('nvim_exec_lua', [
+				"require('nido_git_blame').show_card('keyboard')",
+				[]
+			]);
+		});
+	}
+
+	/** Hide any visible Git blame commit detail card. */
+	clearGitBlameCard(): Promise<void> {
+		return this.enqueue(async () => {
+			if (this.stopped || (await this.awaitingKey())) {
+				return;
+			}
+			await this.client.request('nvim_exec_lua', [
+				"require('nido_git_blame').clear_card(false)",
+				[]
+			]);
+		});
+	}
 	/** Jump to a scope header that sticky scroll shows. */
 	jumpSticky(window: number, buffer: number, line: number): Promise<void> {
 		return this.enqueue(async () => {
