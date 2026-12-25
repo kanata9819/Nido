@@ -8,6 +8,7 @@ import { useEditorRendering } from './useEditorRendering';
 import { useEditorInput } from './useEditorInput';
 import { useCompositionReset, useEditorWheel } from './useEditorWheel';
 import { useEditorHover } from './useEditorHover';
+import { useCtrlDefinition } from './useCtrlDefinition';
 import {
 	clickCell,
 	clickedCell,
@@ -87,6 +88,7 @@ function Editor({
 	const grid = useRef(editorGrid);
 	const composing = useRef(false);
 	const pressedLens = useRef<TestLensHit | undefined>(undefined);
+	const lensHoverTitle = useRef('');
 	const dismissHoverRef = useRef<
 		((dismissUnfocusedKeyboard?: boolean, hadPendingMouse?: boolean) => void) | null
 	>(null);
@@ -183,6 +185,7 @@ function Editor({
 
 	const clearLensHover = (surface: HTMLCanvasElement | null = canvas.current): void => {
 		pressedLens.current = undefined;
+		lensHoverTitle.current = '';
 		if (surface && (surface.style.cursor || surface.title)) {
 			surface.style.cursor = '';
 			surface.title = '';
@@ -208,6 +211,47 @@ function Editor({
 		const { offsetX, offsetY } = event.nativeEvent;
 		return testLensAt(grid.current, offsetX, offsetY, fontSize, fontFamily, fontWeight);
 	};
+
+	const { ctrlLinkActive, onCtrlPointerMove, onCtrlPointerLeave, clearCtrlLink } =
+		useCtrlDefinition({
+			id,
+			active,
+			blocked,
+			terminal,
+			composingRef: composing,
+			gridRef: grid,
+			canvasRef: canvas,
+			hasTestLensAt: (clientX, clientY) => {
+				const surface = canvas.current;
+				if (!surface || !active || blocked || terminal || composing.current) {
+					return false;
+				}
+				const bounds = surface.getBoundingClientRect();
+				return Boolean(
+					testLensAt(
+						grid.current,
+						clientX - bounds.left,
+						clientY - bounds.top,
+						fontSize,
+						fontFamily,
+						fontWeight
+					)
+				);
+			}
+		});
+
+	useEffect(() => {
+		const surface = canvas.current;
+		if (!surface || lensHoverTitle.current) {
+			return;
+		}
+		const cursor = ctrlLinkActive ? 'pointer' : '';
+		const title = ctrlLinkActive ? t('Go to definition (Ctrl+Click)') : '';
+		if (surface.style.cursor !== cursor || surface.title !== title) {
+			surface.style.cursor = cursor;
+			surface.title = title;
+		}
+	}, [ctrlLinkActive, t]);
 
 	/** A click moves Neovim's cursor unless it belongs to a test action. */
 	const pointerDown = (event: React.PointerEvent<HTMLDivElement>): void => {
@@ -240,6 +284,22 @@ function Editor({
 			return;
 		}
 		const cell = clickedCell(grid.current, canvas.current, event.clientX, event.clientY);
+		if (
+			event.ctrlKey &&
+			!event.altKey &&
+			!event.metaKey &&
+			!event.shiftKey &&
+			cell &&
+			cell.body
+		) {
+			const row = grid.current.rowAt(cell.y);
+			if (row >= 0 && cell.column >= cell.gutter && cell.column < grid.current.columns) {
+				clearCtrlLink();
+				send(queueEditorClick(id, () => window.nido.definitionAt(id, row, cell.column)));
+				return;
+			}
+		}
+		clearCtrlLink();
 		if (cell) {
 			const scrolling = scrollCompletion.current;
 			send(
@@ -286,19 +346,28 @@ function Editor({
 				onPointerMove={(event) => {
 					const hit = lensAt(event);
 					const surface = event.currentTarget;
-					const title = hit ? (hit.debug ? t('Debug') : t('Run Test')) : '';
-					if (surface.title !== title) {
-						surface.style.cursor = hit ? 'pointer' : '';
-						surface.title = title;
+					const lensTitle = hit ? (hit.debug ? t('Debug') : t('Run Test')) : '';
+					lensHoverTitle.current = lensTitle;
+					if (lensTitle) {
+						if (surface.title !== lensTitle || surface.style.cursor !== 'pointer') {
+							surface.style.cursor = 'pointer';
+							surface.title = lensTitle;
+						}
+					} else if (!ctrlLinkActive && (surface.title || surface.style.cursor)) {
+						surface.style.cursor = '';
+						surface.title = '';
 					}
+					onCtrlPointerMove(event, Boolean(hit));
 					hoverPointerMove(event, Boolean(hit));
 				}}
 				onPointerLeave={(event) => {
 					clearLensHover(event.currentTarget);
+					onCtrlPointerLeave();
 					hoverPointerLeave();
 				}}
 				onPointerCancel={(event) => {
 					clearLensHover(event.currentTarget);
+					onCtrlPointerLeave();
 					hoverPointerLeave();
 				}}
 				onPointerUp={(event) => {

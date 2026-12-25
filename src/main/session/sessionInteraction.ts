@@ -312,6 +312,58 @@ export class SessionInteraction {
 		});
 	}
 
+	/** Jump to definition at a visible grid cell without pre-moving via mouse click. */
+	definitionAt(row: number, column: number): Promise<void> {
+		return this.enqueue(async () => {
+			this.events.beginScrollBatch();
+			try {
+				if (this.stopped || (await this.awaitingKey())) {
+					return;
+				}
+				await this.client.request('nvim_exec_lua', [
+					"require('nido_scroll').restore(true)",
+					[]
+				]);
+				this.scrollDetached = true;
+				await this.client.request('nvim_exec_lua', [
+					"require('nido_references').definition_at(...)",
+					[row, column]
+				]);
+				await this.client.request('nvim_eval', ['1']);
+			} finally {
+				this.events.endScrollBatch();
+			}
+		});
+	}
+
+	/** Highlight the symbol under a visible grid cell when Ctrl is held. */
+	ctrlLinkAt(row: number, column: number): Promise<boolean> {
+		return this.enqueue(async () => {
+			if (this.stopped || (await this.awaitingKey())) {
+				return false;
+			}
+			return Boolean(
+				await this.client.request('nvim_exec_lua', [
+					"return require('nido_references').link_at(...)",
+					[row, column]
+				])
+			);
+		});
+	}
+
+	/** Clear any Ctrl+Hover underline highlight. */
+	clearCtrlLink(): Promise<void> {
+		return this.enqueue(async () => {
+			if (this.stopped || (await this.awaitingKey())) {
+				return;
+			}
+			await this.client.request('nvim_exec_lua', [
+				"require('nido_references').clear_link()",
+				[]
+			]);
+		});
+	}
+
 	/** Jump to a scope header that sticky scroll shows. */
 	jumpSticky(window: number, buffer: number, line: number): Promise<void> {
 		return this.enqueue(async () => {

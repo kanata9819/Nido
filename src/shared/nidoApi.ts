@@ -180,6 +180,9 @@ export interface EditorAPI {
 	click(id: string, row: number, column: number): Promise<void>;
 	hoverAt(id: string, row: number, column: number): Promise<void>;
 	clearHover(id: string): Promise<void>;
+	definitionAt(id: string, row: number, column: number): Promise<void>;
+	ctrlLinkAt(id: string, row: number, column: number): Promise<boolean>;
+	clearCtrlLink(id: string): Promise<void>;
 	runTest(id: string, row: number, column: number, debug: boolean): Promise<void>;
 	scroll(
 		id: string,
