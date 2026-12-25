@@ -119,6 +119,7 @@ const api: NidoAPI = {
 	setWordWrap: (id, enabled) => ipcRenderer.invoke('nido:wordWrap', id, enabled),
 	setMethodSeparators: (id, enabled) => ipcRenderer.invoke('nido:methodSeparators', id, enabled),
 	setInlayHints: (id, enabled) => ipcRenderer.invoke('nido:inlayHints', id, enabled),
+	setInlineGitBlame: (id, enabled) => ipcRenderer.invoke('nido:inlineGitBlame', id, enabled),
 	setRelativeLineNumbers: (id, enabled) =>
 		ipcRenderer.invoke('nido:relativeLineNumbers', id, enabled),
 	openDocumentation: (url) => ipcRenderer.invoke('nido:openDocumentation', url),
@@ -139,6 +140,8 @@ const api: NidoAPI = {
 	clearGitHunkPreview: (id) => ipcRenderer.invoke('nido:clearGitHunkPreview', id),
 	stepGitHunkPreview: (id, delta) => ipcRenderer.invoke('nido:stepGitHunkPreview', id, delta),
 	revertGitHunk: (id, line) => ipcRenderer.invoke('nido:revertGitHunk', id, line),
+	showGitBlameCard: (id) => ipcRenderer.invoke('nido:showGitBlameCard', id),
+	clearGitBlameCard: (id) => ipcRenderer.invoke('nido:clearGitBlameCard', id),
 	runTest: (id, row, column, debug) => ipcRenderer.invoke('nido:runTest', id, row, column, debug),
 	scroll: (id, lines, follow, pixel, columns) =>
 		ipcRenderer.invoke('nido:scroll', id, lines, follow, pixel, columns),

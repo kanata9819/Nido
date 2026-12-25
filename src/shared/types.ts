@@ -384,6 +384,15 @@ export interface EditorOverviewState {
 	gitHunks: OverviewGitHunk[];
 	searchLines: number[];
 }
+/** Commit detail card state published from nido_git_blame.lua. */
+export interface GitBlameCardState {
+	generation: number;
+	source: 'keyboard' | 'mouse';
+	focus: boolean;
+	line: number;
+	info: GitBlameInfo & { authorMail?: string; relativeTime?: string };
+	body: string;
+}
 /**
  * Events the main process sends to the renderer. Events with an `id` belong to that workspace;
  * the others concern the whole app.
@@ -413,6 +422,7 @@ export type NidoEvent =
 	| { type: 'codeActionHint'; id: string; available: boolean; preferred: boolean }
 	| { type: 'gitHunkPreview'; id: string; preview: GitHunkPreviewState | null }
 	| { type: 'overview'; id: string; state: EditorOverviewState }
+	| { type: 'gitBlameCard'; id: string; card: GitBlameCardState | null }
 	| { type: 'diagnostics'; id: string; items: DiagnosticDetails[]; focus: boolean }
 	/** Neovim asked for the symbol palette (gO). */
 	| { type: 'gGuide'; id: string; visible: boolean; rust: boolean; lsp: boolean }

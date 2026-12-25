@@ -391,6 +391,19 @@ function AppearanceSettings(s: SectionProps): React.JSX.Element | null {
 					)
 				},
 				{
+					keywords: ['Inline Git blame', 'Git blame'],
+					node: (
+						<>
+							<Toggle
+								label="Inline Git blame"
+								checked={s.inlineGitBlame}
+								onChange={s.setInlineGitBlame}
+							/>
+							<Hint text="Show commit author and summary at the end of the current line. Hover or press gB for details." />
+						</>
+					)
+				},
+				{
 					keywords: ['Sticky Scroll', 'Sticky Scroll maximum lines'],
 					node: (
 						<>

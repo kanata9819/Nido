@@ -176,6 +176,7 @@ export interface EditorAPI {
 	setWordWrap(id: string, enabled: boolean): Promise<void>;
 	setMethodSeparators(id: string, enabled: boolean): Promise<void>;
 	setInlayHints(id: string, enabled: boolean): Promise<void>;
+	setInlineGitBlame(id: string, enabled: boolean): Promise<void>;
 	setEditorConfig(id: string, enabled: boolean): Promise<void>;
 	click(id: string, row: number, column: number): Promise<void>;
 	hoverAt(id: string, row: number, column: number): Promise<void>;
@@ -190,6 +191,8 @@ export interface EditorAPI {
 	clearGitHunkPreview(id: string): Promise<void>;
 	stepGitHunkPreview(id: string, delta: -1 | 1): Promise<void>;
 	revertGitHunk(id: string, line?: number): Promise<void>;
+	showGitBlameCard(id: string): Promise<void>;
+	clearGitBlameCard(id: string): Promise<void>;
 	runTest(id: string, row: number, column: number, debug: boolean): Promise<void>;
 	scroll(
 		id: string,

@@ -242,7 +242,7 @@ test('Favorite toggling permits only one pending request', async ({ page }) => {
 
 test('workspace changes apply only missing settings and changed values', async ({ page }) => {
 	await page.goto(`${origin}?view=settings`);
-	await expect.poll(() => page.evaluate(() => window.rendererTest?.calls.length)).toBe(6);
+	await expect.poll(() => page.evaluate(() => window.rendererTest?.calls.length)).toBe(7);
 	const alpha = { id: 'alpha', name: 'Renamed Alpha', root: '/alpha' };
 	const beta = { id: 'beta', name: 'Beta', root: '/beta' };
 	await page.evaluate((alpha) => window.rendererTest.render({ workspaces: [alpha] }), alpha);
@@ -251,10 +251,10 @@ test('workspace changes apply only missing settings and changed values', async (
 		([alpha, beta]) => window.rendererTest.render({ workspaces: [beta, alpha] }),
 		[alpha, beta]
 	);
-	await expect.poll(() => page.evaluate(() => window.rendererTest?.calls.length)).toBe(12);
+	await expect.poll(() => page.evaluate(() => window.rendererTest?.calls.length)).toBe(14);
 	expect(
-		await page.evaluate(() => window.rendererTest.calls.slice(6).map((call) => call.args[0]))
-	).toEqual(['beta', 'beta', 'beta', 'beta', 'beta', 'beta']);
+		await page.evaluate(() => window.rendererTest.calls.slice(7).map((call) => call.args[0]))
+	).toEqual(['beta', 'beta', 'beta', 'beta', 'beta', 'beta', 'beta']);
 	await page.evaluate(
 		([alpha, beta]) =>
 			window.rendererTest.render({
@@ -265,13 +265,14 @@ test('workspace changes apply only missing settings and changed values', async (
 					editorConfig: true,
 					methodSeparators: false,
 					inlayHints: false,
+					inlineGitBlame: false,
 					wordWrap: true
 				}
 			}),
 		[alpha, beta]
 	);
-	await expect.poll(() => page.evaluate(() => window.rendererTest?.calls.length)).toBe(14);
-	expect(await page.evaluate(() => window.rendererTest.calls.slice(12))).toEqual([
+	await expect.poll(() => page.evaluate(() => window.rendererTest?.calls.length)).toBe(16);
+	expect(await page.evaluate(() => window.rendererTest.calls.slice(14))).toEqual([
 		{ method: 'setWordWrap', args: ['alpha', true] },
 		{ method: 'setWordWrap', args: ['beta', true] }
 	]);
@@ -286,8 +287,8 @@ test('workspace changes apply only missing settings and changed values', async (
 			}),
 		[alpha, beta]
 	);
-	await expect.poll(() => page.evaluate(() => window.rendererTest?.calls.length)).toBe(16);
-	expect(await page.evaluate(() => window.rendererTest.calls.slice(14))).toEqual([
+	await expect.poll(() => page.evaluate(() => window.rendererTest?.calls.length)).toBe(18);
+	expect(await page.evaluate(() => window.rendererTest.calls.slice(16))).toEqual([
 		{ method: 'setClipboardSharing', args: ['shell', true] },
 		{ method: 'setClipboardSharing', args: ['terminal', true] }
 	]);

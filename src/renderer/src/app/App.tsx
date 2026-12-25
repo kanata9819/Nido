@@ -473,6 +473,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		setFormatOnSave,
 		setStickyScroll,
 		setInlayHints,
+		setInlineGitBlame,
 		setTheme
 	} = settings;
 	const quickSettings = useMemo(
@@ -483,6 +484,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			toggleFormatOnSave: () => setFormatOnSave((value) => !value),
 			toggleStickyScroll: () => setStickyScroll((value) => !value),
 			toggleInlayHints: () => setInlayHints((value) => !value),
+			toggleInlineGitBlame: () => setInlineGitBlame((value) => !value),
 			toggleSidebar: () => setSidebar((value) => !value),
 			cycleTheme: () =>
 				setTheme(
@@ -497,6 +499,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			setFormatOnSave,
 			setStickyScroll,
 			setInlayHints,
+			setInlineGitBlame,
 			setSidebar,
 			setTheme
 		]
@@ -509,13 +512,11 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 	const currentBufferName =
 		state.buffers.find((buffer) => buffer.id === state.current)?.name ?? '';
 	const gitBlame = useCallback((): void => {
-		if (!active || !workspaceRoot || !currentBufferName) {
+		if (!active) {
 			return;
 		}
-		const line = positionsRef.current[active]?.line ?? 1;
-		const rel = relativeFilePath(workspaceRoot, currentBufferName);
-		run(window.nido.gitBlameLine(active, rel, line));
-	}, [active, workspaceRoot, currentBufferName, run]);
+		run(window.nido.showGitBlameCard(active));
+	}, [active, run]);
 	const gitStageHunk = useCallback(
 		(staged: boolean): void => {
 			if (!active || !workspaceRoot || !currentBufferName) {

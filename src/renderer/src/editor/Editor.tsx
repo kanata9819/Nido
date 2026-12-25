@@ -23,6 +23,7 @@ import SignatureHelp from './popups/SignatureHelp';
 import DiagnosticInformation from './popups/DiagnosticInformation';
 import CodeActionsMenu from './popups/CodeActionsMenu';
 import GitHunkPreview from './popups/GitHunkPreview';
+import GitBlameCard from './popups/GitBlameCard';
 import CompletionMenu from './popups/CompletionMenu';
 import EditorOverviewRuler from './EditorOverviewRuler';
 import GKeyGuide from '../palette/GKeyGuide';
@@ -331,7 +332,7 @@ function Editor({
 					event.ctrlKey ||
 					composing.current ||
 					(event.target as Element).closest(
-						'[data-type-information], [data-diagnostic-information], [data-code-actions], [data-git-hunk-preview], [data-completion-menu], [data-g-guide], [data-neovim-ui]'
+						'[data-type-information], [data-diagnostic-information], [data-code-actions], [data-git-hunk-preview], [data-git-blame-card], [data-completion-menu], [data-g-guide], [data-neovim-ui]'
 					)
 				) {
 					return;
@@ -476,6 +477,15 @@ function Editor({
 						id={id}
 						input={input}
 						onError={onError}
+						hidden={!active || blocked}
+					/>
+					<GitBlameCard
+						id={id}
+						input={input}
+						onError={onError}
+						getHoverAnchor={getHoverAnchor}
+						onCardPointerEnter={hoverCardPointerEnter}
+						onCardPointerLeave={hoverCardPointerLeave}
 						hidden={!active || blocked}
 					/>
 				</>

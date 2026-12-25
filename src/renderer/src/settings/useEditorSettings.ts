@@ -139,6 +139,7 @@ export function useEditorSettings(): EditorSettings {
 	const [historyEnabled, setHistoryEnabled] = useStoredFlag('nido.historyEnabled', true);
 	const [methodSeparators, setMethodSeparators] = useStoredFlag('nido.methodSeparators', false);
 	const [inlayHints, setInlayHints] = useStoredFlag('nido.inlayHints', false);
+	const [inlineGitBlame, setInlineGitBlame] = useStoredFlag('nido.inlineGitBlame', true);
 	// The GitHub extension (pull requests and issues) is off until enabled on the Extensions page.
 	const [githubEnabled, setGithubEnabled] = useStoredFlag('nido.githubEnabled', false);
 	const [stickyScroll, setStickyScroll] = useStoredFlag('nido.stickyScroll', true);
@@ -261,6 +262,8 @@ export function useEditorSettings(): EditorSettings {
 		setMethodSeparators,
 		inlayHints,
 		setInlayHints,
+		inlineGitBlame,
+		setInlineGitBlame,
 		stickyScroll,
 		setStickyScroll,
 		stickyScrollMaxLines,
@@ -331,6 +334,8 @@ export interface EditorSettings {
 	setMethodSeparators: Dispatch<SetStateAction<boolean>>;
 	inlayHints: boolean;
 	setInlayHints: Dispatch<SetStateAction<boolean>>;
+	inlineGitBlame: boolean;
+	setInlineGitBlame: Dispatch<SetStateAction<boolean>>;
 	stickyScroll: boolean;
 	setStickyScroll: Dispatch<SetStateAction<boolean>>;
 	stickyScrollMaxLines: number;

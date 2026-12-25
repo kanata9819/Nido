@@ -1009,6 +1009,7 @@ test('settings can be navigated and changed entirely with the keyboard', async (
 			'Word wrap',
 			'Method separators',
 			'Inlay hints',
+			'Inline Git blame',
 			'Sticky Scroll'
 		]) {
 			await page.keyboard.press('j');

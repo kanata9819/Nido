@@ -55,6 +55,17 @@ end`,
 		]);
 	}
 
+	/** Show or hide inline Git blame annotations at the end of the current line. */
+	async setInlineGitBlame(enabled: boolean): Promise<void> {
+		if (this.workspace.kind === 'terminal') {
+			return;
+		}
+		await this.client.request('nvim_exec_lua', [
+			"require('nido_git_blame').set_enabled(...)",
+			[enabled]
+		]);
+	}
+
 	async setWordWrap(enabled: boolean): Promise<void> {
 		if (this.workspace.kind === 'terminal') {
 			return;

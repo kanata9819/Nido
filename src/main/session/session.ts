@@ -625,6 +625,10 @@ export class Session {
 		return this.options.setInlayHints(enabled);
 	}
 
+	setInlineGitBlame(enabled: boolean): Promise<void> {
+		return this.options.setInlineGitBlame(enabled);
+	}
+
 	setWordWrap(enabled: boolean): Promise<void> {
 		return this.options.setWordWrap(enabled);
 	}
@@ -696,6 +700,14 @@ export class Session {
 
 	revertGitHunk(line?: number): Promise<void> {
 		return this.interaction.revertGitHunk(line);
+	}
+
+	showGitBlameCard(): Promise<void> {
+		return this.interaction.showGitBlameCard();
+	}
+
+	clearGitBlameCard(): Promise<void> {
+		return this.interaction.clearGitBlameCard();
 	}
 
 	/** Resolve the test at a one-based screen position without moving the editing cursor. */

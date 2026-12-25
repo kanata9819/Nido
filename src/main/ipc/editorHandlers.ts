@@ -158,6 +158,8 @@ function registerInputHandlers({ handle, session }: EditorHandlerDeps): void {
 			line === undefined ? undefined : integer(line, Number.MAX_SAFE_INTEGER)
 		)
 	);
+	handle('showGitBlameCard', (id) => session(id).showGitBlameCard());
+	handle('clearGitBlameCard', (id) => session(id).clearGitBlameCard());
 	handle('paste', (id, value) => session(id).paste(text(value)));
 	handle('pasteClipboard', (id) => session(id).paste(() => clipboard.readText()));
 }
@@ -176,7 +178,8 @@ function registerSettingHandlers({ handle, session }: EditorHandlerDeps): void {
 			'Invalid method separator setting.',
 			(s, on) => s.setMethodSeparators(on)
 		],
-		inlayHints: ['Invalid inlay hints setting.', (s, on) => s.setInlayHints(on)]
+		inlayHints: ['Invalid inlay hints setting.', (s, on) => s.setInlayHints(on)],
+		inlineGitBlame: ['Invalid inline Git blame setting.', (s, on) => s.setInlineGitBlame(on)]
 	} satisfies Record<string, [string, (s: Session, enabled: boolean) => unknown]>;
 	for (const [name, [message, apply]] of Object.entries(toggles)) {
 		handle(name, (id, enabled) => apply(session(id), boolean(enabled, message)));

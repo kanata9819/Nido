@@ -1,0 +1,458 @@
+-- Inline Git blame ghost annotation at end of current line and commit detail card.
+local api = vim.api
+local M = {}
+
+local ns = api.nvim_create_namespace('nido_git_blame')
+local blame_timer = vim.uv.new_timer()
+if blame_timer then
+  blame_timer:unref()
+end
+local stopped = false
+local enabled = false
+local generation = 0
+local card_generation = 0
+local card_visible = false
+local card_source
+local active_process
+local roots = {}
+local current_blame
+
+local function set_colors()
+  api.nvim_set_hl(0, 'NidoGitBlame', { fg = '#6e7681', italic = true })
+end
+set_colors()
+api.nvim_create_autocmd('ColorScheme', { callback = set_colors })
+
+local function stop_timer()
+  if not stopped and blame_timer and not blame_timer:is_closing() then
+    blame_timer:stop()
+  end
+end
+
+local function kill_process()
+  local proc = active_process
+  active_process = nil
+  if proc and proc.handle then
+    pcall(proc.handle.kill, proc.handle, 15)
+  end
+end
+
+local function clear_extmark(buf)
+  if buf and api.nvim_buf_is_valid(buf) then
+    api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+  elseif current_blame and api.nvim_buf_is_valid(current_blame.buf) then
+    api.nvim_buf_clear_namespace(current_blame.buf, ns, 0, -1)
+  end
+end
+
+function M.clear_card(only_mouse)
+  if only_mouse and card_source ~= 'mouse' then
+    return
+  end
+  card_generation = card_generation + 1
+  if card_visible and vim.g.nido_channel then
+    card_visible = false
+    card_source = nil
+    vim.rpcnotify(vim.g.nido_channel, 'nido:gitBlameCard', vim.NIL)
+  end
+end
+
+local function invalidate_blame(clear_mark)
+  generation = generation + 1
+  stop_timer()
+  kill_process()
+  if clear_mark then
+    clear_extmark()
+    current_blame = nil
+  end
+end
+
+local function format_relative_time(epoch_seconds)
+  if type(epoch_seconds) ~= 'number' or epoch_seconds <= 0 then
+    return ''
+  end
+  local diff = math.max(0, os.time() - epoch_seconds)
+  if diff < 60 then return 'just now' end
+  if diff < 3600 then return math.floor(diff / 60) .. 'm ago' end
+  if diff < 86400 then return math.floor(diff / 3600) .. 'h ago' end
+  if diff < 604800 then return math.floor(diff / 86400) .. 'd ago' end
+  if diff < 2592000 then return math.floor(diff / 604800) .. 'w ago' end
+  if diff < 31536000 then return math.floor(diff / 2592000) .. 'mo ago' end
+  return math.floor(diff / 31536000) .. 'y ago'
+end
+
+local function truncate_text(text, max_chars)
+  if vim.fn.strchars(text) <= max_chars then
+    return text
+  end
+  return vim.fn.strcharpart(text, 0, max_chars - 1) .. '…'
+end
+
+local function serialize_buffer(buf)
+  local lines = api.nvim_buf_get_lines(buf, 0, -1, false)
+  local sep = vim.bo[buf].fileformat == 'dos' and '\r\n'
+    or (vim.bo[buf].fileformat == 'mac' and '\r' or '\n')
+  local eol = vim.bo[buf].endofline
+  local text = table.concat(lines, sep) .. (eol and sep or '')
+  if eol and #lines == 1 and lines[1] == '' then
+    local bytes = api.nvim_buf_call(buf, function() return vim.fn.wordcount().bytes end)
+    if bytes == 0 then
+      return ''
+    end
+  end
+  return text
+end
+
+local function parse_porcelain(stdout)
+  local lines = vim.split(stdout or '', '\n', { plain = true })
+  local hash = (lines[1] or ''):match('^([%x]+)') or ''
+  if hash == '' then
+    return nil
+  end
+  local uncommitted = hash:match('^0+$') ~= nil
+  local author, mail, summary, date = '', '', '', ''
+  local author_time = 0
+  for _, entry in ipairs(lines) do
+    entry = entry:gsub('\r$', '')
+    if entry:sub(1, 7) == 'author ' then
+      author = vim.trim(entry:sub(8))
+    elseif entry:sub(1, 12) == 'author-mail ' then
+      mail = vim.trim(entry:sub(13)):gsub('^<', ''):gsub('>$', '')
+    elseif entry:sub(1, 12) == 'author-time ' then
+      author_time = tonumber(vim.trim(entry:sub(13))) or 0
+      if author_time > 0 then
+        date = os.date('!%Y-%m-%d', author_time)
+      end
+    elseif entry:sub(1, 8) == 'summary ' then
+      summary = vim.trim(entry:sub(9))
+    end
+  end
+  return {
+    hash = hash,
+    shortHash = uncommitted and '0000000' or hash:sub(1, 7),
+    author = author,
+    authorMail = mail,
+    date = date,
+    relativeTime = format_relative_time(author_time),
+    summary = summary,
+    uncommitted = uncommitted,
+  }
+end
+
+local function spawn_git(cwd, args, stdin_text, timeout_ms, callback)
+  local command = { 'git', '--no-pager', '--literal-pathspecs', '-C', cwd }
+  vim.list_extend(command, args)
+  local token = {}
+  active_process = token
+  local opts = { text = true, timeout = timeout_ms or 2000 }
+  if stdin_text ~= nil then
+    opts.stdin = stdin_text
+  end
+  local ok, proc = pcall(vim.system, command, opts, vim.schedule_wrap(function(result)
+    if active_process ~= token then return end
+    active_process = nil
+    if stopped then return end
+    callback(result)
+  end))
+  if ok then
+    token.handle = proc
+  else
+    active_process = nil
+    callback({ code = 1, stdout = '' })
+  end
+end
+
+local function resolve_relpath(root, name)
+  local rel = vim.fs.relpath(root, name)
+  if not rel and vim.fn.has('win32') == 1 then
+    local real_root = vim.uv.fs_realpath(root) or root
+    local real_name = vim.uv.fs_realpath(name) or name
+    local prefix = vim.fs.normalize(real_root):gsub('/+$', '') .. '/'
+    local normalized = vim.fs.normalize(real_name)
+    if normalized:sub(1, #prefix):lower() == prefix:lower() then
+      rel = normalized:sub(#prefix + 1)
+    end
+  end
+  return rel and rel:gsub('\\', '/') or nil
+end
+
+local function resolve_root(buf, name, gen, callback)
+  local cached = roots[buf]
+  if cached and cached.name == name then
+    if cached.root == false then
+      callback(nil)
+    else
+      callback(cached)
+    end
+    return
+  end
+  spawn_git(vim.fs.dirname(name), { 'rev-parse', '--show-toplevel' }, nil, 1500, function(res)
+    if stopped or gen ~= generation or not api.nvim_buf_is_valid(buf)
+        or api.nvim_buf_get_name(buf) ~= name then
+      return
+    end
+    local root = (res.stdout or ''):gsub('[\r\n]+$', '')
+    if res.code ~= 0 or root == '' then
+      roots[buf] = { name = name, root = false }
+      callback(nil)
+      return
+    end
+    local rel = resolve_relpath(root, name)
+    if not rel then
+      roots[buf] = { name = name, root = false }
+      callback(nil)
+      return
+    end
+    local entry = { name = name, root = root, relpath = rel }
+    roots[buf] = entry
+    callback(entry)
+  end)
+end
+
+local function run_blame(buf, line, on_result)
+  local name = api.nvim_buf_get_name(buf)
+  if name == '' or vim.bo[buf].buftype ~= '' then
+    on_result(nil)
+    return
+  end
+  local tick = api.nvim_buf_get_changedtick(buf)
+  local gen = generation
+  resolve_root(buf, name, gen, function(entry)
+    if stopped or gen ~= generation or not entry or not api.nvim_buf_is_valid(buf)
+        or api.nvim_buf_get_changedtick(buf) ~= tick then
+      if not entry then on_result(nil) end
+      return
+    end
+    local contents = serialize_buffer(buf)
+    spawn_git(
+      entry.root,
+      { 'blame', '--porcelain', '--contents', '-', '-L' .. line .. ',' .. line, '--', entry.relpath },
+      contents,
+      2000,
+      function(res)
+        if stopped or gen ~= generation or not api.nvim_buf_is_valid(buf)
+            or api.nvim_buf_get_changedtick(buf) ~= tick then
+          return
+        end
+        if res.code ~= 0 then
+          on_result(nil)
+          return
+        end
+        local info = parse_porcelain(res.stdout)
+        if not info then
+          on_result(nil)
+          return
+        end
+        on_result(info, entry.root, tick)
+      end
+    )
+  end)
+end
+
+local function render_inline(buf, line, tick, root, info)
+  clear_extmark(buf)
+  if not enabled or stopped or not api.nvim_buf_is_valid(buf)
+      or api.nvim_get_current_buf() ~= buf
+      or api.nvim_buf_get_changedtick(buf) ~= tick
+      or vim.fn.mode(1) ~= 'n' then
+    current_blame = nil
+    return
+  end
+  if api.nvim_win_get_cursor(0)[1] ~= line then
+    current_blame = nil
+    return
+  end
+  local label
+  if info.uncommitted then
+    label = '   You · Uncommitted changes'
+  else
+    local who = info.author ~= '' and info.author or 'Unknown'
+    local when = info.relativeTime ~= '' and (', ' .. info.relativeTime) or ''
+    local sum = info.summary ~= '' and (' · ' .. truncate_text(info.summary, 56)) or ''
+    label = '   ' .. who .. when .. sum
+  end
+  current_blame = {
+    buf = buf,
+    line = line,
+    tick = tick,
+    root = root,
+    info = info,
+    labelWidth = vim.fn.strdisplaywidth(label),
+  }
+  if #vim.diagnostic.get(buf, { lnum = line - 1 }) > 0 then
+    return
+  end
+  api.nvim_buf_set_extmark(buf, ns, line - 1, 0, {
+    virt_text = { { label, 'NidoGitBlame' } },
+    virt_text_pos = 'eol',
+    hl_mode = 'combine',
+    priority = 10,
+  })
+end
+
+local function schedule_inline()
+  invalidate_blame(true)
+  if stopped or not enabled or vim.fn.mode(1) ~= 'n' then
+    return
+  end
+  local buf = api.nvim_get_current_buf()
+  if vim.bo[buf].buftype ~= '' or api.nvim_buf_get_name(buf) == '' then
+    return
+  end
+  if not blame_timer or blame_timer:is_closing() then
+    return
+  end
+  local line = api.nvim_win_get_cursor(0)[1]
+  local gen = generation
+  blame_timer:start(180, 0, vim.schedule_wrap(function()
+    if stopped or not enabled or gen ~= generation or api.nvim_get_current_buf() ~= buf
+        or vim.fn.mode(1) ~= 'n' or api.nvim_win_get_cursor(0)[1] ~= line then
+      return
+    end
+    run_blame(buf, line, function(info, root, tick)
+      if info then
+        render_inline(buf, line, tick, root, info)
+      end
+    end)
+  end))
+end
+
+local function publish_card(source, line, info, body)
+  if not vim.g.nido_channel then return end
+  card_generation = card_generation + 1
+  card_visible = true
+  card_source = source
+  vim.rpcnotify(vim.g.nido_channel, 'nido:gitBlameCard', {
+    generation = card_generation,
+    source = source,
+    focus = source == 'keyboard',
+    line = line,
+    info = info,
+    body = body or '',
+  })
+end
+
+function M.show_card(source)
+  source = source == 'mouse' and 'mouse' or 'keyboard'
+  local buf = api.nvim_get_current_buf()
+  if vim.bo[buf].buftype ~= '' or api.nvim_buf_get_name(buf) == '' then
+    if source == 'keyboard' then
+      vim.notify('No Git blame available for this file.', vim.log.levels.INFO, { title = 'Git blame' })
+    end
+    return
+  end
+  if source == 'keyboard' then
+    pcall(function() require('nido_hover').clear() end)
+    pcall(function() require('nido_diagnostics').hide() end)
+    pcall(function() require('nido_code_actions').clear() end)
+  end
+  local line = api.nvim_win_get_cursor(0)[1]
+  local tick = api.nvim_buf_get_changedtick(buf)
+
+  local function finish_with(info, root)
+    if not info then
+      if source == 'keyboard' then
+        vim.notify('No Git blame available for this file.', vim.log.levels.INFO, { title = 'Git blame' })
+      end
+      return
+    end
+    if info.uncommitted or not root then
+      publish_card(source, line, info, '')
+      return
+    end
+    local cgen = card_generation
+    spawn_git(root, { 'show', '-s', '--format=%b', info.hash }, nil, 1500, function(res)
+      if stopped or cgen ~= card_generation then return end
+      local body = res.code == 0 and vim.trim(res.stdout or ''):gsub('\r\n', '\n') or ''
+      publish_card(source, line, info, body)
+    end)
+  end
+
+  if current_blame and current_blame.buf == buf and current_blame.line == line
+      and current_blame.tick == tick then
+    finish_with(current_blame.info, current_blame.root)
+    return
+  end
+  invalidate_blame(false)
+  run_blame(buf, line, function(info, root)
+    finish_with(info, root)
+  end)
+end
+
+function M.hover_at(screenrow, screencol)
+  if not enabled or stopped or not current_blame then
+    return false
+  end
+  local win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
+  if current_blame.buf ~= buf or not api.nvim_buf_is_valid(buf) then
+    return false
+  end
+  local text = api.nvim_buf_get_lines(buf, current_blame.line - 1, current_blame.line, false)[1] or ''
+  local sp = vim.fn.screenpos(win, current_blame.line, math.max(1, #text))
+  if sp.row == 0 or sp.row ~= screenrow then
+    return false
+  end
+  local start_col = #text == 0 and (sp.col - 1) or sp.endcol
+  local width = current_blame.labelWidth or 60
+  if screencol > start_col and screencol <= start_col + width then
+    M.show_card('mouse')
+    return true
+  end
+  return false
+end
+
+function M.is_enabled()
+  return enabled
+end
+
+function M.set_enabled(flag)
+  enabled = flag == true
+  if not enabled then
+    invalidate_blame(true)
+    M.clear_card(true)
+  else
+    schedule_inline()
+  end
+end
+
+api.nvim_create_autocmd({ 'CursorMoved', 'BufEnter', 'BufWritePost', 'FocusGained' }, {
+  callback = function()
+    if enabled then
+      schedule_inline()
+    end
+  end,
+})
+api.nvim_create_autocmd({ 'InsertEnter', 'BufLeave', 'WinLeave', 'FocusLost' }, {
+  callback = function()
+    invalidate_blame(true)
+    M.clear_card(false)
+  end,
+})
+api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI', 'TextChangedP' }, {
+  callback = function(event)
+    if event.buf == api.nvim_get_current_buf() then
+      invalidate_blame(true)
+      M.clear_card(false)
+    end
+  end,
+})
+api.nvim_create_autocmd({ 'BufDelete', 'BufUnload', 'BufWipeout' }, {
+  callback = function(event)
+    roots[event.buf] = nil
+    if current_blame and current_blame.buf == event.buf then
+      current_blame = nil
+    end
+  end,
+})
+api.nvim_create_autocmd('VimLeavePre', {
+  callback = function()
+    if stopped then return end
+    invalidate_blame(true)
+    stopped = true
+    if blame_timer and not blame_timer:is_closing() then
+      blame_timer:close()
+    end
+  end,
+})
+
+return M

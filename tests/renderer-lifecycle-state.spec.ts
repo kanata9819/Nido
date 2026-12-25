@@ -328,6 +328,7 @@ test('settings ignore obsolete failures after a newer request for the same value
 				editorConfig: true,
 				methodSeparators: false,
 				inlayHints: false,
+				inlineGitBlame: false,
 				wordWrap: true
 			}
 		})
@@ -341,6 +342,7 @@ test('settings ignore obsolete failures after a newer request for the same value
 				editorConfig: true,
 				methodSeparators: false,
 				inlayHints: false,
+				inlineGitBlame: false,
 				wordWrap: false
 			}
 		})
