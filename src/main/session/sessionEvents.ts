@@ -5,6 +5,7 @@ import type {
 	SessionState,
 	ReferencePreview,
 	DiagnosticDetails,
+	GitHunkPreviewState,
 	SignatureHelpState
 } from '../../shared/types';
 import { applyNeovimUI, emptyNeovimUI, type NeovimUIPatch } from '../../shared/neovimUI';
@@ -357,6 +358,41 @@ export class SessionEvents {
 					id: this.workspaceId,
 					available: args[0] === true,
 					preferred: args[1] === true
+				});
+				break;
+			}
+			case 'nido:gitHunkPreview': {
+				const raw = args[0] as Partial<GitHunkPreviewState> | null | undefined;
+				if (!raw || typeof raw !== 'object') {
+					this.sendToRenderer({
+						type: 'gitHunkPreview',
+						id: this.workspaceId,
+						preview: null
+					});
+					break;
+				}
+				const preview: GitHunkPreviewState = {
+					generation: typeof raw.generation === 'number' ? raw.generation : 0,
+					path: typeof raw.path === 'string' ? this.safeFilePath(raw.path) : '',
+					relativePath: typeof raw.relativePath === 'string' ? raw.relativePath : '',
+					index: typeof raw.index === 'number' ? raw.index : 1,
+					total: typeof raw.total === 'number' ? raw.total : 1,
+					kind:
+						raw.kind === 'added' || raw.kind === 'deleted' || raw.kind === 'changed'
+							? raw.kind
+							: 'changed',
+					startLine: typeof raw.startLine === 'number' ? raw.startLine : 1,
+					lineCount: typeof raw.lineCount === 'number' ? raw.lineCount : 0,
+					oldStartLine: typeof raw.oldStartLine === 'number' ? raw.oldStartLine : 1,
+					oldLines: Array.isArray(raw.oldLines) ? raw.oldLines.map(String) : [],
+					newLines: Array.isArray(raw.newLines) ? raw.newLines.map(String) : [],
+					canStage: raw.canStage === true,
+					modified: raw.modified === true
+				};
+				this.sendToRenderer({
+					type: 'gitHunkPreview',
+					id: this.workspaceId,
+					preview
 				});
 				break;
 			}

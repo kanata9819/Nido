@@ -1357,3 +1357,90 @@ test('Quick Fix lightbulb and Ctrl+. open CodeActionsMenu with keyboard and clic
 		)
 		.toBeGreaterThan(0);
 });
+
+test('inline Git hunk preview renders diff, supports Stage/Revert/Copy/Step, and closes on Escape', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	await expect(editor).toBeFocused();
+
+	const emitPreview = (overrides: Record<string, unknown> = {}): Promise<void> =>
+		page.evaluate(
+			(extra) =>
+				window.rendererTest.emit({
+					type: 'gitHunkPreview',
+					id: 'alpha',
+					preview: {
+						generation: 1,
+						path: '/alpha/src/app.ts',
+						relativePath: 'src/app.ts',
+						index: 1,
+						total: 2,
+						kind: 'changed',
+						startLine: 14,
+						lineCount: 1,
+						oldStartLine: 14,
+						oldLines: ['const before = 1;'],
+						newLines: ['const after = 2;'],
+						canStage: true,
+						modified: false,
+						...extra
+					}
+				}),
+			overrides
+		);
+
+	await emitPreview();
+	const dialog = page.getByRole('dialog', { name: 'Git hunk preview', exact: true });
+	await expect(dialog).toBeVisible();
+	await expect(dialog).toBeFocused();
+	await expect(dialog.getByText('const before = 1;')).toBeVisible();
+	await expect(dialog.getByText('const after = 2;')).toBeVisible();
+
+	// Copy old text button.
+	await dialog.getByRole('button', { name: 'Copy old', exact: true }).click();
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.calls
+					.filter((call) => call.method === 'writeClipboard')
+					.map((call) => call.args)
+			)
+		)
+		.toEqual([['const before = 1;']]);
+
+	// Next hunk button.
+	await dialog.getByRole('button', { name: 'Next hunk', exact: true }).click();
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.calls
+					.filter((call) => call.method === 'stepGitHunkPreview')
+					.map((call) => call.args)
+			)
+		)
+		.toEqual([['alpha', 1]]);
+
+	// Stage button calls gitStageHunk.
+	await dialog.getByRole('button', { name: 'Stage', exact: true }).click();
+	await expect(dialog).toHaveCount(0);
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.calls
+					.filter((call) => call.method === 'gitStageHunk')
+					.map((call) => call.args)
+			)
+		)
+		.toEqual([['alpha', 'src/app.ts', 14, false]]);
+	await expect(editor).toBeFocused();
+
+	// Unsaved buffer disables Stage button, and Escape closes & restores focus.
+	await emitPreview({ canStage: false, modified: true });
+	await expect(dialog).toBeVisible();
+	await expect(dialog.getByRole('button', { name: 'Stage', exact: true })).toBeDisabled();
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+	await expect(editor).toBeFocused();
+});

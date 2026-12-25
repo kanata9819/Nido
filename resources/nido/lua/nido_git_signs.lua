@@ -24,6 +24,8 @@ local rendered = {}
 local buffer_hunks = {}
 local active = {}
 local stopped = false
+local preview_generation = 0
+local preview_visible = false
 local M = {}
 
 -- Committed bytes as the buffer holds them: Neovim converts the encoding, drops a byte
@@ -246,7 +248,7 @@ function M.refresh(buffer, text_only)
     -- Read bytes: text mode would turn every CRLF into LF, whatever the buffer's 'fileformat'.
     git(root, {'show', head .. ':' .. path}, function(committed)
       if committed.code == 0 then
-        bases[buffer] = {name=name, root=root, head=head, text=committed.stdout}
+        bases[buffer] = {name=name, root=root, head=head, text=committed.stdout, relpath=path}
         render(committed.stdout)
         return
       end
@@ -354,25 +356,128 @@ function M.jump_hunk(delta)
   return true
 end
 
---- Revert the Git hunk at the cursor in the current buffer back to HEAD.
-function M.revert_hunk()
-  local buf = api.nvim_get_current_buf()
+--- Find the Git hunk covering 1-based `line` in `buf`.
+local function find_hunk_at(buf, line)
   local list = buffer_hunks[buf]
-  local cache = decoded[buf]
-  if not list or #list == 0 or not cache or type(cache.text) ~= 'string' then
-    return false
+  if not list or #list == 0 then
+    return nil
   end
-  local line = api.nvim_win_get_cursor(0)[1]
-  local match
-  for _, hunk in ipairs(list) do
+  local line_count = math.max(1, api.nvim_buf_line_count(buf))
+  for idx, hunk in ipairs(list) do
     local start_b, count_b = hunk[3], hunk[4]
-    local anchor = math.max(1, start_b)
-    local end_b = count_b == 0 and anchor or (start_b + count_b - 1)
-    if line >= anchor and line <= end_b then
-      match = hunk
-      break
+    if count_b == 0 then
+      local anchor = math.max(1, start_b)
+      local sign_line = math.min(start_b + 1, line_count)
+      if line == anchor or line == sign_line then
+        return hunk, idx, #list
+      end
+    else
+      local start_line = math.max(1, start_b)
+      local end_line = start_b + count_b - 1
+      if line >= start_line and line <= end_line then
+        return hunk, idx, #list
+      end
     end
   end
+  return nil
+end
+
+--- Whether 1-based `line` in `buf` has a Git hunk.
+function M.has_hunk_at(buf, line)
+  buf = (not buf or buf == 0) and api.nvim_get_current_buf() or buf
+  return find_hunk_at(buf, line) ~= nil
+end
+
+--- Clear the inline Git hunk preview card.
+function M.clear_hunk_preview()
+  preview_generation = preview_generation + 1
+  if preview_visible and vim.g.nido_channel then
+    preview_visible = false
+    vim.rpcnotify(vim.g.nido_channel, 'nido:gitHunkPreview', vim.NIL)
+  end
+end
+
+--- Publish the inline Git hunk preview for `line_override` (or cursor line).
+function M.preview_hunk(line_override)
+  local buf = api.nvim_get_current_buf()
+  local target_line = line_override or api.nvim_win_get_cursor(0)[1]
+  local hunk, idx, total = find_hunk_at(buf, target_line)
+  if not hunk then
+    M.clear_hunk_preview()
+    vim.notify('No Git change at the current line.', vim.log.levels.INFO, { title = 'Git hunk' })
+    return false
+  end
+  local start_a, count_a, start_b, count_b = hunk[1], hunk[2], hunk[3], hunk[4]
+  local old_lines = {}
+  local cache = decoded[buf]
+  if count_a > 0 and cache and type(cache.text) == 'string' then
+    local base_lines = vim.split(cache.text, '\n', { plain = true })
+    for i = start_a, start_a + count_a - 1 do
+      old_lines[#old_lines + 1] = base_lines[i] or ''
+    end
+  end
+  local new_lines = {}
+  if count_b > 0 then
+    new_lines = api.nvim_buf_get_lines(buf, start_b - 1, start_b - 1 + count_b, false)
+  end
+  local kind = count_b == 0 and 'deleted' or (count_a == 0 and 'added' or 'changed')
+  local base_info = bases[buf]
+  local can_stage = (not vim.bo[buf].modified) and base_info ~= nil and type(base_info.relpath) == 'string'
+  pcall(function() require('nido_hover').clear() end)
+  pcall(function() require('nido_diagnostics').hide() end)
+  pcall(function() require('nido_code_actions').clear() end)
+  preview_generation = preview_generation + 1
+  preview_visible = true
+  if vim.g.nido_channel then
+    vim.rpcnotify(vim.g.nido_channel, 'nido:gitHunkPreview', {
+      generation = preview_generation,
+      path = api.nvim_buf_get_name(buf),
+      relativePath = base_info and base_info.relpath or '',
+      index = idx,
+      total = total,
+      kind = kind,
+      startLine = math.max(1, start_b),
+      lineCount = count_b,
+      oldStartLine = start_a,
+      oldLines = old_lines,
+      newLines = new_lines,
+      canStage = can_stage,
+      modified = vim.bo[buf].modified == true,
+    })
+  end
+  return true
+end
+
+--- Jump to the next/previous Git hunk and immediately open its preview.
+function M.step_hunk_preview(delta)
+  if M.jump_hunk(delta) then
+    return M.preview_hunk()
+  end
+  return false
+end
+
+api.nvim_create_autocmd({ 'BufLeave', 'WinLeave', 'InsertEnter' }, {
+  callback = function()
+    M.clear_hunk_preview()
+  end,
+})
+api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI', 'TextChangedP' }, {
+  callback = function(event)
+    if event.buf == api.nvim_get_current_buf() then
+      M.clear_hunk_preview()
+    end
+  end,
+})
+
+--- Revert the Git hunk at `line_override` (or the cursor) in the current buffer back to HEAD.
+function M.revert_hunk(line_override)
+  local buf = api.nvim_get_current_buf()
+  local cache = decoded[buf]
+  if not cache or type(cache.text) ~= 'string' then
+    return false
+  end
+  local line = line_override or api.nvim_win_get_cursor(0)[1]
+  local match = find_hunk_at(buf, line)
   if not match then
     return false
   end
@@ -385,6 +490,7 @@ function M.revert_hunk()
   local replace_start = count_b == 0 and start_b or (start_b - 1)
   local replace_end = replace_start + count_b
   api.nvim_buf_set_lines(buf, replace_start, replace_end, false, replacement)
+  M.clear_hunk_preview()
   M.refresh(buf, true)
   return true
 end

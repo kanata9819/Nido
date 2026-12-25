@@ -1,0 +1,164 @@
+.card {
+	position: absolute;
+	z-index: 25;
+	width: min(560px, calc(100% - 24px));
+	max-height: 360px;
+	display: flex;
+	flex-direction: column;
+	background: var(--bg-overlay, #1b1e21);
+	color: var(--fg-primary, #d4d4d4);
+	border: 1px solid var(--border-subtle, #3a4048);
+	border-radius: 6px;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+	outline: none;
+	overflow: hidden;
+}
+
+.header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 6px 8px 6px 10px;
+	border-bottom: 1px solid var(--border-subtle, #2d333b);
+	font-size: 12px;
+	background: rgba(255, 255, 255, 0.02);
+}
+
+.meta {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.badge {
+	font-size: 11px;
+	font-weight: 600;
+	padding: 1px 6px;
+	border-radius: 4px;
+	text-transform: uppercase;
+}
+
+.badge[data-kind='added'] {
+	background: rgba(46, 160, 67, 0.2);
+	color: #56d364;
+}
+
+.badge[data-kind='changed'] {
+	background: rgba(0, 120, 212, 0.22);
+	color: #58a6ff;
+}
+
+.badge[data-kind='deleted'] {
+	background: rgba(248, 81, 73, 0.2);
+	color: #ff7b72;
+}
+
+.range {
+	color: var(--fg-muted, #9da5b4);
+	white-space: nowrap;
+}
+
+.actions {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex-shrink: 0;
+}
+
+.actionButton {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 3px 7px;
+	font-size: 11px;
+	border: 1px solid transparent;
+	border-radius: 4px;
+	background: rgba(255, 255, 255, 0.06);
+	color: var(--fg-primary, #d4d4d4);
+	cursor: pointer;
+}
+
+.actionButton:hover:not(:disabled) {
+	background: rgba(255, 255, 255, 0.12);
+}
+
+.actionButton:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+.dangerButton:hover:not(:disabled) {
+	background: rgba(248, 81, 73, 0.22);
+	color: #ff7b72;
+}
+
+.iconButton {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--fg-muted, #9da5b4);
+	cursor: pointer;
+}
+
+.iconButton:hover:not(:disabled) {
+	background: rgba(255, 255, 255, 0.1);
+	color: var(--fg-primary, #d4d4d4);
+}
+
+.iconButton:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+.body {
+	overflow: auto;
+	max-height: 280px;
+	padding: 6px 0;
+	font-size: 12.5px;
+	line-height: 1.45;
+	user-select: text;
+}
+
+.diffLine {
+	display: flex;
+	gap: 8px;
+	padding: 0 10px;
+	white-space: pre;
+	font-family: inherit;
+}
+
+.diffLine[data-sign='-'] {
+	background: rgba(248, 81, 73, 0.14);
+	color: #ffb4ae;
+}
+
+.diffLine[data-sign='+'] {
+	background: rgba(46, 160, 67, 0.14);
+	color: #aff5b4;
+}
+
+.sign {
+	flex-shrink: 0;
+	width: 1ch;
+	user-select: none;
+	opacity: 0.85;
+}
+
+.code {
+	flex: 1;
+	min-width: 0;
+}
+
+.empty {
+	padding: 8px 12px;
+	color: var(--fg-muted, #9da5b4);
+	font-size: 12px;
+}

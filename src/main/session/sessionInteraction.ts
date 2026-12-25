@@ -401,6 +401,66 @@ export class SessionInteraction {
 		});
 	}
 
+	/** Show the inline Git hunk preview card for the hunk at the cursor. */
+	previewGitHunk(): Promise<void> {
+		return this.enqueue(async () => {
+			if (this.stopped || (await this.awaitingKey())) {
+				return;
+			}
+			await this.restoreScroll();
+			await this.client.request('nvim_exec_lua', [
+				"require('nido_git_signs').preview_hunk()",
+				[]
+			]);
+		});
+	}
+
+	/** Hide the inline Git hunk preview card. */
+	clearGitHunkPreview(): Promise<void> {
+		return this.enqueue(async () => {
+			if (this.stopped || (await this.awaitingKey())) {
+				return;
+			}
+			await this.client.request('nvim_exec_lua', [
+				"require('nido_git_signs').clear_hunk_preview()",
+				[]
+			]);
+		});
+	}
+
+	/** Step to the next/previous Git hunk and show its inline preview. */
+	stepGitHunkPreview(delta: -1 | 1): Promise<void> {
+		return this.enqueue(async () => {
+			this.events.beginScrollBatch();
+			try {
+				if (this.stopped || (await this.awaitingKey())) {
+					return;
+				}
+				await this.restoreScroll();
+				await this.client.request('nvim_exec_lua', [
+					"require('nido_git_signs').step_hunk_preview(...)",
+					[delta]
+				]);
+				await this.client.request('nvim_eval', ['1']);
+			} finally {
+				this.events.endScrollBatch();
+			}
+		});
+	}
+
+	/** Revert the Git hunk at `line` (or the cursor) back to HEAD. */
+	revertGitHunk(line?: number): Promise<void> {
+		return this.enqueue(async () => {
+			if (this.stopped || (await this.awaitingKey())) {
+				return;
+			}
+			await this.client.request('nvim_exec_lua', [
+				"require('nido_git_signs').revert_hunk(...)",
+				line === undefined ? [] : [line]
+			]);
+		});
+	}
+
 	/** Jump to a scope header that sticky scroll shows. */
 	jumpSticky(window: number, buffer: number, line: number): Promise<void> {
 		return this.enqueue(async () => {

@@ -135,6 +135,10 @@ const api: NidoAPI = {
 	applyCodeAction: (id, index, generation) =>
 		ipcRenderer.invoke('nido:applyCodeAction', id, index, generation),
 	clearCodeActions: (id) => ipcRenderer.invoke('nido:clearCodeActions', id),
+	previewGitHunk: (id) => ipcRenderer.invoke('nido:previewGitHunk', id),
+	clearGitHunkPreview: (id) => ipcRenderer.invoke('nido:clearGitHunkPreview', id),
+	stepGitHunkPreview: (id, delta) => ipcRenderer.invoke('nido:stepGitHunkPreview', id, delta),
+	revertGitHunk: (id, line) => ipcRenderer.invoke('nido:revertGitHunk', id, line),
 	runTest: (id, row, column, debug) => ipcRenderer.invoke('nido:runTest', id, row, column, debug),
 	scroll: (id, lines, follow, pixel, columns) =>
 		ipcRenderer.invoke('nido:scroll', id, lines, follow, pixel, columns),

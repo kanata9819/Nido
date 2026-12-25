@@ -98,6 +98,16 @@ function _G.NidoBreakpointClick(_, _, button)
   local info = vim.fn.getwininfo(mouse.winid)[1]
   local digit = vim.fn.screenstring(mouse.screenrow, info.wincol + info.textoff - 2)
   if not digit:match('%d') then return end
+  local cell = vim.fn.screenstring(mouse.screenrow, mouse.screencol)
+  local prev_cell = mouse.screencol > info.wincol
+    and vim.fn.screenstring(mouse.screenrow, mouse.screencol - 1) or ''
+  local signs = require('nido_git_signs')
+  if (cell == '▎' or cell == '▸' or prev_cell == '▎' or prev_cell == '▸')
+      and cell ~= '●' and cell ~= '○'
+      and signs.has_hunk_at(0, mouse.line) then
+    signs.preview_hunk(mouse.line)
+    return
+  end
   require('nido_debug').action('breakpoint', vim.g.nido_channel)
 end
 
