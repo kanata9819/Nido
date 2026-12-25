@@ -713,6 +713,49 @@ test('hover cards preserve syntax highlighting for CRLF fenced code blocks', asy
 	await expect(keyword).toHaveCSS('color', 'rgb(86, 156, 214)');
 });
 
+test('empty hover clear event preserves signature help while non-empty hover replaces it', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
+	await page.goto(`${origin}?view=app`);
+	await expect(page.getByRole('textbox', { name: 'Neovim input', exact: true })).toBeFocused();
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'signatureHelp',
+			id: 'alpha',
+			signature: {
+				signatures: [{ label: 'fn foo(a: i32)', parameters: [{ label: 'a: i32' }] }],
+				activeSignature: 0,
+				activeParameter: 0
+			}
+		})
+	);
+	const sig = page.getByRole('status', { name: 'Signature help' });
+	await expect(sig).toBeVisible();
+
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: '',
+			filetype: '',
+			codeBlocks: []
+		})
+	);
+	await expect(sig).toBeVisible();
+
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: 'Type info',
+			filetype: 'rust',
+			codeBlocks: []
+		})
+	);
+	await expect(sig).toHaveCount(0);
+});
+
 test('closing Quick Open while findFiles is loading does not leak loading text into other palettes', async ({
 	page
 }) => {

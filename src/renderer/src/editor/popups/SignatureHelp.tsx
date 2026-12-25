@@ -92,7 +92,7 @@ export default function SignatureHelp({
 				return;
 			}
 			if (
-				event.type === 'hover' ||
+				(event.type === 'hover' && Boolean(event.markdown)) ||
 				(event.type === 'diagnostics' && event.items.length > 0)
 			) {
 				setState(null);
