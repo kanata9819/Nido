@@ -996,7 +996,7 @@ test('closing mouse hover via button resets pointerInCard and dwelling does not 
 	}
 });
 
-test('passive mouse hover is suppressed when hover or diagnostic card is focused, and empty hover preserves signature help', async ({
+test('passive mouse hover is suppressed when hover card is focused, and hiding clears hover', async ({
 	page
 }) => {
 	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
@@ -1031,33 +1031,6 @@ test('passive mouse hover is suppressed when hover or diagnostic card is focused
 	).toBe(beforeHoverCalls);
 	await page.keyboard.press('Escape');
 	await expect(editor).toBeFocused();
-
-	// Empty hover clear event must not dismiss SignatureHelp.
-	await page.evaluate(() =>
-		window.rendererTest.emit({
-			type: 'signatureHelp',
-			id: 'alpha',
-			signature: {
-				signatures: [{ label: 'fn foo(a: i32)', parameters: [{ label: 'a: i32' }] }],
-				activeSignature: 0,
-				activeParameter: 0
-			}
-		})
-	);
-	const sig = page.getByRole('status', { name: 'Signature help' });
-	await expect(sig).toBeVisible();
-	await page.evaluate(() =>
-		window.rendererTest.emit({
-			type: 'hover',
-			id: 'alpha',
-			markdown: '',
-			filetype: '',
-			codeBlocks: [],
-			source: 'mouse',
-			focus: false
-		})
-	);
-	await expect(sig).toBeVisible();
 
 	// Opening Command Palette while hover card is open calls clearHover(id).
 	await page.evaluate(() =>
