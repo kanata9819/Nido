@@ -174,6 +174,7 @@ assert(vim.fn.maparg('<C-k>', 'n') == '')
 local mapping = vim.fn.maparg('K', 'n', false, true)
 assert(type(mapping.callback) == 'function')
 mapping.callback()
+require('nido_hover').clear()
 assert(#vim.api.nvim_list_wins() == 1)
 assert(vim.bo.filetype == 'typescript')
 local calls = 0
@@ -185,6 +186,7 @@ vim.lsp.buf_request_all = function(buf, method, params, callback)
   callback({[1]={result={contents={kind='markdown', value='A type description'}}}})
 end
 vim.fn.maparg('K', 'n', false, true).callback()
+require('nido_hover').clear()
 local pending
 vim.lsp.buf_request_all = function(_, _, _, callback) pending = callback end
 vim.fn.maparg('K', 'n', false, true).callback()

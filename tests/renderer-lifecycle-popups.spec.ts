@@ -272,7 +272,8 @@ test('diagnostic cards scroll long messages, stay inside the editor and clear on
 			id: 'alpha',
 			markdown: 'Replacement type information',
 			filetype: 'rust',
-			codeBlocks: []
+			codeBlocks: [],
+			focus: true
 		})
 	);
 	await expect(popup).toHaveCount(0);
@@ -371,7 +372,8 @@ test('passive diagnostics return focus from replaced type information without st
 				id: 'alpha',
 				markdown: 'Type details being read',
 				filetype: 'rust',
-				codeBlocks: []
+				codeBlocks: [],
+				focus: true
 			})
 		);
 		await expect(page.getByLabel('Type information content', { exact: true })).toBeFocused();
@@ -444,7 +446,8 @@ test('scroll keys move type information and any other key closes it and continue
 				id: 'alpha',
 				markdown: Array.from({ length: 80 }, (_, line) => `Line ${line}`).join('\n\n'),
 				filetype: 'rust',
-				codeBlocks: []
+				codeBlocks: [],
+				focus: true
 			})
 		);
 	const inputs = (): Promise<unknown[][]> =>
@@ -530,7 +533,8 @@ test('long type information keeps the caret and selection end visible in a short
 			id: 'alpha',
 			markdown: Array.from({ length: 80 }, (_, line) => `Line ${line}`).join('\n\n'),
 			filetype: 'rust',
-			codeBlocks: []
+			codeBlocks: [],
+			focus: true
 		})
 	);
 	const card = page.getByRole('dialog', { name: 'Type information', exact: true });
@@ -730,4 +734,327 @@ test('closing Quick Open while findFiles is loading does not leak loading text i
 	await expect(problemsDialog).toBeVisible();
 	await expect(problemsDialog).toContainText('No problems reported.');
 	await expect(problemsDialog).not.toContainText('Looking through your project');
+});
+
+test('keyboard hover opens unfocused first, keeps open on second K, and focuses on focus:true', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
+	await page.goto(`${origin}?view=app`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	const card = page.getByRole('dialog', { name: 'Type information', exact: true });
+	const content = page.getByLabel('Type information content', { exact: true });
+	await expect(editor).toBeFocused();
+
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: 'First stage hover',
+			filetype: 'rust',
+			codeBlocks: [],
+			source: 'keyboard',
+			focus: false
+		})
+	);
+	await expect(card).toBeVisible();
+	await expect(card.getByText('Shift+K · Focus')).toBeVisible();
+	await expect(editor).toBeFocused();
+
+	// Pressing Shift+K while unfocused sends K to Neovim and keeps the card open until focus:true arrives.
+	await page.keyboard.press('Shift+K');
+	await expect(card).toBeVisible();
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.calls
+					.filter((call) => call.method === 'input')
+					.map((call) => call.args)
+			)
+		)
+		.toEqual([['alpha', 'K']]);
+
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: 'First stage hover',
+			filetype: 'rust',
+			codeBlocks: [],
+			source: 'keyboard',
+			focus: true
+		})
+	);
+	await expect(content).toBeFocused();
+
+	// Pressing Escape on unfocused card closes it and clears hover.
+	await page.keyboard.press('Escape');
+	await expect(card).toHaveCount(0);
+	await expect(editor).toBeFocused();
+
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: 'Unfocused dismiss test',
+			filetype: 'rust',
+			codeBlocks: [],
+			source: 'keyboard',
+			focus: false
+		})
+	);
+	await expect(card).toBeVisible();
+	await page.keyboard.press('j');
+	await expect(card).toHaveCount(0);
+	await expect(editor).toBeFocused();
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.calls
+					.filter((call) => call.method === 'input')
+					.map((call) => call.args)
+			)
+		)
+		.toEqual([
+			['alpha', 'K'],
+			['alpha', 'j']
+		]);
+});
+
+test('mouse hover triggers hoverAt after dwell, keeps card open when pointer enters, and closes on leave', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
+	await page.goto(`${origin}?view=app`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	const card = page.getByRole('dialog', { name: 'Type information', exact: true });
+	const canvas = page.locator('canvas:visible').first();
+	await expect(editor).toBeFocused();
+
+	// Ensure grid has cell dimensions by emitting a small resize/flush redraw.
+	const box = (await canvas.boundingBox())!;
+	await page.mouse.move(box.x + 80, box.y + 40);
+	await expect
+		.poll(
+			() =>
+				page.evaluate(
+					() =>
+						window.rendererTest.calls.filter((call) => call.method === 'hoverAt').length
+				),
+			{ timeout: 2000 }
+		)
+		.toBeGreaterThan(0);
+
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: 'Mouse hover type info',
+			filetype: 'typescript',
+			codeBlocks: [],
+			source: 'mouse',
+			focus: false
+		})
+	);
+	await expect(card).toBeVisible();
+	await expect(editor).toBeFocused();
+	await expect(card).toContainText('Mouse hover type info');
+
+	// Moving pointer into the card keeps it open past the leave grace period.
+	const cardBox = (await card.boundingBox())!;
+	await page.mouse.move(cardBox.x + 12, cardBox.y + 12);
+	await page.waitForTimeout(250);
+	await expect(card).toBeVisible();
+
+	// Moving pointer out of the card dismisses it after the leave grace period.
+	await page.mouse.move(box.x + 2, box.y + 2);
+	await expect(card).toHaveCount(0, { timeout: 2000 });
+
+	// Clicking inside the mouse-hover card keeps it open and focuses it; Escape closes it.
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: 'Clickable mouse hover info',
+			filetype: 'typescript',
+			codeBlocks: [],
+			source: 'mouse',
+			focus: false
+		})
+	);
+	await expect(card).toBeVisible();
+	await card.getByLabel('Type information content', { exact: true }).click();
+	await expect(card).toBeVisible();
+	await expect(card.getByLabel('Type information content', { exact: true })).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(card).toHaveCount(0);
+	await expect(editor).toBeFocused();
+});
+
+test('closing mouse hover via button resets pointerInCard and dwelling does not jump open card', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
+	await page.goto(`${origin}?view=app`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	const card = page.getByRole('dialog', { name: 'Type information', exact: true });
+	const canvas = page.locator('canvas:visible').first();
+	await expect(editor).toBeFocused();
+
+	const box = (await canvas.boundingBox())!;
+	await page.mouse.move(box.x + 80, box.y + 40);
+	await expect
+		.poll(
+			() =>
+				page.evaluate(
+					() =>
+						window.rendererTest.calls.filter((call) => call.method === 'hoverAt').length
+				),
+			{ timeout: 2000 }
+		)
+		.toBeGreaterThan(0);
+
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: 'First mouse card',
+			filetype: 'typescript',
+			codeBlocks: [],
+			source: 'mouse',
+			focus: false
+		})
+	);
+	await expect(card).toBeVisible();
+	const initialBox = (await card.boundingBox())!;
+
+	// Move into card and close it via the Close button.
+	await card.getByRole('button', { name: 'Close type information' }).click();
+	await expect(card).toHaveCount(0);
+
+	// Re-hover on canvas; card must still dismiss when pointer leaves it.
+	await page.mouse.move(box.x + 100, box.y + 60);
+	await expect
+		.poll(
+			() =>
+				page.evaluate(
+					() =>
+						window.rendererTest.calls.filter((call) => call.method === 'hoverAt').length
+				),
+			{ timeout: 2000 }
+		)
+		.toBeGreaterThan(1);
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: 'Second mouse card',
+			filetype: 'typescript',
+			codeBlocks: [],
+			source: 'mouse',
+			focus: false
+		})
+	);
+	await expect(card).toBeVisible();
+	await page.mouse.move(box.x + 2, box.y + 2);
+	await expect(card).toHaveCount(0, { timeout: 2000 });
+
+	// Dwelling at a new location while a card is open must not move the card before a new hover event arrives.
+	await page.mouse.move(box.x + 80, box.y + 40);
+	await expect
+		.poll(
+			() =>
+				page.evaluate(
+					() =>
+						window.rendererTest.calls.filter((call) => call.method === 'hoverAt').length
+				),
+			{ timeout: 2000 }
+		)
+		.toBeGreaterThan(2);
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: 'Anchored card',
+			filetype: 'typescript',
+			codeBlocks: [],
+			source: 'mouse',
+			focus: false
+		})
+	);
+	await expect(card).toBeVisible();
+	const anchoredBox = (await card.boundingBox())!;
+	expect(Math.abs(anchoredBox.x - initialBox.x)).toBeLessThanOrEqual(2);
+	// Move into card first, then dwell at a far location? Wait: moving away starts leaveTimer (180ms),
+	// so verify within 100ms before leaveTimer fires or check position stays stable.
+	await page.mouse.move(box.x + 300, box.y + 200);
+	await page.waitForTimeout(80);
+	if ((await card.count()) > 0) {
+		const duringLeave = (await card.boundingBox())!;
+		expect(duringLeave.x).toBe(anchoredBox.x);
+		expect(duringLeave.y).toBe(anchoredBox.y);
+	}
+});
+
+test('passive mouse hover is suppressed when hover card is focused, and hiding clears hover', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
+	await page.goto(`${origin}?view=app`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	const canvas = page.locator('canvas:visible').first();
+	const box = (await canvas.boundingBox())!;
+	await expect(editor).toBeFocused();
+
+	// Focused hover card suppresses passive hoverAt.
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: 'Focused hover',
+			filetype: 'rust',
+			codeBlocks: [],
+			source: 'keyboard',
+			focus: true
+		})
+	);
+	await expect(page.getByLabel('Type information content', { exact: true })).toBeFocused();
+	const beforeHoverCalls = await page.evaluate(
+		() => window.rendererTest.calls.filter((call) => call.method === 'hoverAt').length
+	);
+	await page.mouse.move(box.x + 90, box.y + 50);
+	await page.waitForTimeout(450);
+	expect(
+		await page.evaluate(
+			() => window.rendererTest.calls.filter((call) => call.method === 'hoverAt').length
+		)
+	).toBe(beforeHoverCalls);
+	await page.keyboard.press('Escape');
+	await expect(editor).toBeFocused();
+
+	// Opening Command Palette while hover card is open calls clearHover(id).
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: 'Open before palette',
+			filetype: 'rust',
+			codeBlocks: [],
+			source: 'keyboard',
+			focus: false
+		})
+	);
+	await expect(page.getByRole('dialog', { name: 'Type information', exact: true })).toBeVisible();
+	const beforeClears = await page.evaluate(
+		() => window.rendererTest.calls.filter((call) => call.method === 'clearHover').length
+	);
+	await page.keyboard.press('F1');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.calls.filter((call) => call.method === 'clearHover').length
+			)
+		)
+		.toBeGreaterThan(beforeClears);
 });

@@ -6,7 +6,7 @@ import styles from './TypeInformation.module.css';
 import proseStyles from '../../ui/Prose.module.css';
 import type { NidoEvent } from '../../../../shared/types';
 import OverlayPresence from '../../ui/OverlayPresence';
-import { placeNearCursor } from '../../ui/popupPosition';
+import { placeNearCursor, placeNearPoint, type PopupAnchorPoint } from '../../ui/popupPosition';
 import { vimKey } from '../../keyboard/keyboard';
 import { cycleFocus, lineKeys, scrollLines, scrollPage } from '../../ui/popupKeys';
 import HoverMarkdown from './hover/HoverMarkdown';
@@ -207,34 +207,52 @@ function hoverKeyDown(
 }
 
 /**
- * The hover card (K in the editor): the language server's Markdown documentation for the
- * symbol under the cursor, with code blocks highlighted like the editor. It takes focus, so
- * it can be scrolled with the keyboard; Esc returns to the editor.
+ * The hover card (K or mouse hover in the editor): the language server's Markdown documentation
+ * for the symbol under the cursor or pointer, with code blocks highlighted like the editor.
+ * Keyboard hover opens unfocused first; a second K focuses it so it can be scrolled with the
+ * keyboard, and a third K enters text selection. Esc returns to the editor.
  */
 export default function TypeInformation({
 	id,
 	input,
 	fontFamily,
-	hidden = false
+	hidden = false,
+	getHoverAnchor,
+	onHoverReset,
+	onCardPointerEnter,
+	onCardPointerLeave,
+	dismissHoverRef
 }: {
 	id: string;
 	input: RefObject<HTMLTextAreaElement | null>;
 	fontFamily: string;
 	hidden?: boolean;
+	getHoverAnchor?: () => PopupAnchorPoint | undefined;
+	onHoverReset?: () => void;
+	onCardPointerEnter?: () => void;
+	onCardPointerLeave?: (focused: boolean) => void;
+	dismissHoverRef?: RefObject<
+		((dismissUnfocusedKeyboard?: boolean, hadPendingMouse?: boolean) => void) | null
+	>;
 }): React.JSX.Element | null {
 	const t = useI18n();
 	const errorMessage = useErrorMessage();
 	const [info, setInfo] = useState<Extract<NidoEvent, { type: 'hover' }>>();
+	const [mouseAnchor, setMouseAnchor] = useState<PopupAnchorPoint>();
+	const [focused, setFocused] = useState(false);
 	const [linkError, setLinkError] = useState('');
 	const [copyText, setCopyText] = useState<string>();
 	// Grows when the card closes or changes, so a slow link opened from an older card is ignored.
 	const linkRequest = useRef({ generation: 0 });
+	const openRef = useRef(false);
 	// Hiding the editor (for example behind a dialog) closes the card.
 	const [previousHidden, setPreviousHidden] = useState(hidden);
 	if (hidden !== previousHidden) {
 		setPreviousHidden(hidden);
 		if (hidden) {
 			setInfo(undefined);
+			setMouseAnchor(undefined);
+			setFocused(false);
 		}
 	}
 	const card = useRef<HTMLDivElement>(null);
@@ -242,9 +260,45 @@ export default function TypeInformation({
 	const prose = useRef<HTMLDivElement>(null);
 	const close = (): void => {
 		linkRequest.current.generation++;
+		openRef.current = false;
 		setInfo(undefined);
+		setMouseAnchor(undefined);
+		setFocused(false);
+		onHoverReset?.();
 		input.current?.focus();
+		void window.nido.clearHover(id).catch(() => {});
 	};
+
+	useEffect(() => {
+		if (hidden && openRef.current) {
+			openRef.current = false;
+			linkRequest.current.generation++;
+			onHoverReset?.();
+			void window.nido.clearHover(id).catch(() => {});
+		}
+	}, [hidden, id, onHoverReset]);
+
+	useEffect(() => {
+		if (!dismissHoverRef) {
+			return;
+		}
+		dismissHoverRef.current = (dismissUnfocusedKeyboard = false, hadPendingMouse = false) => {
+			if (info?.source === 'mouse' || (dismissUnfocusedKeyboard && info && !focused)) {
+				linkRequest.current.generation++;
+				openRef.current = false;
+				setInfo(undefined);
+				setMouseAnchor(undefined);
+				setFocused(false);
+				onHoverReset?.();
+				void window.nido.clearHover(id).catch(() => {});
+			} else if (!info && hadPendingMouse) {
+				void window.nido.clearHover(id).catch(() => {});
+			}
+		};
+		return () => {
+			dismissHoverRef.current = null;
+		};
+	}, [dismissHoverRef, focused, id, info, onHoverReset]);
 
 	// Show hover results for this workspace. A diagnostics popup replaces the card.
 	useEffect(() => {
@@ -258,7 +312,11 @@ export default function TypeInformation({
 				if (!event.focus && card.current?.contains(document.activeElement)) {
 					input.current?.focus();
 				}
+				openRef.current = false;
 				setInfo(undefined);
+				setMouseAnchor(undefined);
+				setFocused(false);
+				onHoverReset?.();
 				return;
 			}
 			if (event.type !== 'hover' || event.id !== id) {
@@ -267,18 +325,33 @@ export default function TypeInformation({
 			requests.generation++;
 			setLinkError('');
 			setCopyText(undefined);
-			if (!event.markdown && card.current?.contains(document.activeElement)) {
-				input.current?.focus();
+			if (!event.markdown) {
+				if (card.current?.contains(document.activeElement)) {
+					input.current?.focus();
+				}
+				openRef.current = false;
+				setInfo(undefined);
+				setMouseAnchor(undefined);
+				setFocused(false);
+				onHoverReset?.();
+				return;
 			}
-			setInfo(event.markdown ? event : undefined);
+			openRef.current = true;
+			if (event.source === 'mouse') {
+				setMouseAnchor(getHoverAnchor?.());
+			} else {
+				setMouseAnchor(undefined);
+				onHoverReset?.();
+			}
+			setInfo(event);
 		});
 		return () => {
 			requests.generation++;
 			unsubscribe();
 		};
-	}, [id, input, hidden]);
+	}, [id, input, hidden, getHoverAnchor, onHoverReset]);
 
-	// Position the card, focus it, and close it on a click outside.
+	// Position the card, focus it when requested, and close it on a click outside.
 	useLayoutEffect(() => {
 		const element = card.current;
 		const anchor = input.current;
@@ -286,27 +359,70 @@ export default function TypeInformation({
 			return;
 		}
 		const host = element.parentElement!;
-		const position = (): void => placeNearCursor(element, anchor, host);
+		const useMouseAnchor = info.source === 'mouse' && mouseAnchor !== undefined;
+		const position = (): void => {
+			if (useMouseAnchor) {
+				placeNearPoint(element, mouseAnchor, host);
+			} else {
+				placeNearCursor(element, anchor, host);
+			}
+		};
 		position();
-		body.current?.focus();
+		if (info.focus) {
+			body.current?.focus();
+		}
 		const observer = new ResizeObserver(position);
 		observer.observe(host);
 		observer.observe(element);
-		const cursorObserver = new MutationObserver(position);
-		cursorObserver.observe(anchor, { attributes: true, attributeFilter: ['style'] });
+		let cursorObserver: MutationObserver | undefined;
+		if (!useMouseAnchor) {
+			cursorObserver = new MutationObserver(position);
+			cursorObserver.observe(anchor, { attributes: true, attributeFilter: ['style'] });
+		}
 		const outside = (event: PointerEvent): void => {
 			if (!element.contains(event.target as Node)) {
 				linkRequest.current.generation++;
+				openRef.current = false;
 				setInfo(undefined);
+				setMouseAnchor(undefined);
+				setFocused(false);
+				onHoverReset?.();
+				void window.nido.clearHover(id).catch(() => {});
 			}
 		};
 		document.addEventListener('pointerdown', outside, true);
 		return () => {
 			observer.disconnect();
-			cursorObserver.disconnect();
+			cursorObserver?.disconnect();
 			document.removeEventListener('pointerdown', outside, true);
 		};
-	}, [info, input, hidden]);
+	}, [id, info, input, hidden, mouseAnchor, onHoverReset]);
+
+	// When unfocused, any non-modifier editor key (except a 2nd K for keyboard hover) closes the card.
+	useEffect(() => {
+		const anchor = input.current;
+		if (hidden || !info || focused || !anchor) {
+			return;
+		}
+		const onKeyDown = (event: KeyboardEvent): void => {
+			const key = vimKey(event);
+			if (key === null && !event.isComposing && event.keyCode !== 229) {
+				return;
+			}
+			if (info.source !== 'mouse' && key === 'K') {
+				return;
+			}
+			linkRequest.current.generation++;
+			openRef.current = false;
+			setInfo(undefined);
+			setMouseAnchor(undefined);
+			setFocused(false);
+			onHoverReset?.();
+			void window.nido.clearHover(id).catch(() => {});
+		};
+		anchor.addEventListener('keydown', onKeyDown);
+		return () => anchor.removeEventListener('keydown', onKeyDown);
+	}, [id, info, focused, hidden, input, onHoverReset]);
 
 	/** Open a documentation link; a failure shows only while the card stays as it is. */
 	const openLink = useCallback((href: string): void => {
@@ -333,6 +449,14 @@ export default function TypeInformation({
 				data-type-information
 				onClick={(event) => event.stopPropagation()}
 				onWheel={(event) => event.stopPropagation()}
+				onFocus={() => setFocused(true)}
+				onBlur={(event) => {
+					if (!event.currentTarget.contains(event.relatedTarget as Node)) {
+						setFocused(false);
+					}
+				}}
+				onPointerEnter={onCardPointerEnter}
+				onPointerLeave={() => onCardPointerLeave?.(focused)}
 				onKeyDown={(event) => {
 					if (
 						!event.ctrlKey &&
@@ -398,21 +522,31 @@ export default function TypeInformation({
 					{linkError && <p role="alert">{errorMessage(linkError)}</p>}
 				</div>
 				<footer>
-					{copyText === undefined && (
-						<span
-							title={t(
-								'h/l / ← →: horizontal · j/k / ↑ ↓: line · Ctrl+D/U: half page · Ctrl+F/B: page · Other keys: close and continue in the editor'
-							)}
-						>
-							{t('h j k l · Scroll · Other keys · Close')}
-						</span>
+					{copyText !== undefined ? (
+						<>
+							<span>{t('h j k l · Move · v · Select · Ctrl+C · Copy')}</span>
+							<span>Esc</span>
+						</>
+					) : focused ? (
+						<>
+							<span
+								title={t(
+									'h/l / ← →: horizontal · j/k / ↑ ↓: line · Ctrl+D/U: half page · Ctrl+F/B: page · Other keys: close and continue in the editor'
+								)}
+							>
+								{t('h j k l · Scroll · Other keys · Close')}
+							</span>
+							<span>{t('Shift+K · Select text')}</span>
+							<span>Esc</span>
+						</>
+					) : info.source !== 'mouse' ? (
+						<>
+							<span>{t('Shift+K · Focus')}</span>
+							<span>Esc</span>
+						</>
+					) : (
+						<span>Esc</span>
 					)}
-					<span>
-						{copyText === undefined
-							? t('Shift+K · Select text')
-							: t('h j k l · Move · v · Select · Ctrl+C · Copy')}
-					</span>
-					<span>Esc</span>
 				</footer>
 			</div>
 		</OverlayPresence>

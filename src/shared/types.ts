@@ -359,6 +359,8 @@ export type NidoEvent =
 			markdown: string;
 			filetype: string;
 			codeBlocks: ReferencePreview['lines'][];
+			source?: 'keyboard' | 'mouse';
+			focus?: boolean;
 	  }
 	| { type: 'signatureHelp'; id: string; signature: SignatureHelpState | null }
 	| { type: 'diagnostics'; id: string; items: DiagnosticDetails[]; focus: boolean }

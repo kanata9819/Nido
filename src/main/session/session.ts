@@ -650,6 +650,14 @@ export class Session {
 		return this.interaction.click(row, column);
 	}
 
+	hoverAt(row: number, column: number): Promise<void> {
+		return this.interaction.hoverAt(row, column);
+	}
+
+	clearHover(): Promise<void> {
+		return this.interaction.clearHover();
+	}
+
 	/** Resolve the test at a one-based screen position without moving the editing cursor. */
 	runTest(row: number, column: number, debug: boolean): Promise<void> {
 		return this.interaction.command(async () => {

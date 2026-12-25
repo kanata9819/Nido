@@ -877,6 +877,8 @@ test('type information is a selectable Nido card with keyboard scrolling and dis
 			await expect(popup.locator('pre')).toContainText('setCursor', { timeout: 1000 });
 		}).toPass({ timeout: 15000 });
 		const content = page.getByLabel('Type information content', { exact: true });
+		await expect(editor).toBeFocused();
+		await page.keyboard.press('Shift+K');
 		await expect(content).toBeFocused();
 		await expect(content).toContainText('カーソル位置を更新します');
 		await expect(content.getByRole('heading', { name: 'Usage' })).toBeVisible();
@@ -984,6 +986,8 @@ test('type information is a selectable Nido card with keyboard scrolling and dis
 		await page.keyboard.press('Escape');
 		await expect(editor).toBeFocused();
 		await page.keyboard.press('Shift+K');
+		await expect(popup).toBeVisible();
+		await page.keyboard.press('Shift+K');
 		await expect(content).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('button', { name: 'Close type information' })).toBeFocused();
@@ -996,6 +1000,8 @@ test('type information is a selectable Nido card with keyboard scrolling and dis
 		await expect(editor).toBeFocused();
 		await page.keyboard.press('K');
 		await expect(popup.locator('pre')).toContainText('setCursor');
+		await page.keyboard.press('K');
+		await expect(content).toBeFocused();
 		await page.keyboard.press('Control+c');
 		await expect(popup).toBeHidden();
 		await expect(editor).toBeFocused();
