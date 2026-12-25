@@ -340,6 +340,26 @@ export class SessionEvents {
 				});
 				break;
 			}
+			case 'nido:codeActions': {
+				const generation = typeof args[0] === 'number' ? args[0] : 0;
+				const items = Array.isArray(args[1]) ? args[1] : [];
+				this.sendToRenderer({
+					type: 'codeActions',
+					id: this.workspaceId,
+					generation,
+					items: items as Extract<NidoEvent, { type: 'codeActions' }>['items']
+				});
+				break;
+			}
+			case 'nido:codeActionHint': {
+				this.sendToRenderer({
+					type: 'codeActionHint',
+					id: this.workspaceId,
+					available: args[0] === true,
+					preferred: args[1] === true
+				});
+				break;
+			}
 			case 'nido:gGuide': {
 				this.sendToRenderer({
 					type: 'gGuide',

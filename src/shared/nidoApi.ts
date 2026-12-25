@@ -183,6 +183,9 @@ export interface EditorAPI {
 	definitionAt(id: string, row: number, column: number): Promise<void>;
 	ctrlLinkAt(id: string, row: number, column: number): Promise<boolean>;
 	clearCtrlLink(id: string): Promise<void>;
+	codeActions(id: string): Promise<void>;
+	applyCodeAction(id: string, index: number, generation: number): Promise<void>;
+	clearCodeActions(id: string): Promise<void>;
 	runTest(id: string, row: number, column: number, debug: boolean): Promise<void>;
 	scroll(
 		id: string,

@@ -21,6 +21,7 @@ import styles from './Editor.module.css';
 import TypeInformation from './popups/TypeInformation';
 import SignatureHelp from './popups/SignatureHelp';
 import DiagnosticInformation from './popups/DiagnosticInformation';
+import CodeActionsMenu from './popups/CodeActionsMenu';
 import CompletionMenu from './popups/CompletionMenu';
 import GKeyGuide from '../palette/GKeyGuide';
 import StickyScroll from './StickyScroll';
@@ -328,7 +329,7 @@ function Editor({
 					event.ctrlKey ||
 					composing.current ||
 					(event.target as Element).closest(
-						'[data-type-information], [data-diagnostic-information], [data-completion-menu], [data-g-guide], [data-neovim-ui]'
+						'[data-type-information], [data-diagnostic-information], [data-code-actions], [data-completion-menu], [data-g-guide], [data-neovim-ui]'
 					)
 				) {
 					return;
@@ -453,6 +454,12 @@ function Editor({
 						id={id}
 						input={input}
 						fontFamily={fontFamily}
+						onError={onError}
+						hidden={!active || blocked}
+					/>
+					<CodeActionsMenu
+						id={id}
+						input={input}
 						onError={onError}
 						hidden={!active || blocked}
 					/>

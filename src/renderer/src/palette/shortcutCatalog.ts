@@ -104,7 +104,7 @@ export const shortcutCatalog: readonly ShortcutEntry[] = [
 	{ category: 'Editing', title: 'Go to definition', keys: 'F12 · gd' },
 	{ category: 'Editing', title: 'Find references', keys: 'Shift+F12 · gr' },
 	{ category: 'Editing', title: 'Rename symbol', keys: 'F2' },
-	{ category: 'Editing', title: 'Code actions', keys: 'gra' },
+	{ category: 'Editing', title: 'Code actions', keys: 'Ctrl+. · gra' },
 	{ category: 'Editing', title: 'Format file', keys: 'g=' },
 	{ category: 'Editing', title: 'Show documentation', keys: 'K' },
 	{ category: 'Editing', title: 'Signature help', keys: 'Ctrl+Shift+Space' },

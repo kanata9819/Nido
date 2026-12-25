@@ -670,6 +670,18 @@ export class Session {
 		return this.interaction.clearCtrlLink();
 	}
 
+	codeActions(): Promise<void> {
+		return this.interaction.codeActions();
+	}
+
+	applyCodeAction(index: number, generation: number): Promise<void> {
+		return this.interaction.applyCodeAction(index, generation);
+	}
+
+	clearCodeActions(): Promise<void> {
+		return this.interaction.clearCodeActions();
+	}
+
 	/** Resolve the test at a one-based screen position without moving the editing cursor. */
 	runTest(row: number, column: number, debug: boolean): Promise<void> {
 		return this.interaction.command(async () => {
