@@ -7,17 +7,19 @@ local pending
 local visible = false
 local cached
 
-local hint_timer
+local hint_timer = vim.uv.new_timer()
+if hint_timer then
+  hint_timer:unref()
+end
+local stopped = false
 local hint_generation = 0
 local hint_pending
 local hint_visible = false
 
 local function stop_hint_timer()
-  if hint_timer and not hint_timer:is_closing() then
+  if not stopped and hint_timer and not hint_timer:is_closing() then
     hint_timer:stop()
-    hint_timer:close()
   end
-  hint_timer = nil
 end
 
 local function invalidate()
@@ -205,6 +207,7 @@ function M.apply(index, expected_gen)
 end
 
 local function probe_hint()
+  if stopped then return end
   local buf, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
   if vim.fn.mode(1) ~= 'n' or vim.bo[buf].buftype ~= '' then
     send_hint(false, false)
@@ -255,14 +258,25 @@ end
 
 local function schedule_hint()
   invalidate_hint()
-  if vim.fn.mode(1) ~= 'n' then
+  if stopped or vim.fn.mode(1) ~= 'n' then
     send_hint(false, false)
     return
   end
-  hint_timer = vim.uv.new_timer()
-  if not hint_timer then return end
+  local buf, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
+  if vim.bo[buf].buftype ~= '' then
+    send_hint(false, false)
+    return
+  end
+  local cursor = vim.api.nvim_win_get_cursor(win)
+  if #vim.diagnostic.get(buf, { lnum = cursor[1] - 1 }) == 0
+      or #vim.lsp.get_clients({ bufnr = buf, method = 'textDocument/codeAction' }) == 0 then
+    send_hint(false, false)
+    return
+  end
+  if not hint_timer or hint_timer:is_closing() then return end
+  local gen = hint_generation
   hint_timer:start(250, 0, vim.schedule_wrap(function()
-    stop_hint_timer()
+    if stopped or gen ~= hint_generation then return end
     probe_hint()
   end))
 end
@@ -271,6 +285,11 @@ vim.api.nvim_create_autocmd({ 'CursorMoved', 'DiagnosticChanged', 'LspAttach' },
   callback = function()
     send_hint(false, false)
     schedule_hint()
+  end,
+})
+vim.api.nvim_create_autocmd({ 'FocusLost', 'LspDetach' }, {
+  callback = function()
+    M.clear_hint()
   end,
 })
 vim.api.nvim_create_autocmd({ 'InsertEnter', 'BufLeave', 'WinLeave' }, {
@@ -289,8 +308,13 @@ vim.api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI', 'TextChangedP' }, {
 })
 vim.api.nvim_create_autocmd('VimLeavePre', {
   callback = function()
+    if stopped then return end
     invalidate()
     invalidate_hint()
+    stopped = true
+    if hint_timer and not hint_timer:is_closing() then
+      hint_timer:close()
+    end
   end,
 })
 
