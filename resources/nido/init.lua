@@ -494,6 +494,7 @@ vim.api.nvim_set_hl(0, 'FloatTitle', {fg='#a8cf9e', bg='#1b1e21', bold=true})
 vim.api.nvim_set_hl(0, 'LspInlayHint', {fg='#7f8994', italic=true})
 require('nido_inlay_hints')
 local show_type_information = require('nido_hover').show
+require('nido_code_actions')
 local show_signature_help = function() require('nido_signature').show(false) end
 local diagnostics = require('nido_diagnostics')
 vim.keymap.set('n', 'gl', function() diagnostics.show() end)
@@ -587,7 +588,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
     vim.keymap.set('n', 'gy', go_to('type_definition', 'type definitions'), opts)
     vim.keymap.set('n', '<M-S-i>', function() require('nido_references').call_hierarchy('incoming') end, opts)
     vim.keymap.set('n', '<M-S-o>', function() require('nido_references').call_hierarchy('outgoing') end, opts)
-    vim.keymap.set('n', 'gra', vim.lsp.buf.code_action, opts)
+    vim.keymap.set({ 'n', 'x' }, 'gra', function() require('nido_code_actions').show() end, opts)
     vim.keymap.set('n', 'g=', function() vim.lsp.buf.format({ async = true }) end, opts)
     local client = vim.lsp.get_client_by_id(event.data.client_id)
     if client and client:supports_method('textDocument/completion') then

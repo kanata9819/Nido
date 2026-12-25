@@ -818,6 +818,13 @@ export const japanese: Record<string, string> = {
 	'Type information content': '型情報の内容',
 	'Shift+K · Focus': 'Shift+K：フォーカス',
 	'Go to definition (Ctrl+Click)': '定義へ移動（Ctrl+クリック）',
+	'Quick Fix (Ctrl+.)': 'クイックフィックス（Ctrl+.）',
+	Preferred: '推奨',
+	'No language server supports code actions in this file.':
+		'このファイルでコードアクションに対応した言語サーバーがありません。',
+	'No code actions available at this position.':
+		'この位置で利用できるコードアクションはありません。',
+	'Code action failed.': 'コードアクションの実行に失敗しました。',
 	'Shift+K · Select text': 'Shift+K：テキスト選択',
 	'h j k l · Move · v · Select · Ctrl+C · Copy': 'h j k l：移動 · v：選択 · Ctrl+C：コピー',
 	'h/l / ← →: horizontal · j/k / ↑ ↓: line · Ctrl+D/U: half page · Ctrl+F/B: page · Other keys: close and continue in the editor':

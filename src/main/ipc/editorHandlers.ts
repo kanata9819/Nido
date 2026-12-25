@@ -134,6 +134,14 @@ function registerInputHandlers({ handle, session }: EditorHandlerDeps): void {
 		return session(id).ctrlLinkAt(integer(row + 1, 500) - 1, integer(column + 1, 1000) - 1);
 	});
 	handle('clearCtrlLink', (id) => session(id).clearCtrlLink());
+	handle('codeActions', (id) => session(id).codeActions());
+	handle('applyCodeAction', (id, index, generation) =>
+		session(id).applyCodeAction(
+			integer(index, Number.MAX_SAFE_INTEGER),
+			integer(generation, Number.MAX_SAFE_INTEGER)
+		)
+	);
+	handle('clearCodeActions', (id) => session(id).clearCodeActions());
 	handle('paste', (id, value) => session(id).paste(text(value)));
 	handle('pasteClipboard', (id) => session(id).paste(() => clipboard.readText()));
 }

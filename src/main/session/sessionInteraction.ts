@@ -364,6 +364,43 @@ export class SessionInteraction {
 		});
 	}
 
+	/** Request code actions at the cursor. */
+	codeActions(): Promise<void> {
+		return this.enqueue(async () => {
+			if (this.stopped || (await this.awaitingKey())) {
+				return;
+			}
+			await this.restoreScroll();
+			await this.client.request('nvim_exec_lua', ["require('nido_code_actions').show()", []]);
+		});
+	}
+
+	/** Apply a cached code action by 1-based index and generation. */
+	applyCodeAction(index: number, generation: number): Promise<void> {
+		return this.enqueue(async () => {
+			if (this.stopped || (await this.awaitingKey())) {
+				return;
+			}
+			await this.client.request('nvim_exec_lua', [
+				"require('nido_code_actions').apply(...)",
+				[index, generation]
+			]);
+		});
+	}
+
+	/** Hide the code actions card and cancel pending code action requests. */
+	clearCodeActions(): Promise<void> {
+		return this.enqueue(async () => {
+			if (this.stopped || (await this.awaitingKey())) {
+				return;
+			}
+			await this.client.request('nvim_exec_lua', [
+				"require('nido_code_actions').clear()",
+				[]
+			]);
+		});
+	}
+
 	/** Jump to a scope header that sticky scroll shows. */
 	jumpSticky(window: number, buffer: number, line: number): Promise<void> {
 		return this.enqueue(async () => {

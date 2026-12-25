@@ -1243,3 +1243,117 @@ test('diagnostic mouse hover renders diagnostics-only card and unified diagnosti
 	await expect(typeHover).toHaveCount(0);
 	await expect(diagHover).toHaveCount(0);
 });
+
+test('Quick Fix lightbulb and Ctrl+. open CodeActionsMenu with keyboard and click apply', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
+	await page.goto(`${origin}?view=app`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	await expect(editor).toBeFocused();
+
+	// Ctrl+. requests codeActions.
+	await page.keyboard.press('Control+.');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.calls.filter((call) => call.method === 'codeActions').length
+			)
+		)
+		.toBe(1);
+
+	// Lightbulb appears on codeActionHint and clicking it requests codeActions.
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'codeActionHint',
+			id: 'alpha',
+			available: true,
+			preferred: true
+		})
+	);
+	const bulb = page.getByRole('button', { name: 'Quick Fix (Ctrl+.)', exact: true });
+	await expect(bulb).toBeVisible();
+	await bulb.click();
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.calls.filter((call) => call.method === 'codeActions').length
+			)
+		)
+		.toBe(2);
+
+	// Emit codeActions list: preferred, secondary, and disabled.
+	const emitActions = (): Promise<void> =>
+		page.evaluate(() =>
+			window.rendererTest.emit({
+				type: 'codeActions',
+				id: 'alpha',
+				generation: 7,
+				items: [
+					{ index: 1, title: 'Import foo', kind: 'quickfix', isPreferred: true },
+					{ index: 2, title: 'Extract function', kind: 'refactor', isPreferred: false },
+					{
+						index: 3,
+						title: 'Unavailable fix',
+						kind: 'quickfix',
+						isPreferred: false,
+						disabled: 'Not ready'
+					}
+				]
+			})
+		);
+	await emitActions();
+	const dialog = page.getByRole('dialog', { name: 'Code actions', exact: true });
+	await expect(dialog).toBeVisible();
+	await expect(bulb).toHaveCount(0);
+
+	// j moves to second enabled item (skips disabled), Enter applies it.
+	await page.keyboard.press('j');
+	await page.keyboard.press('Enter');
+	await expect(dialog).toHaveCount(0);
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.calls
+					.filter((call) => call.method === 'applyCodeAction')
+					.map((call) => call.args)
+			)
+		)
+		.toEqual([['alpha', 2, 7]]);
+	await expect(editor).toBeFocused();
+
+	// Number key 1 quick-applies first item; Escape closes and calls clearCodeActions.
+	await emitActions();
+	await expect(dialog).toBeVisible();
+	await page.keyboard.press('1');
+	await expect(dialog).toHaveCount(0);
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.calls
+					.filter((call) => call.method === 'applyCodeAction')
+					.map((call) => call.args)
+			)
+		)
+		.toEqual([
+			['alpha', 2, 7],
+			['alpha', 1, 7]
+		]);
+
+	await emitActions();
+	await expect(dialog).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+	await expect(editor).toBeFocused();
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.calls.filter((call) => call.method === 'clearCodeActions')
+						.length
+			)
+		)
+		.toBeGreaterThan(0);
+});

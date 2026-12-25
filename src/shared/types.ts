@@ -339,6 +339,14 @@ export interface SignatureHelpState {
 	activeSignature: number;
 	activeParameter: number;
 }
+/** One LSP code action item shown in the Quick Fix / Code Action card. */
+export interface CodeActionItem {
+	index: number;
+	title: string;
+	kind: string;
+	isPreferred: boolean;
+	disabled?: string;
+}
 /**
  * Events the main process sends to the renderer. Events with an `id` belong to that workspace;
  * the others concern the whole app.
@@ -364,6 +372,8 @@ export type NidoEvent =
 			diagnostics?: DiagnosticDetails[];
 	  }
 	| { type: 'signatureHelp'; id: string; signature: SignatureHelpState | null }
+	| { type: 'codeActions'; id: string; generation: number; items: CodeActionItem[] }
+	| { type: 'codeActionHint'; id: string; available: boolean; preferred: boolean }
 	| { type: 'diagnostics'; id: string; items: DiagnosticDetails[]; focus: boolean }
 	/** Neovim asked for the symbol palette (gO). */
 	| { type: 'gGuide'; id: string; visible: boolean; rust: boolean; lsp: boolean }

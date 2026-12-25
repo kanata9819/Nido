@@ -352,6 +352,13 @@ export function handleEditorShortcuts(context: ShortcutContext, shortcut: Shortc
 		showPanel('files');
 		return;
 	}
+	if (editorWorkspace && active && focusedInput === 'editor' && isCtrl(event, '.')) {
+		consume();
+		if (!event.repeat) {
+			context.run(window.nido.codeActions(active));
+		}
+		return;
+	}
 	if (
 		editorWorkspace &&
 		event.ctrlKey &&

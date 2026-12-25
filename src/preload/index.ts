@@ -131,6 +131,10 @@ const api: NidoAPI = {
 	definitionAt: (id, row, column) => ipcRenderer.invoke('nido:definitionAt', id, row, column),
 	ctrlLinkAt: (id, row, column) => ipcRenderer.invoke('nido:ctrlLinkAt', id, row, column),
 	clearCtrlLink: (id) => ipcRenderer.invoke('nido:clearCtrlLink', id),
+	codeActions: (id) => ipcRenderer.invoke('nido:codeActions', id),
+	applyCodeAction: (id, index, generation) =>
+		ipcRenderer.invoke('nido:applyCodeAction', id, index, generation),
+	clearCodeActions: (id) => ipcRenderer.invoke('nido:clearCodeActions', id),
 	runTest: (id, row, column, debug) => ipcRenderer.invoke('nido:runTest', id, row, column, debug),
 	scroll: (id, lines, follow, pixel, columns) =>
 		ipcRenderer.invoke('nido:scroll', id, lines, follow, pixel, columns),

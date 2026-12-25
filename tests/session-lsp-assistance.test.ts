@@ -152,3 +152,104 @@ vim.lsp.get_clients = original`,
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('nido_code_actions sorts, resolves, applies edits/commands, and clears cleanly', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-code-actions-'));
+	let session: Session | undefined;
+	const actionEvents: { generation: number; items: unknown[] }[] = [];
+	try {
+		await writeFile(join(root, 'sample.ts'), 'const x = 1;\n');
+		session = await Session.create(root, (event) => {
+			if (event.type === 'codeActions') {
+				actionEvents.push({ generation: event.generation, items: event.items });
+			}
+		});
+		await session.openFile('sample.ts');
+		const result = await session.client.request('nvim_exec_lua', [
+			`
+local ca = require('nido_code_actions')
+local buf = vim.api.nvim_get_current_buf()
+local original_clients, original_get_by_id, original_req_all, original_apply =
+  vim.lsp.get_clients, vim.lsp.get_client_by_id, vim.lsp.buf_request_all, vim.lsp.util.apply_workspace_edit
+local applied_edits, exec_cmds = {}, {}
+local mock_client = {
+  id = 99,
+  offset_encoding = 'utf-16',
+  supports_method = function(_, method)
+    return method == 'textDocument/codeAction' or method == 'codeAction/resolve'
+  end,
+  request = function(_, method, params, cb)
+    if method == 'codeAction/resolve' then
+      cb(nil, {
+        title = params.title,
+        edit = { changes = {} },
+        command = { command = 'test.fix', arguments = { 1 } },
+      })
+    end
+  end,
+  exec_cmd = function(_, cmd)
+    exec_cmds[#exec_cmds + 1] = cmd
+  end,
+}
+vim.lsp.get_clients = function(filter)
+  if filter and filter.method and filter.method ~= 'textDocument/codeAction' then return {} end
+  return { mock_client }
+end
+vim.lsp.get_client_by_id = function(id) return id == 99 and mock_client or nil end
+vim.lsp.util.apply_workspace_edit = function(edit) applied_edits[#applied_edits + 1] = edit end
+vim.lsp.buf_request_all = function(_, _, _, cb)
+  cb({
+    [99] = {
+      result = {
+        { title = 'Extract function', kind = 'refactor.extract' },
+        { title = 'Import missing symbol', kind = 'quickfix', isPreferred = true },
+        { title = 'Disabled fix', kind = 'quickfix', disabled = { reason = 'Not applicable' } },
+      },
+    },
+  })
+end
+local gen
+local orig_notify = vim.rpcnotify
+vim.rpcnotify = function(ch, method, ...)
+  if method == 'nido:codeActions' then
+    local g = select(1, ...)
+    if g and g > 0 then gen = g end
+  end
+  return orig_notify(ch, method, ...)
+end
+ca.show()
+vim.rpcnotify = orig_notify
+assert(type(gen) == 'number', 'ca.show() must emit generation')
+-- Apply disabled item (index 2) does nothing; apply preferred item (sorted to index 1) resolves and executes.
+ca.apply(2, gen)
+assert(#applied_edits == 0 and #exec_cmds == 0, 'disabled action must not apply')
+ca.apply(1, gen)
+assert(#applied_edits == 1 and #exec_cmds == 1 and exec_cmds[1].command == 'test.fix',
+  'preferred quickfix must resolve edit and command')
+vim.lsp.get_clients, vim.lsp.get_client_by_id, vim.lsp.buf_request_all, vim.lsp.util.apply_workspace_edit =
+  original_clients, original_get_by_id, original_req_all, original_apply
+return true
+`,
+			[]
+		]);
+		assert.equal(result, true);
+		await session.client.request('nvim_eval', ['1']);
+		assert.equal(actionEvents.length, 2);
+		assert.equal(actionEvents[0].items.length, 3);
+		assert.deepEqual(
+			(actionEvents[0].items as { title: string; isPreferred: boolean }[]).map((i) => ({
+				title: i.title,
+				isPreferred: i.isPreferred
+			})),
+			[
+				{ title: 'Import missing symbol', isPreferred: true },
+				{ title: 'Disabled fix', isPreferred: false },
+				{ title: 'Extract function', isPreferred: false }
+			]
+		);
+		assert.equal(actionEvents[1].items.length, 0);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
