@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import type { Grid } from '../grid/grid';
 import type { PopupAnchorPoint } from '../ui/popupPosition';
 import { clickedCell } from './editorClick';
 
 const HOVER_DELAY_MS = 350;
 const LEAVE_DELAY_MS = 180;
+const BLOCKING_POPUP_SELECTOR =
+	'[data-completion-menu], [data-diagnostic-information], [data-g-guide], [data-neovim-ui], [data-type-information]:focus-within';
 
 interface UseEditorHoverOptions {
 	id: string;
@@ -15,7 +17,7 @@ interface UseEditorHoverOptions {
 	gridRef: RefObject<Grid>;
 	hostRef: RefObject<HTMLDivElement | null>;
 	canvasRef: RefObject<HTMLCanvasElement | null>;
-	dismissMouseHover: () => void;
+	dismissHover: (dismissUnfocusedKeyboard: boolean, hadMouseHover: boolean) => void;
 }
 
 /**
@@ -32,25 +34,26 @@ export function useEditorHover({
 	gridRef,
 	hostRef,
 	canvasRef,
-	dismissMouseHover
+	dismissHover
 }: UseEditorHoverOptions): {
-	hoverAnchor: PopupAnchorPoint | undefined;
+	getHoverAnchor: () => PopupAnchorPoint | undefined;
+	onHoverReset: () => void;
 	onPointerMove: (event: React.PointerEvent<HTMLCanvasElement>, hasTestLens: boolean) => void;
 	onPointerLeave: () => void;
-	onDismissImmediate: () => void;
+	onDismissImmediate: (dismissUnfocusedKeyboard?: boolean) => void;
 	onCardPointerEnter: () => void;
 	onCardPointerLeave: (cardFocused: boolean) => void;
 } {
-	const [hoverAnchor, setHoverAnchor] = useState<PopupAnchorPoint>();
+	const pendingAnchor = useRef<PopupAnchorPoint | undefined>(undefined);
 	const dwellTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	const leaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	const pendingCell = useRef<{ row: number; column: number } | undefined>(undefined);
 	const hoveredCell = useRef<{ row: number; column: number } | undefined>(undefined);
 	const pointerInCard = useRef(false);
-	const dismissRef = useRef(dismissMouseHover);
+	const dismissRef = useRef(dismissHover);
 	useEffect(() => {
-		dismissRef.current = dismissMouseHover;
-	}, [dismissMouseHover]);
+		dismissRef.current = dismissHover;
+	}, [dismissHover]);
 
 	const clearDwell = useCallback((): void => {
 		if (dwellTimer.current !== undefined) {
@@ -67,6 +70,17 @@ export function useEditorHover({
 		}
 	}, []);
 
+	const getHoverAnchor = useCallback(
+		(): PopupAnchorPoint | undefined => pendingAnchor.current,
+		[]
+	);
+
+	const onHoverReset = useCallback((): void => {
+		clearLeave();
+		hoveredCell.current = undefined;
+		pointerInCard.current = false;
+	}, [clearLeave]);
+
 	const scheduleLeaveDismiss = useCallback((): void => {
 		if (leaveTimer.current !== undefined || !hoveredCell.current || pointerInCard.current) {
 			return;
@@ -74,19 +88,24 @@ export function useEditorHover({
 		leaveTimer.current = setTimeout(() => {
 			leaveTimer.current = undefined;
 			if (!pointerInCard.current) {
+				const hadMouseHover = hoveredCell.current !== undefined;
 				hoveredCell.current = undefined;
-				dismissRef.current();
+				dismissRef.current(false, hadMouseHover);
 			}
 		}, LEAVE_DELAY_MS);
 	}, []);
 
-	const onDismissImmediate = useCallback((): void => {
-		clearDwell();
-		clearLeave();
-		hoveredCell.current = undefined;
-		pointerInCard.current = false;
-		dismissRef.current();
-	}, [clearDwell, clearLeave]);
+	const onDismissImmediate = useCallback(
+		(dismissUnfocusedKeyboard = false): void => {
+			clearDwell();
+			clearLeave();
+			const hadMouseHover = hoveredCell.current !== undefined;
+			hoveredCell.current = undefined;
+			pointerInCard.current = false;
+			dismissRef.current(dismissUnfocusedKeyboard, hadMouseHover);
+		},
+		[clearDwell, clearLeave]
+	);
 
 	useEffect(() => {
 		if (!active || blocked || terminal) {
@@ -106,6 +125,7 @@ export function useEditorHover({
 
 	const onPointerMove = useCallback(
 		(event: React.PointerEvent<HTMLCanvasElement>, hasTestLens: boolean): void => {
+			pointerInCard.current = false;
 			if (
 				!active ||
 				blocked ||
@@ -113,10 +133,10 @@ export function useEditorHover({
 				composingRef.current ||
 				event.buttons !== 0 ||
 				hasTestLens ||
-				hostRef.current?.querySelector('[data-completion-menu]')
+				hostRef.current?.querySelector(BLOCKING_POPUP_SELECTOR)
 			) {
 				clearDwell();
-				if (hoveredCell.current && !pointerInCard.current) {
+				if (hoveredCell.current) {
 					scheduleLeaveDismiss();
 				}
 				return;
@@ -128,9 +148,15 @@ export function useEditorHover({
 			}
 			const cell = clickedCell(gridRef.current, canvas, event.clientX, event.clientY);
 			const row = cell ? gridRef.current.rowAt(cell.y) : -1;
-			if (!cell || !cell.body || row < 0) {
+			if (
+				!cell ||
+				!cell.body ||
+				row < 0 ||
+				cell.column < cell.gutter ||
+				cell.column >= gridRef.current.columns
+			) {
 				clearDwell();
-				if (hoveredCell.current && !pointerInCard.current) {
+				if (hoveredCell.current) {
 					scheduleLeaveDismiss();
 				}
 				return;
@@ -139,8 +165,7 @@ export function useEditorHover({
 			if (
 				hoveredCell.current &&
 				(row !== hoveredCell.current.row ||
-					Math.abs(cell.column - hoveredCell.current.column) > 2) &&
-				!pointerInCard.current
+					Math.abs(cell.column - hoveredCell.current.column) > 2)
 			) {
 				scheduleLeaveDismiss();
 			}
@@ -156,7 +181,6 @@ export function useEditorHover({
 			clearDwell();
 			pendingCell.current = { row, column: cell.column };
 			const clientX = event.clientX;
-			const clientY = event.clientY;
 			const targetColumn = cell.column;
 
 			dwellTimer.current = setTimeout(() => {
@@ -172,12 +196,11 @@ export function useEditorHover({
 				const hostRect = currentHost.getBoundingClientRect();
 				const canvasRect = currentCanvas.getBoundingClientRect();
 				const left = clientX - hostRect.left;
-				const top =
-					Math.floor((clientY - canvasRect.top) / currentGrid.cellHeight) *
-						currentGrid.cellHeight +
-					(canvasRect.top - hostRect.top);
+				const top = currentGrid.rowY(row) + (canvasRect.top - hostRect.top);
+				const height =
+					currentGrid.rowTop(row + 1) - currentGrid.rowTop(row) || currentGrid.cellHeight;
 				hoveredCell.current = { row, column: targetColumn };
-				setHoverAnchor({ left, top, height: currentGrid.cellHeight });
+				pendingAnchor.current = { left, top, height };
 				void window.nido.hoverAt(id, row, targetColumn).catch(() => {});
 			}, HOVER_DELAY_MS);
 		},
@@ -220,7 +243,8 @@ export function useEditorHover({
 	);
 
 	return {
-		hoverAnchor,
+		getHoverAnchor,
+		onHoverReset,
 		onPointerMove,
 		onPointerLeave,
 		onDismissImmediate,

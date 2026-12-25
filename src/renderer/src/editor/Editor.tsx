@@ -87,7 +87,9 @@ function Editor({
 	const grid = useRef(editorGrid);
 	const composing = useRef(false);
 	const pressedLens = useRef<TestLensHit | undefined>(undefined);
-	const dismissMouseHoverRef = useRef<(() => void) | null>(null);
+	const dismissHoverRef = useRef<
+		((dismissUnfocusedKeyboard?: boolean, hadPendingMouse?: boolean) => void) | null
+	>(null);
 	const attached = useRef(false);
 	// Functions the renderer installs: repaint, the sticky scroll repaint, and scroll.
 	const paint = useRef<() => void>(() => {});
@@ -150,7 +152,8 @@ function Editor({
 	});
 
 	const {
-		hoverAnchor,
+		getHoverAnchor,
+		onHoverReset,
 		onPointerMove: hoverPointerMove,
 		onPointerLeave: hoverPointerLeave,
 		onDismissImmediate: dismissHoverImmediate,
@@ -165,7 +168,8 @@ function Editor({
 		gridRef: grid,
 		hostRef: host,
 		canvasRef: canvas,
-		dismissMouseHover: () => dismissMouseHoverRef.current?.()
+		dismissHover: (dismissUnfocusedKeyboard, hadMouseHover) =>
+			dismissHoverRef.current?.(dismissUnfocusedKeyboard, hadMouseHover)
 	});
 
 	const inputHandlers = useEditorInput({
@@ -211,7 +215,7 @@ function Editor({
 		if (blocked || !active || event.target !== canvas.current) {
 			return;
 		}
-		dismissHoverImmediate();
+		dismissHoverImmediate(false);
 		if (event.button !== 0) {
 			event.preventDefault();
 			input.current?.focus();
@@ -270,7 +274,7 @@ function Editor({
 					return;
 				}
 				pressedLens.current = undefined;
-				dismissHoverImmediate();
+				dismissHoverImmediate(true);
 				wheelScroll(event);
 			}}
 		>
@@ -364,10 +368,11 @@ function Editor({
 						input={input}
 						fontFamily={fontFamily}
 						hidden={!active || blocked}
-						hoverAnchor={hoverAnchor}
+						getHoverAnchor={getHoverAnchor}
+						onHoverReset={onHoverReset}
 						onCardPointerEnter={hoverCardPointerEnter}
 						onCardPointerLeave={hoverCardPointerLeave}
-						dismissMouseHoverRef={dismissMouseHoverRef}
+						dismissHoverRef={dismissHoverRef}
 					/>
 					<SignatureHelp
 						id={id}

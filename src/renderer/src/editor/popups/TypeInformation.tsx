@@ -217,34 +217,41 @@ export default function TypeInformation({
 	input,
 	fontFamily,
 	hidden = false,
-	hoverAnchor,
+	getHoverAnchor,
+	onHoverReset,
 	onCardPointerEnter,
 	onCardPointerLeave,
-	dismissMouseHoverRef
+	dismissHoverRef
 }: {
 	id: string;
 	input: RefObject<HTMLTextAreaElement | null>;
 	fontFamily: string;
 	hidden?: boolean;
-	hoverAnchor?: PopupAnchorPoint;
+	getHoverAnchor?: () => PopupAnchorPoint | undefined;
+	onHoverReset?: () => void;
 	onCardPointerEnter?: () => void;
 	onCardPointerLeave?: (focused: boolean) => void;
-	dismissMouseHoverRef?: RefObject<(() => void) | null>;
+	dismissHoverRef?: RefObject<
+		((dismissUnfocusedKeyboard?: boolean, hadPendingMouse?: boolean) => void) | null
+	>;
 }): React.JSX.Element | null {
 	const t = useI18n();
 	const errorMessage = useErrorMessage();
 	const [info, setInfo] = useState<Extract<NidoEvent, { type: 'hover' }>>();
+	const [mouseAnchor, setMouseAnchor] = useState<PopupAnchorPoint>();
 	const [focused, setFocused] = useState(false);
 	const [linkError, setLinkError] = useState('');
 	const [copyText, setCopyText] = useState<string>();
 	// Grows when the card closes or changes, so a slow link opened from an older card is ignored.
 	const linkRequest = useRef({ generation: 0 });
+	const openRef = useRef(false);
 	// Hiding the editor (for example behind a dialog) closes the card.
 	const [previousHidden, setPreviousHidden] = useState(hidden);
 	if (hidden !== previousHidden) {
 		setPreviousHidden(hidden);
 		if (hidden) {
 			setInfo(undefined);
+			setMouseAnchor(undefined);
 			setFocused(false);
 		}
 	}
@@ -253,29 +260,45 @@ export default function TypeInformation({
 	const prose = useRef<HTMLDivElement>(null);
 	const close = (): void => {
 		linkRequest.current.generation++;
+		openRef.current = false;
 		setInfo(undefined);
+		setMouseAnchor(undefined);
 		setFocused(false);
+		onHoverReset?.();
 		input.current?.focus();
 		void window.nido.clearHover(id).catch(() => {});
 	};
 
 	useEffect(() => {
-		if (!dismissMouseHoverRef) {
+		if (hidden && openRef.current) {
+			openRef.current = false;
+			linkRequest.current.generation++;
+			onHoverReset?.();
+			void window.nido.clearHover(id).catch(() => {});
+		}
+	}, [hidden, id, onHoverReset]);
+
+	useEffect(() => {
+		if (!dismissHoverRef) {
 			return;
 		}
-		dismissMouseHoverRef.current = () => {
-			if (info?.source !== 'mouse') {
-				return;
+		dismissHoverRef.current = (dismissUnfocusedKeyboard = false, hadPendingMouse = false) => {
+			if (info?.source === 'mouse' || (dismissUnfocusedKeyboard && info && !focused)) {
+				linkRequest.current.generation++;
+				openRef.current = false;
+				setInfo(undefined);
+				setMouseAnchor(undefined);
+				setFocused(false);
+				onHoverReset?.();
+				void window.nido.clearHover(id).catch(() => {});
+			} else if (!info && hadPendingMouse) {
+				void window.nido.clearHover(id).catch(() => {});
 			}
-			linkRequest.current.generation++;
-			setInfo(undefined);
-			setFocused(false);
-			void window.nido.clearHover(id).catch(() => {});
 		};
 		return () => {
-			dismissMouseHoverRef.current = null;
+			dismissHoverRef.current = null;
 		};
-	}, [dismissMouseHoverRef, id, info]);
+	}, [dismissHoverRef, focused, id, info, onHoverReset]);
 
 	// Show hover results for this workspace. A diagnostics popup replaces the card.
 	useEffect(() => {
@@ -289,8 +312,11 @@ export default function TypeInformation({
 				if (!event.focus && card.current?.contains(document.activeElement)) {
 					input.current?.focus();
 				}
+				openRef.current = false;
 				setInfo(undefined);
+				setMouseAnchor(undefined);
 				setFocused(false);
+				onHoverReset?.();
 				return;
 			}
 			if (event.type !== 'hover' || event.id !== id) {
@@ -303,9 +329,19 @@ export default function TypeInformation({
 				if (card.current?.contains(document.activeElement)) {
 					input.current?.focus();
 				}
+				openRef.current = false;
 				setInfo(undefined);
+				setMouseAnchor(undefined);
 				setFocused(false);
+				onHoverReset?.();
 				return;
+			}
+			openRef.current = true;
+			if (event.source === 'mouse') {
+				setMouseAnchor(getHoverAnchor?.());
+			} else {
+				setMouseAnchor(undefined);
+				onHoverReset?.();
 			}
 			setInfo(event);
 		});
@@ -313,7 +349,7 @@ export default function TypeInformation({
 			requests.generation++;
 			unsubscribe();
 		};
-	}, [id, input, hidden]);
+	}, [id, input, hidden, getHoverAnchor, onHoverReset]);
 
 	// Position the card, focus it when requested, and close it on a click outside.
 	useLayoutEffect(() => {
@@ -323,10 +359,10 @@ export default function TypeInformation({
 			return;
 		}
 		const host = element.parentElement!;
-		const useMouseAnchor = info.source === 'mouse' && hoverAnchor !== undefined;
+		const useMouseAnchor = info.source === 'mouse' && mouseAnchor !== undefined;
 		const position = (): void => {
 			if (useMouseAnchor) {
-				placeNearPoint(element, hoverAnchor, host);
+				placeNearPoint(element, mouseAnchor, host);
 			} else {
 				placeNearCursor(element, anchor, host);
 			}
@@ -346,8 +382,11 @@ export default function TypeInformation({
 		const outside = (event: PointerEvent): void => {
 			if (!element.contains(event.target as Node)) {
 				linkRequest.current.generation++;
+				openRef.current = false;
 				setInfo(undefined);
+				setMouseAnchor(undefined);
 				setFocused(false);
+				onHoverReset?.();
 				void window.nido.clearHover(id).catch(() => {});
 			}
 		};
@@ -357,7 +396,7 @@ export default function TypeInformation({
 			cursorObserver?.disconnect();
 			document.removeEventListener('pointerdown', outside, true);
 		};
-	}, [id, info, input, hidden, hoverAnchor]);
+	}, [id, info, input, hidden, mouseAnchor, onHoverReset]);
 
 	// When unfocused, any non-modifier editor key (except a 2nd K for keyboard hover) closes the card.
 	useEffect(() => {
@@ -366,31 +405,24 @@ export default function TypeInformation({
 			return;
 		}
 		const onKeyDown = (event: KeyboardEvent): void => {
-			if (
-				['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'Dead'].includes(
-					event.key
-				)
-			) {
+			const key = vimKey(event);
+			if (key === null && !event.isComposing && event.keyCode !== 229) {
 				return;
 			}
-			if (
-				info.source !== 'mouse' &&
-				!event.ctrlKey &&
-				!event.altKey &&
-				!event.metaKey &&
-				!event.isComposing &&
-				event.key === 'K'
-			) {
+			if (info.source !== 'mouse' && key === 'K') {
 				return;
 			}
 			linkRequest.current.generation++;
+			openRef.current = false;
 			setInfo(undefined);
+			setMouseAnchor(undefined);
 			setFocused(false);
+			onHoverReset?.();
 			void window.nido.clearHover(id).catch(() => {});
 		};
 		anchor.addEventListener('keydown', onKeyDown);
 		return () => anchor.removeEventListener('keydown', onKeyDown);
-	}, [id, info, focused, hidden, input]);
+	}, [id, info, focused, hidden, input, onHoverReset]);
 
 	/** Open a documentation link; a failure shows only while the card stays as it is. */
 	const openLink = useCallback((href: string): void => {

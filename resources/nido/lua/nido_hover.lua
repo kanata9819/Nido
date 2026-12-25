@@ -75,6 +75,12 @@ function M.clear()
   if visible then send('') end
 end
 
+local function clear_if_mouse()
+  if visible and visible_source == 'mouse' then
+    M.clear()
+  end
+end
+
 -- Moving, editing or leaving the buffer closes the card.
 vim.api.nvim_create_autocmd({'CursorMoved', 'CursorMovedI', 'InsertEnter', 'BufLeave', 'WinLeave'}, {callback=M.clear})
 vim.api.nvim_create_autocmd({'TextChanged', 'TextChangedI', 'TextChangedP'}, {callback=function(event)
@@ -114,7 +120,7 @@ function M.show()
 
   require('nido_diagnostics').hide()
   invalidate()
-  local request = {generation=generation}
+  local request = {generation=generation, source='keyboard'}
   local filetype = vim.bo[buf].filetype
   if #vim.lsp.get_clients({bufnr=buf, method='textDocument/hover'}) == 0 then
     local markdown = 'Type information is unavailable: no language server is attached to this file.'
@@ -151,6 +157,41 @@ function M.show()
   end)
 end
 
+local function utf8_lead(line, col)
+  while col > 1 do
+    local b = line:byte(col)
+    if not b or b < 0x80 or b >= 0xC0 then break end
+    col = col - 1
+  end
+  return col
+end
+
+local function next_utf8(line, col)
+  local b = line:byte(col)
+  if not b then return #line + 1 end
+  if b < 0x80 then return col + 1 end
+  if b < 0xE0 then return col + 2 end
+  if b < 0xF0 then return col + 3 end
+  return col + 4
+end
+
+local function prev_utf8(line, col)
+  return utf8_lead(line, col - 1)
+end
+
+local function find_visible_col(win, lnum, line, start_vcol, text_left)
+  local col = utf8_lead(line, math.max(1, math.min(#line, vim.fn.virtcol2col(win, lnum, start_vcol))))
+  local sp = vim.fn.screenpos(win, lnum, col)
+  local steps = 0
+  while (sp.row == 0 or sp.endcol < text_left) and col <= #line and steps < 8 do
+    col = next_utf8(line, col)
+    if col > #line then break end
+    sp = vim.fn.screenpos(win, lnum, col)
+    steps = steps + 1
+  end
+  return col, sp
+end
+
 --- Resolve 1-based screen coordinates (`screenrow`, `screencol`) to `{win, buf, line0, col0}`
 --- without moving the cursor. Returns nil for gutters, floats, empty space, or whitespace.
 local function resolve_screen_position(screenrow, screencol)
@@ -168,10 +209,11 @@ local function resolve_screen_position(screenrow, screencol)
   if not target_info then return nil end
 
   local win, buf = target_info.winid, target_info.bufnr
-  local line0, col0 = vim.api.nvim_win_call(win, function()
+  local text_left = target_info.wincol + target_info.textoff
+  local pos = vim.api.nvim_win_call(win, function()
     local view = vim.fn.winsaveview()
     local wrap = vim.wo[win].wrap
-    local target_lnum, target_line, target_first_col
+    local target_lnum, target_line, target_first_col, target_start_row
     local lnum = target_info.topline
     while lnum <= target_info.botline do
       local fold_end = vim.fn.foldclosed(lnum)
@@ -182,22 +224,23 @@ local function resolve_screen_position(screenrow, screencol)
         if #line > 0 then
           local start_vcol = wrap
             and ((lnum == target_info.topline and view.skipcol or 0) + 1)
-            or (target_info.leftcol + 1)
-          local first_col = math.max(1, vim.fn.virtcol2col(win, lnum, start_vcol))
-          local sp_start = vim.fn.screenpos(win, lnum, first_col)
-          if not wrap then
-            if sp_start.row > screenrow then break end
-            if sp_start.row == screenrow then
-              target_lnum, target_line, target_first_col = lnum, line, first_col
-              break
-            end
-          else
-            if sp_start.row > screenrow then break end
-            if sp_start.row > 0 and sp_start.row <= screenrow then
-              local sp_end = vim.fn.screenpos(win, lnum, #line)
-              if sp_end.row == 0 or sp_end.row >= screenrow then
-                target_lnum, target_line, target_first_col = lnum, line, first_col
+            or (view.leftcol + 1)
+          local first_col, sp_start = find_visible_col(win, lnum, line, start_vcol, text_left)
+          if sp_start.row > 0 and sp_start.endcol >= text_left then
+            if not wrap then
+              if sp_start.row > screenrow then break end
+              if sp_start.row == screenrow then
+                target_lnum, target_line, target_first_col, target_start_row = lnum, line, first_col, sp_start.row
                 break
+              end
+            else
+              if sp_start.row > screenrow then break end
+              if sp_start.row <= screenrow then
+                local sp_end = vim.fn.screenpos(win, lnum, utf8_lead(line, #line))
+                if sp_end.row == 0 or sp_end.row >= screenrow then
+                  target_lnum, target_line, target_first_col, target_start_row = lnum, line, first_col, sp_start.row
+                  break
+                end
               end
             end
           end
@@ -208,39 +251,57 @@ local function resolve_screen_position(screenrow, screencol)
 
     if not target_lnum then return nil end
 
-    local start_char = math.max(0, vim.fn.charidx(target_line, target_first_col - 1))
-    local total_chars = vim.fn.strchars(target_line)
-    for char_idx = start_char, total_chars - 1 do
-      local byte_col = vim.fn.byteidx(target_line, char_idx) + 1
-      local sp = vim.fn.screenpos(win, target_lnum, byte_col)
-      if sp.row > screenrow or (not wrap and sp.row == 0 and char_idx > start_char) then
-        break
-      end
-      if sp.row == screenrow and screencol >= sp.col and screencol <= sp.endcol then
-        if target_line:sub(byte_col, byte_col):match('^%s$') then
+    while target_first_col > 1 do
+      local prev = prev_utf8(target_line, target_first_col)
+      local sp_prev = vim.fn.screenpos(win, target_lnum, prev)
+      if sp_prev.row ~= target_start_row or sp_prev.endcol < text_left then break end
+      target_first_col = prev
+    end
+
+    local lo = target_first_col
+    local hi = utf8_lead(target_line, #target_line)
+    while lo <= hi do
+      local mid = utf8_lead(target_line, math.floor((lo + hi) / 2))
+      if mid < lo then mid = lo end
+      local sp = vim.fn.screenpos(win, target_lnum, mid)
+      if sp.row == 0 or sp.row > screenrow or (sp.row == screenrow and sp.col > screencol) then
+        if mid <= lo then break end
+        hi = prev_utf8(target_line, mid)
+      elseif sp.row < screenrow or (sp.row == screenrow and sp.endcol < screencol) then
+        lo = next_utf8(target_line, mid)
+      else
+        if target_line:sub(mid, mid):match('^%s$') then
           return nil
         end
-        return target_lnum - 1, byte_col - 1
+        return { target_lnum - 1, mid - 1 }
       end
     end
     return nil
   end)
 
-  if line0 == nil then return nil end
-  return win, buf, line0, col0
+  if not pos then return nil end
+  return win, buf, pos[1], pos[2]
 end
 
 --- Request hover information at 0-based grid coordinates (`row`, `col`) for mouse hover.
 function M.show_at(row, col)
+  if pending and pending.source == 'keyboard' then return end
   local m = vim.fn.mode(1)
   if (m ~= 'n' and m ~= 'i') or vim.fn.pumvisible() ~= 0 then return end
   local win, buf, line0, col0 = resolve_screen_position(row + 1, col + 1)
-  if not win then return end
-  if #vim.lsp.get_clients({bufnr=buf, method='textDocument/hover'}) == 0 then return end
+  if not win then
+    clear_if_mouse()
+    return
+  end
+  if #vim.lsp.get_clients({bufnr=buf, method='textDocument/hover'}) == 0 then
+    clear_if_mouse()
+    return
+  end
 
   invalidate()
-  local request = {generation=generation}
+  local request = {generation=generation, source='mouse'}
   local tick = vim.api.nvim_buf_get_changedtick(buf)
+  local initial_view = vim.api.nvim_win_call(win, vim.fn.winsaveview)
   pending = request
   request.cancel = vim.lsp.buf_request_all(buf, 'textDocument/hover', function(client)
     return {
@@ -260,8 +321,17 @@ function M.show_at(row, col)
     end
     local current_mode = vim.fn.mode(1)
     if current_mode ~= 'n' and current_mode ~= 'i' then return end
+    local cur_view = vim.api.nvim_win_call(win, vim.fn.winsaveview)
+    if cur_view.topline ~= initial_view.topline
+        or cur_view.leftcol ~= initial_view.leftcol
+        or cur_view.skipcol ~= initial_view.skipcol then
+      return
+    end
     local markdown = collect_markdown(results)
-    if vim.trim(markdown) == '' then return end
+    if vim.trim(markdown) == '' then
+      clear_if_mouse()
+      return
+    end
     send(markdown, 'mouse', false, vim.bo[buf].filetype)
   end)
 end

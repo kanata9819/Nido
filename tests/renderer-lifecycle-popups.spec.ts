@@ -890,3 +890,198 @@ test('mouse hover triggers hoverAt after dwell, keeps card open when pointer ent
 	await expect(card).toHaveCount(0);
 	await expect(editor).toBeFocused();
 });
+
+test('closing mouse hover via button resets pointerInCard and dwelling does not jump open card', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
+	await page.goto(`${origin}?view=app`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	const card = page.getByRole('dialog', { name: 'Type information', exact: true });
+	const canvas = page.locator('canvas:visible').first();
+	await expect(editor).toBeFocused();
+
+	const box = (await canvas.boundingBox())!;
+	await page.mouse.move(box.x + 80, box.y + 40);
+	await expect
+		.poll(
+			() =>
+				page.evaluate(
+					() =>
+						window.rendererTest.calls.filter((call) => call.method === 'hoverAt').length
+				),
+			{ timeout: 2000 }
+		)
+		.toBeGreaterThan(0);
+
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: 'First mouse card',
+			filetype: 'typescript',
+			codeBlocks: [],
+			source: 'mouse',
+			focus: false
+		})
+	);
+	await expect(card).toBeVisible();
+	const initialBox = (await card.boundingBox())!;
+
+	// Move into card and close it via the Close button.
+	await card.getByRole('button', { name: 'Close type information' }).click();
+	await expect(card).toHaveCount(0);
+
+	// Re-hover on canvas; card must still dismiss when pointer leaves it.
+	await page.mouse.move(box.x + 100, box.y + 60);
+	await expect
+		.poll(
+			() =>
+				page.evaluate(
+					() =>
+						window.rendererTest.calls.filter((call) => call.method === 'hoverAt').length
+				),
+			{ timeout: 2000 }
+		)
+		.toBeGreaterThan(1);
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: 'Second mouse card',
+			filetype: 'typescript',
+			codeBlocks: [],
+			source: 'mouse',
+			focus: false
+		})
+	);
+	await expect(card).toBeVisible();
+	await page.mouse.move(box.x + 2, box.y + 2);
+	await expect(card).toHaveCount(0, { timeout: 2000 });
+
+	// Dwelling at a new location while a card is open must not move the card before a new hover event arrives.
+	await page.mouse.move(box.x + 80, box.y + 40);
+	await expect
+		.poll(
+			() =>
+				page.evaluate(
+					() =>
+						window.rendererTest.calls.filter((call) => call.method === 'hoverAt').length
+				),
+			{ timeout: 2000 }
+		)
+		.toBeGreaterThan(2);
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: 'Anchored card',
+			filetype: 'typescript',
+			codeBlocks: [],
+			source: 'mouse',
+			focus: false
+		})
+	);
+	await expect(card).toBeVisible();
+	const anchoredBox = (await card.boundingBox())!;
+	expect(Math.abs(anchoredBox.x - initialBox.x)).toBeLessThanOrEqual(2);
+	// Move into card first, then dwell at a far location? Wait: moving away starts leaveTimer (180ms),
+	// so verify within 100ms before leaveTimer fires or check position stays stable.
+	await page.mouse.move(box.x + 300, box.y + 200);
+	await page.waitForTimeout(80);
+	if ((await card.count()) > 0) {
+		const duringLeave = (await card.boundingBox())!;
+		expect(duringLeave.x).toBe(anchoredBox.x);
+		expect(duringLeave.y).toBe(anchoredBox.y);
+	}
+});
+
+test('passive mouse hover is suppressed when hover or diagnostic card is focused, and empty hover preserves signature help', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
+	await page.goto(`${origin}?view=app`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	const canvas = page.locator('canvas:visible').first();
+	const box = (await canvas.boundingBox())!;
+	await expect(editor).toBeFocused();
+
+	// Focused hover card suppresses passive hoverAt.
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: 'Focused hover',
+			filetype: 'rust',
+			codeBlocks: [],
+			source: 'keyboard',
+			focus: true
+		})
+	);
+	await expect(page.getByLabel('Type information content', { exact: true })).toBeFocused();
+	const beforeHoverCalls = await page.evaluate(
+		() => window.rendererTest.calls.filter((call) => call.method === 'hoverAt').length
+	);
+	await page.mouse.move(box.x + 90, box.y + 50);
+	await page.waitForTimeout(450);
+	expect(
+		await page.evaluate(
+			() => window.rendererTest.calls.filter((call) => call.method === 'hoverAt').length
+		)
+	).toBe(beforeHoverCalls);
+	await page.keyboard.press('Escape');
+	await expect(editor).toBeFocused();
+
+	// Empty hover clear event must not dismiss SignatureHelp.
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'signatureHelp',
+			id: 'alpha',
+			signature: {
+				signatures: [{ label: 'fn foo(a: i32)', parameters: [{ label: 'a: i32' }] }],
+				activeSignature: 0,
+				activeParameter: 0
+			}
+		})
+	);
+	const sig = page.getByRole('status', { name: 'Signature help' });
+	await expect(sig).toBeVisible();
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: '',
+			filetype: '',
+			codeBlocks: [],
+			source: 'mouse',
+			focus: false
+		})
+	);
+	await expect(sig).toBeVisible();
+
+	// Opening Command Palette while hover card is open calls clearHover(id).
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: 'Open before palette',
+			filetype: 'rust',
+			codeBlocks: [],
+			source: 'keyboard',
+			focus: false
+		})
+	);
+	await expect(page.getByRole('dialog', { name: 'Type information', exact: true })).toBeVisible();
+	const beforeClears = await page.evaluate(
+		() => window.rendererTest.calls.filter((call) => call.method === 'clearHover').length
+	);
+	await page.keyboard.press('F1');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.calls.filter((call) => call.method === 'clearHover').length
+			)
+		)
+		.toBeGreaterThan(beforeClears);
+});
