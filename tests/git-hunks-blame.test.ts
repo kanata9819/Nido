@@ -5,6 +5,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import type { GitHunkPreviewState } from '../src/shared/types';
 import { extractHunkPatch, gitBlameLine, gitDiff, gitStageHunk } from '../src/main/git/git';
 import { Session } from '../src/main/session/session';
 import { removeSessionWorkspace } from './helpers/files';
@@ -138,6 +139,78 @@ return { ok = ok, line12 = vim.api.nvim_buf_get_lines(0, 11, 12, false)[1] }`,
 			[]
 		])) as { ok: boolean; line12: string };
 		assert.deepEqual(reverted, { ok: true, line12: 'line 12' });
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
+
+test('nido_git_signs preview_hunk emits structured diff, steps hunks, and opens on gutter sign click', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-git-hunk-preview-'));
+	let session: Session | undefined;
+	const previews: (GitHunkPreviewState | null)[] = [];
+	try {
+		await runGit(root, ['init']);
+		await runGit(root, ['config', 'user.name', 'Test User']);
+		await runGit(root, ['config', 'user.email', 'test@example.com']);
+
+		const initial = Array.from({ length: 14 }, (_, i) => `line ${i + 1}`).join('\n') + '\n';
+		await writeFile(join(root, 'app.txt'), initial);
+		await runGit(root, ['add', 'app.txt']);
+		await runGit(root, ['commit', '-m', 'Initial commit']);
+
+		const edited = initial
+			.replace('line 2\n', 'line 2 edited\n')
+			.replace('line 12\n', 'line 12 edited\n');
+		await writeFile(join(root, 'app.txt'), edited);
+
+		session = await Session.create(root, (event) => {
+			if (event.type === 'gitHunkPreview') {
+				previews.push(event.preview);
+			}
+		});
+		await session.attach(80, 24);
+		await session.openFile('app.txt');
+		await session.client.request('nvim_exec_lua', [
+			`assert(vim.wait(2000, function()
+  local signs = require('nido_git_signs')
+  return signs.has_hunk_at(0, 2) and signs.has_hunk_at(0, 12)
+end, 20))`,
+			[]
+		]);
+
+		// Clicking the Git sign column (col 0) on line 2 (grid row 1) opens hunk preview instead of toggling a breakpoint.
+		await session.click(1, 0);
+		await session.client.request('nvim_eval', ['1']);
+		const first = previews.at(-1);
+		assert.ok(first, 'Expected gitHunkPreview from gutter click');
+		assert.equal(first.index, 1);
+		assert.equal(first.total, 2);
+		assert.equal(first.kind, 'changed');
+		assert.equal(first.startLine, 2);
+		assert.equal(first.relativePath, 'app.txt');
+		assert.deepEqual(first.oldLines, ['line 2']);
+		assert.deepEqual(first.newLines, ['line 2 edited']);
+		assert.equal(first.canStage, true);
+
+		// Step to next hunk (line 12).
+		await session.stepGitHunkPreview(1);
+		const second = previews.at(-1);
+		assert.ok(second);
+		assert.equal(second.index, 2);
+		assert.equal(second.startLine, 12);
+		assert.deepEqual(second.oldLines, ['line 12']);
+		assert.deepEqual(second.newLines, ['line 12 edited']);
+
+		// Revert hunk at line 12 and verify preview clears.
+		await session.revertGitHunk(12);
+		await session.client.request('nvim_eval', ['1']);
+		assert.equal(previews.at(-1), null);
+		const line12 = await session.client.request('nvim_exec_lua', [
+			'return vim.api.nvim_buf_get_lines(0, 11, 12, false)[1]',
+			[]
+		]);
+		assert.equal(line12, 'line 12');
 	} finally {
 		await session?.stop();
 		await removeSessionWorkspace(root);

@@ -341,6 +341,12 @@ function overviewCommands(context: CommandContext): Item[] {
 			keysCommand(context, 'Previous Git change', '[c', '<Esc>[c'),
 			keysCommand(
 				context,
+				'Preview Git hunk at cursor',
+				'Show inline diff preview for the hunk at the cursor · gh',
+				'<Esc>gh'
+			),
+			keysCommand(
+				context,
 				'Revert Git hunk at cursor',
 				'Restore the hunk at the cursor to HEAD',
 				"<Esc>:<C-u>lua require('nido_git_signs').revert_hunk()<CR>"

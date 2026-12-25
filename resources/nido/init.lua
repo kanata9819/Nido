@@ -31,6 +31,7 @@ for _, key in ipairs({'*', '#', 'n', 'N', 'g*', 'g#'}) do
 end
 vim.keymap.set('n', '<Esc>', function()
   require('nido_diagnostics').hide()
+  require('nido_git_signs').clear_hunk_preview()
   vim.cmd.nohlsearch()
   vim.api.nvim_exec_autocmds('User', {pattern='NidoSearch'})
 end, {silent=true})
@@ -518,6 +519,9 @@ vim.keymap.set('n', '[c', function()
   else
     require('nido_git_signs').jump_hunk(-1)
   end
+end, { silent = true })
+vim.keymap.set('n', 'gh', function()
+  require('nido_git_signs').preview_hunk()
 end, { silent = true })
 -- Neovim's gO lists the document symbols; Nido shows them in its symbol palette.
 vim.keymap.set('n', 'gO', function()

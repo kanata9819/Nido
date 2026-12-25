@@ -682,6 +682,22 @@ export class Session {
 		return this.interaction.clearCodeActions();
 	}
 
+	previewGitHunk(): Promise<void> {
+		return this.interaction.previewGitHunk();
+	}
+
+	clearGitHunkPreview(): Promise<void> {
+		return this.interaction.clearGitHunkPreview();
+	}
+
+	stepGitHunkPreview(delta: -1 | 1): Promise<void> {
+		return this.interaction.stepGitHunkPreview(delta);
+	}
+
+	revertGitHunk(line?: number): Promise<void> {
+		return this.interaction.revertGitHunk(line);
+	}
+
 	/** Resolve the test at a one-based screen position without moving the editing cursor. */
 	runTest(row: number, column: number, debug: boolean): Promise<void> {
 		return this.interaction.command(async () => {

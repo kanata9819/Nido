@@ -347,6 +347,22 @@ export interface CodeActionItem {
 	isPreferred: boolean;
 	disabled?: string;
 }
+/** Inline Git hunk preview state published from nido_git_signs.lua. */
+export interface GitHunkPreviewState {
+	generation: number;
+	path: string;
+	relativePath: string;
+	index: number;
+	total: number;
+	kind: 'added' | 'changed' | 'deleted';
+	startLine: number;
+	lineCount: number;
+	oldStartLine: number;
+	oldLines: string[];
+	newLines: string[];
+	canStage: boolean;
+	modified: boolean;
+}
 /**
  * Events the main process sends to the renderer. Events with an `id` belong to that workspace;
  * the others concern the whole app.
@@ -374,6 +390,7 @@ export type NidoEvent =
 	| { type: 'signatureHelp'; id: string; signature: SignatureHelpState | null }
 	| { type: 'codeActions'; id: string; generation: number; items: CodeActionItem[] }
 	| { type: 'codeActionHint'; id: string; available: boolean; preferred: boolean }
+	| { type: 'gitHunkPreview'; id: string; preview: GitHunkPreviewState | null }
 	| { type: 'diagnostics'; id: string; items: DiagnosticDetails[]; focus: boolean }
 	/** Neovim asked for the symbol palette (gO). */
 	| { type: 'gGuide'; id: string; visible: boolean; rust: boolean; lsp: boolean }

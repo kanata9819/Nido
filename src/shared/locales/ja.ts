@@ -1575,5 +1575,27 @@ export const japanese: Record<string, string> = {
 	'Jump to the next result from the last search · Alt+N': '前回の検索結果の次へ移動 · Alt+N',
 	'Jump to the previous result from the last search · Alt+P': '前回の検索結果の前へ移動 · Alt+P',
 	'Switch to previous file': '直前のファイルに切り替え',
-	'Toggle between the two most recently used files': '直近に使った2つのファイルを交互に切り替え'
+	'Toggle between the two most recently used files': '直近に使った2つのファイルを交互に切り替え',
+	'Git hunk': 'Gitハンク',
+	'No Git change at the current line.': '現在の行にGitの変更がありません。',
+	'Git hunk preview': 'Gitハンクプレビュー',
+	'Preview Git hunk': 'Gitハンクをプレビュー',
+	'Preview Git hunk at cursor': 'カーソル位置のGitハンクをプレビュー',
+	'Show inline diff preview for the hunk at the cursor · gh':
+		'カーソル位置の変更ハンクをインライン差分プレビューで表示 · gh',
+	Added: '追加',
+	Deleted: '削除',
+	'Previous hunk': '前のハンク',
+	'Previous hunk ([)': '前のハンク ([)',
+	'Next hunk': '次のハンク',
+	'Next hunk (])': '次のハンク (])',
+	'Copy old text (c)': '変更前のテキストをコピー (c)',
+	'Copy old': '変更前をコピー',
+	'Stage hunk (s)': 'ハンクをステージ (s)',
+	'Save file to stage hunk': 'ハンクをステージするにはファイルを保存してください',
+	Stage: 'ステージ',
+	'Revert hunk (r)': 'ハンクを元に戻す (r)',
+	Revert: '元に戻す',
+	'Close (Esc)': '閉じる (Esc)',
+	'Invalid hunk direction.': '無効なハンク移動方向です。'
 };

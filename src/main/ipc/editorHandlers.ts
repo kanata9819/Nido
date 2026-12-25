@@ -142,6 +142,19 @@ function registerInputHandlers({ handle, session }: EditorHandlerDeps): void {
 		)
 	);
 	handle('clearCodeActions', (id) => session(id).clearCodeActions());
+	handle('previewGitHunk', (id) => session(id).previewGitHunk());
+	handle('clearGitHunkPreview', (id) => session(id).clearGitHunkPreview());
+	handle('stepGitHunkPreview', (id, delta) => {
+		if (delta !== -1 && delta !== 1) {
+			throw new Error('Invalid hunk direction.');
+		}
+		return session(id).stepGitHunkPreview(delta);
+	});
+	handle('revertGitHunk', (id, line) =>
+		session(id).revertGitHunk(
+			line === undefined ? undefined : integer(line, Number.MAX_SAFE_INTEGER)
+		)
+	);
 	handle('paste', (id, value) => session(id).paste(text(value)));
 	handle('pasteClipboard', (id) => session(id).paste(() => clipboard.readText()));
 }

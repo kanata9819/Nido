@@ -73,7 +73,8 @@ export default function GKeyGuide({
 		['v', t('Reselect last selection')],
 		['i', t('Resume insertion')],
 		['O', t('File symbols')],
-		['l', t('Show diagnostic')]
+		['l', t('Show diagnostic')],
+		['h', t('Preview Git hunk')]
 	];
 	if (guide.lsp) {
 		keys.push(
