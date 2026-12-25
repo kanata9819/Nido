@@ -93,6 +93,63 @@
 .body > * + * {
 	margin-top: 6px;
 }
+.diagnostics {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.diagnosticItem {
+	--severity-color: #ef919b;
+	padding: 6px 9px;
+	border: 1px solid #ffffff09;
+	border-left: 2px solid var(--severity-color);
+	border-radius: 6px;
+	background: #ffffff04;
+	overflow-wrap: anywhere;
+}
+.diagnosticItem[data-severity='warning'] {
+	--severity-color: #e8c47c;
+}
+.diagnosticItem[data-severity='info'] {
+	--severity-color: #86b9e4;
+}
+.diagnosticItem[data-severity='hint'] {
+	--severity-color: #a8cf9e;
+}
+.diagnosticMeta {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	color: #8e9aa5;
+	font-size: 11px;
+}
+.diagnosticSeverity {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	color: var(--severity-color);
+	font-weight: 600;
+}
+.diagnosticItem code {
+	color: #c4d8e7;
+	background: #ffffff06;
+	border-radius: 4px;
+	padding: 1px 4px;
+	font-size: 0.92em;
+	font-family: var(--editor-font, monospace);
+}
+.diagnosticMessage {
+	margin: 4px 0 0;
+	font-size: 12.5px;
+	line-height: 1.5;
+	white-space: pre-wrap;
+}
+.diagnosticDivider {
+	border: 0;
+	border-top: 1px solid #ffffff0d;
+	margin: 8px 0;
+}
 .card footer {
 	display: flex;
 	justify-content: space-between;

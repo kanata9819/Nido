@@ -319,7 +319,8 @@ export class SessionEvents {
 							? (args[2] as ReferencePreview['lines'][])
 							: [],
 						source: args[3] === 'mouse' ? 'mouse' : 'keyboard',
-						focus: args[4] === true
+						focus: args[4] === true,
+						diagnostics: Array.isArray(args[5]) ? (args[5] as DiagnosticDetails[]) : []
 					});
 				}
 				break;

@@ -1158,3 +1158,88 @@ test('Ctrl+Hover underlines symbol and Ctrl+Click triggers definitionAt instead 
 		)
 	).toBe(0);
 });
+
+test('diagnostic mouse hover renders diagnostics-only card and unified diagnostics + type card', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
+	await page.goto(`${origin}?view=app`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	await expect(editor).toBeFocused();
+
+	// Diagnostics-only hover card
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: '',
+			filetype: 'rust',
+			codeBlocks: [],
+			source: 'mouse',
+			focus: false,
+			diagnostics: [
+				{
+					path: 'src/main.rs',
+					line: 10,
+					column: 5,
+					severity: 1,
+					source: 'rustc',
+					code: 'E0308',
+					message: 'mismatched types'
+				}
+			]
+		})
+	);
+	const diagHover = page.getByRole('dialog', { name: 'Diagnostics', exact: true });
+	await expect(diagHover).toBeVisible();
+	await expect(diagHover).toContainText('Error');
+	await expect(diagHover).toContainText('rustc');
+	await expect(diagHover).toContainText('E0308');
+	await expect(diagHover).toContainText('mismatched types');
+	await expect(editor).toBeFocused();
+
+	// Unified diagnostics + type hover card
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: '```rust\nlet x: usize\n```',
+			filetype: 'rust',
+			codeBlocks: [],
+			source: 'mouse',
+			focus: false,
+			diagnostics: [
+				{
+					path: 'src/main.rs',
+					line: 10,
+					column: 5,
+					severity: 2,
+					source: 'clippy',
+					code: 'W001',
+					message: 'unused variable'
+				}
+			]
+		})
+	);
+	const typeHover = page.getByRole('dialog', { name: 'Type information', exact: true });
+	await expect(typeHover).toBeVisible();
+	await expect(typeHover).toContainText('Warning');
+	await expect(typeHover).toContainText('unused variable');
+	await expect(typeHover).toContainText('let x: usize');
+
+	// Empty hover clears the card
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'hover',
+			id: 'alpha',
+			markdown: '',
+			filetype: '',
+			codeBlocks: [],
+			source: 'mouse',
+			focus: false,
+			diagnostics: []
+		})
+	);
+	await expect(typeHover).toHaveCount(0);
+	await expect(diagHover).toHaveCount(0);
+});

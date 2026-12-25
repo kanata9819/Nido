@@ -51,20 +51,21 @@ local function highlight_blocks(markdown, filetype)
   return blocks
 end
 
---- Send the card's content to the renderer; empty Markdown hides it.
-local function send(markdown, source, focus, filetype, code_blocks)
+--- Send the card's content to the renderer; empty Markdown and no diagnostics hides it.
+local function send(markdown, source, focus, filetype, code_blocks, diagnostics)
   if vim.g.nido_channel then
-    if markdown == '' then
+    local diags = type(diagnostics) == 'table' and diagnostics or {}
+    if markdown == '' and #diags == 0 then
       visible = false
       visible_source = nil
       last_keyboard = nil
-      vim.rpcnotify(vim.g.nido_channel, 'nido:hover', '', '', {}, source or 'keyboard', false)
+      vim.rpcnotify(vim.g.nido_channel, 'nido:hover', '', '', {}, source or 'keyboard', false, {})
     else
       visible = true
       visible_source = source or 'keyboard'
       local ft = filetype or vim.bo.filetype
-      local blocks = code_blocks or highlight_blocks(markdown, ft)
-      vim.rpcnotify(vim.g.nido_channel, 'nido:hover', markdown, ft, blocks, visible_source, focus == true)
+      local blocks = code_blocks or (markdown ~= '' and highlight_blocks(markdown, ft) or {})
+      vim.rpcnotify(vim.g.nido_channel, 'nido:hover', markdown, ft, blocks, visible_source, focus == true, diags)
     end
   end
 end
@@ -192,9 +193,47 @@ local function find_visible_col(win, lnum, line, start_vcol, text_left)
   return col, sp
 end
 
+--- Collect diagnostics in `buf` covering 0-based `(line0, col0)`, sorted by severity then column.
+local function diagnostics_at(buf, line0, col0)
+  local list = vim.diagnostic.get(buf)
+  local matched = {}
+  for _, d in ipairs(list) do
+    local end_lnum = d.end_lnum or d.lnum
+    if d.lnum <= line0 and end_lnum >= line0 then
+      local after_start = line0 > d.lnum or col0 >= d.col
+      local end_col = math.max(d.col + 1, d.end_col or (d.col + 1))
+      local before_end = line0 < end_lnum or col0 < end_col
+      if after_start and before_end then
+        matched[#matched + 1] = d
+      end
+    end
+  end
+  if #matched == 0 then
+    return {}
+  end
+  table.sort(matched, function(a, b)
+    if a.severity ~= b.severity then return a.severity < b.severity end
+    return a.col < b.col
+  end)
+  local path = vim.api.nvim_buf_get_name(buf)
+  local items = {}
+  for _, d in ipairs(matched) do
+    items[#items + 1] = {
+      path = path,
+      line = d.lnum + 1,
+      column = d.col + 1,
+      severity = d.severity,
+      source = d.source or '',
+      code = tostring(d.code or ''),
+      message = d.message,
+    }
+  end
+  return items
+end
+
 --- Resolve 1-based screen coordinates (`screenrow`, `screencol`) to `{win, buf, line0, col0}`
---- without moving the cursor. Returns nil for gutters, floats, empty space, or whitespace.
-local function resolve_screen_position(screenrow, screencol)
+--- (and `is_whitespace` when `allow_whitespace` is true) without moving the cursor.
+local function resolve_screen_position(screenrow, screencol, allow_whitespace)
   local target_info
   for _, info in ipairs(vim.fn.getwininfo()) do
     local cfg = vim.api.nvim_win_get_config(info.winid)
@@ -270,31 +309,45 @@ local function resolve_screen_position(screenrow, screencol)
       elseif sp.row < screenrow or (sp.row == screenrow and sp.endcol < screencol) then
         lo = next_utf8(target_line, mid)
       else
-        if target_line:sub(mid, mid):match('^%s$') then
+        local is_ws = target_line:sub(mid, mid):match('^%s$') ~= nil
+        if is_ws and not allow_whitespace then
           return nil
         end
-        return { target_lnum - 1, mid - 1 }
+        return { target_lnum - 1, mid - 1, is_ws }
       end
     end
     return nil
   end)
 
   if not pos then return nil end
+  if allow_whitespace then
+    return win, buf, pos[1], pos[2], pos[3]
+  end
   return win, buf, pos[1], pos[2]
 end
 
---- Request hover information at 0-based grid coordinates (`row`, `col`) for mouse hover.
+--- Request hover information (and diagnostics) at 0-based grid coordinates (`row`, `col`) for mouse hover.
 function M.show_at(row, col)
   if pending and pending.source == 'keyboard' then return end
   local m = vim.fn.mode(1)
   if (m ~= 'n' and m ~= 'i') or vim.fn.pumvisible() ~= 0 then return end
-  local win, buf, line0, col0 = resolve_screen_position(row + 1, col + 1)
+  local win, buf, line0, col0, is_ws = resolve_screen_position(row + 1, col + 1, true)
   if not win then
     clear_if_mouse()
     return
   end
-  if #vim.lsp.get_clients({bufnr=buf, method='textDocument/hover'}) == 0 then
+  local diags = diagnostics_at(buf, line0, col0)
+  if is_ws and #diags == 0 then
     clear_if_mouse()
+    return
+  end
+  if is_ws or #vim.lsp.get_clients({bufnr=buf, method='textDocument/hover'}) == 0 then
+    if #diags > 0 then
+      invalidate()
+      send('', 'mouse', false, vim.bo[buf].filetype, {}, diags)
+    else
+      clear_if_mouse()
+    end
     return
   end
 
@@ -328,11 +381,13 @@ function M.show_at(row, col)
       return
     end
     local markdown = collect_markdown(results)
-    if vim.trim(markdown) == '' then
+    local cur_diags = diagnostics_at(buf, line0, col0)
+    local trimmed = vim.trim(markdown)
+    if trimmed == '' and #cur_diags == 0 then
       clear_if_mouse()
       return
     end
-    send(markdown, 'mouse', false, vim.bo[buf].filetype)
+    send(trimmed == '' and '' or markdown, 'mouse', false, vim.bo[buf].filetype, nil, cur_diags)
   end)
 end
 

@@ -236,6 +236,50 @@ local ok, err = pcall(function()
   api.nvim_buf_clear_namespace(cur_buf, inlay_ns, 0, -1)
   vim.lsp.util.character_offset = original_char_offset
   hover.clear()
+
+  -- Diagnostic mouse hover: works with and without LSP, on whitespace, and combines with type info.
+  local diag_events = {}
+  vim.rpcnotify = function(channel, method, ...)
+    if method == 'nido:hover' then
+      diag_events[#diag_events + 1] = { select(1, ...), select(4, ...), select(6, ...) }
+    end
+    return inner_notify(channel, method, ...)
+  end
+  local diag_ns = api.nvim_create_namespace('test_diag_hover')
+  api.nvim_buf_set_lines(cur_buf, 0, -1, false, {'alpha beta'})
+  api.nvim_buf_set_extmark(cur_buf, diag_ns, 0, 0, {})
+  vim.diagnostic.set(diag_ns, cur_buf, {
+    { lnum = 0, col = 6, end_lnum = 0, end_col = 10, severity = vim.diagnostic.severity.ERROR, source = 'rustc', code = 'E0308', message = 'mismatched types' },
+  })
+  vim.fn.winrestview({ leftcol = 0, col = 0 })
+  vim.cmd.redraw()
+
+  -- 1. Diagnostic + type hover combined
+  hover.show_at(0, textoff + 7)
+  reply(#requests, 'fn beta()')
+  assert(diag_events[#diag_events][1] == 'fn beta()' and #diag_events[#diag_events][3] == 1
+    and diag_events[#diag_events][3][1].message == 'mismatched types', 'hover must include diagnostics alongside markdown')
+
+  -- 2. Diagnostic-only when LSP returns empty
+  hover.show_at(0, textoff + 7)
+  requests[#requests].callback({[1]={result={contents=vim.NIL}}})
+  assert(diag_events[#diag_events][1] == '' and #diag_events[#diag_events][3] == 1
+    and diag_events[#diag_events][3][1].code == 'E0308', 'diagnostics must show even when LSP hover is empty')
+
+  -- 3. Diagnostic-only when no LSP is attached
+  local saved_clients = vim.lsp.get_clients
+  vim.lsp.get_clients = function() return {} end
+  hover.show_at(0, textoff + 7)
+  assert(diag_events[#diag_events][1] == '' and #diag_events[#diag_events][3] == 1,
+    'diagnostics must show without LSP')
+
+  -- 4. Non-overlapping column clears mouse hover
+  hover.show_at(0, textoff + 1)
+  assert(diag_events[#diag_events][1] == '' and #diag_events[#diag_events][3] == 0,
+    'non-diagnostic column without LSP must clear mouse hover')
+  vim.lsp.get_clients = saved_clients
+  vim.diagnostic.reset(diag_ns, cur_buf)
+  hover.clear()
   vim.rpcnotify = inner_notify
 end)
 vim.lsp.get_clients, vim.lsp.buf_request_all, vim.rpcnotify = original_clients, original_request, original_notify
