@@ -467,6 +467,7 @@ require('nido_word_highlights')
 require('nido_parameter_colors')
 require('nido_sticky')
 require('nido_git_signs')
+require('nido_overview')
 require('nido_watchfiles')
 -- Load early so every buffer records its file's size for checktime().
 require('nido_buffers')

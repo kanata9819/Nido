@@ -363,6 +363,27 @@ export interface GitHunkPreviewState {
 	canStage: boolean;
 	modified: boolean;
 }
+/** One diagnostic marker shown in the editor overview ruler. */
+export interface OverviewDiagnostic {
+	line: number;
+	severity: 1 | 2 | 3 | 4;
+}
+/** One Git hunk marker shown in the editor overview ruler. */
+export interface OverviewGitHunk {
+	start: number;
+	end: number;
+	kind: 'added' | 'changed' | 'deleted';
+}
+/** Overview ruler and scrollbar state for the current editor buffer. */
+export interface EditorOverviewState {
+	totalLines: number;
+	topLine: number;
+	bottomLine: number;
+	cursorLine: number;
+	diagnostics: OverviewDiagnostic[];
+	gitHunks: OverviewGitHunk[];
+	searchLines: number[];
+}
 /**
  * Events the main process sends to the renderer. Events with an `id` belong to that workspace;
  * the others concern the whole app.
@@ -391,6 +412,7 @@ export type NidoEvent =
 	| { type: 'codeActions'; id: string; generation: number; items: CodeActionItem[] }
 	| { type: 'codeActionHint'; id: string; available: boolean; preferred: boolean }
 	| { type: 'gitHunkPreview'; id: string; preview: GitHunkPreviewState | null }
+	| { type: 'overview'; id: string; state: EditorOverviewState }
 	| { type: 'diagnostics'; id: string; items: DiagnosticDetails[]; focus: boolean }
 	/** Neovim asked for the symbol palette (gO). */
 	| { type: 'gGuide'; id: string; visible: boolean; rust: boolean; lsp: boolean }

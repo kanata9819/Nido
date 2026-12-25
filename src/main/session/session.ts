@@ -734,6 +734,10 @@ export class Session {
 		return this.interaction.scroll(lines, follow, pixel, columns);
 	}
 
+	scrollToLine(line: number, center = false): Promise<void> {
+		return this.interaction.scrollToLine(line, center);
+	}
+
 	/** Run a Run and Debug panel action; `target` selects a launch target or a variable. */
 	async debug(action: DebugAction, target?: number | string): Promise<void> {
 		await this.interaction.restoreScroll();

@@ -1597,5 +1597,6 @@ export const japanese: Record<string, string> = {
 	'Revert hunk (r)': 'ハンクを元に戻す (r)',
 	Revert: '元に戻す',
 	'Close (Esc)': '閉じる (Esc)',
-	'Invalid hunk direction.': '無効なハンク移動方向です。'
+	'Invalid hunk direction.': '無効なハンク移動方向です。',
+	'Editor scrollbar': 'エディターのスクロールバー'
 };
