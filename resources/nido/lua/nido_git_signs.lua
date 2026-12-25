@@ -1,7 +1,17 @@
 -- Git change marks in the sign column: added, changed and deleted lines compared with the
 -- committed version of the file (HEAD). Without Git the module does nothing.
 if require('nido_language_packs').executable('git') == 0 then
-  return {}
+  return {
+    refresh = function() end,
+    refresh_all = function() end,
+    jump_hunk = function() return false end,
+    revert_hunk = function() return false end,
+    get_hunks = function() return {} end,
+    has_hunk_at = function() return false end,
+    preview_hunk = function() return false end,
+    clear_hunk_preview = function() end,
+    step_hunk_preview = function() return false end,
+  }
 end
 local api = vim.api
 local namespace = api.nvim_create_namespace('nido_git_signs')
@@ -167,6 +177,7 @@ function M.refresh(buffer, text_only)
     if changed then
       vim.cmd('redraw')
     end
+    pcall(api.nvim_exec_autocmds, 'User', { pattern = 'NidoGitSigns', data = { buffer = buffer } })
   end
   -- Run a git command for this refresh; only one runs at a time.
   local function git(directory, arguments, callback, bytes)
@@ -493,6 +504,30 @@ function M.revert_hunk(line_override)
   M.clear_hunk_preview()
   M.refresh(buf, true)
   return true
+end
+
+--- Return Git change hunks for `buf` (1-based line ranges with 'added' | 'changed' | 'deleted').
+function M.get_hunks(buf)
+  buf = (not buf or buf == 0) and api.nvim_get_current_buf() or buf
+  local list = buffer_hunks[buf]
+  if not list or #list == 0 then
+    return {}
+  end
+  local result = {}
+  for _, hunk in ipairs(list) do
+    local removed, start_b, added = hunk[2], hunk[3], hunk[4]
+    if added == 0 then
+      local line = math.max(1, start_b)
+      result[#result + 1] = { start = line, ['end'] = line, kind = 'deleted' }
+    elseif removed == 0 then
+      local line = math.max(1, start_b)
+      result[#result + 1] = { start = line, ['end'] = start_b + added - 1, kind = 'added' }
+    else
+      local line = math.max(1, start_b)
+      result[#result + 1] = { start = line, ['end'] = start_b + added - 1, kind = 'changed' }
+    end
+  end
+  return result
 end
 
 return M

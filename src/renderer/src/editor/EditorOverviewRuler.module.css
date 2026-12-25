@@ -1,0 +1,89 @@
+.ruler {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	width: 12px;
+	z-index: 8;
+	user-select: none;
+	touch-action: none;
+	background: transparent;
+}
+
+.ruler:hover {
+	background: rgba(255, 255, 255, 0.04);
+}
+
+.thumb {
+	position: absolute;
+	left: 1px;
+	right: 1px;
+	border-radius: 3px;
+	background: rgba(255, 255, 255, 0.16);
+	cursor: pointer;
+	transition: background 120ms ease;
+}
+
+.ruler:hover .thumb,
+.thumb[data-dragging='true'] {
+	background: rgba(255, 255, 255, 0.3);
+}
+
+.marker {
+	position: absolute;
+	pointer-events: none;
+	border-radius: 1px;
+}
+
+.gitAdded {
+	left: 1px;
+	width: 3px;
+	background: #2ea043;
+}
+
+.gitChanged {
+	left: 1px;
+	width: 3px;
+	background: #0078d4;
+}
+
+.gitDeleted {
+	left: 1px;
+	width: 3px;
+	background: #f85149;
+}
+
+.search {
+	left: 4px;
+	width: 4px;
+	height: 2px;
+	background: #e2a93b;
+}
+
+.diagError {
+	right: 1px;
+	width: 4px;
+	height: 3px;
+	background: #f85149;
+}
+
+.diagWarn {
+	right: 1px;
+	width: 4px;
+	height: 3px;
+	background: #d29922;
+}
+
+.diagInfo {
+	right: 1px;
+	width: 4px;
+	height: 3px;
+	background: #58a6ff;
+}
+
+.cursor {
+	left: 0;
+	right: 0;
+	height: 2px;
+	background: rgba(255, 255, 255, 0.45);
+}

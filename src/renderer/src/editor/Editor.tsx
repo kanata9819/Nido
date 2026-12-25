@@ -24,6 +24,7 @@ import DiagnosticInformation from './popups/DiagnosticInformation';
 import CodeActionsMenu from './popups/CodeActionsMenu';
 import GitHunkPreview from './popups/GitHunkPreview';
 import CompletionMenu from './popups/CompletionMenu';
+import EditorOverviewRuler from './EditorOverviewRuler';
 import GKeyGuide from '../palette/GKeyGuide';
 import StickyScroll from './StickyScroll';
 import NeovimUI from '../neovim/NeovimUI';
@@ -468,6 +469,12 @@ function Editor({
 						id={id}
 						input={input}
 						fontFamily={fontFamily}
+						onError={onError}
+						hidden={!active || blocked}
+					/>
+					<EditorOverviewRuler
+						id={id}
+						input={input}
 						onError={onError}
 						hidden={!active || blocked}
 					/>

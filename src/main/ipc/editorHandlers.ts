@@ -54,6 +54,9 @@ function registerGridHandlers({ handle, session, syncFocus }: EditorHandlerDeps)
 			columns as number
 		);
 	});
+	handle('scrollToLine', (id, line, center) =>
+		session(id).scrollToLine(integer(line, Number.MAX_SAFE_INTEGER), center === true)
+	);
 	handle('jumpSticky', (id, window, buffer, line) =>
 		session(id).jumpSticky(integer(window), integer(buffer), integer(line))
 	);

@@ -461,6 +461,25 @@ export class SessionInteraction {
 		});
 	}
 
+	/** Scroll the current editor window to 1-based `line` (centering when `center` is true). */
+	scrollToLine(line: number, center = false): Promise<void> {
+		return this.enqueue(async () => {
+			this.events.beginScrollBatch();
+			try {
+				if (this.stopped || (await this.awaitingKey())) {
+					return;
+				}
+				await this.client.request('nvim_exec_lua', [
+					"require('nido_overview').scroll_to_line(...)",
+					[line, center]
+				]);
+				this.scrollDetached = !center;
+				await this.client.request('nvim_eval', ['1']);
+			} finally {
+				this.events.endScrollBatch();
+			}
+		});
+	}
 	/** Jump to a scope header that sticky scroll shows. */
 	jumpSticky(window: number, buffer: number, line: number): Promise<void> {
 		return this.enqueue(async () => {

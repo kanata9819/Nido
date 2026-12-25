@@ -6,6 +6,7 @@ import type {
 	ReferencePreview,
 	DiagnosticDetails,
 	GitHunkPreviewState,
+	EditorOverviewState,
 	SignatureHelpState
 } from '../../shared/types';
 import { applyNeovimUI, emptyNeovimUI, type NeovimUIPatch } from '../../shared/neovimUI';
@@ -393,6 +394,27 @@ export class SessionEvents {
 					type: 'gitHunkPreview',
 					id: this.workspaceId,
 					preview
+				});
+				break;
+			}
+			case 'nido:overview': {
+				const raw = args[0] as Partial<EditorOverviewState> | undefined;
+				if (!raw || typeof raw !== 'object') {
+					break;
+				}
+				const state: EditorOverviewState = {
+					totalLines: typeof raw.totalLines === 'number' ? raw.totalLines : 1,
+					topLine: typeof raw.topLine === 'number' ? raw.topLine : 1,
+					bottomLine: typeof raw.bottomLine === 'number' ? raw.bottomLine : 1,
+					cursorLine: typeof raw.cursorLine === 'number' ? raw.cursorLine : 1,
+					diagnostics: Array.isArray(raw.diagnostics) ? raw.diagnostics : [],
+					gitHunks: Array.isArray(raw.gitHunks) ? raw.gitHunks : [],
+					searchLines: Array.isArray(raw.searchLines) ? raw.searchLines : []
+				};
+				this.sendToRenderer({
+					type: 'overview',
+					id: this.workspaceId,
+					state
 				});
 				break;
 			}

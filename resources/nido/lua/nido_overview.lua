@@ -1,0 +1,156 @@
+-- Overview ruler & scrollbar state publisher (no uv timers allocated; coalesced via vim.schedule).
+local api = vim.api
+local M = {}
+
+local pending = false
+local last_payload
+local search_cache = { key = nil, lines = {} }
+
+local function collect_diagnostics(buf)
+  local by_line = {}
+  for _, d in ipairs(vim.diagnostic.get(buf)) do
+    local line = (d.lnum or 0) + 1
+    local sev = math.max(1, math.min(4, d.severity or 4))
+    if not by_line[line] or sev < by_line[line] then
+      by_line[line] = sev
+    end
+  end
+  local lines = vim.tbl_keys(by_line)
+  table.sort(lines)
+  local out = {}
+  for i = 1, math.min(#lines, 500) do
+    local l = lines[i]
+    out[#out + 1] = { line = l, severity = by_line[l] }
+  end
+  return out
+end
+
+local function collect_search_lines(buf)
+  local pattern = vim.fn.getreg('/')
+  if vim.v.hlsearch ~= 1 or pattern == '' or vim.bo[buf].buftype ~= '' then
+    return {}
+  end
+  local tick = api.nvim_buf_get_changedtick(buf)
+  local key = table.concat({
+    buf, tick, pattern, tostring(vim.o.ignorecase), tostring(vim.o.smartcase),
+  }, '\0')
+  if search_cache.key == key then
+    return search_cache.lines
+  end
+  local line_count = api.nvim_buf_line_count(buf)
+  if line_count > 20000 or api.nvim_buf_get_offset(buf, line_count) > 1024 * 1024 then
+    search_cache = { key = key, lines = {} }
+    return {}
+  end
+  local ok, lines = pcall(api.nvim_buf_get_lines, buf, 0, -1, false)
+  if not ok or type(lines) ~= 'table' then
+    return {}
+  end
+  local matched = {}
+  local started = vim.uv.hrtime()
+  for idx, text in ipairs(lines) do
+    if idx % 200 == 0 and (vim.uv.hrtime() - started) > 5e6 then
+      break
+    end
+    local ok_match, pos = pcall(vim.fn.match, text, pattern)
+    if ok_match and pos >= 0 then
+      matched[#matched + 1] = idx
+      if #matched >= 400 then
+        break
+      end
+    end
+  end
+  search_cache = { key = key, lines = matched }
+  return matched
+end
+
+local function emit_now()
+  if not vim.g.nido_channel or require('nido_scroll').prefetching or vim.g.nido_saving then
+    return
+  end
+  local win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
+  if not api.nvim_buf_is_valid(buf) or not api.nvim_win_is_valid(win)
+      or vim.bo[buf].buftype ~= '' or api.nvim_win_get_config(win).relative ~= '' then
+    return
+  end
+  local scroll = require('nido_scroll')
+  local git_signs = require('nido_git_signs')
+  local cursor = scroll.cursor() or api.nvim_win_get_cursor(win)
+  local payload = {
+    totalLines = math.max(1, api.nvim_buf_line_count(buf)),
+    topLine = math.max(1, vim.fn.line('w0')),
+    bottomLine = math.max(1, vim.fn.line('w$')),
+    cursorLine = cursor[1],
+    diagnostics = collect_diagnostics(buf),
+    gitHunks = git_signs.get_hunks and git_signs.get_hunks(buf) or {},
+    searchLines = collect_search_lines(buf),
+  }
+  if not last_payload or not vim.deep_equal(payload, last_payload) then
+    last_payload = payload
+    vim.rpcnotify(vim.g.nido_channel, 'nido:overview', payload)
+  end
+end
+
+local function publish()
+  if pending or not vim.g.nido_channel then
+    return
+  end
+  pending = true
+  vim.schedule(function()
+    pending = false
+    emit_now()
+  end)
+end
+
+--- Scroll the current editor window to 1-based `line` (centering cursor when `center` is true,
+--- or placing `line` at the top of the viewport for scrollbar thumb drags).
+function M.scroll_to_line(line, center)
+  local win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
+  if vim.bo[buf].buftype ~= '' or api.nvim_win_get_config(win).relative ~= '' then
+    return false
+  end
+  local total = math.max(1, api.nvim_buf_line_count(buf))
+  local target = math.max(1, math.min(total, math.floor(tonumber(line) or 1)))
+  local scroll = require('nido_scroll')
+  scroll.frame(function()
+    scroll.restore()
+    if center then
+      api.nvim_win_set_cursor(win, { target, 0 })
+      vim.cmd('normal! zv')
+      scroll.center()
+    else
+      local height = math.max(1, api.nvim_win_get_height(win))
+      local max_top = math.max(1, total - height + 1)
+      local top = math.max(1, math.min(max_top, target))
+      local bottom = math.min(total, top + height - 1)
+      local view = vim.fn.winsaveview()
+      view.topline = top
+      view.skipcol = 0
+      view.topfill = 0
+      local margin = math.min(vim.wo[win].scrolloff, math.floor((height - 1) / 2))
+      local min_lnum = math.min(bottom, top + margin)
+      local max_lnum = math.max(min_lnum, bottom - margin)
+      view.lnum = math.max(min_lnum, math.min(max_lnum, view.lnum))
+      vim.fn.winrestview(view)
+      vim.cmd('redraw')
+    end
+  end)
+  emit_now()
+  return true
+end
+
+api.nvim_create_autocmd({
+  'BufEnter', 'BufWinEnter', 'WinEnter', 'WinScrolled', 'WinResized',
+  'CursorMoved', 'CursorMovedI', 'TextChanged', 'TextChangedI', 'DiagnosticChanged', 'CmdlineLeave',
+}, { callback = publish })
+api.nvim_create_autocmd('User', {
+  pattern = { 'NidoScroll', 'NidoSearch', 'NidoGitSigns' },
+  callback = publish,
+})
+api.nvim_create_autocmd('BufWipeout', {
+  callback = function()
+    search_cache = { key = nil, lines = {} }
+  end,
+})
+
+return M

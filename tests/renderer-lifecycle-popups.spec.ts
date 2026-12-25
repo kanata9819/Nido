@@ -1444,3 +1444,77 @@ test('inline Git hunk preview renders diff, supports Stage/Revert/Copy/Step, and
 	await expect(dialog).toHaveCount(0);
 	await expect(editor).toBeFocused();
 });
+
+test('editor overview ruler renders markers, jumps on track click, and drags thumb without stealing focus', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	await expect(editor).toBeFocused();
+
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'overview',
+			id: 'alpha',
+			state: {
+				totalLines: 200,
+				topLine: 20,
+				bottomLine: 60,
+				cursorLine: 25,
+				diagnostics: [{ line: 100, severity: 1 }],
+				gitHunks: [{ start: 40, end: 50, kind: 'added' }],
+				searchLines: [150]
+			}
+		})
+	);
+
+	const ruler = page.locator('[data-overview-ruler]');
+	await expect(ruler).toBeVisible();
+	await expect(ruler.locator('[data-overview-thumb]')).toBeVisible();
+	await expect(ruler.locator('[data-overview-marker="diagnostic-error"]')).toHaveCount(1);
+	await expect(ruler.locator('[data-overview-marker="git-added"]')).toHaveCount(1);
+	await expect(ruler.locator('[data-overview-marker="search"]')).toHaveCount(1);
+	await expect(ruler.locator('[data-overview-marker="cursor"]')).toHaveCount(1);
+
+	const box = await ruler.boundingBox();
+	expect(box).toBeTruthy();
+	// Click near the bottom of the track (outside the thumb) to center-jump.
+	await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height * 0.8);
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.calls
+					.filter((call) => call.method === 'scrollToLine')
+					.map((call) => call.args)
+			)
+		)
+		.toHaveLength(1);
+	const firstCall = await page.evaluate(
+		() => window.rendererTest.calls.find((call) => call.method === 'scrollToLine')!.args
+	);
+	expect(firstCall[0]).toBe('alpha');
+	expect(firstCall[2]).toBe(true);
+	await expect(editor).toBeFocused();
+
+	// Drag thumb downward to scroll without centering.
+	const thumb = ruler.locator('[data-overview-thumb]');
+	const thumbBox = await thumb.boundingBox();
+	expect(thumbBox).toBeTruthy();
+	await page.mouse.move(thumbBox!.x + thumbBox!.width / 2, thumbBox!.y + thumbBox!.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(thumbBox!.x + thumbBox!.width / 2, box!.y + box!.height * 0.6, {
+		steps: 3
+	});
+	await page.mouse.up();
+
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.calls
+					.filter((call) => call.method === 'scrollToLine')
+					.some((call) => call.args[2] === false)
+			)
+		)
+		.toBe(true);
+	await expect(editor).toBeFocused();
+});
