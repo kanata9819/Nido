@@ -1101,3 +1101,60 @@ test('passive mouse hover is suppressed when hover card is focused, and hiding c
 		)
 		.toBeGreaterThan(beforeClears);
 });
+
+test('Ctrl+Hover underlines symbol and Ctrl+Click triggers definitionAt instead of click', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
+	await page.goto(`${origin}?view=app&defer=ctrlLinkAt`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	const canvas = page.locator('canvas:visible').first();
+	const box = (await canvas.boundingBox())!;
+	await expect(editor).toBeFocused();
+
+	await page.keyboard.down('Control');
+	await page.mouse.move(box.x + 80, box.y + 40);
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.calls.filter((call) => call.method === 'ctrlLinkAt').length
+			)
+		)
+		.toBe(1);
+	await page.evaluate(() => window.rendererTest.settle('ctrlLinkAt', 0, true));
+	await expect.poll(() => canvas.evaluate((el) => el.style.cursor)).toBe('pointer');
+	await expect(canvas).toHaveAttribute('title', 'Go to definition (Ctrl+Click)');
+
+	// Releasing Control clears the link and cursor.
+	await page.keyboard.up('Control');
+	await expect.poll(() => canvas.evaluate((el) => el.style.cursor)).toBe('');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.calls.filter((call) => call.method === 'clearCtrlLink')
+						.length
+			)
+		)
+		.toBeGreaterThan(0);
+
+	// Ctrl+Click calls definitionAt rather than click.
+	await page.keyboard.down('Control');
+	await page.mouse.click(box.x + 80, box.y + 40);
+	await page.keyboard.up('Control');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.calls.filter((call) => call.method === 'definitionAt')
+						.length
+			)
+		)
+		.toBe(1);
+	expect(
+		await page.evaluate(
+			() => window.rendererTest.calls.filter((call) => call.method === 'click').length
+		)
+	).toBe(0);
+});

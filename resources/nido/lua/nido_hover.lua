@@ -336,4 +336,6 @@ function M.show_at(row, col)
   end)
 end
 
+M.resolve_screen_position = resolve_screen_position
+
 return M

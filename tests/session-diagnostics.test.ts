@@ -652,3 +652,59 @@ assert(ok, err)`,
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('ctrl+hover underlines keyword and ctrl+click jumps to definition at screen position', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-ctrl-def-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, 'sample.ts'), 'const alpha = 1;\nconst beta = alpha;\n');
+		session = await Session.create(root, () => {});
+		await session.openFile('sample.ts');
+		const result = await session.client.request('nvim_exec_lua', [
+			`
+local api, refs = vim.api, require('nido_references')
+local win = api.nvim_get_current_win()
+local buf = api.nvim_get_current_buf()
+api.nvim_win_set_cursor(win, { 1, 0 })
+vim.cmd.redraw()
+local info = vim.fn.getwininfo(win)[1]
+local base_col = (info.wincol - 1) + info.textoff
+local original_clients, original_def = vim.lsp.get_clients, vim.lsp.buf.definition
+local def_calls = {}
+vim.lsp.get_clients = function(opts)
+  if opts and opts.method == 'textDocument/definition' then return { { id = 1 } } end
+  return original_clients(opts)
+end
+vim.lsp.buf.definition = function(opts)
+  def_calls[#def_calls + 1] = {
+    cursor = api.nvim_win_get_cursor(win),
+    has_on_list = type(opts and opts.on_list) == 'function',
+  }
+end
+local ok, err = pcall(function()
+  local ns = api.nvim_get_namespaces().nido_ctrl_link
+  assert(refs.link_at(1, base_col + 14) == true, 'link_at on alpha must return true')
+  local marks = api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })
+  assert(#marks == 1 and marks[1][2] == 1 and marks[1][3] == 13 and marks[1][4].end_col == 18,
+    'extmark must cover alpha [13, 18)')
+  assert(refs.link_at(1, base_col + 12) == false, 'link_at on space must return false')
+  assert(#api.nvim_buf_get_extmarks(buf, ns, 0, -1, {}) == 0, 'clear_link must remove extmark')
+  assert(refs.link_at(1, base_col + 14) == true)
+  refs.clear_link()
+  assert(#api.nvim_buf_get_extmarks(buf, ns, 0, -1, {}) == 0)
+  assert(refs.definition_at(1, base_col + 14) == true, 'definition_at must jump and return true')
+  assert(#def_calls == 1 and def_calls[1].cursor[1] == 2 and def_calls[1].cursor[2] == 14 and def_calls[1].has_on_list)
+  assert(refs.definition_at(1, base_col + 12) == false, 'definition_at on space must return false')
+end)
+vim.lsp.get_clients, vim.lsp.buf.definition = original_clients, original_def
+assert(ok, err)
+return true
+`,
+			[]
+		]);
+		assert.equal(result, true);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});

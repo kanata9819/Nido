@@ -658,6 +658,18 @@ export class Session {
 		return this.interaction.clearHover();
 	}
 
+	definitionAt(row: number, column: number): Promise<void> {
+		return this.interaction.definitionAt(row, column);
+	}
+
+	ctrlLinkAt(row: number, column: number): Promise<boolean> {
+		return this.interaction.ctrlLinkAt(row, column);
+	}
+
+	clearCtrlLink(): Promise<void> {
+		return this.interaction.clearCtrlLink();
+	}
+
 	/** Resolve the test at a one-based screen position without moving the editing cursor. */
 	runTest(row: number, column: number, debug: boolean): Promise<void> {
 		return this.interaction.command(async () => {
