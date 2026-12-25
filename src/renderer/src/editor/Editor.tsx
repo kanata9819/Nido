@@ -7,6 +7,7 @@ import { Grid } from '../grid/grid';
 import { useEditorRendering } from './useEditorRendering';
 import { useEditorInput } from './useEditorInput';
 import { useCompositionReset, useEditorWheel } from './useEditorWheel';
+import { useEditorHover } from './useEditorHover';
 import {
 	clickCell,
 	clickedCell,
@@ -86,6 +87,7 @@ function Editor({
 	const grid = useRef(editorGrid);
 	const composing = useRef(false);
 	const pressedLens = useRef<TestLensHit | undefined>(undefined);
+	const dismissMouseHoverRef = useRef<(() => void) | null>(null);
 	const attached = useRef(false);
 	// Functions the renderer installs: repaint, the sticky scroll repaint, and scroll.
 	const paint = useRef<() => void>(() => {});
@@ -147,6 +149,25 @@ function Editor({
 		pixelScroll: !terminal
 	});
 
+	const {
+		hoverAnchor,
+		onPointerMove: hoverPointerMove,
+		onPointerLeave: hoverPointerLeave,
+		onDismissImmediate: dismissHoverImmediate,
+		onCardPointerEnter: hoverCardPointerEnter,
+		onCardPointerLeave: hoverCardPointerLeave
+	} = useEditorHover({
+		id,
+		active,
+		blocked,
+		terminal,
+		composingRef: composing,
+		gridRef: grid,
+		hostRef: host,
+		canvasRef: canvas,
+		dismissMouseHover: () => dismissMouseHoverRef.current?.()
+	});
+
 	const inputHandlers = useEditorInput({
 		id,
 		blocked: blocked || !active,
@@ -190,6 +211,7 @@ function Editor({
 		if (blocked || !active || event.target !== canvas.current) {
 			return;
 		}
+		dismissHoverImmediate();
 		if (event.button !== 0) {
 			event.preventDefault();
 			input.current?.focus();
@@ -248,6 +270,7 @@ function Editor({
 					return;
 				}
 				pressedLens.current = undefined;
+				dismissHoverImmediate();
 				wheelScroll(event);
 			}}
 		>
@@ -264,12 +287,15 @@ function Editor({
 						surface.style.cursor = hit ? 'pointer' : '';
 						surface.title = title;
 					}
+					hoverPointerMove(event, Boolean(hit));
 				}}
 				onPointerLeave={(event) => {
 					clearLensHover(event.currentTarget);
+					hoverPointerLeave();
 				}}
 				onPointerCancel={(event) => {
 					clearLensHover(event.currentTarget);
+					hoverPointerLeave();
 				}}
 				onPointerUp={(event) => {
 					const pressed = pressedLens.current;
@@ -338,6 +364,10 @@ function Editor({
 						input={input}
 						fontFamily={fontFamily}
 						hidden={!active || blocked}
+						hoverAnchor={hoverAnchor}
+						onCardPointerEnter={hoverCardPointerEnter}
+						onCardPointerLeave={hoverCardPointerLeave}
+						dismissMouseHoverRef={dismissMouseHoverRef}
 					/>
 					<SignatureHelp
 						id={id}

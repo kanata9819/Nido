@@ -816,6 +816,7 @@ export const japanese: Record<string, string> = {
 	'Close type information': '型情報を閉じる',
 	'Close (Esc / Ctrl+C)': '閉じる（Esc / Ctrl+C）',
 	'Type information content': '型情報の内容',
+	'Shift+K · Focus': 'Shift+K：フォーカス',
 	'Shift+K · Select text': 'Shift+K：テキスト選択',
 	'h j k l · Move · v · Select · Ctrl+C · Copy': 'h j k l：移動 · v：選択 · Ctrl+C：コピー',
 	'h/l / ← →: horizontal · j/k / ↑ ↓: line · Ctrl+D/U: half page · Ctrl+F/B: page · Other keys: close and continue in the editor':

@@ -289,6 +289,29 @@ export class SessionInteraction {
 		});
 	}
 
+	/** Request hover information at a visible grid cell without moving the cursor or viewport. */
+	hoverAt(row: number, column: number): Promise<void> {
+		return this.enqueue(async () => {
+			if (this.stopped || (await this.awaitingKey())) {
+				return;
+			}
+			await this.client.request('nvim_exec_lua', [
+				"require('nido_hover').show_at(...)",
+				[row, column]
+			]);
+		});
+	}
+
+	/** Hide any visible hover card and cancel pending hover requests. */
+	clearHover(): Promise<void> {
+		return this.enqueue(async () => {
+			if (this.stopped || (await this.awaitingKey())) {
+				return;
+			}
+			await this.client.request('nvim_exec_lua', ["require('nido_hover').clear()", []]);
+		});
+	}
+
 	/** Jump to a scope header that sticky scroll shows. */
 	jumpSticky(window: number, buffer: number, line: number): Promise<void> {
 		return this.enqueue(async () => {

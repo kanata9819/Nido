@@ -317,7 +317,9 @@ export class SessionEvents {
 						filetype: args[1],
 						codeBlocks: Array.isArray(args[2])
 							? (args[2] as ReferencePreview['lines'][])
-							: []
+							: [],
+						source: args[3] === 'mouse' ? 'mouse' : 'keyboard',
+						focus: args[4] === true
 					});
 				}
 				break;

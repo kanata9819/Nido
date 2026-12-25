@@ -59,6 +59,7 @@ local ok, err = pcall(function()
   reply(21, 'latest description')
   assert(messages[#messages] == 'latest description')
 
+  hover.clear()
   hover.show()
   api.nvim_exec_autocmds('TextChanged', {buffer=buffer})
   assert(requests[22].cancelled, 'editing must cancel pending hover work')
@@ -87,17 +88,21 @@ local ok, err = pcall(function()
   hover.show()
   reply(26, 'recovered description')
   assert(messages[#messages] == 'recovered description', 'fresh hover still works after cancellation')
+  hover.clear()
   hover.show()
   requests[27].callback({[1]={err={message='hover failed'}}})
   assert(messages[#messages] == 'hover failed')
+  hover.clear()
   hover.show()
   reply(28, 'after a failed request')
   assert(messages[#messages] == 'after a failed request')
 
+  hover.clear()
   hover.show()
   requests[#requests].callback({[1]={result={contents=vim.NIL}}})
   assert(messages[#messages] == 'No type information at this position.')
 
+  hover.clear()
   hover.show()
   requests[#requests].callback({
     [1]={result={contents=vim.NIL}},
@@ -117,6 +122,54 @@ local ok, err = pcall(function()
   assert(requests[#requests].cancelled, 'shutdown must cancel pending hover work')
   reply(#requests, 'after stopping')
   absent('after stopping')
+
+  -- 2-stage keyboard hover: 1st show() emits focus=false, 2nd show() at same cursor emits focus=true without a new LSP request.
+  local events = {}
+  local inner_notify = vim.rpcnotify
+  vim.rpcnotify = function(channel, method, ...)
+    if method == 'nido:hover' then
+      events[#events + 1] = { select(1, ...), select(4, ...), select(5, ...) }
+    end
+    return inner_notify(channel, method, ...)
+  end
+  local before_requests = #requests
+  hover.show()
+  assert(#requests == before_requests + 1)
+  reply(#requests, 'first stage')
+  assert(events[#events][1] == 'first stage' and events[#events][2] == 'keyboard' and events[#events][3] == false,
+    'first keyboard hover must open unfocused')
+  hover.show()
+  assert(#requests == before_requests + 1, 'second K at same cursor must reuse cached hover without LSP request')
+  assert(events[#events][1] == 'first stage' and events[#events][2] == 'keyboard' and events[#events][3] == true,
+    'second keyboard hover must focus the card')
+  hover.clear()
+  hover.show()
+  assert(#requests == before_requests + 2, 'after clear(), K must fetch fresh hover')
+  reply(#requests, 'after clear')
+  assert(events[#events][3] == false, 'hover after clear() must open unfocused again')
+  hover.clear()
+
+  -- Mouse hover (show_at): resolves screen position without moving the cursor, ignores whitespace/empty results.
+  local cur_buf = api.nvim_get_current_buf()
+  api.nvim_buf_set_lines(cur_buf, 0, -1, false, {'alpha beta'})
+  api.nvim_win_set_cursor(win, {1, 0})
+  local textoff = vim.fn.getwininfo(win)[1].textoff
+  local before_mouse = #requests
+  hover.show_at(0, textoff + 6) -- 'b' in 'beta' (0-based)
+  assert(#requests == before_mouse + 1, 'show_at on identifier must send LSP hover request')
+  assert(vim.deep_equal(api.nvim_win_get_cursor(win), {1, 0}), 'show_at must not move the cursor')
+  reply(#requests, 'mouse hover info')
+  assert(events[#events][1] == 'mouse hover info' and events[#events][2] == 'mouse' and events[#events][3] == false,
+    'mouse hover must emit source=mouse and focus=false')
+  hover.show_at(0, textoff + 5) -- space between alpha and beta
+  assert(#requests == before_mouse + 1, 'show_at on whitespace must be ignored')
+  hover.show_at(0, textoff + 0) -- 'a' in 'alpha'
+  assert(#requests == before_mouse + 2)
+  local count_before_empty = #events
+  requests[#requests].callback({[1]={result={contents=vim.NIL}}})
+  assert(#events == count_before_empty, 'empty mouse hover result must not emit a card')
+  hover.clear()
+  vim.rpcnotify = inner_notify
 end)
 vim.lsp.get_clients, vim.lsp.buf_request_all, vim.rpcnotify = original_clients, original_request, original_notify
 assert(ok, err)

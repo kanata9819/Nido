@@ -178,6 +178,8 @@ export interface EditorAPI {
 	setInlayHints(id: string, enabled: boolean): Promise<void>;
 	setEditorConfig(id: string, enabled: boolean): Promise<void>;
 	click(id: string, row: number, column: number): Promise<void>;
+	hoverAt(id: string, row: number, column: number): Promise<void>;
+	clearHover(id: string): Promise<void>;
 	runTest(id: string, row: number, column: number, debug: boolean): Promise<void>;
 	scroll(
 		id: string,

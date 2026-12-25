@@ -114,6 +114,13 @@ function registerInputHandlers({ handle, session }: EditorHandlerDeps): void {
 		}
 		return session(id).click(integer(row + 1, 500) - 1, integer(column + 1, 1000) - 1);
 	});
+	handle('hoverAt', (id, row, column) => {
+		if (typeof row !== 'number' || typeof column !== 'number') {
+			throw new Error('Invalid mouse position.');
+		}
+		return session(id).hoverAt(integer(row + 1, 500) - 1, integer(column + 1, 1000) - 1);
+	});
+	handle('clearHover', (id) => session(id).clearHover());
 	handle('paste', (id, value) => session(id).paste(text(value)));
 	handle('pasteClipboard', (id) => session(id).paste(() => clipboard.readText()));
 }
