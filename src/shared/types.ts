@@ -361,6 +361,7 @@ export type NidoEvent =
 			codeBlocks: ReferencePreview['lines'][];
 			source?: 'keyboard' | 'mouse';
 			focus?: boolean;
+			diagnostics?: DiagnosticDetails[];
 	  }
 	| { type: 'signatureHelp'; id: string; signature: SignatureHelpState | null }
 	| { type: 'diagnostics'; id: string; items: DiagnosticDetails[]; focus: boolean }

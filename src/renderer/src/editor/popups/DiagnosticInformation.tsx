@@ -259,7 +259,10 @@ export default function DiagnosticInformation({
 					input.current?.focus();
 				}
 				setInfo(event.items.length ? event : undefined);
-			} else if (event.type === 'hover' && event.markdown) {
+			} else if (
+				event.type === 'hover' &&
+				Boolean(event.markdown || event.diagnostics?.length)
+			) {
 				keys.current = '';
 				setInfo(undefined);
 			}

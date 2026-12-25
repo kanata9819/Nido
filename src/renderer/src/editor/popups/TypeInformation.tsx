@@ -1,7 +1,7 @@
 import { onNidoEvent } from '../../nidoEvents';
 import { useErrorMessage, useI18n } from '../../i18n';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { Braces, X } from 'lucide-react';
+import { Braces, CircleAlert, Info, Lightbulb, TriangleAlert, X } from 'lucide-react';
 import styles from './TypeInformation.module.css';
 import proseStyles from '../../ui/Prose.module.css';
 import type { NidoEvent } from '../../../../shared/types';
@@ -10,6 +10,13 @@ import { placeNearCursor, placeNearPoint, type PopupAnchorPoint } from '../../ui
 import { vimKey } from '../../keyboard/keyboard';
 import { cycleFocus, lineKeys, scrollLines, scrollPage } from '../../ui/popupKeys';
 import HoverMarkdown from './hover/HoverMarkdown';
+
+const severities = [
+	{ label: 'Error', name: 'error', icon: CircleAlert },
+	{ label: 'Warning', name: 'warning', icon: TriangleAlert },
+	{ label: 'Information', name: 'info', icon: Info },
+	{ label: 'Hint', name: 'hint', icon: Lightbulb }
+] as const;
 
 const copyMotions = {
 	h: ['backward', 'character'],
@@ -325,7 +332,8 @@ export default function TypeInformation({
 			requests.generation++;
 			setLinkError('');
 			setCopyText(undefined);
-			if (!event.markdown) {
+			const hasContent = Boolean(event.markdown || event.diagnostics?.length);
+			if (!hasContent) {
 				if (card.current?.contains(document.activeElement)) {
 					input.current?.focus();
 				}
@@ -437,6 +445,7 @@ export default function TypeInformation({
 	if (!info || hidden) {
 		return <OverlayPresence>{null}</OverlayPresence>;
 	}
+	const diagnosticsOnly = !info.markdown && Boolean(info.diagnostics?.length);
 	return (
 		<OverlayPresence>
 			<div
@@ -445,7 +454,7 @@ export default function TypeInformation({
 				// Code blocks and inline code follow the editor font setting.
 				style={{ '--editor-font': fontFamily } as React.CSSProperties}
 				role="dialog"
-				aria-label={t('Type information')}
+				aria-label={diagnosticsOnly ? t('Diagnostics') : t('Type information')}
 				data-type-information
 				onClick={(event) => event.stopPropagation()}
 				onWheel={(event) => event.stopPropagation()}
@@ -487,8 +496,8 @@ export default function TypeInformation({
 				}}
 			>
 				<header>
-					<Braces size={15} />
-					<strong>{t('Type information')}</strong>
+					{diagnosticsOnly ? <CircleAlert size={15} /> : <Braces size={15} />}
+					<strong>{diagnosticsOnly ? t('Diagnostics') : t('Type information')}</strong>
 					<span>{info.filetype}</span>
 					<button
 						aria-label={t('Close type information')}
@@ -512,11 +521,43 @@ export default function TypeInformation({
 						/>
 					) : (
 						<div ref={prose} className={proseStyles.prose}>
-							<HoverMarkdown
-								markdown={info.markdown}
-								codeBlocks={info.codeBlocks}
-								openLink={openLink}
-							/>
+							{info.diagnostics && info.diagnostics.length > 0 && (
+								<div className={styles.diagnostics}>
+									{info.diagnostics.map((item, index) => {
+										const sev = severities[item.severity - 1] ?? severities[0];
+										const Icon = sev.icon;
+										return (
+											<div
+												key={index}
+												className={styles.diagnosticItem}
+												data-severity={sev.name}
+											>
+												<div className={styles.diagnosticMeta}>
+													<span className={styles.diagnosticSeverity}>
+														<Icon size={12} />
+														{t(sev.label)}
+													</span>
+													{item.source && <span>{item.source}</span>}
+													{item.code && <code>{item.code}</code>}
+												</div>
+												<p className={styles.diagnosticMessage}>
+													{item.message}
+												</p>
+											</div>
+										);
+									})}
+								</div>
+							)}
+							{info.diagnostics && info.diagnostics.length > 0 && info.markdown && (
+								<hr className={styles.diagnosticDivider} />
+							)}
+							{info.markdown && (
+								<HoverMarkdown
+									markdown={info.markdown}
+									codeBlocks={info.codeBlocks}
+									openLink={openLink}
+								/>
+							)}
 						</div>
 					)}
 					{linkError && <p role="alert">{errorMessage(linkError)}</p>}
