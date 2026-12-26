@@ -550,9 +550,8 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			if (!active || !workspaceRoot || !currentBufferName) {
 				return;
 			}
-			const line = positionsRef.current[active]?.line ?? 1;
-			const rel = relativeFilePath(workspaceRoot, currentBufferName);
-			run(window.nido.gitStageHunk(active, rel, line, staged));
+			const line = positionsRef.current.get(active)?.line ?? 1;
+			run(window.nido.gitStageHunk(active, currentBufferName, line, staged));
 		},
 		[active, workspaceRoot, currentBufferName, run]
 	);

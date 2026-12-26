@@ -13,6 +13,7 @@ local generation = 0
 local card_generation = 0
 local card_visible = false
 local card_source
+local pending_card_source
 local processes = { inline = nil, card = nil }
 local roots = {}
 local current_blame
@@ -46,12 +47,15 @@ local function clear_extmark(buf)
 end
 
 function M.clear_card(only_mouse)
-  if only_mouse and card_source ~= 'mouse' then
+  if only_mouse and card_source ~= 'mouse' and pending_card_source ~= 'mouse' then
     return
   end
-  card_generation = card_generation + 1
-  kill_slot('card')
-  if card_visible and vim.g.nido_channel then
+  if not only_mouse or pending_card_source == 'mouse' then
+    card_generation = card_generation + 1
+    pending_card_source = nil
+    kill_slot('card')
+  end
+  if card_visible and (not only_mouse or card_source == 'mouse') and vim.g.nido_channel then
     card_visible = false
     card_source = nil
     vim.rpcnotify(vim.g.nido_channel, 'nido:gitBlameCard', vim.NIL)
@@ -100,6 +104,13 @@ local function serialize_buffer(buf)
     if bytes == 0 then
       return ''
     end
+  end
+  if vim.bo[buf].bomb then
+    text = '\239\187\191' .. text
+  end
+  local encoding = vim.bo[buf].fileencoding
+  if encoding ~= '' and encoding ~= 'utf-8' then
+    text = vim.iconv(text, 'utf-8', encoding) or text
   end
   return text
 end
@@ -333,6 +344,7 @@ end
 
 local function publish_card(source, line, info, body)
   if not vim.g.nido_channel then return end
+  pending_card_source = nil
   card_generation = card_generation + 1
   card_visible = true
   card_source = source
@@ -365,6 +377,7 @@ function M.show_card(source)
   local tick = api.nvim_buf_get_changedtick(buf)
 
   card_generation = card_generation + 1
+  pending_card_source = source
   local cgen = card_generation
   local function is_card_valid()
     return not stopped and cgen == card_generation
@@ -375,6 +388,7 @@ function M.show_card(source)
       return
     end
     if not info then
+      pending_card_source = nil
       if source == 'keyboard' then
         vim.notify('No Git blame available for this file.', vim.log.levels.INFO, { title = 'Git blame' })
       end
@@ -485,7 +499,41 @@ api.nvim_create_autocmd({ 'InsertEnter', 'BufLeave', 'WinLeave', 'FocusLost' }, 
     M.clear_card(false)
   end,
 })
-api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI', 'TextChangedP' }, {
+api.nvim_create_autocmd('InsertLeave', {
+  callback = function()
+    if enabled then
+      schedule_inline()
+    end
+  end,
+})
+api.nvim_create_autocmd('ModeChanged', {
+  pattern = '*:n',
+  callback = function()
+    if enabled then
+      schedule_inline()
+    end
+  end,
+})
+api.nvim_create_autocmd('ModeChanged', {
+  pattern = 'n:[^n]*',
+  callback = function()
+    invalidate_blame(true)
+    M.clear_card(false)
+  end,
+})
+api.nvim_create_autocmd('TextChanged', {
+  callback = function(event)
+    if event.buf == api.nvim_get_current_buf() then
+      M.clear_card(false)
+      if enabled then
+        schedule_inline()
+      else
+        invalidate_blame(true)
+      end
+    end
+  end,
+})
+api.nvim_create_autocmd({ 'TextChangedI', 'TextChangedP' }, {
   callback = function(event)
     if event.buf == api.nvim_get_current_buf() then
       invalidate_blame(true)

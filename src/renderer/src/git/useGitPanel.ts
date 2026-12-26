@@ -277,6 +277,9 @@ function remoteResult(
 ): GitRemoteNotice {
 	const sync = next.sync;
 	const destination = sync?.upstream || '';
+	const upstream =
+		destination ||
+		(target.upstream ? `${target.remote}/${target.upstream.slice('refs/heads/'.length)}` : '');
 	if (action === 'push') {
 		if (!target.upstream) {
 			return {
@@ -291,11 +294,11 @@ function remoteResult(
 						count === 1
 							? 'Pushed 1 commit to {upstream}.'
 							: 'Pushed {count} commits to {upstream}.',
-					values: { count, upstream: destination }
+					values: { count, upstream }
 				}
 			: {
 					message: 'Push complete. {upstream} is up to date.',
-					values: { upstream: destination }
+					values: { upstream }
 				};
 	}
 	if (action === 'pull') {

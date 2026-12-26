@@ -1319,3 +1319,50 @@ test('useGitPanel clears busy state and ignores stale commit and remote results 
 		)
 	).toBe(0);
 });
+
+test('push banner falls back to remote/upstream when next.sync is undefined', async ({ page }) => {
+	await page.goto(`${origin}?view=git&defer=gitStatus,gitRemoteAction`);
+	const baseStatus = {
+		root: '/alpha',
+		branch: 'main',
+		changes: [],
+		remote: { branch: 'main', remote: 'origin', upstream: 'refs/heads/main' },
+		sync: { upstream: 'origin/main', head: 'a'.repeat(40), ahead: 0, behind: 0, outgoing: [] }
+	};
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.filter((call) => call.method === 'gitStatus').length
+			)
+		)
+		.toBe(1);
+	await page.evaluate((s) => window.rendererTest.settle('gitStatus', 0, s), baseStatus);
+
+	await page.getByRole('button', { name: 'Push' }).click();
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.filter((call) => call.method === 'gitRemoteAction')
+						.length
+			)
+		)
+		.toBe(1);
+	await page.evaluate(() => window.rendererTest.settle('gitRemoteAction', 0, undefined));
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.filter((call) => call.method === 'gitStatus').length
+			)
+		)
+		.toBe(1);
+	await page.evaluate((s) => window.rendererTest.settle('gitStatus', 0, s), {
+		root: '/alpha',
+		branch: 'main',
+		changes: [],
+		remote: baseStatus.remote
+	});
+	await expect(page.getByRole('status')).toHaveText('Push complete. origin/main is up to date.');
+});

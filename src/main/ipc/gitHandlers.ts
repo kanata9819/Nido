@@ -171,7 +171,8 @@ export function registerGitHandlers({
 	async function changeBranch<T>(
 		current: Session,
 		change: () => Promise<T>,
-		unsavedMessage = 'Save unsaved editor changes before switching branches.'
+		unsavedMessage = 'Save unsaved editor changes before switching branches.',
+		refreshOnError = false
 	): Promise<T> {
 		const root = await gitRoot(current.workspace.root);
 		const affected: Session[] = [];
@@ -217,23 +218,34 @@ export function registerGitHandlers({
 				throw new Error(unsavedMessage);
 			}
 		}
-		const result = await change();
-		const running = affected.filter(isActive);
-		try {
-			await Promise.all(
-				running.map(async (open) => {
-					try {
-						await open.refreshFiles();
-					} catch (error) {
-						if (isActive(open)) {
-							throw error;
+		const refreshAfter = async (): Promise<void> => {
+			const running = affected.filter(isActive);
+			try {
+				await Promise.all(
+					running.map(async (open) => {
+						try {
+							await open.refreshFiles();
+						} catch (error) {
+							if (isActive(open)) {
+								throw error;
+							}
 						}
-					}
-				})
-			);
-		} finally {
-			await refreshGitState(running);
+					})
+				);
+			} finally {
+				await refreshGitState(running);
+			}
+		};
+		let result: T;
+		try {
+			result = await change();
+		} catch (error) {
+			if (refreshOnError) {
+				await refreshAfter().catch(() => {});
+			}
+			throw error;
 		}
+		await refreshAfter();
 		return result;
 	}
 	// Switch (or create and switch to) a branch.
@@ -259,10 +271,26 @@ export function registerGitHandlers({
 			remote: text(expected.remote),
 			upstream: text(expected.upstream)
 		};
-		const change = (): Promise<number | undefined> =>
-			gitRemoteAction(current.workspace.root, action, target);
+		const change = async (): Promise<number | undefined> => {
+			try {
+				return await gitRemoteAction(current.workspace.root, action, target);
+			} finally {
+				const repoRoot = await gitRoot(current.workspace.root).catch(
+					() => current.workspace.root
+				);
+				for (const open of sessions.values()) {
+					const openRoot = await gitRoot(open.workspace.root).catch(
+						() => open.workspace.root
+					);
+					if (open === current || relative(repoRoot, openRoot) === '') {
+						remoteSyncRequests.delete(open.workspace.root);
+						statusRequests.delete(open.workspace.root);
+					}
+				}
+			}
+		};
 		return action === 'pull'
-			? changeBranch(current, change, 'Save unsaved editor changes before pulling.')
+			? changeBranch(current, change, 'Save unsaved editor changes before pulling.', true)
 			: change();
 	});
 	// `staged` chooses between the staged and the unstaged side of a file.
@@ -322,8 +350,14 @@ export function registerGitHandlers({
 	handle('gitStashes', (id) => gitStashes(session(id).workspace.root));
 	handle('gitStashPush', async (id, message) => {
 		const current = session(id);
-		await changeBranch(current, () =>
-			gitStashPush(current.workspace.root, message === undefined ? undefined : text(message))
+		await changeBranch(
+			current,
+			() =>
+				gitStashPush(
+					current.workspace.root,
+					message === undefined ? undefined : text(message)
+				),
+			'Save unsaved editor changes before stashing changes.'
 		);
 	});
 	handle('gitStashApply', async (id, ref, pop) => {
@@ -331,7 +365,12 @@ export function registerGitHandlers({
 			throw new Error('Invalid Git selection.');
 		}
 		const current = session(id);
-		await changeBranch(current, () => gitStashApply(current.workspace.root, text(ref), pop));
+		await changeBranch(
+			current,
+			() => gitStashApply(current.workspace.root, text(ref), pop),
+			'Save unsaved editor changes before applying a stash.',
+			true
+		);
 	});
 	handle('gitStashDrop', async (id, ref) => {
 		await gitStashDrop(session(id).workspace.root, text(ref));

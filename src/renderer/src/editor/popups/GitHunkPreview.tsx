@@ -74,11 +74,11 @@ export default function GitHunkPreview({
 		if (!preview || !preview.canStage) {
 			return;
 		}
-		const { relativePath, startLine } = preview;
+		const { path, relativePath, startLine } = preview;
 		setPreview(undefined);
 		input.current?.focus();
 		void window.nido
-			.gitStageHunk(id, relativePath, startLine, false)
+			.gitStageHunk(id, path || relativePath, startLine, false)
 			.then(() => window.nido.clearGitHunkPreview(id))
 			.catch((e) => onError(String(e)));
 	};

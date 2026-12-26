@@ -1433,7 +1433,7 @@ test('inline Git hunk preview renders diff, supports Stage/Revert/Copy/Step, and
 					.map((call) => call.args)
 			)
 		)
-		.toEqual([['alpha', 'src/app.ts', 14, false]]);
+		.toEqual([['alpha', '/alpha/src/app.ts', 14, false]]);
 	await expect(editor).toBeFocused();
 
 	// Unsaved buffer disables Stage button, and Escape closes & restores focus.
