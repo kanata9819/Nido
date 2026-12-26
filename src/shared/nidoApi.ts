@@ -92,9 +92,10 @@ export interface GitAPI {
 		id: string,
 		hash: string,
 		path: string,
-		againstWorkingTree?: boolean
+		againstWorkingTree?: boolean,
+		commitPath?: string
 	): Promise<string>;
-	gitFileRestore(id: string, hash: string, path: string): Promise<void>;
+	gitFileRestore(id: string, hash: string, path: string, commitPath?: string): Promise<void>;
 	gitBranches(id: string): Promise<GitBranchEntry[]>;
 	gitSwitch(id: string, name: string, create: boolean): Promise<void>;
 	gitWorktrees(id: string): Promise<GitWorktreeEntry[]>;

@@ -48,7 +48,6 @@ interface PanelProps {
 	openWorkspace: (path: string, kind: 'editor' | 'terminal') => Promise<void>;
 	workspaces: Workspace[];
 	activateWorkspace: (id: string) => void;
-	closeWorkspace: (id: string) => void | Promise<boolean>;
 	panel: Panel;
 	fileHistoryCommit?: string;
 	filtered: Item[];
@@ -125,7 +124,6 @@ export function Panel({
 	openWorkspace,
 	workspaces,
 	activateWorkspace,
-	closeWorkspace,
 	panel,
 	fileHistoryCommit,
 	filtered,
@@ -256,7 +254,6 @@ export function Panel({
 					workspaces={workspaces}
 					openWorkspace={openWorkspace}
 					activateWorkspace={activateWorkspace}
-					closeWorkspace={closeWorkspace}
 					onClose={focusEditor}
 				/>
 			);

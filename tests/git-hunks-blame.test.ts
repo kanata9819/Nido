@@ -710,6 +710,58 @@ test('gitFileHistory, gitFileCommitDiff, and gitFileShow track file revisions', 
 	}
 });
 
+test('gitFileHistory, gitFileCommitDiff, and gitFileShow follow renamed files', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-file-history-rename-'));
+	try {
+		await runGit(root, ['init']);
+		await runGit(root, ['config', 'user.name', 'Alice Dev']);
+		await runGit(root, ['config', 'user.email', 'alice@example.com']);
+		await writeFile(join(root, 'old-name.txt'), 'alpha\nbeta\n');
+		await runGit(root, ['add', 'old-name.txt']);
+		await runGit(root, ['commit', '-m', 'create old']);
+		await runGit(root, ['mv', 'old-name.txt', 'new-name.txt']);
+		await runGit(root, ['commit', '-m', 'rename to new']);
+		await writeFile(join(root, 'new-name.txt'), 'alpha\ngamma\n');
+
+		const history = await gitFileHistory(root, 'new-name.txt');
+		assert.equal(history.path, 'new-name.txt');
+		assert.equal(history.total, 2);
+		assert.equal(history.commits[0].subject, 'rename to new');
+		assert.equal(history.commits[0].filePath, 'new-name.txt');
+		assert.equal(history.commits[1].subject, 'create old');
+		assert.equal(history.commits[1].filePath, 'old-name.txt');
+
+		const oldCommitDiff = await gitFileCommitDiff(
+			root,
+			history.commits[1].hash,
+			'new-name.txt',
+			false,
+			history.commits[1].filePath
+		);
+		assert.match(oldCommitDiff, /\+alpha/);
+
+		const wtDiff = await gitFileCommitDiff(
+			root,
+			history.commits[1].hash,
+			'new-name.txt',
+			true,
+			history.commits[1].filePath
+		);
+		assert.match(wtDiff, /-beta/);
+		assert.match(wtDiff, /\+gamma/);
+
+		const oldContent = await gitFileShow(
+			root,
+			history.commits[1].hash,
+			'new-name.txt',
+			history.commits[1].filePath
+		);
+		assert.equal(oldContent, 'alpha\nbeta\n');
+	} finally {
+		await removeSessionWorkspace(root);
+	}
+});
+
 test('gitWorktrees, gitWorktreeAdd, and gitWorktreeRemove manage sibling worktrees safely', async () => {
 	const parent = await mkdtemp(join(tmpdir(), 'nido-worktree-suite-'));
 	const root = join(parent, 'repo');
