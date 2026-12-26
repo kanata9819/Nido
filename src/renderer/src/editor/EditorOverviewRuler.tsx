@@ -54,7 +54,7 @@ export default function EditorOverviewRuler({
 	const t = useI18n();
 	const [overview, setOverview] = useState<EditorOverviewState>();
 	const [trackHeight, setTrackHeight] = useState(0);
-	const [dragging, setDragging] = useState(false);
+	const [dragThumbTop, setDragThumbTop] = useState<number>();
 
 	const trackRef = useRef<HTMLDivElement>(null);
 	const dragState = useRef<{
@@ -72,9 +72,22 @@ export default function EditorOverviewRuler({
 		});
 	}, [id]);
 
+	const totalLines = overview ? Math.max(1, overview.totalLines) : 1;
+	const visibleLines = overview ? Math.max(1, overview.bottomLine - overview.topLine + 1) : 1;
+	const maxTopLine = overview
+		? (overview.maxTopLine ?? Math.max(1, totalLines - visibleLines + 1))
+		: 1;
+	const scrollable = overview ? maxTopLine > 1 || totalLines > visibleLines : false;
+	const hasMarkers = overview
+		? overview.diagnostics.length > 0 ||
+			overview.gitHunks.length > 0 ||
+			overview.searchLines.length > 0
+		: false;
+	const rulerVisible = !hidden && !!overview && (scrollable || hasMarkers);
+
 	useLayoutEffect(() => {
 		const element = trackRef.current;
-		if (!element) {
+		if (!rulerVisible || !element) {
 			return;
 		}
 		const measure = (): void => {
@@ -84,21 +97,9 @@ export default function EditorOverviewRuler({
 		const observer = new ResizeObserver(measure);
 		observer.observe(element);
 		return () => observer.disconnect();
-	}, [hidden, overview]);
+	}, [rulerVisible]);
 
-	if (hidden || !overview) {
-		return null;
-	}
-
-	const totalLines = Math.max(1, overview.totalLines);
-	const visibleLines = Math.max(1, overview.bottomLine - overview.topLine + 1);
-	const scrollable = totalLines > visibleLines;
-	const hasMarkers =
-		overview.diagnostics.length > 0 ||
-		overview.gitHunks.length > 0 ||
-		overview.searchLines.length > 0;
-
-	if (!scrollable && !hasMarkers) {
+	if (!rulerVisible || !overview) {
 		return null;
 	}
 
@@ -109,12 +110,11 @@ export default function EditorOverviewRuler({
 				Math.max(24, Math.round((visibleLines / totalLines) * effectiveHeight))
 			)
 		: effectiveHeight;
-	const maxTopLine = Math.max(1, totalLines - visibleLines + 1);
 	const scrollRatio = scrollable
 		? Math.max(0, Math.min(1, (overview.topLine - 1) / Math.max(1, maxTopLine - 1)))
 		: 0;
 	const maxThumbTop = Math.max(0, effectiveHeight - thumbHeight);
-	const thumbTop = Math.round(scrollRatio * maxThumbTop);
+	const thumbTop = dragThumbTop ?? Math.round(scrollRatio * maxThumbTop);
 
 	const sendScroll = (line: number, center: boolean): void => {
 		void window.nido.scrollToLine(id, line, center).catch((e) => onError(String(e)));
@@ -197,7 +197,7 @@ export default function EditorOverviewRuler({
 				<div
 					className={styles.thumb}
 					data-overview-thumb
-					data-dragging={dragging}
+					data-dragging={dragThumbTop !== undefined}
 					style={{ top: `${thumbTop}px`, height: `${thumbHeight}px` }}
 					onPointerDown={(event) => {
 						if (event.button !== 0 || !trackRef.current) {
@@ -212,7 +212,7 @@ export default function EditorOverviewRuler({
 							offsetY: event.clientY - rect.top - thumbTop,
 							inFlight: false
 						};
-						setDragging(true);
+						setDragThumbTop(thumbTop);
 						event.currentTarget.setPointerCapture(event.pointerId);
 					}}
 					onPointerMove={(event) => {
@@ -221,13 +221,17 @@ export default function EditorOverviewRuler({
 							return;
 						}
 						const rect = trackRef.current.getBoundingClientRect();
-						const nextTop = event.clientY - rect.top - state.offsetY;
-						flushDrag(lineForThumbTop(nextTop));
+						const clampedTop = Math.max(
+							0,
+							Math.min(maxThumbTop, event.clientY - rect.top - state.offsetY)
+						);
+						setDragThumbTop(clampedTop);
+						flushDrag(lineForThumbTop(clampedTop));
 					}}
 					onPointerUp={(event) => {
 						if (dragState.current?.pointerId === event.pointerId) {
 							dragState.current = null;
-							setDragging(false);
+							setDragThumbTop(undefined);
 							if (event.currentTarget.hasPointerCapture(event.pointerId)) {
 								event.currentTarget.releasePointerCapture(event.pointerId);
 							}
@@ -236,7 +240,7 @@ export default function EditorOverviewRuler({
 					onPointerCancel={(event) => {
 						if (dragState.current?.pointerId === event.pointerId) {
 							dragState.current = null;
-							setDragging(false);
+							setDragThumbTop(undefined);
 						}
 					}}
 				/>

@@ -473,7 +473,7 @@ export class SessionInteraction {
 					"require('nido_overview').scroll_to_line(...)",
 					[line, center]
 				]);
-				this.scrollDetached = !center;
+				this.scrollDetached = false;
 				await this.client.request('nvim_eval', ['1']);
 			} finally {
 				this.events.endScrollBatch();

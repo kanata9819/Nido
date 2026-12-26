@@ -64,6 +64,24 @@ local function collect_search_lines(buf)
   return matched
 end
 
+local function compute_max_top(win, total)
+  local height = math.max(1, api.nvim_win_get_height(win))
+  if not vim.wo[win].wrap then
+    return math.max(1, total - height + 1)
+  end
+  local rows = 0
+  for r = total, 1, -1 do
+    rows = rows + api.nvim_win_text_height(win, { start_row = r - 1, end_row = r - 1 }).all
+    if rows >= height then
+      if rows == height then
+        return r
+      end
+      return math.min(total, r + 1)
+    end
+  end
+  return 1
+end
+
 local function emit_now()
   if not vim.g.nido_channel or require('nido_scroll').prefetching or vim.g.nido_saving then
     return
@@ -76,10 +94,12 @@ local function emit_now()
   local scroll = require('nido_scroll')
   local git_signs = require('nido_git_signs')
   local cursor = scroll.cursor() or api.nvim_win_get_cursor(win)
+  local total = math.max(1, api.nvim_buf_line_count(buf))
   local payload = {
-    totalLines = math.max(1, api.nvim_buf_line_count(buf)),
+    totalLines = total,
     topLine = math.max(1, vim.fn.line('w0')),
     bottomLine = math.max(1, vim.fn.line('w$')),
+    maxTopLine = compute_max_top(win, total),
     cursorLine = cursor[1],
     diagnostics = collect_diagnostics(buf),
     gitHunks = git_signs.get_hunks and git_signs.get_hunks(buf) or {},
@@ -120,7 +140,7 @@ function M.scroll_to_line(line, center)
       scroll.center()
     else
       local height = math.max(1, api.nvim_win_get_height(win))
-      local max_top = math.max(1, total - height + 1)
+      local max_top = compute_max_top(win, total)
       local top = math.max(1, math.min(max_top, target))
       local bottom = math.min(total, top + height - 1)
       local view = vim.fn.winsaveview()
