@@ -134,6 +134,8 @@ end
 function M.show()
   require('nido_hover').clear()
   require('nido_diagnostics').hide()
+  pcall(function() require('nido_git_signs').clear_hunk_preview() end)
+  pcall(function() require('nido_git_blame').clear_card(false) end)
   invalidate()
   local buf, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
   local cursor = vim.api.nvim_win_get_cursor(win)

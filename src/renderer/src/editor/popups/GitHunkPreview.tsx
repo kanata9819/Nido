@@ -53,8 +53,17 @@ export default function GitHunkPreview({
 	}
 
 	const card = useRef<HTMLDivElement>(null);
+	const openRef = useRef(false);
+
+	useEffect(() => {
+		if (hidden && openRef.current) {
+			openRef.current = false;
+			void window.nido.clearGitHunkPreview(id).catch(() => {});
+		}
+	}, [hidden, id]);
 
 	const close = (): void => {
+		openRef.current = false;
 		setPreview(undefined);
 		setCopied(false);
 		input.current?.focus();
@@ -111,11 +120,13 @@ export default function GitHunkPreview({
 			}
 			setCopied(false);
 			if (!event.preview) {
+				openRef.current = false;
 				if (card.current?.contains(document.activeElement)) {
 					input.current?.focus();
 				}
 				setPreview(undefined);
 			} else {
+				openRef.current = true;
 				setPreview(event.preview);
 			}
 		});
@@ -134,8 +145,11 @@ export default function GitHunkPreview({
 		const observer = new ResizeObserver(position);
 		observer.observe(host);
 		observer.observe(element);
+		const anchorObserver = new MutationObserver(position);
+		anchorObserver.observe(anchor, { attributes: true, attributeFilter: ['style'] });
 		const outside = (event: PointerEvent): void => {
 			if (!element.contains(event.target as Node)) {
+				openRef.current = false;
 				setPreview(undefined);
 				setCopied(false);
 				void window.nido.clearGitHunkPreview(id).catch(() => {});
@@ -144,6 +158,7 @@ export default function GitHunkPreview({
 		document.addEventListener('pointerdown', outside, true);
 		return () => {
 			observer.disconnect();
+			anchorObserver.disconnect();
 			document.removeEventListener('pointerdown', outside, true);
 		};
 	}, [id, preview, input, hidden]);

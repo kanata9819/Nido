@@ -63,8 +63,17 @@ export default function CodeActionsMenu({
 
 	const card = useRef<HTMLDivElement>(null);
 	const list = useRef<HTMLDivElement>(null);
+	const openRef = useRef(false);
+
+	useEffect(() => {
+		if (hidden && openRef.current) {
+			openRef.current = false;
+			void window.nido.clearCodeActions(id).catch(() => {});
+		}
+	}, [hidden, id]);
 
 	const close = (): void => {
+		openRef.current = false;
 		setMenu(undefined);
 		input.current?.focus();
 		void window.nido.clearCodeActions(id).catch(() => {});
@@ -75,6 +84,7 @@ export default function CodeActionsMenu({
 			return;
 		}
 		const generation = menu.generation;
+		openRef.current = false;
 		setMenu(undefined);
 		input.current?.focus();
 		void window.nido
@@ -96,11 +106,13 @@ export default function CodeActionsMenu({
 			}
 			if (event.type === 'codeActions') {
 				if (event.items.length === 0) {
+					openRef.current = false;
 					if (card.current?.contains(document.activeElement)) {
 						input.current?.focus();
 					}
 					setMenu(undefined);
 				} else {
+					openRef.current = true;
 					setMenu({ generation: event.generation, items: event.items });
 					setSelected(firstEnabledIndex(event.items));
 				}
@@ -113,8 +125,14 @@ export default function CodeActionsMenu({
 		if (hidden || !hint.available || menu || !anchor) {
 			return;
 		}
+		const host = anchor.parentElement;
 		const updateTop = (): void => {
-			setLightbulbTop(Math.max(4, anchor.offsetTop));
+			const top = anchor.offsetTop;
+			if (top < 0 || (host && top >= host.clientHeight)) {
+				setLightbulbTop(undefined);
+			} else {
+				setLightbulbTop(Math.max(4, top));
+			}
 		};
 		updateTop();
 		const observer = new MutationObserver(updateTop);
@@ -135,8 +153,11 @@ export default function CodeActionsMenu({
 		const observer = new ResizeObserver(position);
 		observer.observe(host);
 		observer.observe(element);
+		const anchorObserver = new MutationObserver(position);
+		anchorObserver.observe(anchor, { attributes: true, attributeFilter: ['style'] });
 		const outside = (event: PointerEvent): void => {
 			if (!element.contains(event.target as Node)) {
+				openRef.current = false;
 				setMenu(undefined);
 				void window.nido.clearCodeActions(id).catch(() => {});
 			}
@@ -144,6 +165,7 @@ export default function CodeActionsMenu({
 		document.addEventListener('pointerdown', outside, true);
 		return () => {
 			observer.disconnect();
+			anchorObserver.disconnect();
 			document.removeEventListener('pointerdown', outside, true);
 		};
 	}, [id, menu, input, hidden]);

@@ -484,6 +484,7 @@ function Editor({
 						input={input}
 						onError={onError}
 						getHoverAnchor={getHoverAnchor}
+						onHoverReset={onHoverReset}
 						onCardPointerEnter={hoverCardPointerEnter}
 						onCardPointerLeave={hoverCardPointerLeave}
 						hidden={!active || blocked}

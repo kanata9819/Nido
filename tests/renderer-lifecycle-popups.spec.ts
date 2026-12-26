@@ -1601,3 +1601,73 @@ test('inline Git blame card renders commit details, copies hash, displays uncomm
 		dialog.getByText('Not committed yet — modified in your working tree.')
 	).toBeVisible();
 });
+
+test('popup coordination suppresses hover behind GitHunkPreview/GitBlameCard, tracks anchor moves, and hides offscreen lightbulb', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	await expect(editor).toBeFocused();
+
+	// 1. Lightbulb hides when cursor textarea scrolls above the viewport.
+	await page.evaluate(() => {
+		const input = document.querySelector('[data-editor-input="editor"]') as HTMLTextAreaElement;
+		input.style.top = '40px';
+		window.rendererTest.emit({
+			type: 'codeActionHint',
+			id: 'alpha',
+			available: true,
+			preferred: true
+		});
+	});
+	const bulb = page.locator('[data-code-action-lightbulb]');
+	await expect(bulb).toBeVisible();
+	await page.evaluate(() => {
+		const input = document.querySelector('[data-editor-input="editor"]') as HTMLTextAreaElement;
+		input.style.top = '-20px';
+	});
+	await expect(bulb).toHaveCount(0);
+
+	// 2. GitHunkPreview suppresses passive hover and repositions when anchor style mutates.
+	await page.evaluate(() => {
+		const input = document.querySelector('[data-editor-input="editor"]') as HTMLTextAreaElement;
+		input.style.top = '30px';
+		window.rendererTest.emit({
+			type: 'gitHunkPreview',
+			id: 'alpha',
+			preview: {
+				generation: 1,
+				path: '/alpha/src/app.ts',
+				relativePath: 'src/app.ts',
+				index: 1,
+				total: 1,
+				kind: 'changed',
+				startLine: 5,
+				lineCount: 1,
+				oldStartLine: 5,
+				oldLines: ['a'],
+				newLines: ['b'],
+				canStage: true,
+				modified: false
+			}
+		});
+	});
+	const hunkDialog = page.getByRole('dialog', { name: 'Git hunk preview', exact: true });
+	await expect(hunkDialog).toBeVisible();
+	const beforeBox = await hunkDialog.boundingBox();
+	await page.evaluate(() => {
+		const input = document.querySelector('[data-editor-input="editor"]') as HTMLTextAreaElement;
+		input.style.top = '220px';
+	});
+	await expect.poll(async () => (await hunkDialog.boundingBox())?.y ?? 0).not.toBe(beforeBox!.y);
+
+	// Moving mouse over canvas while GitHunkPreview is open must not trigger hoverAt.
+	const canvasBox = await page.locator('canvas').boundingBox();
+	await page.mouse.move(canvasBox!.x + 120, canvasBox!.y + 80);
+	await page.waitForTimeout(450);
+	expect(
+		await page.evaluate(
+			() => window.rendererTest.calls.filter((call) => call.method === 'hoverAt').length
+		)
+	).toBe(0);
+});

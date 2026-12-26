@@ -80,6 +80,8 @@ end
 local function clear_if_mouse()
   if visible and visible_source == 'mouse' then
     M.clear()
+  else
+    pcall(function() require('nido_git_blame').clear_card(true) end)
   end
 end
 
@@ -342,6 +344,7 @@ function M.show_at(row, col)
     clear_if_mouse()
     return
   end
+  pcall(function() require('nido_git_blame').clear_card(true) end)
   local diags = diagnostics_at(buf, line0, col0)
   if is_ws and #diags == 0 then
     clear_if_mouse()

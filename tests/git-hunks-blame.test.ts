@@ -305,3 +305,82 @@ return #vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, {})`,
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('nido_git_blame suppresses hover_at when diagnostic hides extmark, restores on DiagnosticChanged, and clears mouse card on hover move / CursorMoved', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-blame-hover-coord-'));
+	let session: Session | undefined;
+	const cards: (GitBlameCardState | null)[] = [];
+	try {
+		await runGit(root, ['init']);
+		await runGit(root, ['config', 'user.name', 'Alice Dev']);
+		await runGit(root, ['config', 'user.email', 'alice@example.com']);
+		await writeFile(join(root, 'app.ts'), 'const a = 1;\nconst b = 2;\n');
+		await runGit(root, ['add', 'app.ts']);
+		await runGit(root, ['commit', '-m', 'Initial commit']);
+
+		session = await Session.create(root, (event) => {
+			if (event.type === 'gitBlameCard') {
+				cards.push(event.card);
+			}
+		});
+		await session.attach(80, 24);
+		await session.openFile('app.ts');
+
+		// Add diagnostic on line 1 before enabling inline blame.
+		await session.client.request('nvim_exec_lua', [
+			`local ns = vim.api.nvim_create_namespace('test_diag_blame')
+vim.diagnostic.set(ns, 0, { { lnum = 0, col = 0, severity = vim.diagnostic.severity.ERROR, message = 'err' } })`,
+			[]
+		]);
+		await session.setInlineGitBlame(true);
+
+		const hiddenHover = await session.client.request('nvim_exec_lua', [
+			`local blame = require('nido_git_blame')
+local sp = vim.fn.screenpos(0, 1, 12)
+vim.wait(300)
+return blame.hover_at(sp.row, sp.endcol + 4)`,
+			[]
+		]);
+		assert.equal(hiddenHover, false);
+
+		// Clearing diagnostic restores extmark via DiagnosticChanged, allowing hover_at.
+		await session.client.request('nvim_exec_lua', [
+			`local ns = vim.api.nvim_create_namespace('test_diag_blame')
+vim.diagnostic.reset(ns, 0)
+local bns = vim.api.nvim_get_namespaces().nido_git_blame
+assert(vim.wait(2000, function() return #vim.api.nvim_buf_get_extmarks(0, bns, 0, -1, {}) == 1 end, 20))
+local sp = vim.fn.screenpos(0, 1, 12)
+assert(require('nido_git_blame').hover_at(sp.row, sp.endcol + 4), 'Expected hover_at to open mouse blame card')`,
+			[]
+		]);
+		const waitCard = async (wantNull: boolean): Promise<void> => {
+			const deadline = Date.now() + 2000;
+			while (Date.now() < deadline) {
+				const last = cards.at(-1);
+				if (wantNull ? last === null : last !== undefined && last !== null) {
+					return;
+				}
+				await new Promise((r) => setTimeout(r, 20));
+			}
+		};
+		await waitCard(false);
+		assert.equal(cards.at(-1)?.source, 'mouse');
+
+		// Hovering over text/whitespace on line 1 clears the mouse blame card.
+		await session.hoverAt(0, 6);
+		await waitCard(true);
+		assert.equal(cards.at(-1), null);
+
+		// CursorMoved also clears a keyboard blame card even when inline blame is disabled.
+		await session.setInlineGitBlame(false);
+		await session.showGitBlameCard();
+		await waitCard(false);
+		assert.equal(cards.at(-1)?.source, 'keyboard');
+		await session.input('j');
+		await waitCard(true);
+		assert.equal(cards.at(-1), null);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});

@@ -15,6 +15,7 @@ export default function GitBlameCard({
 	input,
 	onError,
 	getHoverAnchor,
+	onHoverReset,
 	onCardPointerEnter,
 	onCardPointerLeave,
 	hidden = false
@@ -23,6 +24,7 @@ export default function GitBlameCard({
 	input: RefObject<HTMLTextAreaElement | null>;
 	onError: (message: string) => void;
 	getHoverAnchor?: () => { left: number; top: number; height: number } | undefined;
+	onHoverReset?: () => void;
 	onCardPointerEnter?: () => void;
 	onCardPointerLeave?: (cardFocused: boolean) => void;
 	hidden?: boolean;
@@ -40,10 +42,27 @@ export default function GitBlameCard({
 	}
 
 	const cardRef = useRef<HTMLDivElement>(null);
+	const openSourceRef = useRef<'keyboard' | 'mouse' | null>(null);
+
+	useEffect(() => {
+		if (hidden && openSourceRef.current !== null) {
+			const wasMouse = openSourceRef.current === 'mouse';
+			openSourceRef.current = null;
+			if (wasMouse) {
+				onHoverReset?.();
+			}
+			void window.nido.clearGitBlameCard(id).catch(() => {});
+		}
+	}, [hidden, id, onHoverReset]);
 
 	const close = (): void => {
+		const wasMouse = openSourceRef.current === 'mouse';
+		openSourceRef.current = null;
 		setCardState(undefined);
 		setCopied(false);
+		if (wasMouse) {
+			onHoverReset?.();
+		}
 		input.current?.focus();
 		void window.nido.clearGitBlameCard(id).catch(() => {});
 	};
@@ -68,15 +87,21 @@ export default function GitBlameCard({
 			}
 			setCopied(false);
 			if (!event.card) {
+				const wasMouse = openSourceRef.current === 'mouse';
+				openSourceRef.current = null;
+				if (wasMouse) {
+					onHoverReset?.();
+				}
 				if (cardRef.current?.contains(document.activeElement)) {
 					input.current?.focus();
 				}
 				setCardState(undefined);
 			} else {
+				openSourceRef.current = event.card.source;
 				setCardState(event.card);
 			}
 		});
-	}, [id, hidden, input]);
+	}, [id, hidden, input, onHoverReset]);
 
 	useLayoutEffect(() => {
 		const element = cardRef.current;
@@ -100,19 +125,28 @@ export default function GitBlameCard({
 		const observer = new ResizeObserver(position);
 		observer.observe(host);
 		observer.observe(element);
+		const anchorObserver =
+			cardState.source === 'keyboard' ? new MutationObserver(position) : undefined;
+		anchorObserver?.observe(anchor, { attributes: true, attributeFilter: ['style'] });
 		const outside = (event: PointerEvent): void => {
 			if (!element.contains(event.target as Node)) {
+				const wasMouse = openSourceRef.current === 'mouse';
+				openSourceRef.current = null;
 				setCardState(undefined);
 				setCopied(false);
+				if (wasMouse) {
+					onHoverReset?.();
+				}
 				void window.nido.clearGitBlameCard(id).catch(() => {});
 			}
 		};
 		document.addEventListener('pointerdown', outside, true);
 		return () => {
 			observer.disconnect();
+			anchorObserver?.disconnect();
 			document.removeEventListener('pointerdown', outside, true);
 		};
-	}, [id, cardState, input, hidden, getHoverAnchor]);
+	}, [id, cardState, input, hidden, getHoverAnchor, onHoverReset]);
 
 	if (hidden || !cardState) {
 		return <OverlayPresence>{null}</OverlayPresence>;
