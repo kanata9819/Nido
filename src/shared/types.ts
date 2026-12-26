@@ -508,6 +508,17 @@ export interface GitBranchEntry {
 	remote: boolean;
 }
 
+export interface GitWorktreeEntry {
+	path: string;
+	head: string;
+	branch: string;
+	bare: boolean;
+	detached: boolean;
+	main: boolean;
+	locked: boolean;
+	prunable: boolean;
+}
+
 /** Per-workspace setting overrides read from `.nido/settings.json`. */
 export interface WorkspaceSettings {
 	wordWrap?: boolean;

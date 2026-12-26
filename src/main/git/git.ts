@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { realpath, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -9,6 +10,7 @@ import type {
 	GitStatus,
 	GitCommitEntry,
 	GitBranchEntry,
+	GitWorktreeEntry,
 	GitRemoteAction,
 	GitRemoteInfo,
 	GitStashEntry,
@@ -1136,4 +1138,123 @@ export async function gitBlameLine(cwd: string, path: string, line: number): Pro
 		summary,
 		uncommitted
 	};
+}
+
+function normalizeWorktreePath(value: string): string {
+	const resolved = resolve(value);
+	return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+/** List all Git worktrees for the repository containing `cwd`. */
+export async function gitWorktrees(cwd: string): Promise<GitWorktreeEntry[]> {
+	const output = await git(cwd, ['worktree', 'list', '--porcelain']);
+	const entries: GitWorktreeEntry[] = [];
+	const blocks = output.trim().split(/\r?\n\r?\n+/);
+	for (const block of blocks) {
+		if (!block.trim()) {
+			continue;
+		}
+		const lines = block.split(/\r?\n/);
+		let worktreePath = '';
+		let head = '';
+		let branch = '';
+		let bare = false;
+		let detached = false;
+		let locked = false;
+		let prunable = false;
+		for (const line of lines) {
+			if (line.startsWith('worktree ')) {
+				worktreePath = resolve(line.slice('worktree '.length));
+			} else if (line.startsWith('HEAD ')) {
+				head = line.slice('HEAD '.length).trim();
+			} else if (line.startsWith('branch ')) {
+				branch = line
+					.slice('branch '.length)
+					.trim()
+					.replace(/^refs\/heads\//, '');
+			} else if (line === 'bare') {
+				bare = true;
+			} else if (line === 'detached') {
+				detached = true;
+			} else if (line === 'locked' || line.startsWith('locked ')) {
+				locked = true;
+			} else if (line === 'prunable' || line.startsWith('prunable ')) {
+				prunable = true;
+			}
+		}
+		if (worktreePath) {
+			entries.push({
+				path: worktreePath,
+				head,
+				branch,
+				bare,
+				detached,
+				main: entries.length === 0,
+				locked,
+				prunable
+			});
+		}
+	}
+	return entries;
+}
+
+/** Create a sibling worktree directory for `branch` (or a new branch when `createBranch` is true). */
+export async function gitWorktreeAdd(
+	cwd: string,
+	branch: string,
+	createBranch: boolean
+): Promise<{ path: string }> {
+	const name = branch.trim();
+	if (!name || name.startsWith('-') || name.length > 1000) {
+		throw new Error('Invalid branch name.');
+	}
+	if (createBranch && !(await gitValidBranchName(cwd, name))) {
+		throw new Error('Invalid branch name.');
+	}
+	const worktrees = await gitWorktrees(cwd);
+	const mainWorktree = worktrees[0];
+	if (!mainWorktree) {
+		throw new Error('Open a Git working tree.');
+	}
+	const safeBranch = name.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'worktree';
+	const parent = dirname(mainWorktree.path);
+	const baseName = `${basename(mainWorktree.path)}-${safeBranch}`;
+	let targetPath = join(parent, baseName);
+	let suffix = 2;
+	while (existsSync(targetPath) && suffix < 100) {
+		targetPath = join(parent, `${baseName}-${suffix}`);
+		suffix++;
+	}
+	if (existsSync(targetPath)) {
+		throw new Error('Could not find an available worktree directory.');
+	}
+	if (createBranch) {
+		await git(cwd, ['worktree', 'add', '-b', name, targetPath]);
+	} else {
+		await git(cwd, ['worktree', 'add', targetPath, name]);
+	}
+	return { path: resolve(targetPath) };
+}
+
+/** Remove a non-main Git worktree after verifying it belongs to the repository. */
+export async function gitWorktreeRemove(
+	cwd: string,
+	worktreePath: string,
+	force = false
+): Promise<void> {
+	const targetNorm = normalizeWorktreePath(worktreePath);
+	const worktrees = await gitWorktrees(cwd);
+	const match = worktrees.find((entry) => normalizeWorktreePath(entry.path) === targetNorm);
+	if (!match) {
+		throw new Error('Worktree not found.');
+	}
+	if (match.main) {
+		throw new Error('Cannot remove the main worktree.');
+	}
+	const args = ['worktree', 'remove'];
+	if (force) {
+		args.push('--force');
+	}
+	args.push(match.path);
+	await git(cwd, args);
 }

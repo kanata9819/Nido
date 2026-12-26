@@ -31,6 +31,7 @@ export type Panel =
 	| 'jumps'
 	| 'stashes'
 	| 'branches'
+	| 'worktrees'
 	| 'tasks'
 	| null;
 

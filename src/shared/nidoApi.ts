@@ -31,6 +31,7 @@ import type {
 	GitRemoteInfo,
 	GitStashEntry,
 	GitStatus,
+	GitWorktreeEntry,
 	Indentation,
 	JumpListItem,
 	MarkdownSnapshot,
@@ -96,6 +97,9 @@ export interface GitAPI {
 	gitFileRestore(id: string, hash: string, path: string): Promise<void>;
 	gitBranches(id: string): Promise<GitBranchEntry[]>;
 	gitSwitch(id: string, name: string, create: boolean): Promise<void>;
+	gitWorktrees(id: string): Promise<GitWorktreeEntry[]>;
+	gitWorktreeAdd(id: string, branch: string, createBranch: boolean): Promise<{ path: string }>;
+	gitWorktreeRemove(id: string, worktreePath: string, force?: boolean): Promise<void>;
 	gitStatus(id: string, includeRemote?: boolean): Promise<GitStatus>;
 	gitRemoteAction(
 		id: string,

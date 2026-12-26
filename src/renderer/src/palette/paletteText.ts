@@ -18,6 +18,8 @@ export function placeholder(panel: OpenPanel, t: Translator): string {
 			return t('Filter shortcuts by action or key…');
 		case 'branches':
 			return t('Type a branch name…');
+		case 'worktrees':
+			return t('Type a branch or worktree path…');
 		default:
 			return t('Type to search…');
 	}
@@ -69,6 +71,9 @@ export function hint(
 	}
 	if (panel === 'branches') {
 		return t('j/k Select · Enter Switch · i / Filter');
+	}
+	if (panel === 'worktrees') {
+		return t('j/k Select · Enter Open · x Remove · i / Filter');
 	}
 	return panel === 'buffers'
 		? t('j/k Select · Shift+J/K Reorder · i / Filter')

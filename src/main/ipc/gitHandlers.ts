@@ -23,6 +23,9 @@ import {
 	gitFileShow,
 	gitBranches,
 	gitSwitch,
+	gitWorktrees,
+	gitWorktreeAdd,
+	gitWorktreeRemove,
 	gitRemoteAction,
 	gitRemoteAndSync,
 	gitRoot
@@ -290,6 +293,16 @@ export function registerGitHandlers({
 		}
 		await changeBranch(current, () => gitSwitch(current.workspace.root, text(name), create));
 	});
+	handle('gitWorktrees', (id) => gitWorktrees(session(id).workspace.root));
+	handle('gitWorktreeAdd', (id, branch, createBranch) => {
+		if (typeof createBranch !== 'boolean') {
+			throw new Error('Invalid worktree action.');
+		}
+		return gitWorktreeAdd(session(id).workspace.root, text(branch), createBranch);
+	});
+	handle('gitWorktreeRemove', (id, worktreePath, force) =>
+		gitWorktreeRemove(session(id).workspace.root, text(worktreePath), force === true)
+	);
 	handle('gitRemoteAction', (id, action, expected) => {
 		if (
 			(action !== 'fetch' && action !== 'pull' && action !== 'push') ||

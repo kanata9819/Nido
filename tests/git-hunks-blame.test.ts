@@ -13,7 +13,10 @@ import {
 	gitFileCommitDiff,
 	gitFileHistory,
 	gitFileShow,
-	gitStageHunk
+	gitStageHunk,
+	gitWorktreeAdd,
+	gitWorktreeRemove,
+	gitWorktrees
 } from '../src/main/git/git';
 import { Session } from '../src/main/session/session';
 import { removeSessionWorkspace } from './helpers/files';
@@ -704,5 +707,39 @@ test('gitFileHistory, gitFileCommitDiff, and gitFileShow track file revisions', 
 		assert.equal(v1Content, 'v1\nline2\n');
 	} finally {
 		await removeSessionWorkspace(root);
+	}
+});
+
+test('gitWorktrees, gitWorktreeAdd, and gitWorktreeRemove manage sibling worktrees safely', async () => {
+	const parent = await mkdtemp(join(tmpdir(), 'nido-worktree-suite-'));
+	const root = join(parent, 'repo');
+	await mkdir(root, { recursive: true });
+	try {
+		await runGit(root, ['init']);
+		await runGit(root, ['config', 'user.name', 'Alice Dev']);
+		await runGit(root, ['config', 'user.email', 'alice@example.com']);
+		await writeFile(join(root, 'app.ts'), 'export const x = 1;\n');
+		await runGit(root, ['add', 'app.ts']);
+		await runGit(root, ['commit', '-m', 'init']);
+
+		const initial = await gitWorktrees(root);
+		assert.equal(initial.length, 1);
+		assert.equal(initial[0].main, true);
+
+		await assert.rejects(() => gitWorktreeRemove(root, initial[0].path), /main worktree/i);
+
+		const created = await gitWorktreeAdd(root, 'feat/demo', true);
+		assert.ok(created.path.includes('repo-feat-demo'));
+
+		const listed = await gitWorktrees(root);
+		assert.equal(listed.length, 2);
+		assert.equal(listed[1].main, false);
+		assert.equal(listed[1].branch, 'feat/demo');
+
+		await gitWorktreeRemove(root, created.path);
+		const afterRemove = await gitWorktrees(root);
+		assert.equal(afterRemove.length, 1);
+	} finally {
+		await removeSessionWorkspace(parent);
 	}
 });

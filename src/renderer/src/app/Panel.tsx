@@ -7,7 +7,12 @@ import PaletteItems, { type PaletteConfirmation } from '../palette/PaletteItems'
 import WorkspaceSearch from '../search/WorkspaceSearch';
 import styles from '../palette/Palette.module.css';
 import FolderPicker from '../workspace/FolderPicker';
-import type { DocumentSymbolList, FavoriteWorkspace, WorkspaceTask } from '../../../shared/types';
+import type {
+	DocumentSymbolList,
+	FavoriteWorkspace,
+	Workspace,
+	WorkspaceTask
+} from '../../../shared/types';
 import OverlayPresence from '../ui/OverlayPresence';
 import { PanelHeadingSlot } from '../ui/panelHeading';
 import type { OpenGitHubTab } from '../github/githubModel';
@@ -23,6 +28,7 @@ const PinnedFilesPalette = lazy(() => import('../palette/PinnedFilesPalette'));
 const JumpListPalette = lazy(() => import('../palette/JumpListPalette'));
 const StashPalette = lazy(() => import('../palette/StashPalette'));
 const BranchPalette = lazy(() => import('../palette/BranchPalette'));
+const WorktreePalette = lazy(() => import('../palette/WorktreePalette'));
 const TaskPalette = lazy(() => import('../palette/TaskPalette'));
 
 // The modal panel over the editor that hosts the palettes, Git, Time Machine, search and settings.
@@ -40,6 +46,9 @@ interface PanelProps {
 	removeFavorite: (favorite: FavoriteWorkspace) => void;
 	creating: boolean;
 	openWorkspace: (path: string, kind: 'editor' | 'terminal') => Promise<void>;
+	workspaces: Workspace[];
+	activateWorkspace: (id: string) => void;
+	closeWorkspace: (id: string) => void | Promise<boolean>;
 	panel: Panel;
 	fileHistoryCommit?: string;
 	filtered: Item[];
@@ -79,6 +88,7 @@ const panelTitles = {
 	jumps: 'Jump list',
 	stashes: 'Git stashes',
 	branches: 'Git branches',
+	worktrees: 'Git worktrees',
 	tasks: 'Run task',
 	commands: 'All commands'
 };
@@ -113,6 +123,9 @@ export function Panel({
 	removeFavorite,
 	creating,
 	openWorkspace,
+	workspaces,
+	activateWorkspace,
+	closeWorkspace,
 	panel,
 	fileHistoryCommit,
 	filtered,
@@ -233,6 +246,19 @@ export function Panel({
 		case 'branches':
 			content = (
 				<BranchPalette key={workspaceId} workspaceId={workspaceId} onClose={focusEditor} />
+			);
+			break;
+		case 'worktrees':
+			content = (
+				<WorktreePalette
+					key={workspaceId}
+					workspaceId={workspaceId}
+					workspaces={workspaces}
+					openWorkspace={openWorkspace}
+					activateWorkspace={activateWorkspace}
+					closeWorkspace={closeWorkspace}
+					onClose={focusEditor}
+				/>
 			);
 			break;
 		case 'github':
