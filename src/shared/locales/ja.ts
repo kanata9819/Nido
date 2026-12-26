@@ -1673,6 +1673,7 @@ export const japanese: Record<string, string> = {
 	'Select a commit to view changes.': '変更を見るコミットを選んでください。',
 	'Current file': '現在のファイル',
 	'No differences from the current file.': '現在のファイルとの差分はありません。',
+	'Load more commits': 'さらにコミットを読み込む',
 	'fileHistory palette': 'ファイル履歴',
 	'branches palette': 'Gitブランチ',
 	'worktrees palette': 'Gitワークツリー',

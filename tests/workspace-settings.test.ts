@@ -156,3 +156,26 @@ test('readWorkspaceSettings and importSettingsSnapshot strip UTF-8 BOM', async (
 		await removeSessionWorkspace(dir);
 	}
 });
+
+test('readWorkspaceSettings parses JSONC comments and trailing commas', async () => {
+	const dir = await mkdtemp(join(tmpdir(), 'nido-ws-jsonc-'));
+	try {
+		await mkdir(join(dir, '.nido'), { recursive: true });
+		await writeFile(
+			join(dir, '.nido', 'settings.json'),
+			`{
+				// line comment
+				"wordWrap": true,
+				/* block comment */
+				"autoSave": "afterDelay",
+			}`,
+			'utf8'
+		);
+		assert.deepEqual(await readWorkspaceSettings(dir), {
+			wordWrap: true,
+			autoSave: 'afterDelay'
+		});
+	} finally {
+		await removeSessionWorkspace(dir);
+	}
+});

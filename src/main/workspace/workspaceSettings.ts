@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { WorkspaceSettings } from '../../shared/types';
+import { parseJsonc } from './jsonc';
 
 const autoSaveModes = new Set(['off', 'onFocusChange', 'afterDelay']);
 
@@ -32,7 +33,7 @@ export function parseWorkspaceSettings(raw: unknown): WorkspaceSettings {
 export async function readWorkspaceSettings(root: string): Promise<WorkspaceSettings> {
 	try {
 		const raw = await readFile(join(root, '.nido', 'settings.json'), 'utf8');
-		return parseWorkspaceSettings(JSON.parse(raw.replace(/^\uFEFF/, '')));
+		return parseWorkspaceSettings(parseJsonc(raw));
 	} catch {
 		return {};
 	}

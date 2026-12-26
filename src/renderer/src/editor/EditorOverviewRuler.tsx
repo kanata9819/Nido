@@ -230,10 +230,14 @@ export default function EditorOverviewRuler({
 					}}
 					onPointerUp={(event) => {
 						if (dragState.current?.pointerId === event.pointerId) {
+							const pending = dragState.current.queuedLine;
 							dragState.current = null;
 							setDragThumbTop(undefined);
 							if (event.currentTarget.hasPointerCapture(event.pointerId)) {
 								event.currentTarget.releasePointerCapture(event.pointerId);
+							}
+							if (pending !== undefined) {
+								sendScroll(pending, false);
 							}
 						}
 					}}
