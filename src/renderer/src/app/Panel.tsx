@@ -21,6 +21,7 @@ const WorkspaceSymbolPalette = lazy(() => import('../palette/WorkspaceSymbolPale
 const PinnedFilesPalette = lazy(() => import('../palette/PinnedFilesPalette'));
 const JumpListPalette = lazy(() => import('../palette/JumpListPalette'));
 const StashPalette = lazy(() => import('../palette/StashPalette'));
+const BranchPalette = lazy(() => import('../palette/BranchPalette'));
 const TaskPalette = lazy(() => import('../palette/TaskPalette'));
 
 // The modal panel over the editor that hosts the palettes, Git, Time Machine, search and settings.
@@ -74,6 +75,7 @@ const panelTitles = {
 	pins: 'Pinned files',
 	jumps: 'Jump list',
 	stashes: 'Git stashes',
+	branches: 'Git branches',
 	tasks: 'Run task',
 	commands: 'All commands'
 };
@@ -212,6 +214,11 @@ export function Panel({
 		case 'stashes':
 			content = (
 				<StashPalette key={workspaceId} workspaceId={workspaceId} onClose={focusEditor} />
+			);
+			break;
+		case 'branches':
+			content = (
+				<BranchPalette key={workspaceId} workspaceId={workspaceId} onClose={focusEditor} />
 			);
 			break;
 		case 'github':

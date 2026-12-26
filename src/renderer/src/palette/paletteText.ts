@@ -16,6 +16,8 @@ export function placeholder(panel: OpenPanel, t: Translator): string {
 			return t('Type text to grep…');
 		case 'shortcuts':
 			return t('Filter shortcuts by action or key…');
+		case 'branches':
+			return t('Type a branch name…');
 		default:
 			return t('Type to search…');
 	}
@@ -64,6 +66,9 @@ export function hint(
 	}
 	if (panel === 'stashes') {
 		return t('j/k Select · Enter Pop · x Drop · i / Filter');
+	}
+	if (panel === 'branches') {
+		return t('j/k Select · Enter Switch · i / Filter');
 	}
 	return panel === 'buffers'
 		? t('j/k Select · Shift+J/K Reorder · i / Filter')

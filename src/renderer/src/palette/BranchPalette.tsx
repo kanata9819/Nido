@@ -1,0 +1,147 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { GitBranchEntry } from '../../../shared/types';
+import { useErrorMessage, useI18n } from '../i18n';
+import { filterItems } from './commands';
+import PaletteItems from './PaletteItems';
+import type { Item } from '../types';
+
+type PendingBranchSwitch = { name: string; create: boolean };
+
+/** Palette for quickly switching to or creating a Git branch. */
+export default function BranchPalette({
+	workspaceId,
+	onClose
+}: {
+	workspaceId: string;
+	onClose: () => void;
+}): React.JSX.Element {
+	const t = useI18n();
+	const errorMessage = useErrorMessage();
+	const [query, setQuery] = useState('');
+	const [selection, setSelection] = useState(0);
+	const [branches, setBranches] = useState<GitBranchEntry[]>([]);
+	const [loadedFor, setLoadedFor] = useState<string>();
+	const [loadFailed, setLoadFailed] = useState(false);
+	const [failure, setFailure] = useState('');
+	const [pendingSwitch, setPendingSwitch] = useState<PendingBranchSwitch>();
+	const loading = loadedFor !== workspaceId;
+	const requestGenRef = useRef(0);
+
+	useEffect(() => {
+		const gen = ++requestGenRef.current;
+		let cancelled = false;
+		void window.nido
+			.gitBranches(workspaceId)
+			.then((result) => {
+				if (cancelled || gen !== requestGenRef.current) {
+					return;
+				}
+				setLoadFailed(false);
+				setFailure('');
+				setBranches(result);
+				setLoadedFor(workspaceId);
+			})
+			.catch((error) => {
+				if (cancelled || gen !== requestGenRef.current) {
+					return;
+				}
+				setLoadFailed(true);
+				setBranches([]);
+				setFailure(String(error));
+				setLoadedFor(workspaceId);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [workspaceId]);
+
+	useEffect(() => {
+		if (!pendingSwitch) {
+			return;
+		}
+		let cancelled = false;
+		void window.nido
+			.gitSwitch(workspaceId, pendingSwitch.name, pendingSwitch.create)
+			.then(() => {
+				if (!cancelled) {
+					setPendingSwitch(undefined);
+					onClose();
+				}
+			})
+			.catch((error) => {
+				if (!cancelled) {
+					setPendingSwitch(undefined);
+					setFailure(String(error));
+				}
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [pendingSwitch, workspaceId, onClose]);
+
+	const filtered = useMemo(() => {
+		const sorted = [...branches].sort((a, b) => {
+			if (a.current !== b.current) {
+				return a.current ? -1 : 1;
+			}
+			if (a.remote !== b.remote) {
+				return a.remote ? 1 : -1;
+			}
+			return 0;
+		});
+		const list: Item[] = sorted.map((branch) => ({
+			key: branch.current ? '*' : branch.remote ? t('remote') : t('local'),
+			status: branch.current ? 'current' : undefined,
+			title: branch.name,
+			detail: branch.current
+				? t('Current branch')
+				: branch.remote
+					? t('Remote branch')
+					: t('Local branch'),
+			run: () => {
+				if (branch.current) {
+					onClose();
+					return;
+				}
+				const ref = `refs/${branch.remote ? 'remotes' : 'heads'}/${branch.name}`;
+				setPendingSwitch((current) => current ?? { name: ref, create: false });
+			}
+		}));
+		const result = filterItems(list, query, 100);
+		const trimmed = query.trim();
+		if (
+			trimmed &&
+			!loadFailed &&
+			!branches.some((branch) => !branch.remote && branch.name === trimmed)
+		) {
+			result.push({
+				key: '+',
+				title: t('Create branch "{name}"', { name: trimmed }),
+				detail: t('Create and switch to a new branch'),
+				run: () => setPendingSwitch((current) => current ?? { name: trimmed, create: true })
+			});
+		}
+		return result;
+	}, [branches, query, loadFailed, onClose, t]);
+
+	return (
+		<PaletteItems
+			panel="branches"
+			filtered={loading ? [] : filtered}
+			selection={selection}
+			query={query}
+			loading={loading}
+			message={
+				(!loading && failure && errorMessage(failure)) ||
+				(!loading && !filtered.length
+					? query
+						? t('No matching branches.')
+						: t('No branches found.')
+					: '')
+			}
+			setQuery={setQuery}
+			setSelection={setSelection}
+			onClose={onClose}
+		/>
+	);
+}
