@@ -401,6 +401,16 @@ export class SessionInteraction {
 		});
 	}
 
+	/** Hide signature help and cancel pending signature help requests. */
+	clearSignatureHelp(): Promise<void> {
+		return this.enqueue(async () => {
+			if (this.stopped || (await this.awaitingKey())) {
+				return;
+			}
+			await this.client.request('nvim_exec_lua', ["require('nido_signature').clear()", []]);
+		});
+	}
+
 	/** Show the inline Git hunk preview card for the hunk at the cursor. */
 	previewGitHunk(): Promise<void> {
 		return this.enqueue(async () => {

@@ -136,6 +136,7 @@ const api: NidoAPI = {
 	applyCodeAction: (id, index, generation) =>
 		ipcRenderer.invoke('nido:applyCodeAction', id, index, generation),
 	clearCodeActions: (id) => ipcRenderer.invoke('nido:clearCodeActions', id),
+	clearSignatureHelp: (id) => ipcRenderer.invoke('nido:clearSignatureHelp', id),
 	previewGitHunk: (id) => ipcRenderer.invoke('nido:previewGitHunk', id),
 	clearGitHunkPreview: (id) => ipcRenderer.invoke('nido:clearGitHunkPreview', id),
 	stepGitHunkPreview: (id, delta) => ipcRenderer.invoke('nido:stepGitHunkPreview', id, delta),

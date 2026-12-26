@@ -180,14 +180,10 @@ local function should_trigger(buf)
   end
   for _, client in ipairs(clients) do
     local provider = client.server_capabilities and client.server_capabilities.signatureHelpProvider
-    if type(provider) == 'table' then
-      for _, list in ipairs({ provider.triggerCharacters, provider.retriggerCharacters }) do
-        if type(list) == 'table' then
-          for _, ch in ipairs(list) do
-            if ch == prev_char then
-              return true
-            end
-          end
+    if type(provider) == 'table' and type(provider.triggerCharacters) == 'table' then
+      for _, ch in ipairs(provider.triggerCharacters) do
+        if ch == prev_char then
+          return true
         end
       end
     end

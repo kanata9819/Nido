@@ -1,6 +1,5 @@
 -- Code actions (Ctrl+. / gra) and cursor-line lightbulb hints.
 local M = {}
-local without_null = require('nido_lsp_result').without_null
 
 local generation = 0
 local pending
@@ -93,7 +92,7 @@ local function visual_range(buf)
     local end_line = vim.api.nvim_buf_get_lines(buf, el - 1, el, false)[1] or ''
     ec = #end_line
   end
-  return { start_lnum = sl, start_col = sc, end_lnum = el, end_col = ec }
+  return { start_lnum = sl, start_col = sc, end_lnum = el, end_col = ec, linewise = m == 'V' }
 end
 
 local function collect_range_diagnostics(buf, start_lnum0, end_lnum0)
@@ -110,7 +109,19 @@ end
 
 local function build_params(win, buf, client, range_info, lnum0)
   local params
-  if range_info then
+  if range_info and range_info.linewise then
+    local end_line = vim.api.nvim_buf_get_lines(buf, range_info.end_lnum - 1, range_info.end_lnum, false)[1] or ''
+    params = {
+      textDocument = vim.lsp.util.make_text_document_params(buf),
+      range = {
+        start = { line = range_info.start_lnum - 1, character = 0 },
+        ['end'] = {
+          line = range_info.end_lnum - 1,
+          character = vim.str_utfindex(end_line, client.offset_encoding or 'utf-16'),
+        },
+      },
+    }
+  elseif range_info then
     params = vim.lsp.util.make_given_range_params(
       { range_info.start_lnum, range_info.start_col },
       { range_info.end_lnum, range_info.end_col },
@@ -160,7 +171,7 @@ function M.show()
     end
     local entries = {}
     for client_id, response in pairs(results) do
-      local result = without_null(response.result)
+      local result = type(response.result) == 'table' and response.result or nil
       if type(result) == 'table' then
         for _, action in ipairs(result) do
           if type(action) == 'table' and type(action.title) == 'string' then
@@ -189,7 +200,10 @@ function M.show()
     end)
     local items = {}
     for idx, entry in ipairs(entries) do
-      local disabled = type(entry.action.disabled) == 'table' and entry.action.disabled.reason or nil
+      local disabled = type(entry.action.disabled) == 'table'
+        and type(entry.action.disabled.reason) == 'string'
+        and entry.action.disabled.reason
+        or nil
       items[idx] = {
         index = idx,
         title = entry.action.title,
@@ -240,16 +254,18 @@ function M.apply(index, expected_gen)
   end
 
   local action = entry.action
-  if not (action.edit and action.command) and client:supports_method('codeAction/resolve') then
+  local has_edit = type(action.edit) == 'table'
+  local has_cmd = type(action.command) == 'table' or type(action.command) == 'string'
+  if not (has_edit and has_cmd) and client:supports_method('codeAction/resolve') then
     client:request('codeAction/resolve', action, function(err, resolved)
       if err then
-        if action.edit or action.command then
+        if has_edit or has_cmd then
           execute(action)
         else
           vim.notify(err.message or 'Code action failed.', vim.log.levels.ERROR, { title = 'Code actions' })
         end
       else
-        execute(without_null(resolved) or action)
+        execute(type(resolved) == 'table' and resolved or action)
       end
     end, snapshot.buf)
   else
@@ -289,7 +305,7 @@ local function probe_hint()
     end
     local available, preferred = false, false
     for _, response in pairs(results) do
-      local result = without_null(response.result)
+      local result = type(response.result) == 'table' and response.result or nil
       if type(result) == 'table' then
         for _, action in ipairs(result) do
           if type(action) == 'table' and type(action.title) == 'string' and type(action.disabled) ~= 'table' then

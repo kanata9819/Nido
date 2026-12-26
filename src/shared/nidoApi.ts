@@ -187,6 +187,7 @@ export interface EditorAPI {
 	codeActions(id: string): Promise<void>;
 	applyCodeAction(id: string, index: number, generation: number): Promise<void>;
 	clearCodeActions(id: string): Promise<void>;
+	clearSignatureHelp(id: string): Promise<void>;
 	previewGitHunk(id: string): Promise<void>;
 	clearGitHunkPreview(id: string): Promise<void>;
 	stepGitHunkPreview(id: string, delta: -1 | 1): Promise<void>;

@@ -1410,3 +1410,55 @@ assert(ok, tostring(err))
 		await session.stop();
 	}
 });
+
+test('hover diagnostics_at does not inflate end_col on the end line of multi-line diagnostics', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-hover-multiline-diag-'));
+	let session: Session | undefined;
+	const hoverEvents: { diagnostics?: { message: string }[] }[] = [];
+	try {
+		await writeFile(join(root, 'sample.ts'), 'const alpha = 123456;\nconst beta = 1;\n');
+		session = await Session.create(root, (event) => {
+			if (event.type === 'hover') {
+				hoverEvents.push({ diagnostics: event.diagnostics });
+			}
+		});
+		await session.attach(80, 24);
+		await session.openFile('sample.ts');
+
+		await session.client.request('nvim_exec_lua', [
+			`
+local ns = vim.api.nvim_create_namespace('test_multiline_hover_diag')
+vim.diagnostic.set(ns, 0, {
+  { lnum = 0, col = 10, end_lnum = 1, end_col = 3, severity = vim.diagnostic.severity.ERROR, message = 'multiline' }
+})
+local hover = require('nido_hover')
+local sp_in = vim.fn.screenpos(0, 2, 2)
+hover.show_at(sp_in.row - 1, sp_in.col - 1)
+`,
+			[]
+		]);
+		await session.client.request('nvim_eval', ['1']);
+		assert.equal(
+			hoverEvents.some((e) => e.diagnostics?.some((d) => d.message === 'multiline')),
+			true
+		);
+
+		hoverEvents.length = 0;
+		await session.client.request('nvim_exec_lua', [
+			`
+local hover = require('nido_hover')
+local sp_out = vim.fn.screenpos(0, 2, 7)
+hover.show_at(sp_out.row - 1, sp_out.col - 1)
+`,
+			[]
+		]);
+		await session.client.request('nvim_eval', ['1']);
+		assert.equal(
+			hoverEvents.some((e) => e.diagnostics?.some((d) => d.message === 'multiline')),
+			false
+		);
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});

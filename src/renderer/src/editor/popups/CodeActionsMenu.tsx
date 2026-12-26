@@ -252,6 +252,9 @@ export default function CodeActionsMenu({
 									: stepEnabledIndex(menu.items, 0, -1)
 							);
 						} else if (key === 'Enter' || key === ' ') {
+							if ((event.target as HTMLElement | null)?.closest('header button')) {
+								return;
+							}
 							event.preventDefault();
 							const item = menu.items[selected];
 							if (item) {
@@ -290,6 +293,7 @@ export default function CodeActionsMenu({
 						<button
 							key={item.index}
 							type="button"
+							tabIndex={-1}
 							role="option"
 							aria-selected={idx === selected}
 							className={styles.item}

@@ -586,3 +586,45 @@ end`,
 		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
 });
+
+test('document symbols match uppercase percent-encoded URIs across platforms', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-symbols-uri-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, '日本語.ts'), 'function greet() {}\n');
+		session = await Session.create(root, () => {});
+		await session.attach(80, 24);
+		await session.openFile('日本語.ts');
+		await lua(
+			session,
+			`
+local orig_has = vim.fn.has
+vim.fn.has = function(feat)
+  if feat == 'win32' or feat == 'win64' then return 0 end
+  return orig_has(feat)
+end
+local lower_uri = vim.uri_from_bufnr(0)
+local upper_uri = lower_uri:gsub('%%(%x%x)', function(hex) return '%' .. hex:upper() end)
+local sym_range = { start = { line = 0, character = 0 }, ['end'] = { line = 0, character = 9 } }
+_G.symbol_client = {offset_encoding='utf-16', request=function(_, _, _, callback)
+  vim.schedule(function()
+    callback(nil, {
+      { name = 'greet', kind = 12, location = { uri = upper_uri, range = sym_range } }
+    })
+  end)
+  return true, 1
+end}
+${mockClient}
+_G.__restore_has = function() vim.fn.has = orig_has end
+`
+		);
+		await session.findSymbols();
+		const list = await finished(session);
+		await lua(session, '_G.__restore_has()');
+		assert.equal(list.items.length, 1);
+		assert.equal(list.items[0].name, 'greet');
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});
