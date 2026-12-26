@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { languagePackPresets } from '../src/shared/languagePackPresets';
@@ -177,5 +177,22 @@ test('pinnedFiles normalizes Windows/WSL roots, deduplicates slashes, and reject
 		});
 	} finally {
 		delete (globalThis as { localStorage?: unknown }).localStorage;
+	}
+});
+
+test('findExecutableOnPath rejects directories, strips quoted PATH entries, and handles dotted Windows names', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-path-health-'));
+	try {
+		const dirAsCmd = join(root, 'sub');
+		await mkdir(dirAsCmd);
+		assert.equal(await findExecutableOnPath(dirAsCmd), false);
+		assert.equal(await findExecutableOnPath('node', `"${dirname(process.execPath)}"`), true);
+		if (process.platform === 'win32') {
+			await writeFile(join(root, 'tool-1.2.cmd'), '@echo off\r\n');
+			assert.equal(await findExecutableOnPath('tool-1.2', root), true);
+			assert.equal(await findExecutableOnPath(process.execPath.replace(/\.exe$/i, '')), true);
+		}
+	} finally {
+		await removeSessionWorkspace(root);
 	}
 });

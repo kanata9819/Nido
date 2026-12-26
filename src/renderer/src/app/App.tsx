@@ -23,13 +23,20 @@ import { usePointerVisibility } from './usePointerVisibility';
 import { initialSessionState, useWorkspaceSessions } from '../workspace/useWorkspaceSessions';
 import {
 	uiThemes,
+	type NidoEvent,
 	type Workspace,
 	type WorkspaceSettings,
 	type WorkspaceTask
 } from '../../../shared/types';
 import { getLastTask, setLastTask } from '../palette/lastTask';
 import { onNidoEvent } from '../nidoEvents';
-import { extractFileLocation } from '../../../shared/terminalLinks';
+import {
+	extractFileLocation,
+	parentDirPath,
+	resolveTerminalLinkPath
+} from '../../../shared/terminalLinks';
+import { relativeToRoot } from '../../../shared/wsl';
+
 import type { WorkspaceState } from '../types';
 import { useFocusGuard } from './useFocusGuard';
 import { useInitializedEditors } from '../editor/useInitializedEditors';
@@ -50,7 +57,6 @@ import { useAutoSave } from './useAutoSave';
 import { useRequests } from './useRequests';
 import { seedWorkspaceSearch, stepLastSearchMatch } from '../search/lastSearchState';
 import { togglePinnedFile } from '../palette/pinnedFiles';
-import { relativeToRoot } from '../../../shared/wsl';
 import { relativeFilePath } from '../layout/tabActions';
 import type { GitHubTabActions } from '../github/githubModel';
 
@@ -277,36 +283,26 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 	});
 	const creating = actions.creating || restoring;
 	const workspacesRef = useRef(workspaces);
+	const restoringRef = useRef(restoring);
 	useLayoutEffect(() => {
 		workspacesRef.current = workspaces;
-	}, [workspaces]);
+		restoringRef.current = restoring;
+	}, [workspaces, restoring]);
 
-	useEffect(() => {
-		const normalizePath = (value: string): string =>
-			value.replaceAll('\\', '/').replace(/\/+$/, '');
-		const samePath = (a: string, b: string): boolean =>
-			normalizePath(a).toLowerCase() === normalizePath(b).toLowerCase();
-		const parentDir = (filePath: string): string => {
-			const norm = normalizePath(filePath);
-			const slash = norm.lastIndexOf('/');
-			return slash > 0 ? norm.slice(0, slash) : norm;
-		};
-		const relativeWithin = (root: string, target: string): string | undefined => {
-			const normRoot = normalizePath(root);
-			const normTarget = normalizePath(target);
-			if (samePath(normRoot, normTarget)) {
-				return undefined;
-			}
-			const prefix = `${normRoot}/`.toLowerCase();
-			if (normTarget.toLowerCase().startsWith(prefix)) {
-				return normTarget.slice(prefix.length);
-			}
-			return undefined;
-		};
-
-		return onNidoEvent((event) => {
-			if (event.type === 'openTarget') {
-				const { target } = event;
+	const queuedTargetsRef = useRef<Extract<NidoEvent, { type: 'openTarget' }>['target'][]>([]);
+	const drainingTargetsRef = useRef(false);
+	const drainTargets = useCallback(async (): Promise<void> => {
+		if (restoringRef.current || drainingTargetsRef.current) {
+			return;
+		}
+		drainingTargetsRef.current = true;
+		try {
+			while (queuedTargetsRef.current.length > 0 && !restoringRef.current) {
+				const target = queuedTargetsRef.current.shift()!;
+				const normalizePath = (value: string): string =>
+					value.replaceAll('\\', '/').replace(/\/+$/, '');
+				const samePath = (a: string, b: string): boolean =>
+					normalizePath(a).toLowerCase() === normalizePath(b).toLowerCase();
 				const editorWorkspaces = workspacesRef.current.filter(
 					(ws) => (ws.kind || 'editor') === 'editor'
 				);
@@ -315,31 +311,65 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 					if (existing) {
 						actions.activate(existing.id);
 					} else {
-						void actions.openWorkspace(target.path, 'editor');
+						const created = await actions.openWorkspace(target.path, 'editor');
+						if (created) {
+							workspacesRef.current = [...workspacesRef.current, created];
+						}
 					}
-					return;
+					continue;
 				}
 				const matched = editorWorkspaces.find(
-					(ws) => relativeWithin(ws.root, target.path) !== undefined
+					(ws) => relativeToRoot(ws.root, target.path) !== undefined
 				);
 				if (matched) {
-					const rel = relativeWithin(matched.root, target.path)!;
+					const rel = relativeToRoot(matched.root, target.path)!;
+					if (matched.sleeping) {
+						try {
+							const { workspace: woke } = await window.nido.wakeWorkspace(matched.id);
+							setWorkspaces((old) =>
+								old.map((w) =>
+									w.id === matched.id ? { ...w, ...woke, sleeping: false } : w
+								)
+							);
+							workspacesRef.current = workspacesRef.current.map((w) =>
+								w.id === matched.id ? { ...w, ...woke, sleeping: false } : w
+							);
+						} catch {
+							continue;
+						}
+					}
 					actions.activate(matched.id);
 					runThenFocus(() =>
 						window.nido.openFile(matched.id, rel, target.line, target.column)
 					);
-					return;
+					continue;
 				}
-				const dir = parentDir(target.path);
-				void actions.openWorkspace(dir, 'editor').then((created) => {
-					if (!created) {
-						return;
-					}
+				const dir = parentDirPath(target.path);
+				const created = await actions.openWorkspace(dir, 'editor');
+				if (created) {
+					workspacesRef.current = [...workspacesRef.current, created];
 					const rel = relativeFilePath(created.root, target.path);
 					runThenFocus(() =>
 						window.nido.openFile(created.id, rel, target.line, target.column)
 					);
-				});
+				}
+			}
+		} finally {
+			drainingTargetsRef.current = false;
+		}
+	}, [actions, runThenFocus, setWorkspaces]);
+
+	useEffect(() => {
+		if (!restoring && queuedTargetsRef.current.length > 0) {
+			void drainTargets();
+		}
+	}, [restoring, drainTargets]);
+
+	useEffect(() => {
+		return onNidoEvent((event) => {
+			if (event.type === 'openTarget') {
+				queuedTargetsRef.current.push(event.target);
+				void drainTargets();
 			} else if (event.type === 'terminalLink') {
 				const loc = extractFileLocation(event.text, event.column);
 				if (!loc) {
@@ -353,10 +383,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 				if (!owner) {
 					return;
 				}
-				const isAbs = /^[A-Za-z]:[\\/]/.test(loc.path) || loc.path.startsWith('/');
-				const rel = isAbs
-					? relativeWithin(owner.root, loc.path)
-					: loc.path.replaceAll('\\', '/');
+				const rel = resolveTerminalLinkPath(owner.root, loc.path);
 				if (!rel) {
 					return;
 				}
@@ -364,7 +391,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 				runThenFocus(() => window.nido.openFile(owner.id, rel, loc.line, loc.column));
 			}
 		});
-	}, [actions, runThenFocus]);
+	}, [actions, drainTargets, runThenFocus]);
 	const { requestSleep, confirmation } = useSleepConfirmation({
 		workspaces,
 		panel,

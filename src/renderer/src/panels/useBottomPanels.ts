@@ -88,12 +88,17 @@ export function useBottomPanels({
 	const [terminalMaximized, setTerminalMaximized] = useState(false);
 	// Terminals being started per workspace, and whether to show them once they are running.
 	const startingTerminals = useRef(
-		new Map<string, { show: boolean; canFocus: () => boolean; exited: Set<string> }>()
+		new Map<
+			string,
+			{ show: boolean; canFocus: () => boolean; exited: Set<string>; commands: string[] }
+		>()
 	);
+	const exitedTerminals = useRef(new Set<string>());
 	useEffect(
 		() =>
 			onNidoEvent((event) => {
 				if (event.type === 'exit') {
+					exitedTerminals.current.add(event.id);
 					for (const request of startingTerminals.current.values()) {
 						request.exited.add(event.id);
 					}
@@ -333,19 +338,45 @@ export function useBottomPanels({
 			pending.canFocus = captureFocus();
 			return;
 		}
-		const request = { show: true, canFocus: captureFocus(), exited: new Set<string>() };
+		const request = {
+			show: true,
+			canFocus: captureFocus(),
+			exited: new Set<string>(),
+			commands: [] as string[]
+		};
 		startingTerminals.current.set(owner, request);
 		run(
 			window.nido
 				.openTerminal(owner, terminalShell)
 				.then((terminal) => {
 					// An exit can reach the renderer before the IPC response identifies the shell.
-					if (request.exited.has(terminal.id)) {
+					if (
+						request.exited.has(terminal.id) ||
+						exitedTerminals.current.has(terminal.id)
+					) {
 						return;
 					}
 					setWorkspaces((old) =>
 						old.map((w) => (w.id === owner ? { ...w, terminalId: terminal.id } : w))
 					);
+					if (request.commands.length > 0) {
+						const queued = [...request.commands];
+						window.setTimeout(() => {
+							if (
+								request.exited.has(terminal.id) ||
+								exitedTerminals.current.has(terminal.id)
+							) {
+								return;
+							}
+							for (const cmd of queued) {
+								run(
+									window.nido
+										.paste(terminal.id, cmd)
+										.then(() => window.nido.input(terminal.id, '<CR>'))
+								);
+							}
+						}, 150);
+					}
 					if (request.show && request.canFocus()) {
 						revealTerminal();
 					}
@@ -397,7 +428,11 @@ export function useBottomPanels({
 				return;
 			}
 			const sendCommand = (terminalId: string): void => {
-				run(window.nido.paste(terminalId, `${command}\r`));
+				run(
+					window.nido
+						.paste(terminalId, command)
+						.then(() => window.nido.input(terminalId, '<CR>'))
+				);
 			};
 			if (workspace?.kind === 'terminal') {
 				focusEditor();
@@ -415,15 +450,24 @@ export function useBottomPanels({
 			if (pending) {
 				pending.show = true;
 				pending.canFocus = captureFocus();
+				pending.commands.push(command);
 				return;
 			}
-			const request = { show: true, canFocus: captureFocus(), exited: new Set<string>() };
+			const request = {
+				show: true,
+				canFocus: captureFocus(),
+				exited: new Set<string>(),
+				commands: [command]
+			};
 			startingTerminals.current.set(owner, request);
 			run(
 				window.nido
 					.openTerminal(owner, terminalShell)
 					.then((terminal) => {
-						if (request.exited.has(terminal.id)) {
+						if (
+							request.exited.has(terminal.id) ||
+							exitedTerminals.current.has(terminal.id)
+						) {
 							return;
 						}
 						setWorkspaces((old) =>
@@ -432,9 +476,20 @@ export function useBottomPanels({
 						if (request.show && request.canFocus()) {
 							revealTerminal();
 						}
+						const queued = [...request.commands];
 						window.setTimeout(() => {
-							if (!request.exited.has(terminal.id)) {
-								sendCommand(terminal.id);
+							if (
+								request.exited.has(terminal.id) ||
+								exitedTerminals.current.has(terminal.id)
+							) {
+								return;
+							}
+							for (const cmd of queued) {
+								run(
+									window.nido
+										.paste(terminal.id, cmd)
+										.then(() => window.nido.input(terminal.id, '<CR>'))
+								);
 							}
 						}, 150);
 					})

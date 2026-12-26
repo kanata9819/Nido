@@ -3,7 +3,12 @@ import { test } from 'node:test';
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { extractFileLocation, parseFileLocation } from '../src/shared/terminalLinks';
+import {
+	extractFileLocation,
+	parentDirPath,
+	parseFileLocation,
+	resolveTerminalLinkPath
+} from '../src/shared/terminalLinks';
 import { parseCliArgs, resolveCliTargets } from '../src/main/platform/cliArgs';
 import { removeSessionWorkspace } from './helpers/files';
 
@@ -84,6 +89,77 @@ test('parseCliArgs and resolveCliTargets handle dev entry skipping and existing 
 		assert.deepEqual(resolved, [
 			{ path: sub, directory: true },
 			{ path: file, directory: false, line: 3, column: 7 }
+		]);
+	} finally {
+		await removeSessionWorkspace(root);
+	}
+});
+
+test('terminalLinks and cliArgs handle timestamps, rg -n, spaces, route segments, file:/// encoding, --, and WSL links', async () => {
+	assert.equal(parseFileLocation('[12:34:56]'), null);
+	assert.equal(parseFileLocation('localhost:3000'), null);
+	assert.equal(parseFileLocation('compute(1,2)'), null);
+	assert.deepEqual(extractFileLocation('[12:34:56] ERROR at src/main.ts:42:5', 15), {
+		path: 'src/main.ts',
+		line: 42,
+		column: 5
+	});
+	assert.deepEqual(parseFileLocation('src/app.ts:42:const'), { path: 'src/app.ts', line: 42 });
+	assert.deepEqual(parseFileLocation('src/app.ts:42:0'), { path: 'src/app.ts', line: 42 });
+	assert.deepEqual(
+		extractFileLocation('    at run (C:\\Users\\John Doe\\proj\\src\\cli.ts:10:2)', 20),
+		{ path: 'C:\\Users\\John Doe\\proj\\src\\cli.ts', line: 10, column: 2 }
+	);
+	assert.deepEqual(parseFileLocation('(auth)/login.tsx:10:2'), {
+		path: '(auth)/login.tsx',
+		line: 10,
+		column: 2
+	});
+	assert.deepEqual(parseFileLocation('[id]/page.tsx:10:2'), {
+		path: '[id]/page.tsx',
+		line: 10,
+		column: 2
+	});
+	assert.deepEqual(parseFileLocation('file:///C:/My%20Projects/app.ts:12:5'), {
+		path: 'C:/My Projects/app.ts',
+		line: 12,
+		column: 5
+	});
+	assert.deepEqual(parseFileLocation('file:///C%3A/dev/app.ts:12:5'), {
+		path: 'C:/dev/app.ts',
+		line: 12,
+		column: 5
+	});
+
+	assert.equal(parentDirPath('C:\\foo.txt'), 'C:/');
+	assert.equal(parentDirPath('/foo.txt'), '/');
+	assert.equal(
+		resolveTerminalLinkPath(
+			'\\\\wsl.localhost\\Ubuntu\\home\\me\\repo',
+			'/home/me/repo/src/main.rs'
+		),
+		'src/main.rs'
+	);
+
+	const root = await mkdtemp(join(tmpdir(), 'nido-cli-edge-'));
+	try {
+		await mkdir(join(root, '(auth)'), { recursive: true });
+		await mkdir(join(root, 'app', '[id]'), { recursive: true });
+		await writeFile(join(root, '-flag.ts'), 'export {};\n');
+		await writeFile(join(root, '(auth)', 'login.tsx'), 'export {};\n');
+		await writeFile(join(root, 'app', '[id]', 'page.tsx'), 'export {};\n');
+		await writeFile(join(root, 'notes(2)'), 'note\n');
+
+		const parsed = parseCliArgs(
+			['Nido.exe', '(auth)/login.tsx', 'notes(2)', '--', '-flag.ts:5:2'],
+			root,
+			true
+		);
+		const resolved = await resolveCliTargets(parsed);
+		assert.deepEqual(resolved, [
+			{ path: resolve(root, '(auth)/login.tsx'), directory: false },
+			{ path: resolve(root, 'notes(2)'), directory: false },
+			{ path: resolve(root, '-flag.ts'), directory: false, line: 5, column: 2 }
 		]);
 	} finally {
 		await removeSessionWorkspace(root);

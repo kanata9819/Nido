@@ -104,3 +104,44 @@ test('discoverWorkspaceTasks falls back to npm without lockfile and ignores malf
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('discoverWorkspaceTasks strips BOM/trailing commas in JSONC and quotes/rejects unsafe task names', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-tasks-jsonc-quote-'));
+	try {
+		await mkdir(join(root, '.nido'));
+		await writeFile(
+			join(root, '.nido', 'tasks.json'),
+			'\uFEFF{\n  // comment\n  "tasks": [{ "label": "Custom", "command": "echo ok", }],\n}\n'
+		);
+		await writeFile(
+			join(root, 'package.json'),
+			'\uFEFF' +
+				JSON.stringify({
+					scripts: {
+						'build all': 'vite build',
+						'--help': 'echo help',
+						'dev; calc': 'vite',
+						'bad\ncmd': 'echo nope'
+					}
+				})
+		);
+		await writeFile(
+			join(root, 'deno.json'),
+			'{\n  // deno.json supports JSONC\n  "tasks": {\n    "test (e2e)": "deno test",\n  },\n}\n'
+		);
+
+		const tasks = await discoverWorkspaceTasks(root);
+		assert.deepEqual(
+			tasks.map((t) => ({ label: t.label, command: t.command })),
+			[
+				{ label: 'Custom', command: 'echo ok' },
+				{ label: 'npm: build all', command: 'npm run "build all"' },
+				{ label: 'npm: --help', command: 'npm run -- --help' },
+				{ label: 'npm: dev; calc', command: 'npm run "dev; calc"' },
+				{ label: 'deno: test (e2e)', command: 'deno task "test (e2e)"' }
+			]
+		);
+	} finally {
+		await removeSessionWorkspace(root);
+	}
+});

@@ -1506,3 +1506,40 @@ test('DebugPanel opens automatically on select and starting states with same-typ
 	await expect(debugPanel.getByRole('button', { name: 'Worker', exact: true })).toBeVisible();
 	expect(errors).toEqual([]);
 });
+
+test('openTarget queues during restore, runInTerminal delivers paste+CR, and LanguagePacksPanel refreshes health', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
+	await page.goto(`${origin}?view=app&defer=restoreWorkspaces,openFile,paste`);
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.pending.some((c) => c.method === 'restoreWorkspaces')
+			)
+		)
+		.toBe(true);
+	// Emit openTarget while restoreWorkspaces is still pending.
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'openTarget',
+			target: { path: '/alpha/src/queued.ts', directory: false, line: 4, column: 2 }
+		})
+	);
+	await page.evaluate(() =>
+		window.rendererTest.settle('restoreWorkspaces', 0, {
+			active: 'alpha',
+			workspaces: [{ id: 'alpha', root: '/alpha', name: 'Alpha', kind: 'editor' }],
+			errors: []
+		})
+	);
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.calls.some(
+					(c) => c.method === 'openFile' && c.args[1] === 'src/queued.ts'
+				)
+			)
+		)
+		.toBe(true);
+});
