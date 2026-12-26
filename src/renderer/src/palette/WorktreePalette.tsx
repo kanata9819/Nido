@@ -19,14 +19,12 @@ export default function WorktreePalette({
 	workspaces,
 	openWorkspace,
 	activateWorkspace,
-	closeWorkspace,
 	onClose
 }: {
 	workspaceId: string;
 	workspaces: Workspace[];
 	openWorkspace: (path: string, kind: 'editor' | 'terminal') => Promise<void>;
 	activateWorkspace: (id: string) => void;
-	closeWorkspace: (id: string) => void | Promise<boolean>;
 	onClose: () => void;
 }): React.JSX.Element {
 	const t = useI18n();
@@ -125,8 +123,8 @@ export default function WorktreePalette({
 				return;
 			}
 			if (pendingAction.openWorkspaceId) {
-				const closed = await closeWorkspace(pendingAction.openWorkspaceId);
-				if (closed === false || cancelled) {
+				const closed = await window.nido.closeWorkspace(pendingAction.openWorkspaceId);
+				if (!closed || cancelled) {
 					return;
 				}
 			}
@@ -150,7 +148,7 @@ export default function WorktreePalette({
 		return () => {
 			cancelled = true;
 		};
-	}, [pendingAction, workspaceId, openWorkspace, closeWorkspace, onClose, load]);
+	}, [pendingAction, workspaceId, openWorkspace, onClose, load]);
 
 	const filtered = useMemo(() => {
 		const openByRoot = new Map<string, Workspace>();

@@ -494,6 +494,8 @@ export interface GitCommitEntry {
 	author: string;
 	date: string;
 	subject: string;
+	/** File path at this commit when following renames in per-file history. */
+	filePath?: string;
 }
 
 export interface GitFileHistoryResult {

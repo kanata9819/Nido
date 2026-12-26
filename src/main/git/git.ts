@@ -16,7 +16,7 @@ import type {
 	GitStashEntry,
 	GitSyncState
 } from '../../shared/types';
-import { hostPath, parseWslPath, relativeToRoot, wslHostPath } from '../../shared/wsl';
+import { editorPath, hostPath, parseWslPath, relativeToRoot, wslHostPath } from '../../shared/wsl';
 import { gitInvocation } from './gitProcess';
 
 // Git commands for the Git panel and Git browser. Every command runs the git executable, or
@@ -226,23 +226,39 @@ export async function gitFileHistory(
 			'log',
 			'-z',
 			'--follow',
+			'--name-only',
 			'--max-count=100',
 			`--skip=${skip}`,
-			'--format=%H%x00%an%x00%aI%x00%s',
+			'--format=%x1e%H%x00%an%x00%aI%x00%s',
 			head,
 			'--',
 			rel
 		]),
 		git(root, ['log', '--follow', '--format=%H', head, '--', rel])
 	]);
-	const fields = output.split('\0');
 	const commits: GitCommitEntry[] = [];
-	for (let i = 0; i + 3 < fields.length; i += 4) {
+	for (const record of output.split('\x1e')) {
+		if (!record) {
+			continue;
+		}
+		const parts = record.split('\0');
+		const hash = parts[0]?.trim() ?? '';
+		if (!hash) {
+			continue;
+		}
+		const author = parts[1] ?? '';
+		const date = parts[2] ?? '';
+		const subject = parts[3] ?? '';
+		const commitFilePath = parts
+			.slice(4)
+			.map((p) => p.replace(/^\r?\n+|\r?\n+$/g, ''))
+			.find(Boolean);
 		commits.push({
-			hash: fields[i],
-			author: fields[i + 1],
-			date: fields[i + 2],
-			subject: fields[i + 3]
+			hash,
+			author,
+			date,
+			subject,
+			...(commitFilePath ? { filePath: commitFilePath } : {})
 		});
 	}
 	const total = hashes ? hashes.split(/\r?\n/).filter(Boolean).length : 0;
@@ -254,11 +270,28 @@ export async function gitFileCommitDiff(
 	cwd: string,
 	hash: string,
 	filePath: string,
-	againstWorkingTree = false
+	againstWorkingTree = false,
+	commitPath?: string
 ): Promise<string> {
 	const { root, relative: rel } = await repoRelativeFile(cwd, filePath);
+	const targetRel = commitPath ? (await repoRelativeFile(root, commitPath)).relative : rel;
 	const commit = commitHash(hash);
 	if (againstWorkingTree) {
+		if (targetRel !== rel) {
+			return git(root, [
+				...diffConfig,
+				'diff',
+				'-M',
+				'--no-ext-diff',
+				'--no-textconv',
+				'--no-color',
+				'--unified=2147483647',
+				commit,
+				'--',
+				targetRel,
+				rel
+			]);
+		}
 		return git(root, [
 			...diffConfig,
 			'--no-literal-pathspecs',
@@ -284,33 +317,50 @@ export async function gitFileCommitDiff(
 		'--unified=2147483647',
 		commit,
 		'--',
-		rel
+		targetRel
 	]);
 }
 
 /** File contents at `hash` (resolving renames along `--follow` if needed). */
-export async function gitFileShow(cwd: string, hash: string, filePath: string): Promise<string> {
+export async function gitFileShow(
+	cwd: string,
+	hash: string,
+	filePath: string,
+	commitPath?: string
+): Promise<string> {
 	const { root, relative: rel } = await repoRelativeFile(cwd, filePath);
+	const targetRel = commitPath ? (await repoRelativeFile(root, commitPath)).relative : rel;
 	const commit = commitHash(hash);
 	try {
-		return await git(root, ['show', `${commit}:${rel}`]);
+		return await git(root, ['show', `${commit}:${targetRel}`]);
 	} catch {
-		const renamed = (
-			await git(root, [
-				'log',
-				'--follow',
-				'--name-only',
-				'--format=',
-				'-n',
-				'1',
-				commit,
-				'--',
-				rel
-			])
-		)
-			.split(/\r?\n/)
-			.map((line) => line.trim())
-			.find(Boolean);
+		if (commitPath) {
+			throw new Error('File does not exist in this commit.');
+		}
+		const logOutput = await git(root, [
+			'log',
+			'-z',
+			'--follow',
+			'--name-only',
+			'--format=%x1e%H',
+			'HEAD',
+			'--',
+			rel
+		]);
+		let renamed: string | undefined;
+		for (const record of logOutput.split('\x1e')) {
+			if (!record) {
+				continue;
+			}
+			const parts = record.split('\0');
+			if (parts[0]?.trim() === commit) {
+				renamed = parts
+					.slice(1)
+					.map((p) => p.replace(/^\r?\n+|\r?\n+$/g, ''))
+					.find(Boolean);
+				break;
+			}
+		}
 		if (!renamed) {
 			throw new Error('File does not exist in this commit.');
 		}
@@ -1141,12 +1191,13 @@ export async function gitBlameLine(cwd: string, path: string, line: number): Pro
 }
 
 function normalizeWorktreePath(value: string): string {
-	const resolved = resolve(value);
+	const resolved = parseWslPath(value) ? value.replace(/\/+$/, '') : resolve(value);
 	return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
 }
 
 /** List all Git worktrees for the repository containing `cwd`. */
 export async function gitWorktrees(cwd: string): Promise<GitWorktreeEntry[]> {
+	const remote = parseWslPath(cwd);
 	const output = await git(cwd, ['worktree', 'list', '--porcelain']);
 	const entries: GitWorktreeEntry[] = [];
 	const blocks = output.trim().split(/\r?\n\r?\n+/);
@@ -1164,7 +1215,10 @@ export async function gitWorktrees(cwd: string): Promise<GitWorktreeEntry[]> {
 		let prunable = false;
 		for (const line of lines) {
 			if (line.startsWith('worktree ')) {
-				worktreePath = resolve(line.slice('worktree '.length));
+				const rawPath = line.slice('worktree '.length);
+				worktreePath = remote
+					? wslHostPath(remote.distribution, rawPath)
+					: resolve(rawPath);
 			} else if (line.startsWith('HEAD ')) {
 				head = line.slice('HEAD '.length).trim();
 			} else if (line.startsWith('branch ')) {
@@ -1228,12 +1282,14 @@ export async function gitWorktreeAdd(
 	if (existsSync(targetPath)) {
 		throw new Error('Could not find an available worktree directory.');
 	}
+	const remote = parseWslPath(cwd);
+	const gitTarget = editorPath(cwd, targetPath);
 	if (createBranch) {
-		await git(cwd, ['worktree', 'add', '-b', name, targetPath]);
+		await git(cwd, ['worktree', 'add', '-b', name, gitTarget]);
 	} else {
-		await git(cwd, ['worktree', 'add', targetPath, name]);
+		await git(cwd, ['worktree', 'add', gitTarget, name]);
 	}
-	return { path: resolve(targetPath) };
+	return { path: remote ? targetPath : resolve(targetPath) };
 }
 
 /** Remove a non-main Git worktree after verifying it belongs to the repository. */
@@ -1255,6 +1311,6 @@ export async function gitWorktreeRemove(
 	if (force) {
 		args.push('--force');
 	}
-	args.push(match.path);
+	args.push(editorPath(cwd, match.path));
 	await git(cwd, args);
 }

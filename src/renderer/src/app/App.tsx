@@ -973,7 +973,6 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 				}}
 				workspaces={workspaces}
 				activateWorkspace={actions.activate}
-				closeWorkspace={actions.closeWorkspace}
 				panel={panel}
 				fileHistoryCommit={palette.fileHistoryCommit}
 				filtered={filtered}

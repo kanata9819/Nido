@@ -183,19 +183,27 @@ export function registerGitHandlers({
 		}
 		return gitFileHistory(current.workspace.root, target, skip);
 	});
-	handle('gitFileCommitDiff', (id, hash, path, againstWorkingTree = false) => {
+	handle('gitFileCommitDiff', (id, hash, path, againstWorkingTree = false, commitPath) => {
 		const current = session(id);
 		const commit = text(hash);
 		const file = text(path);
+		const historicalPath = commitPath === undefined ? undefined : text(commitPath);
 		return preview(current, () =>
-			gitFileCommitDiff(current.workspace.root, commit, file, againstWorkingTree === true)
+			gitFileCommitDiff(
+				current.workspace.root,
+				commit,
+				file,
+				againstWorkingTree === true,
+				historicalPath
+			)
 		);
 	});
-	handle('gitFileRestore', async (id, hash, path) => {
+	handle('gitFileRestore', async (id, hash, path, commitPath) => {
 		const current = session(id);
 		const commit = text(hash);
 		const file = text(path);
-		const content = await gitFileShow(current.workspace.root, commit, file);
+		const historicalPath = commitPath === undefined ? undefined : text(commitPath);
+		const content = await gitFileShow(current.workspace.root, commit, file, historicalPath);
 		const root = await gitRoot(current.workspace.root);
 		const fullPath = isAbsolute(file) ? file : join(root, file);
 		await current.replaceBufferContent(fullPath, content);

@@ -302,6 +302,7 @@ export default function PaletteItems({
 					panel === 'workspaceSymbols' ||
 					panel === 'jumps' ||
 					panel === 'stashes' ||
+					panel === 'branches' ||
 					panel === 'worktrees') &&
 					message &&
 					filtered.length > 0 && (

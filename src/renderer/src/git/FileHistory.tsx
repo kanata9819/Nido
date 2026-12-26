@@ -102,6 +102,9 @@ export default function FileHistory({
 		};
 	}, [workspaceId, initialCommit, reloadTick]);
 
+	const selectedCommit = data?.commits.find((c) => c.hash === selected);
+	const selectedFilePath = selectedCommit?.filePath;
+
 	useEffect(() => {
 		if (!data || !selected) {
 			return;
@@ -109,7 +112,13 @@ export default function FileHistory({
 		const targetKey = `${selected}:${againstWorkingTree ? 'wt' : 'commit'}`;
 		let cancelled = false;
 		void window.nido
-			.gitFileCommitDiff(workspaceId, selected, data.path, againstWorkingTree)
+			.gitFileCommitDiff(
+				workspaceId,
+				selected,
+				data.path,
+				againstWorkingTree,
+				selectedFilePath
+			)
 			.then((result) => {
 				if (!cancelled) {
 					setError('');
@@ -125,27 +134,30 @@ export default function FileHistory({
 		return () => {
 			cancelled = true;
 		};
-	}, [workspaceId, data, selected, againstWorkingTree]);
+	}, [workspaceId, data, selected, selectedFilePath, againstWorkingTree]);
 
-	const selectedCommit = data?.commits.find((c) => c.hash === selected);
+	useLayoutEffect(() => {
+		list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+	}, [selected, data]);
+
 	const currentDiffKey = selected ? `${selected}:${againstWorkingTree ? 'wt' : 'commit'}` : '';
 	const loadingDiff = Boolean(selected && diffKey !== currentDiffKey);
 
-	const restore = useCallback(async (): Promise<void> => {
+	const restore = async (): Promise<void> => {
 		if (!data || !selected || busy) {
 			return;
 		}
 		setBusy(true);
 		setError('');
 		try {
-			await window.nido.gitFileRestore(workspaceId, selected, data.path);
+			await window.nido.gitFileRestore(workspaceId, selected, data.path, selectedFilePath);
 			onClose();
 		} catch (err) {
 			setError(String(err));
 		} finally {
 			setBusy(false);
 		}
-	}, [workspaceId, data, selected, busy, onClose]);
+	};
 
 	const busyRef = useRef(busy);
 	useLayoutEffect(() => {
@@ -182,7 +194,7 @@ export default function FileHistory({
 			}
 			return;
 		}
-		if (!event.ctrlKey && event.key === 'd') {
+		if (!event.ctrlKey && !event.shiftKey && event.key === 'd') {
 			event.preventDefault();
 			setAgainstWorkingTree((v) => !v);
 			return;
@@ -298,6 +310,10 @@ export default function FileHistory({
 						<p className={styles.status}>{t('Select a commit to view changes.')}</p>
 					) : loadingDiff || diff === undefined ? (
 						<p className={styles.status}>{t('Loading diff…')}</p>
+					) : diff === '' ? (
+						<p className={styles.status}>
+							{t('No differences from the current file.')}
+						</p>
 					) : (
 						<GitDiff
 							workspaceId={workspaceId}
