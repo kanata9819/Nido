@@ -76,9 +76,53 @@ local function kind_rank(kind)
   return 2
 end
 
-local function build_params(win, buf, client, lnum0)
-  local params = vim.lsp.util.make_range_params(win, client.offset_encoding)
-  local diags = vim.diagnostic.get(buf, { lnum = lnum0 })
+local function visual_range(buf)
+  local m = vim.fn.mode(1)
+  if m ~= 'v' and m ~= 'V' and m ~= '\22' then
+    return nil
+  end
+  local a = vim.fn.getpos('v')
+  local b = vim.fn.getpos('.')
+  local sl, sc = a[2], math.max(0, a[3] - 1)
+  local el, ec = b[2], math.max(0, b[3] - 1)
+  if sl > el or (sl == el and sc > ec) then
+    sl, sc, el, ec = el, ec, sl, sc
+  end
+  if m == 'V' then
+    sc = 0
+    local end_line = vim.api.nvim_buf_get_lines(buf, el - 1, el, false)[1] or ''
+    ec = #end_line
+  end
+  return { start_lnum = sl, start_col = sc, end_lnum = el, end_col = ec }
+end
+
+local function collect_range_diagnostics(buf, start_lnum0, end_lnum0)
+  local matched = {}
+  for _, d in ipairs(vim.diagnostic.get(buf)) do
+    local dl = d.lnum or 0
+    local de = d.end_lnum or dl
+    if de >= start_lnum0 and dl <= end_lnum0 then
+      matched[#matched + 1] = d
+    end
+  end
+  return matched
+end
+
+local function build_params(win, buf, client, range_info, lnum0)
+  local params
+  if range_info then
+    params = vim.lsp.util.make_given_range_params(
+      { range_info.start_lnum, range_info.start_col },
+      { range_info.end_lnum, range_info.end_col },
+      buf,
+      client.offset_encoding
+    )
+  else
+    params = vim.lsp.util.make_range_params(win, client.offset_encoding)
+  end
+  local start_l0 = range_info and (range_info.start_lnum - 1) or lnum0
+  local end_l0 = range_info and (range_info.end_lnum - 1) or lnum0
+  local diags = collect_range_diagnostics(buf, start_l0, end_l0)
   params.context = {
     diagnostics = vim.lsp.diagnostic.from(diags),
     triggerKind = vim.lsp.protocol.CodeActionTriggerKind and vim.lsp.protocol.CodeActionTriggerKind.Invoked or 1,
@@ -86,13 +130,14 @@ local function build_params(win, buf, client, lnum0)
   return params
 end
 
---- Query LSP code actions at the cursor and publish them to the renderer.
+--- Query LSP code actions at the cursor (or Visual selection) and publish them to the renderer.
 function M.show()
   require('nido_hover').clear()
   require('nido_diagnostics').hide()
   invalidate()
   local buf, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
   local cursor = vim.api.nvim_win_get_cursor(win)
+  local range_info = visual_range(buf)
   local tick = vim.api.nvim_buf_get_changedtick(buf)
   if #vim.lsp.get_clients({ bufnr = buf, method = 'textDocument/codeAction' }) == 0 then
     vim.notify('No language server supports code actions in this file.', vim.log.levels.INFO, { title = 'Code actions' })
@@ -102,7 +147,7 @@ function M.show()
   local request = { generation = generation }
   pending = request
   request.cancel = vim.lsp.buf_request_all(buf, 'textDocument/codeAction', function(client)
-    return build_params(win, buf, client, cursor[1] - 1)
+    return build_params(win, buf, client, range_info, cursor[1] - 1)
   end, function(results)
     if pending ~= request or request.generation ~= generation then return end
     pending = nil
@@ -174,6 +219,10 @@ function M.apply(index, expected_gen)
     return
   end
   M.clear()
+  local mode = vim.fn.mode(1)
+  if mode == 'v' or mode == 'V' or mode == '\22' then
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<Esc>', true, false, true), 'nx', false)
+  end
   local client = vim.lsp.get_client_by_id(entry.client_id)
   if not client then return end
 
@@ -224,7 +273,7 @@ local function probe_hint()
   local req = { generation = gen }
   hint_pending = req
   req.cancel = vim.lsp.buf_request_all(buf, 'textDocument/codeAction', function(client)
-    local params = build_params(win, buf, client, cursor[1] - 1)
+    local params = build_params(win, buf, client, nil, cursor[1] - 1)
     params.context.triggerKind = vim.lsp.protocol.CodeActionTriggerKind and vim.lsp.protocol.CodeActionTriggerKind.Automatic or 2
     return params
   end, function(results)

@@ -253,3 +253,95 @@ return true
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('nido_references.link_at ignores Japanese punctuation and definition_at exits Insert mode', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-ctrl-link-utf8-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, 'sample.ts'), 'const value = foo（bar）；\n');
+		session = await Session.create(root, () => {});
+		await session.attach(80, 24);
+		await session.openFile('sample.ts');
+		await session.input('i');
+
+		const result = (await session.client.request('nvim_exec_lua', [
+			`
+local refs = require('nido_references')
+local orig_clients = vim.lsp.get_clients
+local orig_go_to = refs.go_to
+local jumped = 0
+vim.lsp.get_clients = function(filter)
+  if filter and filter.method and filter.method ~= 'textDocument/definition' then return {} end
+  return { { id = 1, offset_encoding = 'utf-16' } }
+end
+refs.go_to = function() jumped = jumped + 1 end
+
+-- 'foo' starts at col 14 (0-based), '（' starts at col 17 (0-based).
+local sp_foo = vim.fn.screenpos(0, 1, 15)
+local linked_foo = refs.link_at(sp_foo.row - 1, sp_foo.col - 1)
+local sp_punct = vim.fn.screenpos(0, 1, 18)
+local linked_punct = refs.link_at(sp_punct.row - 1, sp_punct.col - 1)
+
+assert(vim.fn.mode(1):sub(1, 1) == 'i', 'Expected insert mode before definition_at')
+refs.definition_at(sp_foo.row - 1, sp_foo.col - 1)
+local mode_after = vim.fn.mode(1)
+
+vim.lsp.get_clients = orig_clients
+refs.go_to = orig_go_to
+return { linked_foo = linked_foo, linked_punct = linked_punct, mode_after = mode_after, jumped = jumped }
+`,
+			[]
+		])) as { linked_foo: boolean; linked_punct: boolean; mode_after: string; jumped: number };
+
+		assert.equal(result.linked_foo, true);
+		assert.equal(result.linked_punct, false);
+		assert.equal(result.mode_after, 'n');
+		assert.equal(result.jumped, 1);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
+
+test('nido_code_actions.show sends Visual selection range to textDocument/codeAction', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-code-actions-visual-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, 'sample.ts'), 'const a = 1;\nconst b = 2;\nconst c = 3;\n');
+		session = await Session.create(root, () => {});
+		await session.attach(80, 24);
+		await session.openFile('sample.ts');
+		await session.input('ggVj');
+
+		const capturedRange = (await session.client.request('nvim_exec_lua', [
+			`
+local ca = require('nido_code_actions')
+local orig_clients, orig_req_all = vim.lsp.get_clients, vim.lsp.buf_request_all
+local mock_client = { id = 77, offset_encoding = 'utf-16', supports_method = function() return false end }
+vim.lsp.get_clients = function(filter)
+  if filter and filter.method and filter.method ~= 'textDocument/codeAction' then return {} end
+  return { mock_client }
+end
+local range
+vim.lsp.buf_request_all = function(_, _, make_params, cb)
+  local params = make_params(mock_client)
+  range = params.range
+  cb({ [77] = { result = {} } })
+end
+ca.show()
+vim.lsp.get_clients, vim.lsp.buf_request_all = orig_clients, orig_req_all
+return range
+`,
+			[]
+		])) as {
+			start: { line: number; character: number };
+			end: { line: number; character: number };
+		};
+
+		assert.equal(capturedRange.start.line, 0);
+		assert.equal(capturedRange.end.line, 1);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});

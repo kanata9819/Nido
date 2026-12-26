@@ -594,6 +594,35 @@ vim.api.nvim_create_autocmd({ 'BufLeave', 'WinLeave', 'InsertEnter', 'TextChange
   end,
 })
 
+local function utf8_lead(line, col)
+  while col > 1 do
+    local b = line:byte(col)
+    if not b or b < 0x80 or b >= 0xC0 then break end
+    col = col - 1
+  end
+  return col
+end
+
+local function next_utf8(line, col)
+  local b = line:byte(col)
+  if not b then return #line + 1 end
+  if b < 0x80 then return col + 1 end
+  if b < 0xE0 then return col + 2 end
+  if b < 0xF0 then return col + 3 end
+  return col + 4
+end
+
+local function prev_utf8(line, col)
+  return utf8_lead(line, col - 1)
+end
+
+local function is_keyword_char(line, pos)
+  if pos < 1 or pos > #line then return false end
+  local next_pos = next_utf8(line, pos)
+  local ch = line:sub(pos, next_pos - 1)
+  return ch ~= '' and vim.fn.match(ch, [[\k]]) >= 0
+end
+
 --- Underline the keyword under 0-based grid `(row, col)` when a definition LSP is attached.
 function M.link_at(row, col)
   local win, buf, line0, col0 = require('nido_hover').resolve_screen_position(row + 1, col + 1)
@@ -602,19 +631,22 @@ function M.link_at(row, col)
     return false
   end
   local line = vim.api.nvim_buf_get_lines(buf, line0, line0 + 1, false)[1] or ''
-  local byte_pos = col0 + 1
-  local ch = line:sub(byte_pos, byte_pos)
-  if not ch:match('[%w_\128-\255]') then
+  local byte_pos = utf8_lead(line, col0 + 1)
+  if not is_keyword_char(line, byte_pos) then
     M.clear_link()
     return false
   end
   local start_i = byte_pos
-  while start_i > 1 and line:sub(start_i - 1, start_i - 1):match('[%w_\128-\255]') do
-    start_i = start_i - 1
+  while start_i > 1 do
+    local prev_i = prev_utf8(line, start_i)
+    if not is_keyword_char(line, prev_i) then break end
+    start_i = prev_i
   end
-  local end_i = byte_pos
-  while end_i < #line and line:sub(end_i + 1, end_i + 1):match('[%w_\128-\255]') do
-    end_i = end_i + 1
+  local end_i = next_utf8(line, byte_pos) - 1
+  while end_i < #line do
+    local next_start = end_i + 1
+    if not is_keyword_char(line, next_start) then break end
+    end_i = next_utf8(line, next_start) - 1
   end
   if ctrl_link_buf and ctrl_link_buf ~= buf and vim.api.nvim_buf_is_valid(ctrl_link_buf) then
     vim.api.nvim_buf_clear_namespace(ctrl_link_buf, ctrl_link_ns, 0, -1)
@@ -638,6 +670,9 @@ function M.definition_at(row, col)
   local win, buf, line0, col0 = require('nido_hover').resolve_screen_position(row + 1, col + 1)
   if not win or #vim.lsp.get_clients({ bufnr = buf, method = 'textDocument/definition' }) == 0 then
     return false
+  end
+  if vim.fn.mode(1):sub(1, 1) == 'i' then
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<Esc>', true, false, true), 'nx', false)
   end
   if vim.api.nvim_get_current_win() ~= win then
     vim.api.nvim_set_current_win(win)
