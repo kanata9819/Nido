@@ -294,24 +294,115 @@ local function check_saved()
 end
 
 local launch_configs = {}
+local custom_adapters = {}
+
+local function strip_jsonc(raw)
+  if raw:sub(1, 3) == '\239\187\191' then
+    raw = raw:sub(4)
+  end
+  local out = {}
+  local i, len = 1, #raw
+  local in_string, escaped = false, false
+  while i <= len do
+    local ch = raw:sub(i, i)
+    local next_ch = raw:sub(i + 1, i + 1)
+    if in_string then
+      out[#out + 1] = ch
+      if escaped then
+        escaped = false
+      elseif ch == '\\' then
+        escaped = true
+      elseif ch == '"' then
+        in_string = false
+      end
+      i = i + 1
+    elseif ch == '"' then
+      in_string = true
+      out[#out + 1] = ch
+      i = i + 1
+    elseif ch == '/' and next_ch == '/' then
+      i = i + 2
+      while i <= len and raw:sub(i, i) ~= '\n' do
+        i = i + 1
+      end
+    elseif ch == '/' and next_ch == '*' then
+      i = i + 2
+      while i <= len and not (raw:sub(i, i) == '*' and raw:sub(i + 1, i + 1) == '/') do
+        i = i + 1
+      end
+      i = i + 2
+    else
+      out[#out + 1] = ch
+      i = i + 1
+    end
+  end
+  local no_comments = table.concat(out)
+  -- Strip trailing commas before `}` or `]` outside strings.
+  local cleaned = {}
+  in_string, escaped = false, false
+  i, len = 1, #no_comments
+  while i <= len do
+    local ch = no_comments:sub(i, i)
+    if in_string then
+      cleaned[#cleaned + 1] = ch
+      if escaped then
+        escaped = false
+      elseif ch == '\\' then
+        escaped = true
+      elseif ch == '"' then
+        in_string = false
+      end
+      i = i + 1
+    elseif ch == '"' then
+      in_string = true
+      cleaned[#cleaned + 1] = ch
+      i = i + 1
+    elseif ch == ',' then
+      local j = i + 1
+      while j <= len and no_comments:sub(j, j):match('%s') do
+        j = j + 1
+      end
+      local after = no_comments:sub(j, j)
+      if after ~= '}' and after ~= ']' then
+        cleaned[#cleaned + 1] = ch
+      end
+      i = i + 1
+    else
+      cleaned[#cleaned + 1] = ch
+      i = i + 1
+    end
+  end
+  return table.concat(cleaned)
+end
 
 --- Read `.nido/launch.json` if present and register any custom adapters.
 local function load_launch_config()
+  for name, orig in pairs(custom_adapters) do
+    if orig == false then
+      dap.adapters[name] = nil
+    else
+      dap.adapters[name] = orig
+    end
+  end
+  custom_adapters = {}
   local path = root .. '/.nido/launch.json'
   if vim.fn.filereadable(path) ~= 1 then
     return {}
   end
   local ok_read, lines = pcall(vim.fn.readfile, path)
   if not ok_read or type(lines) ~= 'table' then
-    return {}
+    error('Unable to read .nido/launch.json', 0)
   end
-  local ok_json, parsed = pcall(vim.json.decode, table.concat(lines, '\n'))
+  local ok_json, parsed = pcall(vim.json.decode, strip_jsonc(table.concat(lines, '\n')))
   if not ok_json or type(parsed) ~= 'table' then
-    return {}
+    error('Invalid .nido/launch.json: ' .. tostring(parsed), 0)
   end
   if type(parsed.adapters) == 'table' then
     for name, adapter in pairs(parsed.adapters) do
       if type(name) == 'string' and type(adapter) == 'table' then
+        if custom_adapters[name] == nil then
+          custom_adapters[name] = dap.adapters[name] ~= nil and dap.adapters[name] or false
+        end
         dap.adapters[name] = adapter
       end
     end
@@ -328,17 +419,28 @@ local function load_launch_config()
 end
 
 local function start_launch_config(cfg)
+  assert(dap.adapters[cfg.type], 'Unknown debug adapter: ' .. tostring(cfg.type))
+  assert(type(cfg.request) == 'string' and cfg.request ~= '', 'Launch configuration requires a request field')
   check_saved()
+  generation = generation + 1
   close_output()
+  terminal_buf = nil
   state = {status='starting', kind='debug', output='Starting ' .. cfg.name .. '…\n', variables={}, targets={}}
   reset_variables(true)
   publish()
-  dap.run(cfg)
+  timer = vim.uv.new_timer()
+  timer:start(200, 200, vim.schedule_wrap(read_output))
+  local ok, err = pcall(dap.run, cfg)
+  if not ok then
+    close_output()
+    error(err, 0)
+  end
 end
 
 --- Build the debug targets with Cargo (args from a rust-analyzer runnable, or all binaries),
 --- then debug the only target or let the user choose one.
 local function start_build(args)
+  launch_configs = {}
   assert(vim.fn.executable(dap.adapters.codelldb.executable.command) == 1, 'Bundled CodeLLDB is missing. Run pnpm prepare:neovim.')
   check_saved()
   launch_args = args and args.executableArgs or {}
@@ -405,6 +507,7 @@ end
 
 --- Run a rust-analyzer runnable, or with `debug`, build and debug it.
 local function runnable_impl(item, debug, rpc)
+  launch_configs = {}
   assert(not build and not dap.session(), 'Stop the current run or debugger first')
   assert(item.kind == 'cargo', 'Only Cargo runnables are supported')
   channel = rpc
@@ -505,8 +608,13 @@ local function action_impl(action, rpc, index)
     local session = dap.session()
     assert(session and session.stopped_thread_id, 'Pause the debugger before evaluating expressions')
     local frame_id = session.current_frame and session.current_frame.id or nil
+    local run = generation
     session:request('evaluate', { expression = expression, frameId = frame_id, context = 'repl' }, function(err, response)
       vim.schedule(function()
+        local cur = dap.session()
+        if run ~= generation or not cur or (cur.id ~= nil and session.id ~= nil and cur.id ~= session.id) then
+          return
+        end
         if err then
           output('> ' .. expression .. '\nError: ' .. tostring(err.message or err) .. '\n')
         else
@@ -561,6 +669,7 @@ local function action_impl(action, rpc, index)
     end
     launch(index)
   elseif action == 'stop' then
+    launch_configs = {}
     generation=generation+1
     if build then
       build:kill(15)

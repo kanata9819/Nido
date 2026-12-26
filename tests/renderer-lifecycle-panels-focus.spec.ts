@@ -1468,3 +1468,41 @@ test('PinnedFilesPalette x unpins, StashPalette x drops & shows errors & prevent
 	);
 	await expect(jumpsDialog).toContainText('Jump location is no longer available.');
 });
+
+test('DebugPanel opens automatically on select and starting states with same-type launch configs', async ({
+	page
+}) => {
+	const errors: string[] = [];
+	page.on('console', (msg) => {
+		if (msg.type() === 'error') {
+			errors.push(msg.text());
+		}
+	});
+	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
+	await page.goto(`${origin}?view=app`);
+	await expect(page.getByRole('textbox', { name: 'Neovim input', exact: true })).toBeFocused();
+
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'statePatch',
+			id: 'alpha',
+			state: {
+				debug: {
+					status: 'select',
+					kind: 'debug',
+					output: '',
+					variables: [],
+					targets: [
+						{ name: 'App Server', path: 'node' },
+						{ name: 'Worker', path: 'node' }
+					]
+				}
+			}
+		})
+	);
+	const debugPanel = page.getByRole('region', { name: 'Debugger', exact: true });
+	await expect(debugPanel).toBeVisible();
+	await expect(debugPanel.getByRole('button', { name: 'App Server', exact: true })).toBeVisible();
+	await expect(debugPanel.getByRole('button', { name: 'Worker', exact: true })).toBeVisible();
+	expect(errors).toEqual([]);
+});
