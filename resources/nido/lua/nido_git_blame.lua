@@ -13,7 +13,7 @@ local generation = 0
 local card_generation = 0
 local card_visible = false
 local card_source
-local active_process
+local processes = { inline = nil, card = nil }
 local roots = {}
 local current_blame
 
@@ -29,9 +29,9 @@ local function stop_timer()
   end
 end
 
-local function kill_process()
-  local proc = active_process
-  active_process = nil
+local function kill_slot(slot)
+  local proc = processes[slot]
+  processes[slot] = nil
   if proc and proc.handle then
     pcall(proc.handle.kill, proc.handle, 15)
   end
@@ -50,6 +50,7 @@ function M.clear_card(only_mouse)
     return
   end
   card_generation = card_generation + 1
+  kill_slot('card')
   if card_visible and vim.g.nido_channel then
     card_visible = false
     card_source = nil
@@ -60,7 +61,7 @@ end
 local function invalidate_blame(clear_mark)
   generation = generation + 1
   stop_timer()
-  kill_process()
+  kill_slot('inline')
   if clear_mark then
     clear_extmark()
     current_blame = nil
@@ -139,25 +140,26 @@ local function parse_porcelain(stdout)
   }
 end
 
-local function spawn_git(cwd, args, stdin_text, timeout_ms, callback)
+local function spawn_git(slot, cwd, args, stdin_text, timeout_ms, callback)
+  kill_slot(slot)
   local command = { 'git', '--no-pager', '--literal-pathspecs', '-C', cwd }
   vim.list_extend(command, args)
   local token = {}
-  active_process = token
+  processes[slot] = token
   local opts = { text = true, timeout = timeout_ms or 2000 }
   if stdin_text ~= nil then
     opts.stdin = stdin_text
   end
   local ok, proc = pcall(vim.system, command, opts, vim.schedule_wrap(function(result)
-    if active_process ~= token then return end
-    active_process = nil
+    if processes[slot] ~= token then return end
+    processes[slot] = nil
     if stopped then return end
     callback(result)
   end))
   if ok then
     token.handle = proc
   else
-    active_process = nil
+    processes[slot] = nil
     callback({ code = 1, stdout = '' })
   end
 end
@@ -176,7 +178,7 @@ local function resolve_relpath(root, name)
   return rel and rel:gsub('\\', '/') or nil
 end
 
-local function resolve_root(buf, name, gen, callback)
+local function resolve_root(slot, buf, name, is_valid, callback)
   local cached = roots[buf]
   if cached and cached.name == name then
     if cached.root == false then
@@ -186,8 +188,8 @@ local function resolve_root(buf, name, gen, callback)
     end
     return
   end
-  spawn_git(vim.fs.dirname(name), { 'rev-parse', '--show-toplevel' }, nil, 1500, function(res)
-    if stopped or gen ~= generation or not api.nvim_buf_is_valid(buf)
+  spawn_git(slot, vim.fs.dirname(name), { 'rev-parse', '--show-toplevel' }, nil, 1500, function(res)
+    if stopped or not is_valid() or not api.nvim_buf_is_valid(buf)
         or api.nvim_buf_get_name(buf) ~= name then
       return
     end
@@ -209,28 +211,28 @@ local function resolve_root(buf, name, gen, callback)
   end)
 end
 
-local function run_blame(buf, line, on_result)
+local function run_blame(slot, buf, line, is_valid, on_result)
   local name = api.nvim_buf_get_name(buf)
   if name == '' or vim.bo[buf].buftype ~= '' then
     on_result(nil)
     return
   end
   local tick = api.nvim_buf_get_changedtick(buf)
-  local gen = generation
-  resolve_root(buf, name, gen, function(entry)
-    if stopped or gen ~= generation or not entry or not api.nvim_buf_is_valid(buf)
+  resolve_root(slot, buf, name, is_valid, function(entry)
+    if stopped or not is_valid() or not entry or not api.nvim_buf_is_valid(buf)
         or api.nvim_buf_get_changedtick(buf) ~= tick then
       if not entry then on_result(nil) end
       return
     end
     local contents = serialize_buffer(buf)
     spawn_git(
+      slot,
       entry.root,
       { 'blame', '--porcelain', '--contents', '-', '-L' .. line .. ',' .. line, '--', entry.relpath },
       contents,
       2000,
       function(res)
-        if stopped or gen ~= generation or not api.nvim_buf_is_valid(buf)
+        if stopped or not is_valid() or not api.nvim_buf_is_valid(buf)
             or api.nvim_buf_get_changedtick(buf) ~= tick then
           return
         end
@@ -321,7 +323,7 @@ local function schedule_inline()
         or vim.fn.mode(1) ~= 'n' or api.nvim_win_get_cursor(0)[1] ~= line then
       return
     end
-    run_blame(buf, line, function(info, root, tick)
+    run_blame('inline', buf, line, function() return not stopped and gen == generation end, function(info, root, tick)
       if info then
         render_inline(buf, line, tick, root, info)
       end
@@ -362,7 +364,16 @@ function M.show_card(source)
   local line = api.nvim_win_get_cursor(0)[1]
   local tick = api.nvim_buf_get_changedtick(buf)
 
+  card_generation = card_generation + 1
+  local cgen = card_generation
+  local function is_card_valid()
+    return not stopped and cgen == card_generation
+  end
+
   local function finish_with(info, root)
+    if not is_card_valid() then
+      return
+    end
     if not info then
       if source == 'keyboard' then
         vim.notify('No Git blame available for this file.', vim.log.levels.INFO, { title = 'Git blame' })
@@ -373,9 +384,8 @@ function M.show_card(source)
       publish_card(source, line, info, '')
       return
     end
-    local cgen = card_generation
-    spawn_git(root, { 'show', '-s', '--format=%b', info.hash }, nil, 1500, function(res)
-      if stopped or cgen ~= card_generation then return end
+    spawn_git('card', root, { 'show', '-s', '--format=%b', info.hash }, nil, 1500, function(res)
+      if not is_card_valid() then return end
       local body = res.code == 0 and vim.trim(res.stdout or ''):gsub('\r\n', '\n') or ''
       publish_card(source, line, info, body)
     end)
@@ -386,8 +396,7 @@ function M.show_card(source)
     finish_with(current_blame.info, current_blame.root)
     return
   end
-  invalidate_blame(false)
-  run_blame(buf, line, function(info, root)
+  run_blame('card', buf, line, is_card_valid, function(info, root)
     finish_with(info, root)
   end)
 end
@@ -495,10 +504,21 @@ api.nvim_create_autocmd({ 'BufDelete', 'BufUnload', 'BufWipeout' }, {
 api.nvim_create_autocmd('VimLeavePre', {
   callback = function()
     if stopped then return end
+    local handles = {}
+    for slot, proc in pairs(processes) do
+      if proc and proc.handle then
+        table.insert(handles, proc.handle)
+      end
+      processes[slot] = nil
+    end
     invalidate_blame(true)
     stopped = true
     if blame_timer and not blame_timer:is_closing() then
       blame_timer:close()
+    end
+    for _, handle in ipairs(handles) do
+      pcall(handle.kill, handle, 15)
+      pcall(handle.wait, handle, 250)
     end
   end,
 })
