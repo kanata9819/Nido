@@ -628,3 +628,47 @@ _G.__restore_has = function() vim.fn.has = orig_has end
 		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
 });
+
+test('document symbols tolerate vim.NIL fields and out-of-range character offsets', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-symbols-nil-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, 'nil.ts'), 'const x = 1;\n');
+		session = await Session.create(root, () => {});
+		await session.attach(80, 24);
+		await session.openFile('nil.ts');
+		await lua(
+			session,
+			`
+local sym_range = { start = { line = 0, character = 999 }, ['end'] = { line = 0, character = 999 } }
+_G.symbol_client = {offset_encoding='utf-16', request=function(_, _, _, callback)
+  vim.schedule(function()
+    callback(nil, {
+      vim.NIL,
+      {
+        name = 'x',
+        kind = 13,
+        containerName = vim.NIL,
+        location = vim.NIL,
+        selectionRange = sym_range,
+        children = vim.NIL,
+      }
+    })
+  end)
+  return true, 1
+end}
+${mockClient}
+`
+		);
+		await session.findSymbols();
+		const list = await finished(session);
+		assert.equal(list.error, '');
+		assert.equal(list.items.length, 1);
+		assert.equal(list.items[0].name, 'x');
+		assert.equal(list.items[0].container, '');
+		assert.equal(list.items[0].column, 13);
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});

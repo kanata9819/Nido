@@ -63,39 +63,46 @@ function M.find()
   end
   local remaining, seen = #clients, {}
   local symbol_kinds = vim.lsp.protocol.SymbolKind
+  local without_null = require('nido_lsp_result').without_null
   --- Add symbols (and their children, named container.child) to the state, validating them.
   local function collect(symbols, container, encoding, buf_lines)
     assert(type(symbols) == 'table', 'Invalid symbol list')
     local line_count = #buf_lines
     local enc = encoding or 'utf-16'
     for _, symbol in ipairs(symbols) do
-      assert(type(symbol) == 'table' and type(symbol.name) == 'string'
-        and (symbol.containerName == nil or type(symbol.containerName) == 'string')
-        and type(symbol.kind) == 'number' and symbol.kind == math.floor(symbol.kind), 'Invalid symbol fields')
-      if not symbol.location or same_uri(symbol.location.uri) then
-        local range = symbol.selectionRange or (symbol.location and symbol.location.range)
-        if range then
-          assert(type(range) == 'table' and type(range.start) == 'table', 'Invalid symbol range')
-          local start_line = range.start.line
-          local start_char = range.start.character
-          assert(type(start_line) == 'number' and start_line == math.floor(start_line), 'Invalid symbol line')
-          assert(type(start_char) == 'number' and start_char == math.floor(start_char) and start_char >= 0, 'Invalid symbol column')
-          local lnum = start_line + 1
-          assert(lnum >= 1 and lnum <= line_count, 'Invalid symbol line')
-          local text = buf_lines[lnum]
-          local col = vim.str_byteindex(text, enc, start_char, false) + 1
-          assert(col >= 1 and col <= #text + 1, 'Invalid symbol column')
-          local kind = symbol_kinds[symbol.kind] or 'Unknown'
-          local key = symbol.name .. ':' .. lnum .. ':' .. col
-          if not seen[key] then
-            seen[key] = true
-            table.insert(state.items, {name=symbol.name, kind=kind,
-              container=container ~= '' and container or symbol.containerName or '',
-              line=lnum, column=col})
+      if type(symbol) == 'table' then
+        local container_name = without_null(symbol.containerName)
+        local location = without_null(symbol.location)
+        local selection_range = without_null(symbol.selectionRange)
+        local children = without_null(symbol.children)
+        assert(type(symbol.name) == 'string'
+          and (container_name == nil or type(container_name) == 'string')
+          and type(symbol.kind) == 'number' and symbol.kind == math.floor(symbol.kind), 'Invalid symbol fields')
+        if not location or same_uri(location.uri) then
+          local range = selection_range or (type(location) == 'table' and without_null(location.range))
+          if range then
+            assert(type(range) == 'table' and type(range.start) == 'table', 'Invalid symbol range')
+            local start_line = range.start.line
+            local start_char = range.start.character
+            assert(type(start_line) == 'number' and start_line == math.floor(start_line), 'Invalid symbol line')
+            assert(type(start_char) == 'number' and start_char == math.floor(start_char) and start_char >= 0, 'Invalid symbol column')
+            local lnum = start_line + 1
+            assert(lnum >= 1 and lnum <= line_count, 'Invalid symbol line')
+            local text = buf_lines[lnum]
+            local ok_col, byte_idx = pcall(vim.str_byteindex, text, enc, start_char, false)
+            local col = ok_col and math.min(#text + 1, math.max(1, byte_idx + 1)) or (#text + 1)
+            local kind = symbol_kinds[symbol.kind] or 'Unknown'
+            local key = symbol.name .. ':' .. lnum .. ':' .. col
+            if not seen[key] then
+              seen[key] = true
+              table.insert(state.items, {name=symbol.name, kind=kind,
+                container=container ~= '' and container or container_name or '',
+                line=lnum, column=col})
+            end
           end
-        end
-        if symbol.children then
-          collect(symbol.children, container == '' and symbol.name or container .. '.' .. symbol.name, encoding, buf_lines)
+          if type(children) == 'table' then
+            collect(children, container == '' and symbol.name or container .. '.' .. symbol.name, encoding, buf_lines)
+          end
         end
       end
     end

@@ -16,12 +16,16 @@ end
 function M.show(focus)
   if focus == nil then focus = true end
   require('nido_hover').clear()
+  pcall(function() require('nido_code_actions').clear() end)
+  pcall(function() require('nido_git_signs').clear_hunk_preview() end)
+  pcall(function() require('nido_git_blame').clear_card(false) end)
   local buf, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
   local cursor = vim.api.nvim_win_get_cursor(win)
   local diagnostics = vim.diagnostic.get(buf, {lnum=cursor[1] - 1})
   table.sort(diagnostics, function(a, b)
-    if a.severity ~= b.severity then return a.severity < b.severity end
-    return a.col < b.col
+    local sa, sb = a.severity or 4, b.severity or 4
+    if sa ~= sb then return sa < sb end
+    return (a.col or 0) < (b.col or 0)
   end)
   if #diagnostics == 0 then
     M.hide()
@@ -35,8 +39,8 @@ function M.show(focus)
     items[#items + 1] = {
       path = vim.api.nvim_buf_get_name(buf),
       line = diagnostic.lnum + 1,
-      column = diagnostic.col + 1,
-      severity = diagnostic.severity,
+      column = (diagnostic.col or 0) + 1,
+      severity = diagnostic.severity or vim.diagnostic.severity.HINT,
       source = diagnostic.source or '',
       code = tostring(diagnostic.code or ''),
       message = diagnostic.message,
