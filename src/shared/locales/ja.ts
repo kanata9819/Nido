@@ -443,6 +443,7 @@ export const japanese: Record<string, string> = {
 		'シンボルが変更されました。結果を選び直してください。',
 	'Symbol is no longer available.': 'このシンボルは利用できなくなりました。',
 	'Workspace symbol is no longer available.': 'ワークスペースシンボルは利用できなくなりました。',
+	'Jump location is no longer available.': 'ジャンプ先の位置は利用できなくなりました。',
 	'workspaces palette': 'ワークスペース一覧',
 	'buffers palette': '開いているファイル',
 	'pins palette': 'ピン留めファイル',
@@ -482,6 +483,9 @@ export const japanese: Record<string, string> = {
 		'j/k：選択 · Shift+J/K：並び替え · i /：絞り込み',
 	'j/k Select · Shift+J/K Reorder · x Close · i / Filter · Ctrl+S Sleep':
 		'j/k：選択 · Shift+J/K：並び替え · x：閉じる · i /：絞り込み · Ctrl+S：スリープ',
+	'j/k Select · x Unpin · i / Filter': 'j/k：選択 · x：ピン留め解除 · i /：絞り込み',
+	'j/k Select · Enter Pop · x Drop · i / Filter':
+		'j/k：選択 · Enter：ポップ · x：削除 · i /：絞り込み',
 	'Typing · ↑ ↓ Move · Esc / Ctrl+C Back to the list':
 		'入力中 · ↑ ↓：移動 · Esc / Ctrl+C：リストへ戻る',
 	'Palette results': '候補',

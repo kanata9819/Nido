@@ -1363,3 +1363,108 @@ test('delayed cursorWord and stepLastSearchMatch responses do not hijack switche
 	await page.evaluate(() => window.rendererTest.settle('cursorWord', 0, 'staleWord'));
 	await expect(searchInput).toHaveCount(0);
 });
+
+test('PinnedFilesPalette x unpins, StashPalette x drops & shows errors & prevents double-pop, JumpListPalette shows errors', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		localStorage.setItem('nido.animations', 'false');
+		localStorage.setItem('nido.pinnedFiles', JSON.stringify({ '/alpha': ['src/a.ts'] }));
+	});
+	await page.goto(
+		`${origin}?view=app&defer=gitStashes,gitStashApply,gitStashDrop,jumpList,openJump`
+	);
+	await expect(page.getByRole('textbox', { name: 'Neovim input', exact: true })).toBeFocused();
+
+	// 1. PinnedFilesPalette: x unpins item.
+	await page.keyboard.press('Control+Shift+p');
+	await page.getByRole('textbox', { name: 'Filter items' }).fill('Pinned files');
+	await page.keyboard.press('Enter');
+	const pinsDialog = page.getByRole('dialog', { name: 'pins palette' });
+	await expect(pinsDialog).toContainText('a.ts');
+	await page.keyboard.press('x');
+	await expect(pinsDialog).not.toContainText('a.ts');
+	await page.keyboard.press('Escape');
+
+	// 2. StashPalette: x drops stash, double Enter prevents double-pop, and errors display cleanly.
+	await page.keyboard.press('Control+Shift+p');
+	await page.getByRole('textbox', { name: 'Filter items' }).fill('Git stashes');
+	await page.keyboard.press('Enter');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => window.rendererTest.pending.filter((c) => c.method === 'gitStashes').length
+			)
+		)
+		.toBe(1);
+	await page.evaluate(() =>
+		window.rendererTest.settle('gitStashes', 0, [
+			{ ref: 'stash@{0}', message: 'WIP one', date: '2026-12-26' }
+		])
+	);
+	const stashDialog = page.getByRole('dialog', { name: 'stashes palette' });
+	await expect(stashDialog).toContainText('WIP one');
+	await page.keyboard.press('j');
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('Enter');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => window.rendererTest.calls.filter((c) => c.method === 'gitStashApply').length
+			)
+		)
+		.toBe(1);
+	await page.evaluate(() =>
+		window.rendererTest.settle('gitStashApply', 0, 'Merge conflict in stash', true)
+	);
+	await expect(stashDialog).toContainText('Merge conflict in stash');
+	await page.keyboard.press('x');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => window.rendererTest.calls.filter((c) => c.method === 'gitStashDrop').length
+			)
+		)
+		.toBe(1);
+	await page.evaluate(() => window.rendererTest.settle('gitStashDrop', 0, undefined));
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => window.rendererTest.pending.filter((c) => c.method === 'gitStashes').length
+			)
+		)
+		.toBe(1);
+	await page.evaluate(() => window.rendererTest.settle('gitStashes', 0, []));
+	await page.keyboard.press('Escape');
+
+	// 3. JumpListPalette: openJump error renders in DOM.
+	await page.keyboard.press('Control+Shift+p');
+	await page.getByRole('textbox', { name: 'Filter items' }).fill('Jump list');
+	await page.keyboard.press('Enter');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => window.rendererTest.pending.filter((c) => c.method === 'jumpList').length
+			)
+		)
+		.toBe(1);
+	await page.evaluate(() =>
+		window.rendererTest.settle('jumpList', 0, [
+			{ path: '/outside/missing.ts', line: 5, column: 1, text: 'const x = 1;' }
+		])
+	);
+	const jumpsDialog = page.getByRole('dialog', { name: 'jumps palette' });
+	await expect(jumpsDialog).toContainText('missing.ts');
+	await page.keyboard.press('Enter');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => window.rendererTest.pending.filter((c) => c.method === 'openJump').length
+			)
+		)
+		.toBe(1);
+	await page.evaluate(() =>
+		window.rendererTest.settle('openJump', 0, 'Jump location is no longer available.', true)
+	);
+	await expect(jumpsDialog).toContainText('Jump location is no longer available.');
+});

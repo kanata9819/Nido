@@ -249,6 +249,13 @@ async function confirmDiscard(
 function registerNavigationHandlers({ handle, session }: EditorHandlerDeps): void {
 	handle('findSymbols', (id) => session(id).findSymbols());
 	handle('jumpList', (id) => session(id).jumpList());
+	handle('openJump', (id, path, line, column) =>
+		session(id).openJump(
+			text(path),
+			line === undefined ? undefined : integer(line),
+			column === undefined ? undefined : integer(column)
+		)
+	);
 	handle('findWorkspaceSymbols', (id, query) =>
 		session(id).findWorkspaceSymbols(query === undefined ? '' : text(query))
 	);

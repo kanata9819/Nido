@@ -1,25 +1,71 @@
+import { explorerPathKey } from '../explorer/explorerPaths';
+
 const storageKey = 'nido.pinnedFiles';
 const maxPinned = 9;
 
+function normalizeRoot(root: string): string {
+	return explorerPathKey(root).replace(/\/+$/, '');
+}
+
+function normalizeRelativePath(path: string): string | null {
+	const normalized = path.replaceAll('\\', '/').trim();
+	if (
+		!normalized ||
+		normalized.startsWith('/') ||
+		normalized.startsWith('\\\\') ||
+		/^[A-Za-z]:\//.test(normalized)
+	) {
+		return null;
+	}
+	return normalized;
+}
+
+function sanitizeList(list: unknown[]): string[] {
+	const seen = new Set<string>();
+	const cleaned: string[] = [];
+	for (const item of list) {
+		if (typeof item !== 'string') {
+			continue;
+		}
+		const norm = normalizeRelativePath(item);
+		if (norm && !seen.has(norm)) {
+			seen.add(norm);
+			cleaned.push(norm);
+		}
+	}
+	return cleaned.slice(-maxPinned);
+}
+
 function loadMap(): Record<string, string[]> {
+	const result = Object.create(null) as Record<string, string[]>;
 	try {
 		const raw = localStorage.getItem(storageKey);
 		if (!raw) {
-			return {};
+			return result;
 		}
 		const parsed = JSON.parse(raw) as unknown;
 		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-			return {};
+			return result;
 		}
-		const result: Record<string, string[]> = {};
 		for (const [root, list] of Object.entries(parsed)) {
-			if (Array.isArray(list)) {
-				result[root] = list.filter((item): item is string => typeof item === 'string');
+			if (!Array.isArray(list)) {
+				continue;
+			}
+			const key = normalizeRoot(root);
+			if (!key) {
+				continue;
+			}
+			const merged = sanitizeList([
+				...(Object.hasOwn(result, key) ? result[key] : []),
+				...list
+			]);
+			if (merged.length > 0) {
+				result[key] = merged;
 			}
 		}
 		return result;
 	} catch {
-		return {};
+		return result;
 	}
 }
 
@@ -33,42 +79,57 @@ function saveMap(map: Record<string, string[]>): void {
 
 /** Up to 9 pinned relative file paths for `root`. */
 export function getPinnedFiles(root: string): string[] {
-	if (!root) {
+	const key = normalizeRoot(root);
+	if (!key) {
 		return [];
 	}
-	return loadMap()[root] ?? [];
+	const map = loadMap();
+	return Object.hasOwn(map, key) ? map[key] : [];
 }
 
 /** Toggle `path` in `root`'s pinned files list (adding at the end up to 9, or removing if present). */
 export function togglePinnedFile(root: string, path: string): { pinned: boolean; files: string[] } {
-	if (!root || !path) {
+	const key = normalizeRoot(root);
+	const normPath = normalizeRelativePath(path);
+	if (!key || !normPath) {
 		return { pinned: false, files: [] };
 	}
 	const map = loadMap();
-	const current = map[root] ?? [];
-	const existing = current.indexOf(path);
+	const current = Object.hasOwn(map, key) ? map[key] : [];
+	const existing = current.indexOf(normPath);
 	let next: string[];
 	let pinned: boolean;
 	if (existing >= 0) {
 		next = current.filter((_, idx) => idx !== existing);
 		pinned = false;
 	} else {
-		next = [...current, path].slice(-maxPinned);
+		next = [...current, normPath].slice(-maxPinned);
 		pinned = true;
 	}
-	map[root] = next;
+	if (next.length > 0) {
+		map[key] = next;
+	} else {
+		delete map[key];
+	}
 	saveMap(map);
 	return { pinned, files: next };
 }
 
 /** Remove `path` from `root`'s pinned files list. */
 export function removePinnedFile(root: string, path: string): string[] {
-	if (!root || !path) {
-		return [];
+	const key = normalizeRoot(root);
+	const normPath = normalizeRelativePath(path);
+	if (!key || !normPath) {
+		return getPinnedFiles(root);
 	}
 	const map = loadMap();
-	const next = (map[root] ?? []).filter((item) => item !== path);
-	map[root] = next;
+	const current = Object.hasOwn(map, key) ? map[key] : [];
+	const next = current.filter((item) => item !== normPath);
+	if (next.length > 0) {
+		map[key] = next;
+	} else {
+		delete map[key];
+	}
 	saveMap(map);
 	return next;
 }

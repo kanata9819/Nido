@@ -59,6 +59,12 @@ export function hint(
 	if (panel === 'workspaces') {
 		return t('j/k Select · Shift+J/K Reorder · x Close · i / Filter · Ctrl+S Sleep');
 	}
+	if (panel === 'pins') {
+		return t('j/k Select · x Unpin · i / Filter');
+	}
+	if (panel === 'stashes') {
+		return t('j/k Select · Enter Pop · x Drop · i / Filter');
+	}
 	return panel === 'buffers'
 		? t('j/k Select · Shift+J/K Reorder · i / Filter')
 		: t('j/k Move · i / Filter');

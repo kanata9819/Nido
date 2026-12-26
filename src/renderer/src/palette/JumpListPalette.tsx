@@ -56,7 +56,7 @@ export default function JumpListPalette({
 			run: () => {
 				const canFocus = captureFocus();
 				void window.nido
-					.openFile(workspaceId, entry.path, entry.line, entry.column)
+					.openJump(workspaceId, entry.path, entry.line, entry.column)
 					.then(() => {
 						if (canFocus()) {
 							focusEditor();

@@ -1,4 +1,5 @@
 import { stat } from 'node:fs/promises';
+import { isAbsolute, sep } from 'node:path';
 import type {
 	JumpListItem,
 	ReferencePreview,
@@ -16,6 +17,7 @@ import type { SessionInteraction } from './sessionInteraction';
 export class SessionNavigation {
 	// Resolved host paths returned by the latest workspace/symbol query, keyed by display path.
 	private readonly workspaceSymbolTargets = new Map<string, string>();
+	private readonly jumpListTargets = new Map<string, string>();
 	private workspaceSymbolQuery = 0;
 
 	constructor(
@@ -65,6 +67,7 @@ for i = #list, 1, -1 do
   local bufnr = entry.bufnr or 0
   local path = bufnr > 0 and vim.api.nvim_buf_is_valid(bufnr) and vim.api.nvim_buf_get_name(bufnr) or entry.filename or ''
   if path ~= '' and (bufnr == 0 or not vim.api.nvim_buf_is_valid(bufnr) or vim.bo[bufnr].buftype == '') then
+    path = vim.fn.fnamemodify(path, ':p')
     local line = math.max(1, tonumber(entry.lnum) or 1)
     local key = path .. ':' .. line
     if not seen[key] then
@@ -86,11 +89,51 @@ end
 return items`,
 			[]
 		])) as JumpListItem[];
+		this.jumpListTargets.clear();
 		return (raw || []).map((item) => {
 			const host = hostPath(this.workspace.root, item.path);
-			const rel = workspaceRelative(this.workspace.root, host).replaceAll('\\', '/');
-			const path = rel && rel !== '..' && !rel.startsWith('../') ? rel : host;
+			const rawRel = workspaceRelative(this.workspace.root, host);
+			const path =
+				rawRel && rawRel !== '..' && !rawRel.startsWith(`..${sep}`) && !isAbsolute(rawRel)
+					? rawRel.replaceAll('\\', '/')
+					: host;
+			this.jumpListTargets.set(path, host);
 			return { ...item, path };
+		});
+	}
+
+	/** Jump to a jump-list location returned by `jumpList`, including files outside the workspace root. */
+	async openJump(path: string, line = 1, column = 1): Promise<void> {
+		const target = this.jumpListTargets.get(path);
+		if (!target) {
+			throw new Error('Jump location is no longer available.');
+		}
+		if (!(await stat(target)).isFile()) {
+			throw new Error('Choose a file.');
+		}
+		this.interaction.cancelPrefetch();
+		await this.interaction.command(async () => {
+			await this.interaction.restoreScroll();
+			await this.client.request('nvim_command', ['stopinsert']);
+			await this.client.request('nvim_eval', ['1']);
+			await this.client.request('nvim_exec_lua', [
+				`local path, line, column = ...
+local buffer = require('nido_buffers').find(path)
+vim.cmd("normal! m'")
+if buffer > 0 and vim.api.nvim_buf_is_loaded(buffer) then
+  if buffer ~= vim.api.nvim_get_current_buf() then
+    vim.cmd.buffer(buffer)
+  end
+else
+  require('nido_eol').open(path)
+end
+line = math.min(math.max(1, line), vim.api.nvim_buf_line_count(0))
+local text = vim.api.nvim_buf_get_lines(0, line - 1, line, false)[1] or ''
+vim.api.nvim_win_set_cursor(0, {line, math.min(math.max(0, column - 1), #text)})
+vim.cmd('normal! zv')
+require('nido_scroll').center()`,
+				[editorPath(this.workspace.root, target), line, column]
+			]);
 		});
 	}
 
@@ -170,8 +213,11 @@ return items`,
 		this.workspaceSymbolTargets.clear();
 		return (raw || []).map((item) => {
 			const host = hostPath(this.workspace.root, item.path);
-			const rel = workspaceRelative(this.workspace.root, host).replaceAll('\\', '/');
-			const path = rel && rel !== '..' && !rel.startsWith('../') ? rel : host;
+			const rawRel = workspaceRelative(this.workspace.root, host);
+			const path =
+				rawRel && rawRel !== '..' && !rawRel.startsWith(`..${sep}`) && !isAbsolute(rawRel)
+					? rawRel.replaceAll('\\', '/')
+					: host;
 			this.workspaceSymbolTargets.set(path, host);
 			return { ...item, path };
 		});

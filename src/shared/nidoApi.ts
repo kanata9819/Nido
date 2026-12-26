@@ -245,6 +245,7 @@ export interface BufferAPI {
 	openProblem(id: string, index: number, version: number): Promise<void>;
 	findSymbols(id: string): Promise<number>;
 	jumpList(id: string): Promise<JumpListItem[]>;
+	openJump(id: string, path: string, line?: number, column?: number): Promise<void>;
 	findWorkspaceSymbols(id: string, query: string): Promise<WorkspaceSymbolItem[]>;
 	openWorkspaceSymbol(id: string, path: string, line?: number, column?: number): Promise<void>;
 	cursorWord(id: string): Promise<string>;
