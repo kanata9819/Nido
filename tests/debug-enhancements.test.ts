@@ -100,6 +100,53 @@ test('start reads .nido/launch.json and offers multiple configurations for selec
 			{ name: 'App Server', path: 'node' },
 			{ name: 'Worker', path: 'node' }
 		]);
+
+		// Stopping clears launch_configs so a subsequent launch does not hijack Cargo targets.
+		await session.debug('stop');
+		await assert.rejects(session.debug('launch', 1), /No target selection pending/);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
+
+test('launch.json validates unknown adapters, parses JSONC, rejects malformed JSON, and removes stale custom adapters', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-launch-json-fixes-'));
+	let session: Session | undefined;
+	const debugStates: DebugState[] = [];
+	try {
+		await mkdir(join(root, '.nido'));
+		await writeFile(
+			join(root, '.nido', 'launch.json'),
+			'\uFEFF{\n  // JSONC comment\n  "adapters": { "custom_dbg": { "type": "server", "port": 1234 } },\n  "configurations": [\n    { "name": "Missing", "type": "missing_adapter", "request": "launch" },\n  ],\n}\n'
+		);
+		session = await Session.create(root, (event) => {
+			if (event.type === 'statePatch' && event.state.debug) {
+				debugStates.push(event.state.debug);
+			} else if (event.type === 'state' && event.state.debug) {
+				debugStates.push(event.state.debug);
+			}
+		});
+		await session.attach(80, 24);
+
+		// Unregistered adapter must reject instead of sticking in 'starting'.
+		await assert.rejects(session.debug('start'), /Unknown debug adapter: missing_adapter/);
+		assert.notEqual(debugStates.at(-1)?.status, 'starting');
+
+		// Custom adapter was registered from JSONC; removing it from launch.json cleans dap.adapters.
+		const hasCustom = await session.client.request('nvim_exec_lua', [
+			"return require('dap').adapters.custom_dbg ~= nil",
+			[]
+		]);
+		assert.equal(hasCustom, true);
+
+		await writeFile(join(root, '.nido', 'launch.json'), '{ invalid json');
+		await assert.rejects(session.debug('start'), /Invalid \.nido\/launch\.json/);
+		const hasCustomAfter = await session.client.request('nvim_exec_lua', [
+			"return require('dap').adapters.custom_dbg ~= nil",
+			[]
+		]);
+		assert.equal(hasCustomAfter, false);
 	} finally {
 		await session?.stop();
 		await removeSessionWorkspace(root);

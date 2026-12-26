@@ -1242,6 +1242,10 @@ export const japanese: Record<string, string> = {
 	'Pause the debugger before stepping': 'ステップ実行の前に、デバッガーを一時停止してください',
 	'Pause the debugger before evaluating expressions':
 		'式を評価する前に、デバッガーを一時停止してください',
+	'Unable to read .nido/launch.json': '.nido/launch.json を読み込めません',
+	'Invalid .nido/launch.json: ': '.nido/launch.json が無効です: ',
+	'Unknown debug adapter: ': '不明なデバッグアダプターです: ',
+	'Launch configuration requires a request field': '起動構成には request フィールドが必要です',
 	'Save modified files before debugging or running':
 		'デバッグや実行の前に、変更したファイルを保存してください',
 	'Stop the current run or debugger first':

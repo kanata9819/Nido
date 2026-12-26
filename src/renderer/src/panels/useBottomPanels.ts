@@ -184,6 +184,8 @@ export function useBottomPanels({
 		if (
 			debugStatusChanged &&
 			(debugStatus === 'building' ||
+				debugStatus === 'select' ||
+				debugStatus === 'starting' ||
 				(debugStatus === 'running' &&
 					(workspaceChanged || previous.debugStatus !== 'paused')) ||
 				(debugStatus === 'paused' && workspaceChanged))

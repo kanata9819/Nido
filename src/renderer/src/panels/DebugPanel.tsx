@@ -356,7 +356,7 @@ export default function DebugPanel({
 					{state.targets.map((target, i) => (
 						<button
 							data-debug-target
-							key={target.path}
+							key={`${target.name}:${target.path}:${i}`}
 							onClick={() => {
 								panel.current?.focus();
 								action('launch', i + 1);
