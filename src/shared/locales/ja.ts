@@ -1501,6 +1501,7 @@ export const japanese: Record<string, string> = {
 	'Export or import your Nido settings as JSON. Workspace overrides live in .nido/settings.json.':
 		'Nidoの設定をJSONとしてエクスポート／インポートします。ワークスペース別設定は .nido/settings.json に保存できます。',
 	'Invalid settings JSON.': '設定のJSON形式が正しくありません。',
+	'No valid Nido settings found in this file.': 'このファイルに有効なNido設定が見つかりません。',
 	'Settings file is too large.': '設定ファイルが大きすぎます。',
 	'Invalid window direction.': 'ウィンドウの移動方向が正しくありません。',
 	'Split editor right': 'エディタを左右に分割',

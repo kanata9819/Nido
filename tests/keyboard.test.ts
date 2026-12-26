@@ -713,3 +713,157 @@ test('Ctrl+H/J/K/L pass through to the integrated terminal panel when terminalFo
 		else Reflect.deleteProperty(globalThis, 'document');
 	}
 });
+
+test('customGlobalShortcuts override panel toggles, respect leader mode, and debug inputs block app shortcuts', () => {
+	const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+	const unexpected = (): never => {
+		throw new Error('Should not have been invoked.');
+	};
+	let settingsRuns = 0;
+	let leaderRuns = 0;
+	try {
+		let handler!: (event: KeyboardEvent) => void;
+		let activeEl: {
+			closest: (sel: string) => boolean;
+			getAttribute: (n: string) => string | null;
+			hasAttribute: (n: string) => boolean;
+			matches: (sel: string) => boolean;
+		} | null = {
+			closest: () => false,
+			getAttribute: () => 'editor',
+			hasAttribute: () => false,
+			matches: () => false
+		};
+		Object.defineProperty(globalThis, 'document', {
+			configurable: true,
+			value: {
+				get activeElement() {
+					return activeEl;
+				},
+				querySelector: (): null => null
+			}
+		});
+
+		function Probe({ leader = false }: { leader?: boolean }): null {
+			handler = createKeyboardHandler({
+				terminalCopyMode: unexpected,
+				terminalShell: unexpected,
+				toggleTerminalMaximized: unexpected,
+				save: unexpected,
+				panel: null,
+				leader,
+				error: '',
+				dismissError: unexpected,
+				focusEditor: unexpected,
+				showExplorer: unexpected,
+				showDebugger: unexpected,
+				closeReferences: unexpected,
+				toggleTerminal: unexpected,
+				restartShell: unexpected,
+				create: unexpected,
+				showPanel: unexpected,
+				nextWorkspace: unexpected,
+				moveWorkspace: unexpected,
+				modal: { current: null },
+				mode: { current: { workspace: 'normal' } },
+				active: 'workspace',
+				workspaces: [{ id: 'workspace', name: 'W', root: '/w', kind: 'editor' }],
+				commands: [
+					{
+						key: '',
+						title: 'Settings',
+						detail: '',
+						run: () => {
+							settingsRuns++;
+						}
+					},
+					{
+						key: 'b',
+						title: 'Leader action',
+						detail: '',
+						run: () => {
+							leaderRuns++;
+						}
+					}
+				],
+				customGlobalShortcuts: { Settings: 'Ctrl+Shift+B' },
+				state: { buffers: [{ id: 1 }], current: 1, filetype: 'typescript' },
+				run: unexpected,
+				setLeader: () => {},
+				activate: unexpected
+			});
+			return null;
+		}
+
+		// 1. Custom global shortcut Ctrl+Shift+B overrides handlePanelToggles ('tasks').
+		renderToStaticMarkup(createElement(Probe, { leader: false }));
+		handler({
+			...keyEvent('B', false),
+			ctrlKey: true,
+			shiftKey: true,
+			altKey: false,
+			preventDefault: () => {},
+			stopPropagation: () => {}
+		} as KeyboardEvent);
+		assert.equal(settingsRuns, 1);
+
+		// 2. When leader is active, leader command runs.
+		renderToStaticMarkup(createElement(Probe, { leader: true }));
+		handler({
+			...keyEvent('b', false),
+			ctrlKey: false,
+			shiftKey: false,
+			altKey: false,
+			preventDefault: () => {},
+			stopPropagation: () => {}
+		} as KeyboardEvent);
+		assert.equal(leaderRuns, 1);
+
+		// 3. Ctrl+Alt+Tab, Ctrl+Alt+Shift+N/P are ignored.
+		renderToStaticMarkup(createElement(Probe, { leader: false }));
+		for (const ev of [
+			{ ...keyEvent('Tab', false), ctrlKey: true, altKey: true, shiftKey: false },
+			{ ...keyEvent('N', false), ctrlKey: true, altKey: true, shiftKey: true },
+			{ ...keyEvent('P', false), ctrlKey: true, altKey: true, shiftKey: true }
+		]) {
+			handler({
+				...ev,
+				preventDefault: unexpected,
+				stopPropagation: unexpected
+			} as KeyboardEvent);
+		}
+
+		// 4. [data-breakpoint-condition-input] and [data-debug-eval-input] block Ctrl+P/Ctrl+Shift+H/Escape.
+		for (const region of ['[data-breakpoint-condition-input]', '[data-debug-eval-input]']) {
+			activeEl = {
+				closest: (sel: string) => sel.includes(region),
+				getAttribute: () => null,
+				hasAttribute: () => false,
+				matches: () => false
+			};
+			for (const ev of [
+				{ ...keyEvent('p', false), ctrlKey: true, shiftKey: false, altKey: false },
+				{ ...keyEvent('H', false), ctrlKey: true, shiftKey: true, altKey: false }
+			]) {
+				handler({
+					...ev,
+					preventDefault: unexpected,
+					stopPropagation: unexpected
+				} as KeyboardEvent);
+			}
+			if (region === '[data-breakpoint-condition-input]') {
+				handler({
+					...keyEvent('Escape', false),
+					ctrlKey: false,
+					shiftKey: false,
+					altKey: false,
+					preventDefault: unexpected,
+					stopPropagation: unexpected
+				} as KeyboardEvent);
+			}
+		}
+	} finally {
+		if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+		else Reflect.deleteProperty(globalThis, 'document');
+	}
+});

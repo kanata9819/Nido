@@ -116,30 +116,65 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 	const favoriteBusy = !favorites.ready || favorites.busy;
 	const { sidebar, setSidebar, formatOnSave } = settings;
 	useNativePreferences(settings, report);
-	const [workspaceOverrides, setWorkspaceOverrides] = useState<Record<string, WorkspaceSettings>>(
-		{}
-	);
+	const [rawWorkspaceOverrides, setRawWorkspaceOverrides] = useState<
+		Record<string, WorkspaceSettings>
+	>({});
+	const loadedOverridesRef = useRef(new Set<string>());
+	const workspaceOverrides = useMemo(() => {
+		const awakeIds = new Set(
+			awakeWorkspaces.filter((w) => w.kind !== 'terminal').map((w) => w.id)
+		);
+		const next: Record<string, WorkspaceSettings> = {};
+		for (const [id, value] of Object.entries(rawWorkspaceOverrides)) {
+			if (awakeIds.has(id)) {
+				next[id] = value;
+			}
+		}
+		return next;
+	}, [awakeWorkspaces, rawWorkspaceOverrides]);
 	useEffect(() => {
-		let cancelled = false;
-		for (const ws of awakeWorkspaces) {
-			if (ws.kind === 'terminal' || Object.hasOwn(workspaceOverrides, ws.id)) {
+		const awakeIds = new Set(
+			awakeWorkspaces.filter((w) => w.kind !== 'terminal').map((w) => w.id)
+		);
+		for (const id of loadedOverridesRef.current) {
+			if (!awakeIds.has(id)) {
+				loadedOverridesRef.current.delete(id);
+			}
+		}
+		for (const id of awakeIds) {
+			if (loadedOverridesRef.current.has(id)) {
 				continue;
 			}
+			loadedOverridesRef.current.add(id);
 			void window.nido
-				.workspaceSettings(ws.id)
+				.workspaceSettings(id)
 				.then((loaded) => {
-					if (!cancelled) {
-						setWorkspaceOverrides((prev) =>
-							Object.hasOwn(prev, ws.id) ? prev : { ...prev, [ws.id]: loaded }
-						);
-					}
+					setRawWorkspaceOverrides((cur) => ({ ...cur, [id]: loaded }));
+				})
+				.catch(() => {
+					loadedOverridesRef.current.delete(id);
+				});
+		}
+	}, [awakeWorkspaces]);
+	useEffect(() => {
+		return onNidoEvent((event) => {
+			if (event.type !== 'filesChanged' && event.type !== 'directoryChanged') {
+				return;
+			}
+			if (
+				event.type === 'directoryChanged' &&
+				!event.paths.some((p) => p === '' || p === '.nido' || p.startsWith('.nido/'))
+			) {
+				return;
+			}
+			void window.nido
+				.workspaceSettings(event.id)
+				.then((loaded) => {
+					setRawWorkspaceOverrides((cur) => ({ ...cur, [event.id]: loaded }));
 				})
 				.catch(() => {});
-		}
-		return () => {
-			cancelled = true;
-		};
-	}, [awakeWorkspaces, workspaceOverrides]);
+		});
+	}, []);
 
 	useSessionSettings(awakeWorkspaces, settings, report, workspaceOverrides);
 	const { showFile, showTab, closeTab } = githubTabs;

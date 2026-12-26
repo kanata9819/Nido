@@ -246,6 +246,7 @@ export function Panel({
 				<ShortcutsPanel
 					leaderKey={settings.leaderKey}
 					customLeaderBindings={settings.customLeaderBindings}
+					customGlobalShortcuts={settings.customGlobalShortcuts}
 					onClose={focusEditor}
 				/>
 			);

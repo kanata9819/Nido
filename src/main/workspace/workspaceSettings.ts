@@ -32,7 +32,7 @@ export function parseWorkspaceSettings(raw: unknown): WorkspaceSettings {
 export async function readWorkspaceSettings(root: string): Promise<WorkspaceSettings> {
 	try {
 		const raw = await readFile(join(root, '.nido', 'settings.json'), 'utf8');
-		return parseWorkspaceSettings(JSON.parse(raw));
+		return parseWorkspaceSettings(JSON.parse(raw.replace(/^\uFEFF/, '')));
 	} catch {
 		return {};
 	}

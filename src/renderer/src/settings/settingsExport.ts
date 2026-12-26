@@ -22,7 +22,7 @@ export function exportSettingsSnapshot(
 export function importSettingsSnapshot(raw: string, storage: Pick<Storage, 'setItem'>): number {
 	let parsed: unknown;
 	try {
-		parsed = JSON.parse(raw);
+		parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
 	} catch {
 		throw new Error('Invalid settings JSON.');
 	}
