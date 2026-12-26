@@ -525,6 +525,9 @@ local function run_hierarchy(opts)
       return
     end
     request.done = true
+    local without_null = require('nido_lsp_result').without_null
+    err = without_null(err)
+    entries = without_null(entries)
     local added = false
     if err then
       state.error = err.message or tostring(err)
@@ -591,10 +594,13 @@ local function run_hierarchy(opts)
     local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
     local accepted, id = client:request(opts.prepare_method, params, function(err, prepared)
       if current ~= search or request.done then return end
+      local without_null = require('nido_lsp_result').without_null
+      err = without_null(err)
       if err then
         finish_client(request, err)
         return
       end
+      prepared = without_null(prepared)
       local item = type(prepared) == 'table' and prepared[1] or nil
       if type(item) ~= 'table' then
         finish_client(request, nil, {})
@@ -626,12 +632,13 @@ function M.call_hierarchy(direction)
     timeout_msg = 'The call hierarchy request timed out.',
     reject_msg = 'The language server could not accept the call hierarchy request.',
     extract = function(call)
+      if type(call) ~= 'table' then return nil, {} end
       local target = outgoing and call.to or call.from
       local ranges
       if not outgoing and type(call.fromRanges) == 'table' and #call.fromRanges > 0 then
         ranges = call.fromRanges
       elseif type(target) == 'table' then
-        ranges = { target.selectionRange or target.range }
+        ranges = { type(target.selectionRange) == 'table' and target.selectionRange or target.range }
       else
         ranges = {}
       end
@@ -652,7 +659,7 @@ function M.type_hierarchy(direction)
     reject_msg = 'The language server could not accept the type hierarchy request.',
     extract = function(entry)
       if type(entry) ~= 'table' then return nil, {} end
-      return entry, { entry.selectionRange or entry.range }
+      return entry, { type(entry.selectionRange) == 'table' and entry.selectionRange or entry.range }
     end,
   })
 end
