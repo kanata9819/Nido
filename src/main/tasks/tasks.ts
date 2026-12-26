@@ -29,7 +29,8 @@ function formatTaskArg(name: string): string | null {
 	if (/^-[A-Za-z0-9._:/@-]+$/.test(name)) {
 		return `-- ${name}`;
 	}
-	return `"${name.replace(/["$`\\]/g, '\\$&')}"`;
+	const quoted = `"${name.replace(/["$`\\]/g, '\\$&')}"`;
+	return name.startsWith('-') ? `-- ${quoted}` : quoted;
 }
 
 async function detectPackageManager(root: string): Promise<WorkspaceTaskSource> {

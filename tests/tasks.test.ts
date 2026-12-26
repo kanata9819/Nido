@@ -145,3 +145,28 @@ test('discoverWorkspaceTasks strips BOM/trailing commas in JSONC and quotes/reje
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('discoverWorkspaceTasks prefixes -- before quoted task names starting with a dash', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-tasks-leading-dash-quote-'));
+	try {
+		await writeFile(
+			join(root, 'package.json'),
+			JSON.stringify({ scripts: { '-my task': 'echo pkg' } })
+		);
+		await writeFile(
+			join(root, 'deno.json'),
+			JSON.stringify({ tasks: { '-check all': 'deno check' } })
+		);
+
+		const tasks = await discoverWorkspaceTasks(root);
+		assert.deepEqual(
+			tasks.map((t) => ({ label: t.label, command: t.command })),
+			[
+				{ label: 'npm: -my task', command: 'npm run -- "-my task"' },
+				{ label: 'deno: -check all', command: 'deno task -- "-check all"' }
+			]
+		);
+	} finally {
+		await removeSessionWorkspace(root);
+	}
+});
