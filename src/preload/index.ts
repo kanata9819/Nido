@@ -34,6 +34,11 @@ const api: NidoAPI = {
 	gitFileRestore: (id, hash, path) => ipcRenderer.invoke('nido:gitFileRestore', id, hash, path),
 	gitBranches: (id) => ipcRenderer.invoke('nido:gitBranches', id),
 	gitSwitch: (id, name, create) => ipcRenderer.invoke('nido:gitSwitch', id, name, create),
+	gitWorktrees: (id) => ipcRenderer.invoke('nido:gitWorktrees', id),
+	gitWorktreeAdd: (id, branch, createBranch) =>
+		ipcRenderer.invoke('nido:gitWorktreeAdd', id, branch, createBranch),
+	gitWorktreeRemove: (id, worktreePath, force) =>
+		ipcRenderer.invoke('nido:gitWorktreeRemove', id, worktreePath, force),
 	gitStatus: (id, includeRemote) => ipcRenderer.invoke('nido:gitStatus', id, includeRemote),
 	gitRemoteAction: (id, action, expected) =>
 		ipcRenderer.invoke('nido:gitRemoteAction', id, action, expected),

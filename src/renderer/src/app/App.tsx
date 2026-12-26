@@ -971,6 +971,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 				openWorkspace={async (path, kind) => {
 					await actions.openWorkspace(path, kind);
 				}}
+				workspaces={workspaces}
+				activateWorkspace={actions.activate}
+				closeWorkspace={actions.closeWorkspace}
 				panel={panel}
 				fileHistoryCommit={palette.fileHistoryCommit}
 				filtered={filtered}

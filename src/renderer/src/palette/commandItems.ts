@@ -260,6 +260,12 @@ function overviewCommands(context: CommandContext): Item[] {
 			},
 			{
 				key: '',
+				title: 'Git worktrees',
+				detail: 'Open, create and remove Git worktrees as workspaces',
+				run: () => showPanel('worktrees')
+			},
+			{
+				key: '',
 				title: 'Git stashes',
 				detail: 'List, create, pop and drop stashes',
 				run: () => showPanel('stashes')

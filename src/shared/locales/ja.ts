@@ -1656,7 +1656,6 @@ export const japanese: Record<string, string> = {
 	'Create and switch to a new branch': '新しいブランチを作成して切り替え',
 	'No matching branches.': '一致するブランチがありません。',
 	'No branches found.': 'ブランチが見つかりません。',
-	'branches palette': 'Gitブランチ',
 	// File history & Blame deep-link
 	'File history': 'ファイル履歴',
 	'Git file history': 'ファイルのGit履歴',
@@ -1674,10 +1673,33 @@ export const japanese: Record<string, string> = {
 	'Select a commit to view changes.': '変更を見るコミットを選んでください。',
 	'Current file': '現在のファイル',
 	'fileHistory palette': 'ファイル履歴',
+	'branches palette': 'Gitブランチ',
+	'worktrees palette': 'Gitワークツリー',
 	'Open a saved file to view its Git history.':
 		'ファイルのGit履歴を見るには、保存済みのファイルを開いてください。',
 	'File is outside the Git repository.': 'ファイルがGitリポジトリの外にあります。',
 	'File does not exist in this commit.': 'このコミットにはファイルが存在しません。',
 	'Open the file in the editor before restoring a version.':
-		'バージョンを復元する前にエディターでファイルを開いてください。'
+		'バージョンを復元する前にエディターでファイルを開いてください。',
+	// Git worktrees
+	'Git worktrees': 'Gitワークツリー',
+	'Type a branch or worktree path…': 'ブランチ名またはワークツリーパスを入力…',
+	'j/k Select · Enter Open · x Remove · i / Filter':
+		'j/k 選択 · Enter 開く · x 削除 · i / 絞り込み',
+	'Open, create and remove Git worktrees as workspaces':
+		'Gitワークツリーをワークスペースとして開く・作成・削除',
+	main: 'メイン',
+	open: '開いています',
+	'Bare worktree': 'ベアワークツリー',
+	'Create worktree for "{name}"': '"{name}" 用のワークツリーを作成',
+	'Create new branch and open as workspace': '新しいブランチを作成してワークスペースとして開く',
+	'Checkout branch in new worktree and open as workspace':
+		'ブランチを新しいワークツリーにチェックアウトしてワークスペースとして開く',
+	'No matching worktrees.': '一致するワークツリーがありません。',
+	'No worktrees found.': 'ワークツリーが見つかりません。',
+	'Invalid worktree action.': 'ワークツリー操作が正しくありません。',
+	'Could not find an available worktree directory.':
+		'利用可能なワークツリー用ディレクトリが見つかりませんでした。',
+	'Worktree not found.': 'ワークツリーが見つかりません。',
+	'Cannot remove the main worktree.': 'メインのワークツリーは削除できません。'
 };
