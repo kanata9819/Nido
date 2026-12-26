@@ -384,3 +384,61 @@ assert(require('nido_git_blame').hover_at(sp.row, sp.endcol + 4), 'Expected hove
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('nido_git_blame isolates inline blame and detail card processes', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-blame-slots-'));
+	let session: Session | undefined;
+	const cards: (GitBlameCardState | null)[] = [];
+	try {
+		await runGit(root, ['init']);
+		await runGit(root, ['config', 'user.name', 'Alice Dev']);
+		await runGit(root, ['config', 'user.email', 'alice@example.com']);
+		await writeFile(join(root, 'demo.ts'), 'const a = 1;\nconst b = 2;\n');
+		await runGit(root, ['add', 'demo.ts']);
+		await runGit(root, ['commit', '-m', 'initial commit']);
+
+		session = await Session.create(root, (event) => {
+			if (event.type === 'gitBlameCard') {
+				cards.push(event.card);
+			}
+		});
+		await session.attach(80, 24);
+		await session.openFile('demo.ts');
+		await session.setInlineGitBlame(true);
+
+		// Wait for inline blame cache to populate.
+		const hasMark = await session.client.request('nvim_exec_lua', [
+			`local ns = vim.api.nvim_get_namespaces().nido_git_blame
+return vim.wait(4000, function()
+  return #vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, {}) > 0
+end, 20)`,
+			[]
+		]);
+		assert.equal(hasMark, true);
+
+		// Move to line 2 and let CursorMoved settle before starting show_card + FocusGained.
+		await session.client.request('nvim_exec_lua', [
+			`vim.api.nvim_win_set_cursor(0, { 2, 0 })
+vim.api.nvim_exec_autocmds('CursorMoved', { buffer = 0 })`,
+			[]
+		]);
+
+		// Start show_card on line 2 (misses cache, runs card-slot blame + show) while FocusGained invalidates inline slot.
+		await session.client.request('nvim_exec_lua', [
+			`require('nido_git_blame').show_card('keyboard')
+vim.api.nvim_exec_autocmds('FocusGained', {})`,
+			[]
+		]);
+		const deadline = Date.now() + 4000;
+		while (Date.now() < deadline && !cards.some((c) => c !== null)) {
+			await new Promise((r) => setTimeout(r, 20));
+		}
+		const card = cards.at(-1);
+		assert.ok(card, 'Expected gitBlameCard event');
+		assert.equal(card.line, 2);
+		assert.equal(card.info.summary, 'initial commit');
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
