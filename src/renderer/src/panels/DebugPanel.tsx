@@ -63,10 +63,9 @@ function moveHalfPage(event: KeyboardEvent, variableList: HTMLElement | null): v
 		event.preventDefault();
 		event.stopPropagation();
 		const rows = Array.from(variableList.querySelectorAll<HTMLElement>(variableSelector));
-		const step = Math.max(
-			1,
-			Math.floor(variableList.clientHeight / row.getBoundingClientRect().height / 2)
-		);
+		const rowHeight = row.getBoundingClientRect().height;
+		const step =
+			rowHeight > 0 ? Math.max(1, Math.floor(variableList.clientHeight / rowHeight / 2)) : 1;
 		rows[Math.max(0, Math.min(rows.length - 1, rows.indexOf(row) + direction * step))]?.focus();
 	} else if (target.tagName === 'PRE') {
 		event.preventDefault();
