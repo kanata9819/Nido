@@ -286,6 +286,12 @@ function registerNavigationHandlers({ handle, session }: EditorHandlerDeps): voi
 		}
 		return session(id).callHierarchy(direction);
 	});
+	handle('typeHierarchy', (id, direction) => {
+		if (direction !== 'supertypes' && direction !== 'subtypes') {
+			throw new Error('Invalid type hierarchy direction.');
+		}
+		return session(id).typeHierarchy(direction);
+	});
 	handle('openProblem', (id, index, version) =>
 		session(id).openProblem(integer(index), integer(version))
 	);

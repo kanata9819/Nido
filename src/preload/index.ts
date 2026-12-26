@@ -183,6 +183,7 @@ const api: NidoAPI = {
 	openReference: (id, index, version) =>
 		ipcRenderer.invoke('nido:openReference', id, index, version),
 	callHierarchy: (id, direction) => ipcRenderer.invoke('nido:callHierarchy', id, direction),
+	typeHierarchy: (id, direction) => ipcRenderer.invoke('nido:typeHierarchy', id, direction),
 	openProblem: (id, index, version) => ipcRenderer.invoke('nido:openProblem', id, index, version),
 	previewReference: (id, index, version) =>
 		ipcRenderer.invoke('nido:previewReference', id, index, version),

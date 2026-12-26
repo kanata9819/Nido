@@ -83,6 +83,7 @@ export default function GKeyGuide({
 			['r', t('Find references')],
 			['I', t('Go to implementation')],
 			['y', t('Go to type definition')],
+			['T', t('Type hierarchy')],
 			['=', t('Format file')]
 		);
 	}

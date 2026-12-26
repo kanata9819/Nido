@@ -972,6 +972,10 @@ end`,
 		return this.navigation.callHierarchy(direction);
 	}
 
+	typeHierarchy(direction: 'supertypes' | 'subtypes'): Promise<void> {
+		return this.navigation.typeHierarchy(direction);
+	}
+
 	findSymbols(): Promise<number> {
 		return this.navigation.findSymbols();
 	}

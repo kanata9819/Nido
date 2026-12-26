@@ -51,6 +51,18 @@ export class SessionNavigation {
 		});
 	}
 
+	/** Request supertypes or subtypes type hierarchy for the symbol under the cursor. */
+	async typeHierarchy(direction: 'supertypes' | 'subtypes'): Promise<void> {
+		this.interaction.cancelPrefetch();
+		await this.interaction.command(async () => {
+			await this.interaction.restoreScroll();
+			await this.client.request('nvim_exec_lua', [
+				"require('nido_references').type_hierarchy(...)",
+				[direction]
+			]);
+		});
+	}
+
 	/** Request the current buffer's symbols. Returns the request's version. */
 	async findSymbols(): Promise<number> {
 		return this.client.request('nvim_exec_lua', ["return require('nido_symbols').find()", []]);

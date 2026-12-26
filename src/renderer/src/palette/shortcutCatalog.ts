@@ -129,6 +129,7 @@ export const shortcutCatalog: readonly ShortcutEntry[] = [
 	{ category: 'Editing', title: 'Signature help', keys: 'Ctrl+Shift+Space' },
 	{ category: 'Editing', title: 'Show incoming calls', keys: 'Alt+Shift+I' },
 	{ category: 'Editing', title: 'Show outgoing calls', keys: 'Alt+Shift+O' },
+	{ category: 'Editing', title: 'Type hierarchy', keys: 'gT' },
 	{ category: 'Editing', title: 'Show diagnostic', keys: 'gl' },
 	{ category: 'Editing', title: 'Next diagnostic', keys: ']d' },
 

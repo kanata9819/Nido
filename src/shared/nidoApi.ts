@@ -243,6 +243,7 @@ export interface FileAPI {
 export interface BufferAPI {
 	openReference(id: string, index: number, version: number): Promise<void>;
 	callHierarchy(id: string, direction: 'incoming' | 'outgoing'): Promise<void>;
+	typeHierarchy(id: string, direction: 'supertypes' | 'subtypes'): Promise<void>;
 	openProblem(id: string, index: number, version: number): Promise<void>;
 	findSymbols(id: string): Promise<number>;
 	jumpList(id: string): Promise<JumpListItem[]>;

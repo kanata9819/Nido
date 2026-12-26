@@ -223,3 +223,115 @@ _G.__restore_nido_ch_test2 = function() vim.lsp.get_clients = original end`,
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('type_hierarchy maps supertypes and subtypes with UTF-16 offsets and gT keymap', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-type-hierarchy-'));
+	let session: Session | undefined;
+	const referenceUpdates: ReferenceList[] = [];
+	try {
+		await writeFile(join(root, 'base.ts'), 'export interface BaseService {}\n');
+		await writeFile(
+			join(root, 'impl.ts'),
+			"const note = '😀'; export class ImplService implements BaseService {}\n"
+		);
+
+		session = await Session.create(root, (event) => {
+			if (event.type === 'state' && event.state.references) {
+				referenceUpdates.push(event.state.references);
+			} else if (event.type === 'statePatch' && event.state.references) {
+				referenceUpdates.push(event.state.references);
+			}
+		});
+		await session.attach(80, 24);
+		await session.openFile('impl.ts');
+
+		// Without a type-hierarchy-capable LSP, typeHierarchy publishes an error.
+		await session.typeHierarchy('supertypes');
+		await session.client.request('nvim_eval', ['1']);
+		const noLsp = referenceUpdates.at(-1)!;
+		assert.equal(noLsp.kind, 'supertypes');
+		assert.equal(noLsp.loading, false);
+		assert.match(noLsp.error, /type hierarchy/i);
+
+		await session.client.request('nvim_exec_lua', [
+			`local base_uri = vim.uri_from_fname(vim.fn.getcwd() .. '/base.ts')
+local impl_uri = vim.uri_from_fname(vim.fn.getcwd() .. '/impl.ts')
+local original = vim.lsp.get_clients
+local client = {
+  id = 2,
+  offset_encoding = 'utf-16',
+  request = function(_, method, _params, callback)
+    if method == 'textDocument/prepareTypeHierarchy' then
+      callback(nil, {
+        {
+          name = 'ImplService',
+          uri = impl_uri,
+          range = { start = { line = 0, character = 0 }, ['end'] = { line = 0, character = 60 } },
+          selectionRange = { start = { line = 0, character = 32 }, ['end'] = { line = 0, character = 43 } }
+        }
+      })
+    elseif method == 'typeHierarchy/supertypes' then
+      callback(nil, {
+        {
+          name = 'BaseService',
+          detail = 'base.ts',
+          uri = base_uri,
+          range = { start = { line = 0, character = 0 }, ['end'] = { line = 0, character = 30 } },
+          selectionRange = { start = { line = 0, character = 17 }, ['end'] = { line = 0, character = 28 } }
+        }
+      })
+    elseif method == 'typeHierarchy/subtypes' then
+      callback(nil, {
+        {
+          name = 'ImplService',
+          detail = 'impl.ts',
+          uri = impl_uri,
+          range = { start = { line = 0, character = 0 }, ['end'] = { line = 0, character = 60 } },
+          selectionRange = { start = { line = 0, character = 32 }, ['end'] = { line = 0, character = 43 } }
+        },
+        {
+          name = 'ImplService',
+          detail = 'duplicate',
+          uri = impl_uri,
+          range = { start = { line = 0, character = 0 }, ['end'] = { line = 0, character = 60 } },
+          selectionRange = { start = { line = 0, character = 32 }, ['end'] = { line = 0, character = 43 } }
+        }
+      })
+    end
+    return true, 1
+  end
+}
+vim.lsp.get_clients = function(filter)
+  if filter and filter.method and filter.method ~= 'textDocument/prepareTypeHierarchy' then
+    return {}
+  end
+  return { client }
+end
+_G.__restore_nido_th_test = function() vim.lsp.get_clients = original end`,
+			[]
+		]);
+
+		await session.typeHierarchy('supertypes');
+		await session.client.request('nvim_eval', ['1']);
+		const supers = referenceUpdates.at(-1)!;
+		assert.equal(supers.kind, 'supertypes');
+		assert.equal(supers.items.length, 1);
+		assert.equal(supers.items[0].line, 1);
+		assert.equal(supers.items[0].column, 18);
+		assert.match(supers.items[0].text, /BaseService/);
+
+		await session.typeHierarchy('subtypes');
+		await session.client.request('nvim_eval', ['1']);
+		const subs = referenceUpdates.at(-1)!;
+		assert.equal(subs.kind, 'subtypes');
+		assert.equal(subs.items.length, 1);
+		assert.equal(subs.items[0].line, 1);
+		// Character 32 in UTF-16 after '😀' (2 UTF-16 units, 4 UTF-8 bytes) = byte column 35.
+		assert.equal(subs.items[0].column, 35);
+
+		await session.client.request('nvim_exec_lua', ['_G.__restore_nido_th_test()', []]);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});

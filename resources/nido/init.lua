@@ -594,6 +594,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
     vim.keymap.set('n', 'grr', function() require('nido_references').find() end, opts)
     vim.keymap.set('n', 'gri', go_to('implementation', 'implementations'), opts)
     vim.keymap.set('n', 'gy', go_to('type_definition', 'type definitions'), opts)
+    vim.keymap.set('n', 'gT', function() require('nido_references').type_hierarchy('supertypes') end, opts)
     vim.keymap.set('n', '<M-S-i>', function() require('nido_references').call_hierarchy('incoming') end, opts)
     vim.keymap.set('n', '<M-S-o>', function() require('nido_references').call_hierarchy('outgoing') end, opts)
     vim.keymap.set({ 'n', 'x' }, 'gra', function() require('nido_code_actions').show() end, opts)
