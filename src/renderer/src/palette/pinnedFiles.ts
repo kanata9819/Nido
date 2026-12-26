@@ -13,7 +13,11 @@ function normalizeRelativePath(path: string): string | null {
 		!normalized ||
 		normalized.startsWith('/') ||
 		normalized.startsWith('\\\\') ||
-		/^[A-Za-z]:\//.test(normalized)
+		/^[A-Za-z]:\//.test(normalized) ||
+		normalized === '..' ||
+		normalized.startsWith('../') ||
+		normalized.includes('/../') ||
+		normalized.endsWith('/..')
 	) {
 		return null;
 	}

@@ -98,13 +98,14 @@ local function collect_markdown(results)
   for _, response in pairs(results) do
     local err = without_null(response.err)
     local result = without_null(response.result)
+    local contents = type(result) == 'table' and without_null(result.contents) or nil
     if type(err) == 'table' then
       errors[#errors + 1] = err.message or 'Language server request failed.'
-    elseif type(result) == 'table' and result.contents then
+    elseif contents then
       if #lines > 0 then
         lines[#lines + 1] = ''
       end
-      vim.list_extend(lines, vim.lsp.util.convert_input_to_markdown_lines(result.contents))
+      vim.list_extend(lines, vim.lsp.util.convert_input_to_markdown_lines(contents))
     end
   end
   return table.concat(lines, '\n'), errors
@@ -123,6 +124,9 @@ function M.show()
   end
 
   require('nido_diagnostics').hide()
+  pcall(function() require('nido_code_actions').clear() end)
+  pcall(function() require('nido_git_signs').clear_hunk_preview() end)
+  pcall(function() require('nido_git_blame').clear_card(false) end)
   invalidate()
   local request = {generation=generation, source='keyboard'}
   local filetype = vim.bo[buf].filetype
