@@ -152,3 +152,37 @@ test('launch.json validates unknown adapters, parses JSONC, rejects malformed JS
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('watch ignores nil or empty expressions without throwing and adds valid string expressions', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-debug-watch-guard-'));
+	let session: Session | undefined;
+	const debugStates: DebugState[] = [];
+	try {
+		session = await Session.create(root, (event) => {
+			if (event.type === 'statePatch' && event.state.debug) {
+				debugStates.push(event.state.debug);
+			} else if (event.type === 'state' && event.state.debug) {
+				debugStates.push(event.state.debug);
+			}
+		});
+		await session.attach(80, 24);
+
+		await session.debug('watch', '');
+		await session.client.request('nvim_exec_lua', [
+			"require('nido_debug').action('watch', 0, nil)",
+			[]
+		]);
+		await session.debug('watch', '  counter + 1  ');
+		await session.client.request('nvim_eval', ['1']);
+
+		const latest = debugStates.at(-1);
+		assert.ok(latest);
+		assert.deepEqual(
+			latest.watches?.map((w) => w.expression),
+			['counter + 1']
+		);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
