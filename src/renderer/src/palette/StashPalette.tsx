@@ -156,7 +156,7 @@ export default function StashPalette({
 	return (
 		<PaletteItems
 			panel="stashes"
-			filtered={viewState.busy ? [] : filtered}
+			filtered={loading ? [] : filtered}
 			selection={selection}
 			query={query}
 			loading={viewState.busy}
