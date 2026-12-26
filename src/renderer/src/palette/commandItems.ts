@@ -599,6 +599,24 @@ function languageCommands(context: CommandContext): Item[] {
 					context.callbacks.run(window.nido.callHierarchy(context.active, 'outgoing'));
 					context.callbacks.focusEditor();
 				}
+			},
+			{
+				key: '',
+				title: 'Show supertypes',
+				detail: 'Type hierarchy · gT',
+				run: () => {
+					context.callbacks.run(window.nido.typeHierarchy(context.active, 'supertypes'));
+					context.callbacks.focusEditor();
+				}
+			},
+			{
+				key: '',
+				title: 'Show subtypes',
+				detail: 'Type hierarchy',
+				run: () => {
+					context.callbacks.run(window.nido.typeHierarchy(context.active, 'subtypes'));
+					context.callbacks.focusEditor();
+				}
 			}
 		])
 	];

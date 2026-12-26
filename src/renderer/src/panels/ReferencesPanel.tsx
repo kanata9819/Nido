@@ -79,7 +79,9 @@ const listTitles = {
 	'type definitions': 'Type definitions',
 	implementations: 'Implementations',
 	'incoming calls': 'Incoming calls',
-	'outgoing calls': 'Outgoing calls'
+	'outgoing calls': 'Outgoing calls',
+	supertypes: 'Supertypes',
+	subtypes: 'Subtypes'
 } as const;
 
 export default function ReferencesPanel({
@@ -316,6 +318,19 @@ export default function ReferencesPanel({
 						)}
 					</button>
 				)}
+				{(state.kind === 'supertypes' || state.kind === 'subtypes') && (
+					<button
+						type="button"
+						onClick={() =>
+							void window.nido.typeHierarchy(
+								workspaceId,
+								state.kind === 'supertypes' ? 'subtypes' : 'supertypes'
+							)
+						}
+					>
+						{t(state.kind === 'supertypes' ? 'Show subtypes' : 'Show supertypes')}
+					</button>
+				)}
 				<span>{t('j/k Select · Enter Jump · Ctrl+J Return · Esc / Space d Close')}</span>
 				<button aria-label={t('Hide references')} onClick={onClose}>
 					×
@@ -376,6 +391,17 @@ export default function ReferencesPanel({
 						void window.nido.callHierarchy(
 							workspaceId,
 							state.kind === 'incoming calls' ? 'outgoing' : 'incoming'
+						);
+						return;
+					}
+					if (
+						event.key === 'Tab' &&
+						(state.kind === 'supertypes' || state.kind === 'subtypes')
+					) {
+						event.preventDefault();
+						void window.nido.typeHierarchy(
+							workspaceId,
+							state.kind === 'supertypes' ? 'subtypes' : 'supertypes'
 						);
 						return;
 					}

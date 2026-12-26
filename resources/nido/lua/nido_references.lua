@@ -475,19 +475,17 @@ function M.go_to(method, kind)
   vim.lsp.buf[method]({ on_list = function(options) show_locations(kind, options, win, tag) end })
 end
 
---- Request incoming or outgoing call hierarchy for the symbol under the cursor.
-function M.call_hierarchy(direction)
-  local kind = direction == 'outgoing' and 'outgoing calls' or 'incoming calls'
-  local method = direction == 'outgoing' and 'callHierarchy/outgoingCalls' or 'callHierarchy/incomingCalls'
+--- Shared helper for LSP prepare/query hierarchy requests (call hierarchy & type hierarchy).
+local function run_hierarchy(opts)
   local current = start_list()
   local buffer = vim.api.nvim_get_current_buf()
-  local clients = vim.lsp.get_clients({ bufnr = buffer, method = 'textDocument/prepareCallHierarchy' })
-  local state = { version = version, search = current, kind = kind, items = {}, loading = true, error = '' }
+  local clients = vim.lsp.get_clients({ bufnr = buffer, method = opts.prepare_method })
+  local state = { version = version, search = current, kind = opts.kind, items = {}, loading = true, error = '' }
   items = {}
   publish(state)
   if #clients == 0 then
     state.loading = false
-    state.error = 'No language server supports call hierarchy for this file.'
+    state.error = opts.no_client_msg
     publish(state)
     return
   end
@@ -517,7 +515,7 @@ function M.call_hierarchy(direction)
     for _, request in ipairs(pending) do
       if not request.done then
         if request.id then pcall(request.client.cancel_request, request.client, request.id) end
-        request.finish({ message = 'The call hierarchy request timed out.' })
+        request.finish({ message = opts.timeout_msg })
       end
     end
   end, 10000)
@@ -532,16 +530,10 @@ function M.call_hierarchy(direction)
       state.error = err.message or tostring(err)
     elseif type(entries) == 'table' then
       local encoding = (request.client and request.client.offset_encoding) or 'utf-16'
-      for _, call in ipairs(entries) do
-        local target = direction == 'outgoing' and call.to or call.from
+      for _, entry in ipairs(entries) do
+        local target, ranges = opts.extract(entry)
         if type(target) == 'table' and type(target.uri) == 'string' and target.uri ~= '' then
           local filename = vim.uri_to_fname(target.uri)
-          local ranges
-          if direction ~= 'outgoing' and type(call.fromRanges) == 'table' and #call.fromRanges > 0 then
-            ranges = call.fromRanges
-          else
-            ranges = { target.selectionRange or target.range }
-          end
           local name = type(target.name) == 'string' and target.name or ''
           local detail = type(target.detail) == 'string' and target.detail ~= '' and (' · ' .. target.detail) or ''
           for _, range in ipairs(ranges) do
@@ -597,7 +589,7 @@ function M.call_hierarchy(direction)
     end
     table.insert(pending, request)
     local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
-    local accepted, id = client:request('textDocument/prepareCallHierarchy', params, function(err, prepared)
+    local accepted, id = client:request(opts.prepare_method, params, function(err, prepared)
       if current ~= search or request.done then return end
       if err then
         finish_client(request, err)
@@ -608,19 +600,61 @@ function M.call_hierarchy(direction)
         finish_client(request, nil, {})
         return
       end
-      local ok2, id2 = client:request(method, { item = item }, function(err2, entries)
+      local ok2, id2 = client:request(opts.query_method, { item = item }, function(err2, entries)
         finish_client(request, err2, entries)
       end, buffer)
       request.id = id2
       if not ok2 then
-        finish_client(request, { message = 'The language server could not accept the call hierarchy request.' })
+        finish_client(request, { message = opts.reject_msg })
       end
     end, buffer)
     request.id = id
     if not accepted then
-      finish_client(request, { message = 'The language server could not accept the call hierarchy request.' })
+      finish_client(request, { message = opts.reject_msg })
     end
   end
+end
+
+--- Request incoming or outgoing call hierarchy for the symbol under the cursor.
+function M.call_hierarchy(direction)
+  local outgoing = direction == 'outgoing'
+  run_hierarchy({
+    prepare_method = 'textDocument/prepareCallHierarchy',
+    query_method = outgoing and 'callHierarchy/outgoingCalls' or 'callHierarchy/incomingCalls',
+    kind = outgoing and 'outgoing calls' or 'incoming calls',
+    no_client_msg = 'No language server supports call hierarchy for this file.',
+    timeout_msg = 'The call hierarchy request timed out.',
+    reject_msg = 'The language server could not accept the call hierarchy request.',
+    extract = function(call)
+      local target = outgoing and call.to or call.from
+      local ranges
+      if not outgoing and type(call.fromRanges) == 'table' and #call.fromRanges > 0 then
+        ranges = call.fromRanges
+      elseif type(target) == 'table' then
+        ranges = { target.selectionRange or target.range }
+      else
+        ranges = {}
+      end
+      return target, ranges
+    end,
+  })
+end
+
+--- Request supertypes or subtypes type hierarchy for the symbol under the cursor.
+function M.type_hierarchy(direction)
+  local subtypes = direction == 'subtypes'
+  run_hierarchy({
+    prepare_method = 'textDocument/prepareTypeHierarchy',
+    query_method = subtypes and 'typeHierarchy/subtypes' or 'typeHierarchy/supertypes',
+    kind = subtypes and 'subtypes' or 'supertypes',
+    no_client_msg = 'No language server supports type hierarchy for this file.',
+    timeout_msg = 'The type hierarchy request timed out.',
+    reject_msg = 'The language server could not accept the type hierarchy request.',
+    extract = function(entry)
+      if type(entry) ~= 'table' then return nil, {} end
+      return entry, { entry.selectionRange or entry.range }
+    end,
+  })
 end
 
 local ctrl_link_ns = vim.api.nvim_create_namespace('nido_ctrl_link')

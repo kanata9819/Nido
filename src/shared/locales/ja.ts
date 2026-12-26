@@ -1628,5 +1628,18 @@ export const japanese: Record<string, string> = {
 		'現在行のコミット作成者・日時・要約を表示 · gB',
 	'Toggle inline Git blame': 'インラインGit blameを切り替え',
 	'Show or hide inline Git blame annotations at the end of the line':
-		'行末のインラインGit blame表示を切り替えます'
+		'行末のインラインGit blame表示を切り替えます',
+	// Type hierarchy
+	'Type hierarchy': '型階層',
+	Supertypes: '上位型',
+	Subtypes: '下位型',
+	'Show subtypes': '下位型を表示',
+	'Show supertypes': '上位型を表示',
+	'Type hierarchy · gT': '型階層 · gT',
+	'No language server supports type hierarchy for this file.':
+		'このファイルでは型階層に対応する言語サーバーがありません。',
+	'The type hierarchy request timed out.': '型階層の取得がタイムアウトしました。',
+	'The language server could not accept the type hierarchy request.':
+		'言語サーバーが型階層のリクエストを受け付けられませんでした。',
+	'Invalid type hierarchy direction.': '型階層の方向が正しくありません。'
 };

@@ -167,7 +167,9 @@ export interface ReferenceList {
 		| 'type definitions'
 		| 'implementations'
 		| 'incoming calls'
-		| 'outgoing calls';
+		| 'outgoing calls'
+		| 'supertypes'
+		| 'subtypes';
 	loading: boolean;
 	error: string;
 	items: { path: string; line: number; column: number; text: string }[];
