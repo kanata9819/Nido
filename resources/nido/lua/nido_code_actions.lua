@@ -254,10 +254,15 @@ function M.apply(index, expected_gen)
   end
 
   local action = entry.action
+  local is_command = type(action.command) == 'string'
   local has_edit = type(action.edit) == 'table'
-  local has_cmd = type(action.command) == 'table' or type(action.command) == 'string'
-  if not (has_edit and has_cmd) and client:supports_method('codeAction/resolve') then
+  local has_cmd = type(action.command) == 'table' or is_command
+  if not is_command and (not has_edit or (not has_cmd and action.data ~= nil)) and client:supports_method('codeAction/resolve') then
     client:request('codeAction/resolve', action, function(err, resolved)
+      if not vim.api.nvim_buf_is_valid(snapshot.buf)
+          or vim.api.nvim_buf_get_changedtick(snapshot.buf) ~= snapshot.tick then
+        return
+      end
       if err then
         if has_edit or has_cmd then
           execute(action)
