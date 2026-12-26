@@ -980,6 +980,8 @@ end`,
 	async replaceBufferContent(fullPath: string, content: string): Promise<void> {
 		await this.interaction.command(async () => {
 			await this.interaction.restoreScroll();
+			await this.client.request('nvim_command', ['stopinsert']);
+			await this.client.request('nvim_eval', ['1']);
 			await this.client.request('nvim_exec_lua', [
 				`local path, text = ...
 local buffer = require('nido_buffers').find(path)
@@ -994,13 +996,18 @@ if vim.api.nvim_get_current_buf() ~= buffer then
 end
 require('nido_scroll').restore()
 text = text:gsub('\\r\\n', '\\n')
+local has_eol = text:sub(-1) == '\\n'
 local lines = vim.split(text, '\\n', { plain = true })
-if #lines > 1 and lines[#lines] == '' then
+if has_eol and #lines > 1 and lines[#lines] == '' then
   table.remove(lines)
 end
 if text == '' then lines = {} end
 local cursor = vim.api.nvim_win_get_cursor(0)
 vim.api.nvim_buf_set_lines(buffer, 0, -1, false, lines)
+vim.bo[buffer].endofline = has_eol
+if not has_eol and text ~= '' then
+  vim.bo[buffer].fixendofline = false
+end
 vim.bo[buffer].modified = true
 cursor[1] = math.min(cursor[1], math.max(1, #lines))
 cursor[2] = math.min(cursor[2], #(lines[cursor[1]] or ''))
