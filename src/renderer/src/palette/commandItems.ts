@@ -248,6 +248,12 @@ function overviewCommands(context: CommandContext): Item[] {
 		...when(editor, () => [
 			{
 				key: '',
+				title: 'Git file history',
+				detail: 'Browse commits and diffs for the current file',
+				run: () => showPanel('fileHistory')
+			},
+			{
+				key: '',
 				title: 'Switch Git branch',
 				detail: 'Switch or create a Git branch',
 				run: () => showPanel('branches')

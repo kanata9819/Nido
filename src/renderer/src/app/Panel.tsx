@@ -15,6 +15,7 @@ import type { OpenGitHubTab } from '../github/githubModel';
 const GitBrowser = lazy(() => import('../git/GitBrowser'));
 const GitHubBrowser = lazy(() => import('../github/GitHubBrowser'));
 const TimeMachine = lazy(() => import('../history/TimeMachine'));
+const FileHistory = lazy(() => import('../git/FileHistory'));
 const SymbolPalette = lazy(() => import('../palette/SymbolPalette'));
 const ShortcutsPanel = lazy(() => import('../palette/ShortcutsPanel'));
 const WorkspaceSymbolPalette = lazy(() => import('../palette/WorkspaceSymbolPalette'));
@@ -40,6 +41,7 @@ interface PanelProps {
 	creating: boolean;
 	openWorkspace: (path: string, kind: 'editor' | 'terminal') => Promise<void>;
 	panel: Panel;
+	fileHistoryCommit?: string;
 	filtered: Item[];
 	selection: number;
 	query: string;
@@ -59,6 +61,7 @@ interface PanelProps {
 /** The heading of each panel. */
 const panelTitles = {
 	history: 'Time Machine',
+	fileHistory: 'File history',
 	markdown: 'Markdown preview',
 	problems: 'Problems',
 	git: 'Source control',
@@ -111,6 +114,7 @@ export function Panel({
 	creating,
 	openWorkspace,
 	panel,
+	fileHistoryCommit,
 	filtered,
 	selection,
 	query,
@@ -204,6 +208,16 @@ export function Panel({
 		case 'history':
 			content = (
 				<TimeMachine key={workspaceId} workspaceId={workspaceId} onClose={focusEditor} />
+			);
+			break;
+		case 'fileHistory':
+			content = (
+				<FileHistory
+					key={workspaceId}
+					workspaceId={workspaceId}
+					initialCommit={fileHistoryCommit}
+					onClose={focusEditor}
+				/>
 			);
 			break;
 		case 'git':

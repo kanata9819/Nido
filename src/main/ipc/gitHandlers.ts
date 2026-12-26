@@ -1,4 +1,4 @@
-import { dirname, isAbsolute } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { workspaceRelative as relative } from '../workspace/workspacePaths';
 import type { Session } from '../session/session';
 import type { GitStatus, NidoEvent } from '../../shared/types';
@@ -18,6 +18,9 @@ import {
 	gitHistory,
 	gitCommitFiles,
 	gitCommitDiff,
+	gitFileHistory,
+	gitFileCommitDiff,
+	gitFileShow,
 	gitBranches,
 	gitSwitch,
 	gitRemoteAction,
@@ -162,6 +165,37 @@ export function registerGitHandlers({
 		const commit = text(hash);
 		const file = text(path);
 		return preview(current, () => gitCommitDiff(current.workspace.root, commit, file));
+	});
+	handle('gitFileHistory', (id, path, skip = 0) => {
+		const current = session(id);
+		if (typeof skip !== 'number') {
+			throw new Error('Invalid history offset.');
+		}
+		const target =
+			typeof path === 'string' && path.trim()
+				? path
+				: current.state.buffers.find((buffer) => buffer.id === current.state.current)?.name;
+		if (!target) {
+			throw new Error('Open a saved file to view its Git history.');
+		}
+		return gitFileHistory(current.workspace.root, target, skip);
+	});
+	handle('gitFileCommitDiff', (id, hash, path, againstWorkingTree = false) => {
+		const current = session(id);
+		const commit = text(hash);
+		const file = text(path);
+		return preview(current, () =>
+			gitFileCommitDiff(current.workspace.root, commit, file, againstWorkingTree === true)
+		);
+	});
+	handle('gitFileRestore', async (id, hash, path) => {
+		const current = session(id);
+		const commit = text(hash);
+		const file = text(path);
+		const content = await gitFileShow(current.workspace.root, commit, file);
+		const root = await gitRoot(current.workspace.root);
+		const fullPath = isAbsolute(file) ? file : join(root, file);
+		await current.replaceBufferContent(fullPath, content);
 	});
 	handle('gitBranches', (id) => gitBranches(session(id).workspace.root));
 	/**

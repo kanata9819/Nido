@@ -17,6 +17,8 @@ export interface PaletteState {
 	selection: number;
 	setSelection: React.Dispatch<React.SetStateAction<number>>;
 	showPanel: (value: Panel) => void;
+	fileHistoryCommit?: string;
+	openFileHistory: (commitHash?: string) => void;
 	fileList: FileEntry[];
 	loading: boolean;
 }
@@ -43,18 +45,23 @@ export function usePalette({
 	const [folderFavorites, setFolderFavorites] = useState(false);
 	const [query, setQueryState] = useState('');
 	const [selection, setSelection] = useState(0);
+	const [fileHistoryCommit, setFileHistoryCommit] = useState<string>();
 	const {
 		fileList,
 		loading,
 		reset: resetFileSearch
 	} = useFileSearch(panel, active, query, report);
 
-	const closePanel = useCallback(() => setPanel(null), []);
+	const closePanel = useCallback(() => {
+		setPanel(null);
+		setFileHistoryCommit(undefined);
+	}, []);
 	const showPanel = useCallback(
 		(value: Panel): void => {
 			onShow();
 			setQueryState('');
 			setSelection(0);
+			setFileHistoryCommit(undefined);
 			if (value === 'markdown') {
 				setPanel(null);
 				toggleMarkdown();
@@ -66,6 +73,13 @@ export function usePalette({
 			}
 		},
 		[onShow, toggleMarkdown, resetFileSearch]
+	);
+	const openFileHistory = useCallback(
+		(commitHash?: string): void => {
+			showPanel('fileHistory');
+			setFileHistoryCommit(commitHash);
+		},
+		[showPanel]
 	);
 	const showFolders = useCallback((kind: 'editor' | 'terminal', favorites = false): void => {
 		setFolderKind(kind);
@@ -103,6 +117,8 @@ export function usePalette({
 		selection,
 		setSelection,
 		showPanel,
+		fileHistoryCommit,
+		openFileHistory,
 		fileList,
 		loading
 	};

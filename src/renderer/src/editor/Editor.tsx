@@ -57,6 +57,7 @@ interface Props {
 	fontFamily: string;
 	onError: (message: string) => void;
 	onReady?: (id: string) => void;
+	onOpenFileHistory?: (commitHash?: string) => void;
 }
 
 export default memo(Editor);
@@ -82,7 +83,8 @@ function Editor({
 	focusTick,
 	fontFamily,
 	onError,
-	onReady
+	onReady,
+	onOpenFileHistory
 }: Props): React.JSX.Element {
 	const t = useI18n();
 	const host = useRef<HTMLDivElement>(null);
@@ -487,6 +489,7 @@ function Editor({
 						onHoverReset={onHoverReset}
 						onCardPointerEnter={hoverCardPointerEnter}
 						onCardPointerLeave={hoverCardPointerLeave}
+						onOpenFileHistory={onOpenFileHistory}
 						hidden={!active || blocked}
 					/>
 				</>

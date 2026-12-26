@@ -60,6 +60,7 @@ interface Props {
 	closeWorkspace: (id: string) => void;
 	closeMarkdown: () => void;
 	openFiles: () => void;
+	openFileHistory: (commitHash?: string) => void;
 	focusEditor: () => void;
 	focusFile: () => void;
 	githubTabs: ReturnType<typeof useGitHubTabs>;
@@ -203,6 +204,7 @@ function WorkspaceEditors({
 	focusTick,
 	startup,
 	openFiles,
+	openFileHistory,
 	report
 }: Props): React.JSX.Element[] {
 	const terminalMetrics = terminalFont(settings);
@@ -230,6 +232,7 @@ function WorkspaceEditors({
 			onError={report}
 			empty={w.kind !== 'terminal' && !!states[w.id]?.empty && states[w.id]?.mode === 'n'}
 			onOpenFiles={openFiles}
+			onOpenFileHistory={openFileHistory}
 		/>
 	));
 }

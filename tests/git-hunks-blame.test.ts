@@ -6,7 +6,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { GitBlameCardState, GitHunkPreviewState } from '../src/shared/types';
-import { extractHunkPatch, gitBlameLine, gitDiff, gitStageHunk } from '../src/main/git/git';
+import {
+	extractHunkPatch,
+	gitBlameLine,
+	gitDiff,
+	gitFileCommitDiff,
+	gitFileHistory,
+	gitFileShow,
+	gitStageHunk
+} from '../src/main/git/git';
 import { Session } from '../src/main/session/session';
 import { removeSessionWorkspace } from './helpers/files';
 
@@ -655,6 +663,46 @@ return killed
 		);
 	} finally {
 		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
+
+test('gitFileHistory, gitFileCommitDiff, and gitFileShow track file revisions', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-file-history-'));
+	try {
+		await runGit(root, ['init']);
+		await runGit(root, ['config', 'user.name', 'Alice Dev']);
+		await runGit(root, ['config', 'user.email', 'alice@example.com']);
+		await writeFile(join(root, 'notes.txt'), 'v1\nline2\n');
+		await runGit(root, ['add', 'notes.txt']);
+		await runGit(root, ['commit', '-m', 'first']);
+		await writeFile(join(root, 'notes.txt'), 'v2\nline2\n');
+		await runGit(root, ['add', 'notes.txt']);
+		await runGit(root, ['commit', '-m', 'second']);
+		await writeFile(join(root, 'notes.txt'), 'working\nline2\n');
+
+		const history = await gitFileHistory(root, 'notes.txt');
+		assert.equal(history.path, 'notes.txt');
+		assert.equal(history.total, 2);
+		assert.equal(history.commits[0].subject, 'second');
+		assert.equal(history.commits[1].subject, 'first');
+
+		const commitDiff = await gitFileCommitDiff(
+			root,
+			history.commits[0].hash,
+			'notes.txt',
+			false
+		);
+		assert.match(commitDiff, /-v1/);
+		assert.match(commitDiff, /\+v2/);
+
+		const wtDiff = await gitFileCommitDiff(root, history.commits[1].hash, 'notes.txt', true);
+		assert.match(wtDiff, /-v1/);
+		assert.match(wtDiff, /\+working/);
+
+		const v1Content = await gitFileShow(root, history.commits[1].hash, 'notes.txt');
+		assert.equal(v1Content, 'v1\nline2\n');
+	} finally {
 		await removeSessionWorkspace(root);
 	}
 });

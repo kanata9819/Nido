@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { Check, Copy, GitCommit, X } from 'lucide-react';
+import { Check, Copy, GitCommit, History, X } from 'lucide-react';
 import { onNidoEvent } from '../../nidoEvents';
 import { useI18n } from '../../i18n';
 import type { GitBlameCardState } from '../../../../shared/types';
@@ -18,6 +18,7 @@ export default function GitBlameCard({
 	onHoverReset,
 	onCardPointerEnter,
 	onCardPointerLeave,
+	onOpenFileHistory,
 	hidden = false
 }: {
 	id: string;
@@ -27,6 +28,7 @@ export default function GitBlameCard({
 	onHoverReset?: () => void;
 	onCardPointerEnter?: () => void;
 	onCardPointerLeave?: (cardFocused: boolean) => void;
+	onOpenFileHistory?: (commitHash?: string) => void;
 	hidden?: boolean;
 }): React.JSX.Element | null {
 	const t = useI18n();
@@ -185,6 +187,20 @@ export default function GitBlameCard({
 						event.preventDefault();
 						event.stopPropagation();
 						copyHash();
+						return;
+					}
+					if (
+						event.key === 'h' &&
+						!event.ctrlKey &&
+						!event.metaKey &&
+						!event.altKey &&
+						onOpenFileHistory
+					) {
+						event.preventDefault();
+						event.stopPropagation();
+						const hash = info.uncommitted ? undefined : info.hash;
+						close();
+						onOpenFileHistory(hash);
 					}
 				}}
 			>
@@ -204,6 +220,21 @@ export default function GitBlameCard({
 						<span className={styles.lineLabel}>L{line}</span>
 					</div>
 					<div className={styles.actions}>
+						{onOpenFileHistory && (
+							<button
+								type="button"
+								className={styles.actionButton}
+								title={t('File history (h)')}
+								onClick={() => {
+									const hash = info.uncommitted ? undefined : info.hash;
+									close();
+									onOpenFileHistory(hash);
+								}}
+							>
+								<History size={12} />
+								{t('History')}
+							</button>
+						)}
 						{!info.uncommitted && info.hash && (
 							<button
 								type="button"

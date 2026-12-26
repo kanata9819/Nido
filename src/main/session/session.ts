@@ -32,7 +32,7 @@ import { SessionClient } from './sessionClient';
 import { editorPalette } from './editorPalette';
 import { SessionInteraction } from './sessionInteraction';
 import type { HistoryContent, HistorySnapshot, HistoryToken } from '../../shared/history';
-import { hostPath, parseWslPath } from '../../shared/wsl';
+import { editorPath, hostPath, parseWslPath } from '../../shared/wsl';
 import { prepareWsl, resolveWslFolder, trashWslFile } from '../platform/wsl';
 import { discoverLanguagePacks } from '../languagePacks/languagePacks';
 import type { LanguagePackConfiguration, LanguagePackRuntime } from '../../shared/languagePacks';
@@ -974,6 +974,40 @@ end`,
 
 	typeHierarchy(direction: 'supertypes' | 'subtypes'): Promise<void> {
 		return this.navigation.typeHierarchy(direction);
+	}
+
+	/** Replace an open buffer's lines in-memory (undoable, unsaved). */
+	async replaceBufferContent(fullPath: string, content: string): Promise<void> {
+		await this.interaction.command(async () => {
+			await this.interaction.restoreScroll();
+			await this.client.request('nvim_exec_lua', [
+				`local path, text = ...
+local buffer = require('nido_buffers').find(path)
+if buffer <= 0 or not vim.api.nvim_buf_is_loaded(buffer) then
+  error('Open the file in the editor before restoring a version.')
+end
+if not vim.bo[buffer].modifiable or vim.bo[buffer].readonly then
+  error('This file is read-only.')
+end
+if vim.api.nvim_get_current_buf() ~= buffer then
+  vim.api.nvim_set_current_buf(buffer)
+end
+require('nido_scroll').restore()
+text = text:gsub('\\r\\n', '\\n')
+local lines = vim.split(text, '\\n', { plain = true })
+if #lines > 1 and lines[#lines] == '' then
+  table.remove(lines)
+end
+if text == '' then lines = {} end
+local cursor = vim.api.nvim_win_get_cursor(0)
+vim.api.nvim_buf_set_lines(buffer, 0, -1, false, lines)
+vim.bo[buffer].modified = true
+cursor[1] = math.min(cursor[1], math.max(1, #lines))
+cursor[2] = math.min(cursor[2], #(lines[cursor[1]] or ''))
+vim.api.nvim_win_set_cursor(0, cursor)`,
+				[editorPath(this.workspace.root, fullPath), content]
+			]);
+		});
 	}
 
 	findSymbols(): Promise<number> {

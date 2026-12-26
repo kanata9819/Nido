@@ -1656,5 +1656,28 @@ export const japanese: Record<string, string> = {
 	'Create and switch to a new branch': '新しいブランチを作成して切り替え',
 	'No matching branches.': '一致するブランチがありません。',
 	'No branches found.': 'ブランチが見つかりません。',
-	'branches palette': 'Gitブランチ'
+	'branches palette': 'Gitブランチ',
+	// File history & Blame deep-link
+	'File history': 'ファイル履歴',
+	'Git file history': 'ファイルのGit履歴',
+	'Browse commits and diffs for the current file': '現在のファイルのコミットと差分を表示',
+	'File history (h)': 'ファイル履歴 (h)',
+	'{count} commits · j/k Commit · d Toggle diff · Ctrl+L Diff':
+		'{count} 件のコミット · j/k コミット · d 差分切り替え · Ctrl+L 差分へ移動',
+	'Toggle commit diff vs. working tree diff (d)':
+		'コミット差分と作業ツリーとの差分を切り替え (d)',
+	'Compare with current': '現在と比較',
+	'Restore version': 'バージョンを復元',
+	Commits: 'コミット',
+	'No Git commits found for this file.': 'このファイルのGitコミットが見つかりません。',
+	'Loading file history…': 'ファイル履歴を読み込み中…',
+	'Select a commit to view changes.': '変更を見るコミットを選んでください。',
+	'Current file': '現在のファイル',
+	'fileHistory palette': 'ファイル履歴',
+	'Open a saved file to view its Git history.':
+		'ファイルのGit履歴を見るには、保存済みのファイルを開いてください。',
+	'File is outside the Git repository.': 'ファイルがGitリポジトリの外にあります。',
+	'File does not exist in this commit.': 'このコミットにはファイルが存在しません。',
+	'Open the file in the editor before restoring a version.':
+		'バージョンを復元する前にエディターでファイルを開いてください。'
 };

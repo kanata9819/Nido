@@ -26,6 +26,7 @@ import type {
 	GitBlameInfo,
 	GitBranchEntry,
 	GitCommitEntry,
+	GitFileHistoryResult,
 	GitRemoteAction,
 	GitRemoteInfo,
 	GitStashEntry,
@@ -85,6 +86,14 @@ export interface GitAPI {
 	): Promise<{ commits: GitCommitEntry[]; total: number }>;
 	gitCommitFiles(id: string, hash: string): Promise<string[]>;
 	gitCommitDiff(id: string, hash: string, path: string): Promise<string>;
+	gitFileHistory(id: string, path?: string, skip?: number): Promise<GitFileHistoryResult>;
+	gitFileCommitDiff(
+		id: string,
+		hash: string,
+		path: string,
+		againstWorkingTree?: boolean
+	): Promise<string>;
+	gitFileRestore(id: string, hash: string, path: string): Promise<void>;
 	gitBranches(id: string): Promise<GitBranchEntry[]>;
 	gitSwitch(id: string, name: string, create: boolean): Promise<void>;
 	gitStatus(id: string, includeRemote?: boolean): Promise<GitStatus>;

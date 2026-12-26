@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { realpath, stat } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, relative } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type {
 	GitBlameInfo,
@@ -187,6 +187,133 @@ export async function gitCommitDiff(cwd: string, hash: string, path: string): Pr
 		'--',
 		...previewPath(path)
 	]);
+}
+
+async function repoRelativeFile(
+	cwd: string,
+	filePath: string
+): Promise<{ root: string; relative: string }> {
+	const root = await gitWorkTreeRoot(cwd);
+	const target = isAbsolute(filePath) ? resolve(filePath) : resolve(root, filePath);
+	const rel = relative(root, target).replaceAll('\\', '/');
+	if (!rel || rel === '.' || rel.startsWith('..') || isAbsolute(rel)) {
+		throw new Error('File is outside the Git repository.');
+	}
+	return { root, relative: rel };
+}
+
+/** Commit history of a single file (following renames). */
+export async function gitFileHistory(
+	cwd: string,
+	filePath: string,
+	skip = 0
+): Promise<{ path: string; commits: GitCommitEntry[]; total: number }> {
+	if (!Number.isSafeInteger(skip) || skip < 0) {
+		throw new Error('Invalid history offset.');
+	}
+	const { root, relative: rel } = await repoRelativeFile(cwd, filePath);
+	const head = await git(root, ['rev-parse', '--verify', 'HEAD']).then(
+		(value) => value.trim(),
+		() => undefined
+	);
+	if (!head) {
+		return { path: rel, commits: [], total: 0 };
+	}
+	const [output, hashes] = await Promise.all([
+		git(root, [
+			'log',
+			'-z',
+			'--follow',
+			'--max-count=100',
+			`--skip=${skip}`,
+			'--format=%H%x00%an%x00%aI%x00%s',
+			head,
+			'--',
+			rel
+		]),
+		git(root, ['log', '--follow', '--format=%H', head, '--', rel])
+	]);
+	const fields = output.split('\0');
+	const commits: GitCommitEntry[] = [];
+	for (let i = 0; i + 3 < fields.length; i += 4) {
+		commits.push({
+			hash: fields[i],
+			author: fields[i + 1],
+			date: fields[i + 2],
+			subject: fields[i + 3]
+		});
+	}
+	const total = hashes ? hashes.split(/\r?\n/).filter(Boolean).length : 0;
+	return { path: rel, commits, total };
+}
+
+/** Diff of a single file at `hash` (or between `hash` and the working tree). */
+export async function gitFileCommitDiff(
+	cwd: string,
+	hash: string,
+	filePath: string,
+	againstWorkingTree = false
+): Promise<string> {
+	const { root, relative: rel } = await repoRelativeFile(cwd, filePath);
+	const commit = commitHash(hash);
+	if (againstWorkingTree) {
+		return git(root, [
+			...diffConfig,
+			'--no-literal-pathspecs',
+			'diff',
+			'--no-ext-diff',
+			'--no-textconv',
+			'--no-color',
+			'--unified=2147483647',
+			commit,
+			'--',
+			...previewPath(rel)
+		]);
+	}
+	return git(root, [
+		...diffConfig,
+		'show',
+		'--format=',
+		'--first-parent',
+		'--follow',
+		'--no-ext-diff',
+		'--no-textconv',
+		'--no-color',
+		'--unified=2147483647',
+		commit,
+		'--',
+		rel
+	]);
+}
+
+/** File contents at `hash` (resolving renames along `--follow` if needed). */
+export async function gitFileShow(cwd: string, hash: string, filePath: string): Promise<string> {
+	const { root, relative: rel } = await repoRelativeFile(cwd, filePath);
+	const commit = commitHash(hash);
+	try {
+		return await git(root, ['show', `${commit}:${rel}`]);
+	} catch {
+		const renamed = (
+			await git(root, [
+				'log',
+				'--follow',
+				'--name-only',
+				'--format=',
+				'-n',
+				'1',
+				commit,
+				'--',
+				rel
+			])
+		)
+			.split(/\r?\n/)
+			.map((line) => line.trim())
+			.find(Boolean);
+		if (!renamed) {
+			throw new Error('File does not exist in this commit.');
+		}
+		return git(root, ['show', `${commit}:${renamed}`]);
+	}
 }
 
 /** Local and remote branches. Symbolic refs such as origin/HEAD are left out. */
