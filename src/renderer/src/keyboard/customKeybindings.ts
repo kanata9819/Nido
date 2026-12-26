@@ -8,13 +8,68 @@ export const defaultLeaderKey: LeaderKey = ' ';
 export type CustomLeaderBindings = Record<string, string>;
 export type CustomGlobalShortcuts = Record<string, string>;
 
+const namedKeys: Record<string, string> = {
+	tab: 'Tab',
+	enter: 'Enter',
+	escape: 'Escape',
+	backspace: 'Backspace',
+	delete: 'Delete',
+	space: 'Space',
+	plus: '+'
+};
+
+const shiftedCodeToKey: Record<string, string> = {
+	Digit0: '0',
+	Digit1: '1',
+	Digit2: '2',
+	Digit3: '3',
+	Digit4: '4',
+	Digit5: '5',
+	Digit6: '6',
+	Digit7: '7',
+	Digit8: '8',
+	Digit9: '9',
+	Slash: '/',
+	Equal: '=',
+	Minus: '-',
+	BracketLeft: '[',
+	BracketRight: ']',
+	Backslash: '\\',
+	Semicolon: ';',
+	Quote: "'",
+	Comma: ',',
+	Period: '.',
+	Backquote: '`'
+};
+
+function splitChordParts(raw: string): string[] | null {
+	const trimmed = raw.trim();
+	if (!trimmed) {
+		return null;
+	}
+	const rawParts = trimmed.split('+').map((part) => part.trim());
+	// Allow trailing `+` as the key itself (e.g. `Ctrl++` or `Ctrl+Shift++`).
+	if (
+		rawParts.length >= 3 &&
+		rawParts[rawParts.length - 1] === '' &&
+		rawParts[rawParts.length - 2] === ''
+	) {
+		const mods = rawParts.slice(0, -2);
+		if (mods.some((m) => m === '')) {
+			return null;
+		}
+		return [...mods, '+'];
+	}
+	if (rawParts.some((p) => p === '')) {
+		return null;
+	}
+	return rawParts;
+}
+
 /** Normalize a shortcut chord such as `Ctrl+Shift+K` or `Alt+P`, or return `null` if invalid. */
 export function normalizeChord(raw: string): string | null {
-	const parts = raw
-		.split('+')
-		.map((part) => part.trim())
-		.filter(Boolean);
-	if (parts.length < 2) {
+	const parts = splitChordParts(raw);
+	if (!parts || parts.length < 2) {
 		return null;
 	}
 	let ctrl = false;
@@ -33,18 +88,18 @@ export function normalizeChord(raw: string): string | null {
 			return null;
 		}
 	}
-	if (!ctrl && !alt && !shift) {
+	const isFn = /^f\d{1,2}$/i.test(keyPart);
+	if (!ctrl && !alt && !(shift && isFn)) {
 		return null;
 	}
 	let normalizedKey: string;
-	if (/^f\d{1,2}$/i.test(keyPart)) {
+	const named = namedKeys[keyPart.toLowerCase()];
+	if (isFn) {
 		normalizedKey = keyPart.toUpperCase();
-	} else if (keyPart.toLowerCase() === 'space') {
-		normalizedKey = 'Space';
+	} else if (named) {
+		normalizedKey = named;
 	} else if ([...keyPart].length === 1) {
 		normalizedKey = keyPart.toUpperCase();
-	} else if (['Tab', 'Enter', 'Escape', 'Backspace', 'Delete'].includes(keyPart)) {
-		normalizedKey = keyPart;
 	} else {
 		return null;
 	}
@@ -111,7 +166,9 @@ export function validateCustomGlobalShortcuts(raw: string): string {
 
 /** Whether a keyboard event matches a normalized shortcut chord. */
 export function matchesChord(
-	event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'>,
+	event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'> & {
+		code?: string;
+	},
 	chord: string
 ): boolean {
 	if (event.metaKey) {
@@ -121,21 +178,39 @@ export function matchesChord(
 	if (!normalized) {
 		return false;
 	}
-	const parts = normalized.split('+');
-	const expectedKey = parts[parts.length - 1];
-	const expectCtrl = parts.includes('Ctrl');
-	const expectAlt = parts.includes('Alt');
-	const expectShift = parts.includes('Shift');
-	if (
-		event.ctrlKey !== expectCtrl ||
-		event.altKey !== expectAlt ||
-		event.shiftKey !== expectShift
-	) {
+	const parts = splitChordParts(normalized);
+	if (!parts) {
 		return false;
+	}
+	const expectedKey = parts[parts.length - 1];
+	const mods = parts.slice(0, -1);
+	const expectCtrl = mods.includes('Ctrl');
+	const expectAlt = mods.includes('Alt');
+	const expectShift = mods.includes('Shift');
+	if (event.ctrlKey !== expectCtrl || event.altKey !== expectAlt) {
+		return false;
+	}
+	if (event.shiftKey !== expectShift) {
+		// Allow shifted punctuation/symbols such as `Ctrl+?` when Shift is implicit on the layout.
+		const isShiftedSymbol =
+			!expectShift &&
+			event.shiftKey &&
+			[...expectedKey].length === 1 &&
+			!/^[A-Z]$/.test(expectedKey) &&
+			event.key === expectedKey;
+		if (!isShiftedSymbol) {
+			return false;
+		}
 	}
 	const actualKey =
 		event.key === ' ' ? 'Space' : event.key.length === 1 ? event.key.toUpperCase() : event.key;
-	return actualKey === expectedKey;
+	if (actualKey === expectedKey) {
+		return true;
+	}
+	if (expectShift && event.code && shiftedCodeToKey[event.code] === expectedKey) {
+		return true;
+	}
+	return false;
 }
 
 export function parseLeaderKey(saved: string | null): LeaderKey {

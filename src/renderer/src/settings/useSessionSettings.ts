@@ -30,7 +30,7 @@ export function useSessionSettings(
 		inlineGitBlame
 	}: SessionSettings,
 	setError: (message: string) => void,
-	overrides: Record<string, WorkspaceSettings> = {}
+	overrides?: Record<string, WorkspaceSettings>
 ): void {
 	// The value last sent per workspace and setting.
 	const applied = useRef(
@@ -76,8 +76,11 @@ export function useSessionSettings(
 					window.nido.setClipboardSharing
 				);
 			}
-			if (workspace.kind !== 'terminal') {
-				const wsOverride = overrides[workspace.id];
+			if (
+				workspace.kind !== 'terminal' &&
+				(!overrides || Object.hasOwn(overrides, workspace.id))
+			) {
+				const wsOverride = overrides?.[workspace.id];
 				apply(
 					workspace.id,
 					'wordWrap',
@@ -90,13 +93,6 @@ export function useSessionSettings(
 					wsOverride?.methodSeparators ?? methodSeparators,
 					window.nido.setMethodSeparators
 				);
-				apply(workspace.id, 'inlayHints', inlayHints, window.nido.setInlayHints);
-				apply(
-					workspace.id,
-					'inlineGitBlame',
-					inlineGitBlame,
-					window.nido.setInlineGitBlame
-				);
 				apply(
 					workspace.id,
 					'relativeLineNumbers',
@@ -108,6 +104,15 @@ export function useSessionSettings(
 					'editorConfig',
 					wsOverride?.editorConfig ?? editorConfig,
 					window.nido.setEditorConfig
+				);
+			}
+			if (workspace.kind !== 'terminal') {
+				apply(workspace.id, 'inlayHints', inlayHints, window.nido.setInlayHints);
+				apply(
+					workspace.id,
+					'inlineGitBlame',
+					inlineGitBlame,
+					window.nido.setInlineGitBlame
 				);
 			}
 		}

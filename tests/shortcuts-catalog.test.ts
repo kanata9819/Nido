@@ -34,3 +34,28 @@ test('resolveShortcutCatalog reflects custom leaderKey and customLeaderBindings'
 	assert.equal(resolved.find((e) => e.title === 'Find file')?.keys, 'Ctrl+P · , p');
 	assert.equal(resolved.find((e) => e.title === 'Close file')?.keys, '');
 });
+
+test('resolveShortcutCatalog ignores unknown leader claims, avoids duplicate leader display, and shows customGlobalShortcuts', () => {
+	const resolved = resolveShortcutCatalog(
+		' ',
+		{
+			UnknownCommand: 'f',
+			'Find file': 'p',
+			'Switch file': 'p'
+		},
+		{
+			'Run task': 'Ctrl+Alt+T',
+			'Custom command': 'Ctrl+Alt+Z'
+		}
+	);
+	// Duplicate leader key 'p' only shows on the winning command ('Switch file').
+	assert.equal(resolved.find((e) => e.title === 'Switch file')?.keys, 'Space p');
+	assert.equal(resolved.find((e) => e.title === 'Find file')?.keys, 'Ctrl+P');
+	// Run task includes Space r and the custom global shortcut.
+	assert.equal(
+		resolved.find((e) => e.title === 'Run task')?.keys,
+		'Ctrl+Shift+B · Space r · Ctrl+Alt+T'
+	);
+	// Unknown custom global shortcut is appended.
+	assert.equal(resolved.find((e) => e.title === 'Custom command')?.keys, 'Ctrl+Alt+Z');
+});

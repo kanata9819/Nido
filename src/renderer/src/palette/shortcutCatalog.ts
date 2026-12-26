@@ -1,6 +1,7 @@
 // Complete catalog of Nido's built-in keyboard shortcuts for the searchable shortcuts panel.
 import {
 	defaultLeaderKey,
+	type CustomGlobalShortcuts,
 	type CustomLeaderBindings,
 	type LeaderKey
 } from '../keyboard/customKeybindings';
@@ -20,16 +21,18 @@ function formatLeaderSubkey(key: string): string {
  */
 export function resolveShortcutCatalog(
 	leaderKey: LeaderKey = defaultLeaderKey,
-	customLeaderBindings: CustomLeaderBindings = {}
+	customLeaderBindings: CustomLeaderBindings = {},
+	customGlobalShortcuts: CustomGlobalShortcuts = {}
 ): ShortcutEntry[] {
 	const leaderLabel = leaderKey === ' ' ? 'Space' : leaderKey;
+	const knownTitles = new Set(shortcutCatalog.map((entry) => entry.title));
 	const claimedBy = new Map<string, string>();
 	for (const [title, key] of Object.entries(customLeaderBindings)) {
-		if (key && key !== leaderKey) {
+		if (key && key !== leaderKey && knownTitles.has(title)) {
 			claimedBy.set(key, title);
 		}
 	}
-	return shortcutCatalog.map((entry) => {
+	const result = shortcutCatalog.map((entry) => {
 		if (entry.title === 'Open leader menu') {
 			return { ...entry, keys: leaderLabel };
 		}
@@ -49,7 +52,11 @@ export function resolveShortcutCatalog(
 				replacedLeader = true;
 				if (hasOverride) {
 					const override = customLeaderBindings[entry.title];
-					if (override && override !== leaderKey) {
+					if (
+						override &&
+						override !== leaderKey &&
+						claimedBy.get(override) === entry.title
+					) {
 						updated.push(`${leaderLabel} ${formatLeaderSubkey(override)}`);
 					}
 				} else if (entry.title === 'Settings' && leaderKey === ',') {
@@ -71,12 +78,24 @@ export function resolveShortcutCatalog(
 		}
 		if (!replacedLeader && hasOverride) {
 			const override = customLeaderBindings[entry.title];
-			if (override && override !== leaderKey) {
+			if (override && override !== leaderKey && claimedBy.get(override) === entry.title) {
 				updated.push(`${leaderLabel} ${formatLeaderSubkey(override)}`);
 			}
 		}
+		const customChord = Object.hasOwn(customGlobalShortcuts, entry.title)
+			? customGlobalShortcuts[entry.title]
+			: undefined;
+		if (customChord && !updated.includes(customChord)) {
+			updated.push(customChord);
+		}
 		return { ...entry, keys: updated.join(' · ') };
 	});
+	for (const [title, chord] of Object.entries(customGlobalShortcuts)) {
+		if (chord && !knownTitles.has(title)) {
+			result.push({ category: 'General', title, keys: chord });
+		}
+	}
+	return result;
 }
 
 export const shortcutCatalog: readonly ShortcutEntry[] = [
@@ -153,7 +172,7 @@ export const shortcutCatalog: readonly ShortcutEntry[] = [
 	},
 	{ category: 'Terminal & debug', title: 'New / close terminal shell', keys: 'Ctrl+Shift+T / W' },
 	{ category: 'Terminal & debug', title: 'Restart shell', keys: 'Ctrl+Shift+R' },
-	{ category: 'Terminal & debug', title: 'Run task', keys: 'Ctrl+Shift+B' },
+	{ category: 'Terminal & debug', title: 'Run task', keys: 'Ctrl+Shift+B · Space r' },
 	{ category: 'Terminal & debug', title: 'Open debug panel', keys: 'Space Shift+D · Ctrl+J' },
 	{ category: 'Terminal & debug', title: 'Start / stop debugging', keys: 'F5 / Shift+F5' },
 	{ category: 'Terminal & debug', title: 'Toggle breakpoint', keys: 'F9' },

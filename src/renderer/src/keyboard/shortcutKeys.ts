@@ -37,7 +37,9 @@ export function isOwnedByFocusedElement(event: KeyboardEvent, checkingMode: bool
 	// Escape in a non-empty settings filter clears the filter instead of closing settings.
 	if (
 		event.key === 'Escape' &&
-		(focused?.closest('[data-workspace-search], [data-palette-filter]') ||
+		(focused?.closest(
+			'[data-workspace-search], [data-palette-filter], [data-breakpoint-condition-input]'
+		) ||
 			(focused instanceof HTMLInputElement &&
 				focused.matches('[data-settings-filter]') &&
 				focused.value !== ''))

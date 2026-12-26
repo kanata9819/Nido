@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
 import {
 	defaultLeaderKey,
+	type CustomGlobalShortcuts,
 	type CustomLeaderBindings,
 	type LeaderKey
 } from '../keyboard/customKeybindings';
@@ -12,6 +13,7 @@ import { resolveShortcutCatalog } from './shortcutCatalog';
 interface ShortcutsPanelProps {
 	leaderKey?: LeaderKey;
 	customLeaderBindings?: CustomLeaderBindings;
+	customGlobalShortcuts?: CustomGlobalShortcuts;
 	onClose: () => void;
 }
 
@@ -19,6 +21,7 @@ interface ShortcutsPanelProps {
 export default function ShortcutsPanel({
 	leaderKey = defaultLeaderKey,
 	customLeaderBindings = {},
+	customGlobalShortcuts = {},
 	onClose
 }: ShortcutsPanelProps): React.JSX.Element {
 	const t = useI18n();
@@ -27,13 +30,15 @@ export default function ShortcutsPanel({
 
 	const items = useMemo(
 		() =>
-			resolveShortcutCatalog(leaderKey, customLeaderBindings).map((entry) => ({
-				key: entry.keys,
-				title: t(entry.title),
-				detail: entry.keys ? `${t(entry.category)} · ${entry.keys}` : t(entry.category),
-				run: onClose
-			})),
-		[leaderKey, customLeaderBindings, t, onClose]
+			resolveShortcutCatalog(leaderKey, customLeaderBindings, customGlobalShortcuts).map(
+				(entry) => ({
+					key: entry.keys,
+					title: t(entry.title),
+					detail: entry.keys ? `${t(entry.category)} · ${entry.keys}` : t(entry.category),
+					run: onClose
+				})
+			),
+		[leaderKey, customLeaderBindings, customGlobalShortcuts, t, onClose]
 	);
 
 	const filtered = useMemo(() => filterItems(items, query, 100), [items, query]);

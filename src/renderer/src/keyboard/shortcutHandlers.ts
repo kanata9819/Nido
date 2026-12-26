@@ -210,7 +210,7 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 		}
 		return true;
 	}
-	if (event.ctrlKey && event.key === 'Tab') {
+	if (event.ctrlKey && !event.altKey && !event.metaKey && event.key === 'Tab') {
 		consume();
 		context.nextWorkspace(event.shiftKey ? -1 : 1);
 		return true;
@@ -314,12 +314,12 @@ export function handleWorkspaceShortcuts(context: ShortcutContext, shortcut: Sho
 		}
 		return true;
 	}
-	if (event.ctrlKey && event.shiftKey && key === 'n') {
+	if (isCtrlShift(event, 'n')) {
 		consume();
 		void context.create();
 		return true;
 	}
-	if (event.ctrlKey && event.shiftKey && key === 'p') {
+	if (isCtrlShift(event, 'p')) {
 		consume();
 		showPanel('commands');
 		return true;

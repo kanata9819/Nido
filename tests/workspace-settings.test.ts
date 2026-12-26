@@ -110,4 +110,49 @@ test('custom global shortcuts normalize, validate conflicts, and match KeyboardE
 		),
 		false
 	);
+
+	// Reject bare Shift+letter, allow Shift+Fn, case-insensitive named keys, +, shifted symbols, Ctrl+Shift+Digit.
+	assert.equal(normalizeChord('Shift+A'), null);
+	assert.equal(normalizeChord('Shift+F5'), 'Shift+F5');
+	assert.equal(normalizeChord('ctrl+enter'), 'Ctrl+Enter');
+	assert.equal(normalizeChord('Ctrl++'), 'Ctrl++');
+	assert.equal(normalizeChord('Ctrl+Shift++'), 'Ctrl+Shift++');
+	assert.equal(normalizeChord('Ctrl++K'), null);
+	assert.equal(
+		matchesChord(
+			{ key: '?', ctrlKey: true, altKey: false, shiftKey: true, metaKey: false },
+			'Ctrl+?'
+		),
+		true
+	);
+	assert.equal(
+		matchesChord(
+			{
+				key: '!',
+				code: 'Digit1',
+				ctrlKey: true,
+				altKey: false,
+				shiftKey: true,
+				metaKey: false
+			},
+			'Ctrl+Shift+1'
+		),
+		true
+	);
+});
+
+test('readWorkspaceSettings and importSettingsSnapshot strip UTF-8 BOM', async () => {
+	const dir = await mkdtemp(join(tmpdir(), 'nido-ws-bom-'));
+	try {
+		await mkdir(join(dir, '.nido'), { recursive: true });
+		await writeFile(join(dir, '.nido', 'settings.json'), '\uFEFF{"wordWrap": false}', 'utf8');
+		assert.deepEqual(await readWorkspaceSettings(dir), { wordWrap: false });
+
+		const map = new Map<string, string>();
+		const storage = { setItem: (k: string, v: string): unknown => map.set(k, v) };
+		assert.equal(importSettingsSnapshot('\uFEFF{"nido.theme": "light"}', storage), 1);
+		assert.equal(map.get('nido.theme'), 'light');
+	} finally {
+		await removeSessionWorkspace(dir);
+	}
 });

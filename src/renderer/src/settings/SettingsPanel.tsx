@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useI18n } from '../i18n';
+import { useErrorMessage, useI18n } from '../i18n';
 import type { EditorSettings } from './useEditorSettings';
 import styles from './SettingsPanel.module.css';
 import { settingsKeyDown } from './settingsKeyboard';
@@ -520,7 +520,7 @@ function KeyboardSettings(s: SectionProps): React.JSX.Element | null {
 					keywords: ['Custom global shortcuts', 'keybindings'],
 					node: (
 						<>
-							<label className={styles.fontField}>
+							<label className={styles.fontFamilyField}>
 								<span>{t('Custom global shortcuts')}</span>
 								<input
 									type="text"
@@ -693,6 +693,7 @@ function PortabilitySettings({ filter }: { filter: string }): React.JSX.Element 
 
 function SettingsPortability(): React.JSX.Element {
 	const t = useI18n();
+	const errorMessage = useErrorMessage();
 	const [status, setStatus] = useState('');
 	const [error, setError] = useState('');
 	return (
@@ -712,7 +713,7 @@ function SettingsPortability(): React.JSX.Element {
 									setStatus(t('Settings exported.'));
 								}
 							})
-							.catch((err) => setError(String(err)));
+							.catch((err) => setError(errorMessage(err)));
 					}}
 				>
 					{t('Export settings')}
@@ -729,10 +730,14 @@ function SettingsPortability(): React.JSX.Element {
 								if (raw === null) {
 									return;
 								}
-								importSettingsSnapshot(raw, localStorage);
+								const count = importSettingsSnapshot(raw, localStorage);
+								if (count === 0) {
+									setError('No valid Nido settings found in this file.');
+									return;
+								}
 								window.location.reload();
 							})
-							.catch((err) => setError(String(err)));
+							.catch((err) => setError(errorMessage(err)));
 					}}
 				>
 					{t('Import settings')}

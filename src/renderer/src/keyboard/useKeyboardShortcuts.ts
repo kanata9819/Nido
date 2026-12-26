@@ -95,10 +95,18 @@ export function useKeyboardShortcuts(
 		}
 		const focusedElement = document.activeElement;
 		if (
-			focusedElement?.closest('[data-watch-input]') &&
+			focusedElement?.closest(
+				'[data-watch-input], [data-breakpoint-condition-input], [data-debug-eval-input]'
+			) &&
 			event.key !== 'Escape' &&
 			!/^F\d+$/.test(event.key) &&
-			!(event.ctrlKey && ['h', 'j', 'k', 'l'].includes(event.key.toLowerCase()))
+			!(
+				event.ctrlKey &&
+				!event.shiftKey &&
+				!event.altKey &&
+				!event.metaKey &&
+				['h', 'j', 'k', 'l'].includes(event.key.toLowerCase())
+			)
 		) {
 			return;
 		}
@@ -140,17 +148,20 @@ export function useKeyboardShortcuts(
 			run(afterEditorClick(active, () => window.nido.input(active, event.key)));
 			return;
 		}
-		if (handleEscape(context, shortcut) || handlePanelToggles(context, shortcut)) {
+		if (handleEscape(context, shortcut)) {
 			return;
 		}
 		// While a panel is open, Tab stays inside it and other shortcuts are left to the panel.
 		if (panel) {
+			if (handlePanelToggles(context, shortcut)) {
+				return;
+			}
 			if (modal.current && trapTabFocus(modal.current, event)) {
 				shortcut.consume();
 			}
 			return;
 		}
-		if (params.customGlobalShortcuts) {
+		if (!leader && params.customGlobalShortcuts) {
 			for (const [id, chord] of Object.entries(params.customGlobalShortcuts)) {
 				if (matchesChord(event, chord)) {
 					const match = params.commands.find((c) => (c.id ?? c.title) === id);
@@ -163,6 +174,9 @@ export function useKeyboardShortcuts(
 					}
 				}
 			}
+		}
+		if (handlePanelToggles(context, shortcut)) {
+			return;
 		}
 		if (handleWorkspaceShortcuts(context, shortcut)) {
 			return;
