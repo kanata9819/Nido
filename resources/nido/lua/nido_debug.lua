@@ -102,8 +102,10 @@ end
 --- Stop polling the debuggee's terminal and read it one last time.
 local function close_output()
   if timer then
-    timer:stop()
-    timer:close()
+    if not timer:is_closing() then
+      timer:stop()
+      timer:close()
+    end
     timer=nil
   end
   read_output()
@@ -592,7 +594,7 @@ local function action_impl(action, rpc, index)
     session:_frame_set(frame)
     refresh()
   elseif action == 'watch' then
-    local expression = vim.trim(index)
+    local expression = type(index) == 'string' and vim.trim(index) or ''
     if expression == '' or #expression > 4096 or #watches >= 64 then return end
     for _, watch in ipairs(watches) do
       if watch.expression == expression then return end
