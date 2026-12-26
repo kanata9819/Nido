@@ -708,3 +708,37 @@ return true
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('nido_diagnostics.show tolerates nil severity and col fields', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-diag-nil-'));
+	const cards: Extract<NidoEvent, { type: 'diagnostics' }>[] = [];
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, 'demo.ts'), 'const a = 1;\n');
+		session = await Session.create(root, (event) => {
+			if (event.type === 'diagnostics') cards.push(event);
+		});
+		await session.openFile('demo.ts');
+		await session.client.request('nvim_exec_lua', [
+			`local orig_get = vim.diagnostic.get
+vim.diagnostic.get = function()
+  return {
+    { lnum = 0, col = nil, severity = nil, message = 'no severity or col' },
+    { lnum = 0, col = 6, severity = 1, message = 'error' },
+  }
+end
+require('nido_diagnostics').show(true)
+vim.diagnostic.get = orig_get`,
+			[]
+		]);
+		await session.client.request('nvim_eval', ['1']);
+		const last = cards.at(-1)!;
+		assert.equal(last.items.length, 2);
+		assert.equal(last.items[0].severity, 1);
+		assert.equal(last.items[1].column, 1);
+		assert.equal(last.items[1].severity, 4);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});

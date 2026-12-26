@@ -10,8 +10,10 @@ local visible = false
 
 local function stop_timer()
   if debounce_timer then
-    debounce_timer:stop()
-    debounce_timer:close()
+    if not debounce_timer:is_closing() then
+      debounce_timer:stop()
+      debounce_timer:close()
+    end
     debounce_timer = nil
   end
 end
