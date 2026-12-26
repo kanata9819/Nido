@@ -248,6 +248,12 @@ function overviewCommands(context: CommandContext): Item[] {
 		...when(editor, () => [
 			{
 				key: '',
+				title: 'Switch Git branch',
+				detail: 'Switch or create a Git branch',
+				run: () => showPanel('branches')
+			},
+			{
+				key: '',
 				title: 'Git stashes',
 				detail: 'List, create, pop and drop stashes',
 				run: () => showPanel('stashes')

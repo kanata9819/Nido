@@ -29,6 +29,7 @@ export type Panel =
 	| 'pins'
 	| 'jumps'
 	| 'stashes'
+	| 'branches'
 	| 'tasks'
 	| null;
 

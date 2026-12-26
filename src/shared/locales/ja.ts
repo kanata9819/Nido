@@ -1641,5 +1641,20 @@ export const japanese: Record<string, string> = {
 	'The type hierarchy request timed out.': '型階層の取得がタイムアウトしました。',
 	'The language server could not accept the type hierarchy request.':
 		'言語サーバーが型階層のリクエストを受け付けられませんでした。',
-	'Invalid type hierarchy direction.': '型階層の方向が正しくありません。'
+	'Invalid type hierarchy direction.': '型階層の方向が正しくありません。',
+	// Branch palette
+	'Git branches': 'Gitブランチ',
+	'Type a branch name…': 'ブランチ名を入力…',
+	'j/k Select · Enter Switch · i / Filter': 'j/k 選択 · Enter 切り替え · i / 絞り込み',
+	'Switch Git branch': 'Gitブランチを切り替え',
+	'Switch or create a Git branch': 'Gitブランチの切り替えまたは作成',
+	remote: 'リモート',
+	local: 'ローカル',
+	'Current branch': '現在のブランチ',
+	'Remote branch': 'リモートブランチ',
+	'Create branch "{name}"': 'ブランチ "{name}" を作成',
+	'Create and switch to a new branch': '新しいブランチを作成して切り替え',
+	'No matching branches.': '一致するブランチがありません。',
+	'No branches found.': 'ブランチが見つかりません。',
+	'branches palette': 'Gitブランチ'
 };
