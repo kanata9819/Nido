@@ -3,10 +3,8 @@ import type { GitStashEntry } from '../../../shared/types';
 import { useErrorMessage, useI18n } from '../i18n';
 import { filterItems } from './commands';
 import PaletteItems from './PaletteItems';
+import { stashPaletteViewState, type PendingStashAction } from './stashPaletteState';
 import type { Item } from '../types';
-
-type PendingStashAction =
-	{ kind: 'push' } | { kind: 'apply'; ref: string } | { kind: 'drop'; ref: string };
 
 /** Palette for listing, creating, popping, and dropping Git stashes. */
 export default function StashPalette({
@@ -27,6 +25,17 @@ export default function StashPalette({
 	const [pendingAction, setPendingAction] = useState<PendingStashAction>();
 	const loading = loadedFor !== workspaceId;
 	const requestGenRef = useRef(0);
+
+	const startAction = useCallback(
+		(action: PendingStashAction): void => {
+			if (pendingAction) {
+				return;
+			}
+			setFailure('');
+			setPendingAction(action);
+		},
+		[pendingAction]
+	);
 
 	const reload = useCallback((): void => {
 		const gen = ++requestGenRef.current;
@@ -122,7 +131,7 @@ export default function StashPalette({
 				key: '+',
 				title: t('Stash current changes'),
 				detail: t('Save uncommitted changes to a new stash'),
-				run: () => setPendingAction((current) => current ?? { kind: 'push' })
+				run: () => startAction({ kind: 'push' })
 			});
 		}
 		for (const stash of stashes) {
@@ -130,25 +139,30 @@ export default function StashPalette({
 				key: stash.ref,
 				title: stash.message || stash.ref,
 				detail: stash.date ? stash.date.slice(0, 10) : '',
-				run: () =>
-					setPendingAction((current) => current ?? { kind: 'apply', ref: stash.ref }),
-				close: () =>
-					setPendingAction((current) => current ?? { kind: 'drop', ref: stash.ref })
+				run: () => startAction({ kind: 'apply', ref: stash.ref }),
+				close: () => startAction({ kind: 'drop', ref: stash.ref })
 			});
 		}
 		return filterItems(list, query, 100);
-	}, [stashes, query, loadFailed, t]);
+	}, [stashes, query, loadFailed, t, startAction]);
+
+	const viewState = stashPaletteViewState({
+		loading,
+		pendingAction,
+		failure,
+		filteredCount: filtered.length
+	});
 
 	return (
 		<PaletteItems
 			panel="stashes"
-			filtered={loading ? [] : filtered}
+			filtered={viewState.busy ? [] : filtered}
 			selection={selection}
 			query={query}
-			loading={loading}
+			loading={viewState.busy}
 			message={
-				(!loading && failure && errorMessage(failure)) ||
-				(!loading && !filtered.length
+				(viewState.showFailure && errorMessage(failure)) ||
+				(viewState.showEmpty
 					? query
 						? t('No matching stashes.')
 						: t('No stashes found.')
