@@ -137,3 +137,12 @@ export function removePinnedFile(root: string, path: string): string[] {
 	saveMap(map);
 	return next;
 }
+
+/** Return the cached list for `workspaceRoot`, or read fresh pins when `workspaceRoot` changed. */
+export function resolvePinnedFilesState(
+	state: { root: string; files: string[] },
+	workspaceRoot: string,
+	read: (root: string) => string[] = getPinnedFiles
+): string[] {
+	return state.root === workspaceRoot ? state.files : read(workspaceRoot);
+}

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
 import { filename, filterItems } from './commands';
-import { getPinnedFiles, removePinnedFile } from './pinnedFiles';
+import { getPinnedFiles, removePinnedFile, resolvePinnedFilesState } from './pinnedFiles';
 import PaletteItems from './PaletteItems';
 
 /** Harpoon-style palette of up to 9 pinned files for the active workspace. */
@@ -17,7 +17,11 @@ export default function PinnedFilesPalette({
 	const t = useI18n();
 	const [query, setQuery] = useState('');
 	const [selection, setSelection] = useState(0);
-	const [files, setFiles] = useState(() => getPinnedFiles(workspaceRoot));
+	const [state, setState] = useState(() => ({
+		root: workspaceRoot,
+		files: getPinnedFiles(workspaceRoot)
+	}));
+	const files = resolvePinnedFilesState(state, workspaceRoot);
 
 	const filtered = useMemo(() => {
 		const items = files.map((path, index) => ({
@@ -25,7 +29,8 @@ export default function PinnedFilesPalette({
 			title: filename(path),
 			detail: path,
 			run: () => openFile(path),
-			close: () => setFiles(removePinnedFile(workspaceRoot, path))
+			close: () =>
+				setState({ root: workspaceRoot, files: removePinnedFile(workspaceRoot, path) })
 		}));
 		return filterItems(items, query, 100);
 	}, [files, query, workspaceRoot, openFile]);

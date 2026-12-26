@@ -227,3 +227,16 @@ test('findExecutableOnPath rejects directories, strips quoted PATH entries, and 
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('resolvePinnedFilesState keeps cached files for same workspace and reloads when workspaceRoot changes', async () => {
+	const { resolvePinnedFilesState } = await import('../src/renderer/src/palette/pinnedFiles');
+	const cached = { root: '/repoA', files: ['src/a.ts'] };
+	assert.deepEqual(
+		resolvePinnedFilesState(cached, '/repoA', () => ['should-not-read']),
+		['src/a.ts']
+	);
+	assert.deepEqual(
+		resolvePinnedFilesState(cached, '/repoB', (root) => [`${root}/b.ts`]),
+		['/repoB/b.ts']
+	);
+});
