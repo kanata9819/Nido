@@ -28,6 +28,10 @@ const api: NidoAPI = {
 	gitHistory: (id, skip, anchor) => ipcRenderer.invoke('nido:gitHistory', id, skip, anchor),
 	gitCommitFiles: (id, hash) => ipcRenderer.invoke('nido:gitCommitFiles', id, hash),
 	gitCommitDiff: (id, hash, path) => ipcRenderer.invoke('nido:gitCommitDiff', id, hash, path),
+	gitFileHistory: (id, path, skip) => ipcRenderer.invoke('nido:gitFileHistory', id, path, skip),
+	gitFileCommitDiff: (id, hash, path, againstWorkingTree) =>
+		ipcRenderer.invoke('nido:gitFileCommitDiff', id, hash, path, againstWorkingTree),
+	gitFileRestore: (id, hash, path) => ipcRenderer.invoke('nido:gitFileRestore', id, hash, path),
 	gitBranches: (id) => ipcRenderer.invoke('nido:gitBranches', id),
 	gitSwitch: (id, name, create) => ipcRenderer.invoke('nido:gitSwitch', id, name, create),
 	gitStatus: (id, includeRemote) => ipcRenderer.invoke('nido:gitStatus', id, includeRemote),

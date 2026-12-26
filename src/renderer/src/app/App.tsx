@@ -914,6 +914,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 						closeWorkspace={actions.closeWorkspace}
 						closeMarkdown={closeMarkdown}
 						openFiles={openFiles}
+						openFileHistory={palette.openFileHistory}
 						focusEditor={focusEditor}
 						focusFile={focusFile}
 						githubTabs={githubTabs}
@@ -971,6 +972,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 					await actions.openWorkspace(path, kind);
 				}}
 				panel={panel}
+				fileHistoryCommit={palette.fileHistoryCommit}
 				filtered={filtered}
 				selection={palette.selection}
 				query={query}

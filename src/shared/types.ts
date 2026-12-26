@@ -496,6 +496,12 @@ export interface GitCommitEntry {
 	subject: string;
 }
 
+export interface GitFileHistoryResult {
+	path: string;
+	commits: GitCommitEntry[];
+	total: number;
+}
+
 export interface GitBranchEntry {
 	name: string;
 	current: boolean;
