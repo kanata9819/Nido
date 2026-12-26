@@ -75,6 +75,7 @@ export default function GitHunkPreview({
 			return;
 		}
 		const { path, relativePath, startLine } = preview;
+		openRef.current = false;
 		setPreview(undefined);
 		input.current?.focus();
 		void window.nido
@@ -88,6 +89,7 @@ export default function GitHunkPreview({
 			return;
 		}
 		const { startLine } = preview;
+		openRef.current = false;
 		setPreview(undefined);
 		input.current?.focus();
 		void window.nido.revertGitHunk(id, startLine).catch((e) => onError(String(e)));

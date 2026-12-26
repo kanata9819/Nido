@@ -62,45 +62,112 @@ export default function FileHistory({
 	const [diff, setDiff] = useState<string>();
 	const [diffKey, setDiffKey] = useState('');
 	const [busy, setBusy] = useState(false);
+	const [loadingMore, setLoadingMore] = useState(false);
 	const [error, setError] = useState('');
 	const [reloadTick, setReloadTick] = useState(0);
 	const initialAppliedRef = useRef<string | undefined>(undefined);
 
 	useEffect(() => {
 		let cancelled = false;
-		void window.nido
-			.gitFileHistory(workspaceId)
-			.then((result) => {
-				if (cancelled) {
-					return;
-				}
-				setError('');
-				setData(result);
-				setSelected((current) => {
-					if (
-						initialCommit &&
-						initialAppliedRef.current !== initialCommit &&
-						result.commits.some((c) => c.hash === initialCommit)
-					) {
-						initialAppliedRef.current = initialCommit;
-						return initialCommit;
+		const loadInitial = async (): Promise<void> => {
+			let accumulated = await window.nido.gitFileHistory(workspaceId);
+			if (cancelled) {
+				return;
+			}
+			if (
+				initialCommit &&
+				initialAppliedRef.current !== initialCommit &&
+				!accumulated.commits.some((c) => c.hash === initialCommit)
+			) {
+				for (
+					let page = 0;
+					page < 4 && accumulated.commits.length < accumulated.total;
+					page++
+				) {
+					const more = await window.nido.gitFileHistory(
+						workspaceId,
+						accumulated.path,
+						accumulated.commits.length
+					);
+					if (cancelled || !more.commits.length) {
+						break;
 					}
-					if (current && result.commits.some((c) => c.hash === current)) {
-						return current;
+					const seen = new Set(accumulated.commits.map((c) => c.hash));
+					const appended = more.commits.filter((c) => !seen.has(c.hash));
+					if (!appended.length) {
+						break;
 					}
-					return result.commits[0]?.hash;
-				});
-				requestAnimationFrame(() => list.current?.focus());
-			})
-			.catch((err) => {
-				if (!cancelled) {
-					setError(String(err));
+					accumulated = {
+						...accumulated,
+						total: more.total,
+						commits: [...accumulated.commits, ...appended]
+					};
+					if (appended.some((c) => c.hash === initialCommit)) {
+						break;
+					}
 				}
+			}
+			if (cancelled) {
+				return;
+			}
+			setError('');
+			setData(accumulated);
+			setSelected((current) => {
+				if (
+					initialCommit &&
+					initialAppliedRef.current !== initialCommit &&
+					accumulated.commits.some((c) => c.hash === initialCommit)
+				) {
+					initialAppliedRef.current = initialCommit;
+					return initialCommit;
+				}
+				if (current && accumulated.commits.some((c) => c.hash === current)) {
+					return current;
+				}
+				return accumulated.commits[0]?.hash;
 			});
+			requestAnimationFrame(() => list.current?.focus());
+		};
+		void loadInitial().catch((err) => {
+			if (!cancelled) {
+				setError(String(err));
+			}
+		});
 		return () => {
 			cancelled = true;
 		};
 	}, [workspaceId, initialCommit, reloadTick]);
+
+	const loadMore = async (): Promise<void> => {
+		if (!data || loadingMore || data.commits.length >= data.total) {
+			return;
+		}
+		setLoadingMore(true);
+		setError('');
+		try {
+			const more = await window.nido.gitFileHistory(
+				workspaceId,
+				data.path,
+				data.commits.length
+			);
+			setData((current) => {
+				if (!current) {
+					return more;
+				}
+				const seen = new Set(current.commits.map((c) => c.hash));
+				const appended = more.commits.filter((c) => !seen.has(c.hash));
+				return {
+					...current,
+					total: more.total,
+					commits: [...current.commits, ...appended]
+				};
+			});
+		} catch (err) {
+			setError(String(err));
+		} finally {
+			setLoadingMore(false);
+		}
+	};
 
 	const selectedCommit = data?.commits.find((c) => c.hash === selected);
 	const selectedFilePath = selectedCommit?.filePath;
@@ -196,7 +263,9 @@ export default function FileHistory({
 		}
 		if (!event.ctrlKey && !event.shiftKey && event.key === 'd') {
 			event.preventDefault();
-			setAgainstWorkingTree((v) => !v);
+			if (selected && !busy) {
+				setAgainstWorkingTree((v) => !v);
+			}
 			return;
 		}
 		if ((event.target as HTMLElement).hasAttribute('data-git-scroll')) {
@@ -295,6 +364,18 @@ export default function FileHistory({
 							onSelect={handleSelect}
 						/>
 					))}
+					{data && data.commits.length < data.total && (
+						<button
+							type="button"
+							className={styles.version}
+							disabled={loadingMore || busy}
+							onClick={() => void loadMore()}
+						>
+							<span className={styles.versionNote}>
+								{loadingMore ? t('Loading…') : t('Load more commits')}
+							</span>
+						</button>
+					)}
 					{data && !data.commits.length && (
 						<p className={styles.status}>{t('No Git commits found for this file.')}</p>
 					)}
