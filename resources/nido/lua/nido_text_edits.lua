@@ -18,16 +18,21 @@ util.apply_text_edits = function(edits, buffer, encoding, change_annotations)
     return apply(edits, buffer, encoding, change_annotations)
   end
   local before = api.nvim_buf_get_lines(buffer, 0, -1, false)
-  if range['end'].line == #before - 1
-    and util._get_line_byte_from_position(buffer, range['end'], encoding) < #before[#before] then
+  local end_col = range['end'].line == #before - 1
+    and util._get_line_byte_from_position(buffer, range['end'], encoding)
+    or nil
+  if end_col ~= nil and end_col < #before[#before] then
     return apply(edits, buffer, encoding, change_annotations)
   end
   vim.bo[buffer].buflisted = true
 
   local after = vim.split(edit.newText:gsub('\r\n?', '\n'), '\n', {plain=true})
   -- Match Neovim's handling of a range that includes the final newline.
-  if range['end'].line >= #before and #after > 1 and after[#after] == ''
-    and (vim.bo[buffer].eol or (vim.bo[buffer].fixeol and not vim.bo[buffer].binary)) then
+  if #after > 1 and after[#after] == '' and (
+    (range['end'].line >= #before
+      and (vim.bo[buffer].eol or (vim.bo[buffer].fixeol and not vim.bo[buffer].binary)))
+    or (end_col ~= nil and end_col >= #before[#before] and range['end'].character > end_col)
+  ) then
     table.remove(after)
   end
   local hunks = vim.text.diff(table.concat(before, '\n') .. '\n', table.concat(after, '\n') .. '\n', {

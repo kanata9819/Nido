@@ -192,8 +192,8 @@ local mock_client = {
   end,
 }
 vim.lsp.get_clients = function(filter)
-  if filter and filter.method and filter.method ~= 'textDocument/codeAction' then return {} end
-  return { mock_client }
+  if filter and filter.method == 'textDocument/codeAction' then return { mock_client } end
+  return {}
 end
 vim.lsp.get_client_by_id = function(id) return id == 99 and mock_client or nil end
 vim.lsp.util.apply_workspace_edit = function(edit) applied_edits[#applied_edits + 1] = edit end
@@ -319,8 +319,8 @@ local ca = require('nido_code_actions')
 local orig_clients, orig_req_all = vim.lsp.get_clients, vim.lsp.buf_request_all
 local mock_client = { id = 77, offset_encoding = 'utf-16', supports_method = function() return false end }
 vim.lsp.get_clients = function(filter)
-  if filter and filter.method and filter.method ~= 'textDocument/codeAction' then return {} end
-  return { mock_client }
+  if filter and filter.method == 'textDocument/codeAction' then return { mock_client } end
+  return {}
 end
 local range
 vim.lsp.buf_request_all = function(_, _, make_params, cb)
@@ -339,7 +339,172 @@ return range
 		};
 
 		assert.equal(capturedRange.start.line, 0);
+		assert.equal(capturedRange.start.character, 0);
 		assert.equal(capturedRange.end.line, 1);
+		assert.equal(capturedRange.end.character, 12);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
+
+test('nido_code_actions preserves documentChanges version=null and action.data on resolve', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-code-actions-null-ver-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, 'sample.ts'), 'const x = 1;\n');
+		session = await Session.create(root, () => {});
+		await session.attach(80, 24);
+		await session.openFile('sample.ts');
+
+		const result = (await session.client.request('nvim_exec_lua', [
+			`
+local ca = require('nido_code_actions')
+local buf = vim.api.nvim_get_current_buf()
+local uri = vim.uri_from_bufnr(buf)
+local orig_clients, orig_by_id, orig_req_all = vim.lsp.get_clients, vim.lsp.get_client_by_id, vim.lsp.buf_request_all
+local resolve_saw_null = false
+local mock_client = {
+  id = 88,
+  offset_encoding = 'utf-16',
+  flags = {},
+  supports_method = function(_, method) return method == 'codeAction/resolve' end,
+  request = function(_, method, params, cb)
+    if method == 'codeAction/resolve' then
+      resolve_saw_null = type(params.data) == 'table' and params.data.keepNull == vim.NIL
+      cb(nil, {
+        title = params.title,
+        edit = {
+          documentChanges = {
+            {
+              textDocument = { uri = uri, version = vim.NIL },
+              edits = {
+                { range = { start = { line = 0, character = 6 }, ['end'] = { line = 0, character = 7 } }, newText = 'y' }
+              }
+            }
+          }
+        }
+      })
+    end
+    return true, 1
+  end,
+  exec_cmd = function() end
+}
+vim.lsp.get_clients = function(filter)
+  if filter and filter.method == 'textDocument/codeAction' then return { mock_client } end
+  return {}
+end
+vim.lsp.get_client_by_id = function(id)
+  return id == 88 and mock_client or orig_by_id(id)
+end
+vim.lsp.buf_request_all = function(_, _, _, cb)
+  cb({
+    [88] = {
+      result = {
+        { title = 'Rename x to y', kind = 'quickfix', data = { keepNull = vim.NIL } }
+      }
+    }
+  })
+end
+ca.show()
+for g = 1, 5 do
+  ca.apply(1, g)
+end
+vim.lsp.get_clients, vim.lsp.get_client_by_id, vim.lsp.buf_request_all = orig_clients, orig_by_id, orig_req_all
+return {
+  line = vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1],
+  resolveSawNull = resolve_saw_null
+}
+`,
+			[]
+		])) as { line: string; resolveSawNull: boolean };
+
+		assert.equal(result.resolveSawNull, true);
+		assert.equal(result.line, 'const y = 1;');
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
+
+test('nido_references.definition_at exits Visual mode, nido_signature ignores retriggerCharacters from idle, and nido_text_edits avoids EOF blank line', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-lsp-misc-fixes-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, 'sample.ts'), 'const foo = 1;\nfoo;\n');
+		session = await Session.create(root, () => {});
+		await session.attach(80, 24);
+		await session.openFile('sample.ts');
+
+		const checks = (await session.client.request('nvim_exec_lua', [
+			`
+local refs = require('nido_references')
+local orig_clients, orig_goto = vim.lsp.get_clients, refs.go_to
+local jumped = 0
+vim.lsp.get_clients = function(filter)
+  if filter and filter.method == 'textDocument/definition' then return { { id = 1 } } end
+  if filter and filter.method == 'textDocument/signatureHelp' then
+    return {
+      {
+        id = 2,
+        server_capabilities = {
+          signatureHelpProvider = { triggerCharacters = { '(' }, retriggerCharacters = { ')' } }
+        }
+      }
+    }
+  end
+  return orig_clients(filter)
+end
+refs.go_to = function() jumped = jumped + 1 end
+vim.api.nvim_win_set_cursor(0, { 2, 0 })
+vim.cmd('normal! v')
+local pos = vim.fn.screenpos(0, 2, 1)
+assert(refs.definition_at(pos.row - 1, pos.col - 1), 'definition_at should succeed from Visual mode')
+local mode_after = vim.fn.mode(1)
+refs.go_to = orig_goto
+
+local sig = require('nido_signature')
+sig.clear()
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'fn()' })
+vim.api.nvim_win_set_cursor(0, { 1, 4 })
+local retrigger_triggered = false
+local orig_req = vim.lsp.buf_request_all
+vim.lsp.buf_request_all = function(_, method)
+  if method == 'textDocument/signatureHelp' then retrigger_triggered = true end
+end
+vim.api.nvim_exec_autocmds('TextChangedI', { buffer = 0 })
+vim.wait(100)
+vim.lsp.buf_request_all = orig_req
+vim.lsp.get_clients = orig_clients
+
+require('nido_text_edits')
+local buf = vim.api.nvim_create_buf(false, true)
+vim.api.nvim_buf_set_lines(buf, 0, -1, false, { 'foo', 'bar' })
+vim.lsp.util.apply_text_edits({
+  { range = { start = { line = 0, character = 0 }, ['end'] = { line = 1, character = 999999 } }, newText = 'foo\\nbar\\n' }
+}, buf, 'utf-16')
+local edited = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+vim.api.nvim_buf_delete(buf, { force = true })
+
+return {
+  modeAfter = mode_after,
+  jumped = jumped,
+  retriggerTriggered = retrigger_triggered,
+  edited = edited
+}
+`,
+			[]
+		])) as {
+			modeAfter: string;
+			jumped: number;
+			retriggerTriggered: boolean;
+			edited: string[];
+		};
+
+		assert.equal(checks.modeAfter, 'n');
+		assert.equal(checks.jumped, 1);
+		assert.equal(checks.retriggerTriggered, false);
+		assert.deepEqual(checks.edited, ['foo', 'bar']);
 	} finally {
 		await session?.stop();
 		await removeSessionWorkspace(root);

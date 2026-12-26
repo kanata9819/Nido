@@ -145,6 +145,7 @@ function registerInputHandlers({ handle, session }: EditorHandlerDeps): void {
 		)
 	);
 	handle('clearCodeActions', (id) => session(id).clearCodeActions());
+	handle('clearSignatureHelp', (id) => session(id).clearSignatureHelp());
 	handle('previewGitHunk', (id) => session(id).previewGitHunk());
 	handle('clearGitHunkPreview', (id) => session(id).clearGitHunkPreview());
 	handle('stepGitHunkPreview', (id, delta) => {

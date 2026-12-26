@@ -51,10 +51,15 @@ function M.find()
   local is_windows = vim.fn.has('win32') == 1 or vim.fn.has('win64') == 1
   local function same_uri(other)
     if other == uri then return true end
-    if type(other) ~= 'string' or not is_windows then return false end
+    if type(other) ~= 'string' then return false end
     local ok_a, path_a = pcall(vim.uri_to_fname, other)
     local ok_b, path_b = pcall(vim.uri_to_fname, uri)
-    return ok_a and ok_b and vim.fs.normalize(path_a):lower() == vim.fs.normalize(path_b):lower()
+    if not (ok_a and ok_b) then return false end
+    path_a, path_b = vim.fs.normalize(path_a), vim.fs.normalize(path_b)
+    if is_windows then
+      return path_a:lower() == path_b:lower()
+    end
+    return path_a == path_b
   end
   local remaining, seen = #clients, {}
   local symbol_kinds = vim.lsp.protocol.SymbolKind

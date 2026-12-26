@@ -189,7 +189,13 @@ export function useEditorHover({
 				const currentCanvas = canvasRef.current;
 				const currentHost = hostRef.current;
 				const currentGrid = gridRef.current;
-				if (!currentCanvas || !currentHost || !currentGrid.cellHeight) {
+				if (
+					!currentCanvas ||
+					!currentHost ||
+					!currentGrid.cellHeight ||
+					composingRef.current ||
+					currentHost.querySelector(BLOCKING_POPUP_SELECTOR)
+				) {
 					return;
 				}
 				clearLeave();

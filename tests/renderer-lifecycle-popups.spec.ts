@@ -1671,3 +1671,119 @@ test('popup coordination suppresses hover behind GitHunkPreview/GitBlameCard, tr
 		)
 	).toBe(0);
 });
+
+test('releasing Ctrl during in-flight ctrlLinkAt still calls clearCtrlLink, and armed hover timer respects blocking popups', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
+	await page.goto(`${origin}?view=app&defer=ctrlLinkAt`);
+	const editor = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	await expect(editor).toBeFocused();
+
+	const canvasBox = await page.locator('canvas').boundingBox();
+	await page.mouse.move(canvasBox!.x + 120, canvasBox!.y + 80);
+	await page.keyboard.down('Control');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => window.rendererTest.calls.filter((c) => c.method === 'ctrlLinkAt').length
+			)
+		)
+		.toBe(1);
+	await page.keyboard.up('Control');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => window.rendererTest.calls.filter((c) => c.method === 'clearCtrlLink').length
+			)
+		)
+		.toBe(1);
+	await page.evaluate(() => window.rendererTest.settle('ctrlLinkAt', 0, true));
+
+	// Armed 350ms hover timer must not fire hoverAt if CodeActionsMenu mounts before it fires.
+	await page.mouse.move(canvasBox!.x + 150, canvasBox!.y + 100);
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'codeActions',
+			id: 'alpha',
+			generation: 1,
+			items: [
+				{
+					index: 1,
+					title: 'Quick fix 1',
+					kind: 'quickfix',
+					isPreferred: true
+				}
+			]
+		})
+	);
+	await expect(page.getByRole('dialog', { name: 'Code actions', exact: true })).toBeVisible();
+	await page.waitForTimeout(450);
+	expect(
+		await page.evaluate(
+			() => window.rendererTest.calls.filter((call) => call.method === 'hoverAt').length
+		)
+	).toBe(0);
+});
+
+test('SignatureHelp Close calls clearSignatureHelp and CodeActionsMenu Enter/Space on Close closes without applying', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
+	await page.goto(`${origin}?view=app`);
+	await expect(page.getByRole('textbox', { name: 'Neovim input', exact: true })).toBeFocused();
+
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'signatureHelp',
+			id: 'alpha',
+			signature: {
+				signatures: [{ label: 'fn foo(a: i32)', parameters: [{ label: 'a: i32' }] }],
+				activeSignature: 0,
+				activeParameter: 0
+			}
+		})
+	);
+	await page.getByRole('button', { name: 'Close signature help', exact: true }).click();
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.calls.filter((c) => c.method === 'clearSignatureHelp')
+						.length
+			)
+		)
+		.toBe(1);
+
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'codeActions',
+			id: 'alpha',
+			generation: 1,
+			items: [
+				{
+					index: 1,
+					title: 'Quick fix 1',
+					kind: 'quickfix',
+					isPreferred: true
+				}
+			]
+		})
+	);
+	const closeButton = page
+		.getByRole('dialog', { name: 'Code actions', exact: true })
+		.getByRole('button', { name: 'Close', exact: true });
+	await closeButton.focus();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('dialog', { name: 'Code actions', exact: true })).toHaveCount(0);
+	expect(
+		await page.evaluate(
+			() => window.rendererTest.calls.filter((c) => c.method === 'applyCodeAction').length
+		)
+	).toBe(0);
+	expect(
+		await page.evaluate(
+			() => window.rendererTest.calls.filter((c) => c.method === 'clearCodeActions').length
+		)
+	).toBe(1);
+});

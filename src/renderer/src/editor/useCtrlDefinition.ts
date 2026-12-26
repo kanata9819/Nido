@@ -38,6 +38,7 @@ export function useCtrlDefinition({
 	const activeCell = useRef<{ row: number; column: number } | undefined>(undefined);
 	const generation = useRef(0);
 	const hasLinkRef = useRef(false);
+	const pendingLinkRef = useRef(false);
 	const hasTestLensRef = useRef(hasTestLensAt);
 	useEffect(() => {
 		hasTestLensRef.current = hasTestLensAt;
@@ -46,8 +47,9 @@ export function useCtrlDefinition({
 	const clearCtrlLink = useCallback((): void => {
 		generation.current++;
 		activeCell.current = undefined;
-		if (hasLinkRef.current) {
+		if (hasLinkRef.current || pendingLinkRef.current) {
 			hasLinkRef.current = false;
+			pendingLinkRef.current = false;
 			setCtrlLinkActive(false);
 			void window.nido.clearCtrlLink(id).catch(() => {});
 		}
@@ -85,11 +87,13 @@ export function useCtrlDefinition({
 			}
 			activeCell.current = { row, column: cell.column };
 			const request = ++generation.current;
+			pendingLinkRef.current = true;
 			void window.nido.ctrlLinkAt(id, row, cell.column).then(
 				(linked) => {
 					if (request !== generation.current) {
 						return;
 					}
+					pendingLinkRef.current = false;
 					hasLinkRef.current = linked;
 					setCtrlLinkActive(linked);
 					if (!linked) {
@@ -100,6 +104,7 @@ export function useCtrlDefinition({
 					if (request !== generation.current) {
 						return;
 					}
+					pendingLinkRef.current = false;
 					hasLinkRef.current = false;
 					setCtrlLinkActive(false);
 					activeCell.current = undefined;

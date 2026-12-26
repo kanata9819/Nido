@@ -53,6 +53,24 @@ function M.find()
 
   local remaining = #clients
   local seen = {}
+  local file_lines = {}
+  local function line_text(path, line_num)
+    local bufnr = require('nido_buffers').find(path)
+    if bufnr > 0 and vim.api.nvim_buf_is_loaded(bufnr) then
+      return vim.api.nvim_buf_get_lines(bufnr, line_num - 1, line_num, false)[1]
+    end
+    local lines = file_lines[path]
+    if lines == nil then
+      if vim.fn.filereadable(path) == 1 then
+        local ok, read = pcall(vim.fn.readfile, path)
+        lines = ok and read or false
+      else
+        lines = false
+      end
+      file_lines[path] = lines
+    end
+    return lines and lines[line_num] or nil
+  end
   deadline = vim.defer_fn(function()
     if current ~= search then return end
     for _, request in ipairs(pending) do
@@ -476,6 +494,24 @@ function M.call_hierarchy(direction)
 
   local remaining = #clients
   local seen = {}
+  local file_lines = {}
+  local function line_text(path, line_num)
+    local bufnr = require('nido_buffers').find(path)
+    if bufnr > 0 and vim.api.nvim_buf_is_loaded(bufnr) then
+      return vim.api.nvim_buf_get_lines(bufnr, line_num - 1, line_num, false)[1]
+    end
+    local lines = file_lines[path]
+    if lines == nil then
+      if vim.fn.filereadable(path) == 1 then
+        local ok, read = pcall(vim.fn.readfile, path)
+        lines = ok and read or false
+      else
+        lines = false
+      end
+      file_lines[path] = lines
+    end
+    return lines and lines[line_num] or nil
+  end
   deadline = vim.defer_fn(function()
     if current ~= search then return end
     for _, request in ipairs(pending) do
@@ -495,23 +531,39 @@ function M.call_hierarchy(direction)
     if err then
       state.error = err.message or tostring(err)
     elseif type(entries) == 'table' then
+      local encoding = (request.client and request.client.offset_encoding) or 'utf-16'
       for _, call in ipairs(entries) do
         local target = direction == 'outgoing' and call.to or call.from
         if type(target) == 'table' and type(target.uri) == 'string' and target.uri ~= '' then
           local filename = vim.uri_to_fname(target.uri)
-          local range = (type(call.fromRanges) == 'table' and call.fromRanges[1])
-            or target.selectionRange
-            or target.range
-          local start = type(range) == 'table' and type(range.start) == 'table' and range.start or {}
-          local lnum = math.max(1, (type(start.line) == 'number' and math.floor(start.line) or 0) + 1)
-          local col = math.max(1, (type(start.character) == 'number' and math.floor(start.character) or 0) + 1)
-          local key = filename .. ':' .. lnum .. ':' .. col
-          if not seen[key] then
-            seen[key] = true
-            local name = type(target.name) == 'string' and target.name or ''
-            local detail = type(target.detail) == 'string' and target.detail ~= '' and (' · ' .. target.detail) or ''
-            table.insert(items, { filename = filename, lnum = lnum, col = col, text = name .. detail })
-            added = true
+          local ranges
+          if direction ~= 'outgoing' and type(call.fromRanges) == 'table' and #call.fromRanges > 0 then
+            ranges = call.fromRanges
+          else
+            ranges = { target.selectionRange or target.range }
+          end
+          local name = type(target.name) == 'string' and target.name or ''
+          local detail = type(target.detail) == 'string' and target.detail ~= '' and (' · ' .. target.detail) or ''
+          for _, range in ipairs(ranges) do
+            local start = type(range) == 'table' and type(range.start) == 'table' and range.start or {}
+            local lnum = math.max(1, (type(start.line) == 'number' and math.floor(start.line) or 0) + 1)
+            local char = math.max(0, type(start.character) == 'number' and math.floor(start.character) or 0)
+            local col = char + 1
+            if char > 0 and encoding ~= 'utf-8' then
+              local text = line_text(filename, lnum)
+              if text then
+                local ok, byte_idx = pcall(vim.str_byteindex, text, encoding, char, false)
+                if ok then
+                  col = math.max(1, byte_idx + 1)
+                end
+              end
+            end
+            local key = filename .. ':' .. lnum .. ':' .. col
+            if not seen[key] then
+              seen[key] = true
+              table.insert(items, { filename = filename, lnum = lnum, col = col, text = name .. detail })
+              added = true
+            end
           end
         end
       end
@@ -671,7 +723,8 @@ function M.definition_at(row, col)
   if not win or #vim.lsp.get_clients({ bufnr = buf, method = 'textDocument/definition' }) == 0 then
     return false
   end
-  if vim.fn.mode(1):sub(1, 1) == 'i' then
+  local m = vim.fn.mode(1):sub(1, 1)
+  if m == 'i' or m == 'R' or m == 'v' or m == 'V' or m == '\22' or m == 's' or m == 'S' or m == '\19' then
     vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<Esc>', true, false, true), 'nx', false)
   end
   if vim.api.nvim_get_current_win() ~= win then

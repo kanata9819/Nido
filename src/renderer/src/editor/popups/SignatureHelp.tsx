@@ -97,6 +97,7 @@ export default function SignatureHelp({
 			) {
 				setState(null);
 				setSelectedIndex(null);
+				void window.nido.clearSignatureHelp(id).catch(() => {});
 				return;
 			}
 			if (event.type === 'signatureHelp') {
@@ -192,6 +193,8 @@ export default function SignatureHelp({
 							aria-label={t('Close signature help')}
 							onClick={() => {
 								setState(null);
+								setSelectedIndex(null);
+								void window.nido.clearSignatureHelp(id).catch(() => {});
 								input.current?.focus();
 							}}
 						>

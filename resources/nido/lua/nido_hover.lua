@@ -204,7 +204,9 @@ local function diagnostics_at(buf, line0, col0)
     local end_lnum = d.end_lnum or d.lnum
     if d.lnum <= line0 and end_lnum >= line0 then
       local after_start = line0 > d.lnum or col0 >= d.col
-      local end_col = math.max(d.col + 1, d.end_col or (d.col + 1))
+      local end_col = end_lnum == d.lnum
+        and math.max(d.col + 1, d.end_col or (d.col + 1))
+        or (d.end_col or 0)
       local before_end = line0 < end_lnum or col0 < end_col
       if after_start and before_end then
         matched[#matched + 1] = d

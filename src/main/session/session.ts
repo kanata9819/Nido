@@ -686,6 +686,10 @@ export class Session {
 		return this.interaction.clearCodeActions();
 	}
 
+	clearSignatureHelp(): Promise<void> {
+		return this.interaction.clearSignatureHelp();
+	}
+
 	previewGitHunk(): Promise<void> {
 		return this.interaction.previewGitHunk();
 	}
