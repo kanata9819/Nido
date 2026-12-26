@@ -60,13 +60,63 @@ function stripJsonComments(text: string): string {
 	return out;
 }
 
+/** Strip trailing commas before `}` or `]` outside string literals. */
+function stripTrailingCommas(text: string): string {
+	let out = '';
+	let inString = false;
+	let escaped = false;
+	for (let i = 0; i < text.length; i++) {
+		const ch = text[i];
+		if (inString) {
+			out += ch;
+			if (escaped) {
+				escaped = false;
+			} else if (ch === '\\') {
+				escaped = true;
+			} else if (ch === '"') {
+				inString = false;
+			}
+			continue;
+		}
+		if (ch === '"') {
+			inString = true;
+			out += ch;
+			continue;
+		}
+		if (ch === ',') {
+			let j = i + 1;
+			while (j < text.length && /\s/.test(text[j])) {
+				j++;
+			}
+			if (text[j] === '}' || text[j] === ']') {
+				continue;
+			}
+		}
+		out += ch;
+	}
+	return out;
+}
+
 async function readJson(path: string, jsonc = false): Promise<unknown> {
 	try {
-		const raw = await readFile(path, 'utf8');
-		return JSON.parse(jsonc ? stripJsonComments(raw) : raw);
+		const raw = (await readFile(path, 'utf8')).replace(/^\uFEFF/, '');
+		return JSON.parse(jsonc ? stripTrailingCommas(stripJsonComments(raw)) : raw);
 	} catch {
 		return undefined;
 	}
+}
+
+function formatTaskArg(name: string): string | null {
+	if (/[\r\n\0]/.test(name)) {
+		return null;
+	}
+	if (/^[A-Za-z0-9._:/@][A-Za-z0-9._:/@-]*$/.test(name)) {
+		return name;
+	}
+	if (/^-[A-Za-z0-9._:/@-]+$/.test(name)) {
+		return `-- ${name}`;
+	}
+	return `"${name.replace(/["$`\\]/g, '\\$&')}"`;
 }
 
 async function detectPackageManager(root: string): Promise<WorkspaceTaskSource> {
@@ -90,7 +140,7 @@ export async function discoverWorkspaceTasks(root: string): Promise<WorkspaceTas
 	const tasks: WorkspaceTask[] = [];
 
 	// 1. Custom .nido/tasks.json
-	const nidoConfig = await readJson(join(root, '.nido', 'tasks.json'));
+	const nidoConfig = await readJson(join(root, '.nido', 'tasks.json'), true);
 	if (
 		nidoConfig &&
 		typeof nidoConfig === 'object' &&
@@ -132,10 +182,14 @@ export async function discoverWorkspaceTasks(root: string): Promise<WorkspaceTas
 			(pkg as { scripts: Record<string, unknown> }).scripts
 		)) {
 			if (typeof script === 'string' && name.trim()) {
+				const arg = formatTaskArg(name);
+				if (!arg) {
+					continue;
+				}
 				tasks.push({
 					id: `${pm}:${name}`,
 					label: `${pm}: ${name}`,
-					command: `${pm} run ${name}`,
+					command: `${pm} run ${arg}`,
 					source: pm,
 					detail: script
 				});
@@ -145,7 +199,7 @@ export async function discoverWorkspaceTasks(root: string): Promise<WorkspaceTas
 
 	// 3. deno.json / deno.jsonc tasks
 	const denoJson = (await fileExists(join(root, 'deno.json')))
-		? await readJson(join(root, 'deno.json'), false)
+		? await readJson(join(root, 'deno.json'), true)
 		: (await fileExists(join(root, 'deno.jsonc')))
 			? await readJson(join(root, 'deno.jsonc'), true)
 			: undefined;
@@ -162,6 +216,10 @@ export async function discoverWorkspaceTasks(root: string): Promise<WorkspaceTas
 			if (!name.trim()) {
 				continue;
 			}
+			const arg = formatTaskArg(name);
+			if (!arg) {
+				continue;
+			}
 			const detail =
 				typeof value === 'string'
 					? value
@@ -173,7 +231,7 @@ export async function discoverWorkspaceTasks(root: string): Promise<WorkspaceTas
 			tasks.push({
 				id: `deno:${name}`,
 				label: `deno: ${name}`,
-				command: `deno task ${name}`,
+				command: `deno task ${arg}`,
 				source: 'deno',
 				detail
 			});

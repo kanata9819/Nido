@@ -77,9 +77,10 @@ export function registerLanguagePackHandlers({
 		return updatePacks(() => languagePacks.setEnabled(id, enabled));
 	});
 	handle('reloadLanguagePacks', () => updatePacks(async () => {}));
-	handle('languagePackHealth', async () =>
-		checkLanguagePackHealth((await languagePacks.load()).packs)
-	);
+	handle('languagePackHealth', async () => {
+		await packUpdate;
+		return checkLanguagePackHealth((await languagePacks.load()).packs);
+	});
 	handle('installLanguagePackPreset', (presetId) => {
 		if (typeof presetId !== 'string') {
 			throw new Error('Invalid language pack selection.');

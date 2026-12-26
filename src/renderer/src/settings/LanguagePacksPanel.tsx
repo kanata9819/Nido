@@ -67,15 +67,14 @@ export default function LanguagePacksPanel({
 			}
 		}
 	}, [workspaceId]);
-	useEffect(() => {
+	const refreshHealth = useCallback((): void => {
 		if (typeof window.nido?.languagePackHealth !== 'function') {
 			return;
 		}
-		let active = true;
 		void window.nido
 			.languagePackHealth()
 			.then((entries) => {
-				if (!active || !Array.isArray(entries)) {
+				if (!alive.current || !Array.isArray(entries)) {
 					return;
 				}
 				const healthMap: Record<string, boolean> = {};
@@ -85,10 +84,11 @@ export default function LanguagePacksPanel({
 				setHealth(healthMap);
 			})
 			.catch(() => {});
-		return () => {
-			active = false;
-		};
 	}, []);
+	useEffect(() => {
+		alive.current = true;
+		refreshHealth();
+	}, [refreshHealth]);
 	useEffect(() => {
 		alive.current = true;
 		let pending = false;
@@ -133,8 +133,10 @@ export default function LanguagePacksPanel({
 		try {
 			await action();
 			await refresh();
+			refreshHealth();
 		} catch (error) {
 			await refresh();
+			refreshHealth();
 			if (alive.current) {
 				setActionError(String(error));
 			}
@@ -275,9 +277,14 @@ export default function LanguagePacksPanel({
 						{pack.message && (
 							<p className={styles.packError}>{errorMessage(pack.message)}</p>
 						)}
-						{pack.enabled && health[pack.id] === false && (
-							<p className={styles.packError}>{t('Not found on PATH')}</p>
-						)}
+						{pack.enabled &&
+							health[pack.id] === false &&
+							(!workspaceId ||
+								(pack.status !== 'running' &&
+									pack.status !== 'starting' &&
+									!pack.message)) && (
+								<p className={styles.packError}>{t('Not found on PATH')}</p>
+							)}
 						{pack.setup && (
 							<code className={styles.installCommand}>{t(pack.setup)}</code>
 						)}

@@ -1,4 +1,4 @@
-import { access } from 'node:fs/promises';
+import { access, constants, stat } from 'node:fs/promises';
 import { delimiter, isAbsolute, join } from 'node:path';
 import type { LanguagePackDefinition } from '../../shared/languagePacks';
 
@@ -9,10 +9,18 @@ export interface LanguagePackHealthEntry {
 }
 
 async function isFileExecutable(path: string): Promise<boolean> {
-	return access(path).then(
-		() => true,
-		() => false
-	);
+	try {
+		const info = await stat(path);
+		if (!info.isFile()) {
+			return false;
+		}
+		if (process.platform !== 'win32') {
+			await access(path, constants.X_OK);
+		}
+		return true;
+	} catch {
+		return false;
+	}
 }
 
 /** Check whether `command` exists as an absolute path or on `pathEnv` (or `process.env.PATH`). */
@@ -24,18 +32,32 @@ export async function findExecutableOnPath(
 	if (!trimmed) {
 		return false;
 	}
-	if (isAbsolute(trimmed)) {
-		return isFileExecutable(trimmed);
-	}
-	const dirs = pathEnv.split(delimiter).filter(Boolean);
 	const extensions =
 		process.platform === 'win32'
 			? (process.env.PATHEXT ?? '.EXE;.CMD;.BAT;.COM').split(';').filter(Boolean)
 			: [''];
-	const hasExt = /\.[A-Za-z0-9]+$/.test(trimmed);
+	const hasPathExt =
+		process.platform === 'win32' &&
+		extensions.some((ext) => trimmed.toLowerCase().endsWith(ext.toLowerCase()));
+	if (isAbsolute(trimmed)) {
+		const candidates =
+			process.platform === 'win32' && !hasPathExt
+				? [trimmed, ...extensions.map((ext) => `${trimmed}${ext}`)]
+				: [trimmed];
+		for (const candidate of candidates) {
+			if (await isFileExecutable(candidate)) {
+				return true;
+			}
+		}
+		return false;
+	}
+	const dirs = pathEnv
+		.split(delimiter)
+		.map((dir) => dir.trim().replace(/^"(.*)"$/, '$1'))
+		.filter(Boolean);
 	for (const dir of dirs) {
 		const candidates =
-			process.platform === 'win32' && !hasExt
+			process.platform === 'win32' && !hasPathExt
 				? extensions.map((ext) => join(dir, `${trimmed}${ext}`))
 				: [join(dir, trimmed)];
 		for (const candidate of candidates) {

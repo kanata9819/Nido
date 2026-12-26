@@ -116,7 +116,7 @@ local function spawn(shell, command, unset)
   local function open_link()
     if vim.g.nido_channel then
       local line = vim.api.nvim_get_current_line()
-      local col = vim.api.nvim_win_get_cursor(0)[2]
+      local col = vim.str_utfindex(line, 'utf-16', vim.api.nvim_win_get_cursor(0)[2])
       vim.rpcnotify(vim.g.nido_channel, 'nido:terminal_open_link', line, col)
     end
   end
