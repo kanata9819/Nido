@@ -166,7 +166,7 @@ test('pinnedFiles normalizes Windows/WSL roots, deduplicates slashes, and reject
 			'lib/x.ts'
 		]);
 
-		// Absolute paths are rejected.
+		// Absolute paths and parent traversal segments are rejected.
 		assert.deepEqual(togglePinnedFile('C:\\Repo', 'D:\\outside\\file.ts'), {
 			pinned: false,
 			files: []
@@ -175,6 +175,37 @@ test('pinnedFiles normalizes Windows/WSL roots, deduplicates slashes, and reject
 			pinned: false,
 			files: []
 		});
+		assert.deepEqual(togglePinnedFile('C:\\Repo', '../secret.ts'), {
+			pinned: false,
+			files: []
+		});
+		assert.deepEqual(togglePinnedFile('C:\\Repo', 'src/../../secret.ts'), {
+			pinned: false,
+			files: []
+		});
+	} finally {
+		delete (globalThis as { localStorage?: unknown }).localStorage;
+	}
+});
+
+test('lastTask normalizes Windows workspace roots and resists prototype property lookups', async () => {
+	const store = new Map<string, string>();
+	(globalThis as { localStorage?: unknown }).localStorage = {
+		getItem: (key: string): string | null => store.get(key) ?? null,
+		setItem: (key: string, value: string): void => {
+			store.set(key, value);
+		}
+	};
+	try {
+		const { getLastTask, setLastTask } = await import('../src/renderer/src/palette/lastTask');
+		assert.equal(getLastTask('constructor'), undefined);
+		setLastTask('C:\\Repo\\Project\\', {
+			id: 'npm:test',
+			label: 'npm: test',
+			command: 'npm run test',
+			source: 'npm'
+		});
+		assert.equal(getLastTask('c:/repo/project')?.id, 'npm:test');
 	} finally {
 		delete (globalThis as { localStorage?: unknown }).localStorage;
 	}
