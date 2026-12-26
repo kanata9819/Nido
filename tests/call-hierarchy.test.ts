@@ -335,3 +335,92 @@ _G.__restore_nido_th_test = function() vim.lsp.get_clients = original end`,
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('callHierarchy and typeHierarchy handle vim.NIL entries and null selectionRange', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-hierarchy-nil-'));
+	let session: Session | undefined;
+	const referenceUpdates: ReferenceList[] = [];
+	try {
+		await writeFile(join(root, 'a.ts'), 'class A {}\nclass B extends A {}\n');
+		session = await Session.create(root, (event) => {
+			if (event.type === 'statePatch' && event.state.references) {
+				referenceUpdates.push(event.state.references);
+			} else if (event.type === 'state' && event.state.references) {
+				referenceUpdates.push(event.state.references);
+			}
+		});
+		await session.attach(80, 24);
+		await session.openFile('a.ts');
+
+		await session.client.request('nvim_exec_lua', [
+			`local buf = vim.api.nvim_get_current_buf()
+local uri = vim.uri_from_bufnr(buf)
+local original = vim.lsp.get_clients
+local client = {
+  id = 922,
+  offset_encoding = 'utf-16',
+  request = function(_, method, _, callback)
+    if method == 'textDocument/prepareCallHierarchy' or method == 'textDocument/prepareTypeHierarchy' then
+      callback(vim.NIL, { { name = 'A', uri = uri, range = { start = { line = 0, character = 0 }, ['end'] = { line = 0, character = 10 } } } })
+    elseif method == 'callHierarchy/outgoingCalls' then
+      callback(vim.NIL, {
+        vim.NIL,
+        {
+          to = {
+            name = 'B',
+            uri = uri,
+            range = { start = { line = 1, character = 6 }, ['end'] = { line = 1, character = 7 } },
+            selectionRange = vim.NIL,
+          },
+          fromRanges = vim.NIL,
+        },
+      })
+    elseif method == 'typeHierarchy/subtypes' then
+      callback(vim.NIL, {
+        vim.NIL,
+        {
+          name = 'B',
+          uri = uri,
+          range = { start = { line = 1, character = 6 }, ['end'] = { line = 1, character = 7 } },
+          selectionRange = vim.NIL,
+        },
+      })
+    end
+    return true, 1
+  end
+}
+vim.lsp.get_clients = function(filter)
+  if filter and filter.method and filter.method ~= 'textDocument/prepareCallHierarchy'
+      and filter.method ~= 'textDocument/prepareTypeHierarchy' then
+    return {}
+  end
+  return { client }
+end
+_G.__restore_nido_nil_test = function() vim.lsp.get_clients = original end`,
+			[]
+		]);
+
+		await session.callHierarchy('outgoing');
+		await session.client.request('nvim_eval', ['1']);
+		const calls = referenceUpdates.at(-1)!;
+		assert.equal(calls.kind, 'outgoing calls');
+		assert.equal(calls.error, '');
+		assert.equal(calls.items.length, 1);
+		assert.equal(calls.items[0].line, 2);
+		assert.equal(calls.items[0].column, 7);
+
+		await session.typeHierarchy('subtypes');
+		await session.client.request('nvim_eval', ['1']);
+		const subtypes = referenceUpdates.at(-1)!;
+		assert.equal(subtypes.kind, 'subtypes');
+		assert.equal(subtypes.error, '');
+		assert.equal(subtypes.items.length, 1);
+		assert.equal(subtypes.items[0].line, 2);
+		assert.equal(subtypes.items[0].column, 7);
+
+		await session.client.request('nvim_exec_lua', ['_G.__restore_nido_nil_test()', []]);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
