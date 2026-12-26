@@ -102,12 +102,20 @@ const TerminalPanel = memo(function TerminalPanel({
 						const selected = position === current;
 						const job = jobs[index];
 						return (
-							<div key={job} className={styles.tab} data-selected={selected}>
+							<div
+								key={job ?? `shell-${index}`}
+								className={styles.tab}
+								data-selected={selected}
+							>
 								<button
 									role="tab"
 									aria-selected={selected}
 									title={t('Ctrl+Shift+PageUp / PageDown: switch shells')}
-									onClick={() => selectShell(id, job)}
+									onClick={() => {
+										if (job !== undefined) {
+											selectShell(id, job);
+										}
+									}}
 								>
 									{names.length > 1 && <small>{position}</small>}
 									{name}
@@ -116,7 +124,11 @@ const TerminalPanel = memo(function TerminalPanel({
 									className={styles.closeShell}
 									aria-label={t('Close shell {name}', { name })}
 									title={t('Close shell (Ctrl+Shift+W)')}
-									onClick={() => closeShell(id, job)}
+									onClick={() => {
+										if (job !== undefined) {
+											closeShell(id, job);
+										}
+									}}
 								>
 									×
 								</button>
