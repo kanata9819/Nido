@@ -50,6 +50,7 @@ import { useAutoSave } from './useAutoSave';
 import { useRequests } from './useRequests';
 import { seedWorkspaceSearch, stepLastSearchMatch } from '../search/lastSearchState';
 import { togglePinnedFile } from '../palette/pinnedFiles';
+import { relativeToRoot } from '../../../shared/wsl';
 import { relativeFilePath } from '../layout/tabActions';
 import type { GitHubTabActions } from '../github/githubModel';
 
@@ -534,7 +535,11 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		if (!workspaceRoot || !currentBufferName) {
 			return;
 		}
-		togglePinnedFile(workspaceRoot, relativeFilePath(workspaceRoot, currentBufferName));
+		const rel = relativeToRoot(workspaceRoot, currentBufferName);
+		if (!rel) {
+			return;
+		}
+		togglePinnedFile(workspaceRoot, rel);
 	}, [workspaceRoot, currentBufferName]);
 
 	const commandCallbacks = useMemo(

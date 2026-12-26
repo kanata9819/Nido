@@ -101,3 +101,81 @@ vim.cmd('edit ' .. vim.fn.fnameescape(${JSON.stringify(join(root, 'a.ts'))}))`,
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('session.jumpList and openJump handle files outside the workspace root', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-jumplist-ext-ws-'));
+	const externalRoot = await mkdtemp(join(tmpdir(), 'nido-jumplist-ext-lib-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, 'main.ts'), 'const main = 1;\n');
+		const extFile = join(externalRoot, 'lib.ts');
+		await writeFile(extFile, 'export const a = 1;\nexport const b = 2;\nexport const c = 3;\n');
+		session = await Session.create(root, () => {});
+		await session.attach(80, 24);
+		await session.openFile('main.ts');
+		await session.client.request('nvim_exec_lua', [
+			`vim.cmd('edit ' .. vim.fn.fnameescape(${JSON.stringify(extFile)}))
+vim.cmd('normal! 3G')
+vim.cmd("normal! m'")
+vim.cmd('edit ' .. vim.fn.fnameescape(${JSON.stringify(join(root, 'main.ts'))}))`,
+			[]
+		]);
+
+		const jumps = await session.jumpList();
+		const extJump = jumps.find((item) => item.path.endsWith('lib.ts') && item.line === 3);
+		assert.ok(extJump, 'Expected external file in jumpList');
+		await session.openJump(extJump.path, extJump.line, extJump.column);
+		const pos = (await session.client.request('nvim_exec_lua', [
+			'return { path = vim.api.nvim_buf_get_name(0), cursor = vim.api.nvim_win_get_cursor(0) }',
+			[]
+		])) as { path: string; cursor: [number, number] };
+		assert.ok(pos.path.endsWith('lib.ts'));
+		assert.equal(pos.cursor[0], 3);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+		await removeSessionWorkspace(externalRoot);
+	}
+});
+
+test('pinnedFiles normalizes Windows/WSL roots, deduplicates slashes, and rejects absolute paths', async () => {
+	const store = new Map<string, string>();
+	(globalThis as { localStorage?: unknown }).localStorage = {
+		getItem: (key: string) => store.get(key) ?? null,
+		setItem: (key: string, value: string) => store.set(key, value),
+		removeItem: (key: string) => store.delete(key)
+	};
+	try {
+		const { getPinnedFiles, togglePinnedFile } =
+			await import('../src/renderer/src/palette/pinnedFiles');
+		assert.deepEqual(togglePinnedFile('C:\\Repo\\', 'src\\a.ts'), {
+			pinned: true,
+			files: ['src/a.ts']
+		});
+		assert.deepEqual(getPinnedFiles('c:/repo'), ['src/a.ts']);
+		// Toggling with forward slash removes the same entry.
+		assert.deepEqual(togglePinnedFile('c:/repo/', 'src/a.ts'), {
+			pinned: false,
+			files: []
+		});
+		assert.deepEqual(getPinnedFiles('C:\\Repo'), []);
+
+		// WSL UNC aliases normalize to the same key.
+		togglePinnedFile('\\\\wsl$\\Ubuntu\\home\\dev\\proj\\', 'lib\\x.ts');
+		assert.deepEqual(getPinnedFiles('\\\\wsl.localhost\\Ubuntu\\home\\dev\\proj'), [
+			'lib/x.ts'
+		]);
+
+		// Absolute paths are rejected.
+		assert.deepEqual(togglePinnedFile('C:\\Repo', 'D:\\outside\\file.ts'), {
+			pinned: false,
+			files: []
+		});
+		assert.deepEqual(togglePinnedFile('C:\\Repo', '/etc/passwd'), {
+			pinned: false,
+			files: []
+		});
+	} finally {
+		delete (globalThis as { localStorage?: unknown }).localStorage;
+	}
+});

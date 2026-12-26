@@ -266,7 +266,7 @@ export default function PaletteItems({
 						return;
 					}
 					if (
-						panel === 'workspaces' &&
+						(panel === 'workspaces' || panel === 'pins' || panel === 'stashes') &&
 						event.key === 'x' &&
 						!event.ctrlKey &&
 						!event.altKey &&
@@ -295,7 +295,10 @@ export default function PaletteItems({
 					}
 				}}
 			>
-				{(panel === 'symbols' || panel === 'workspaceSymbols') &&
+				{(panel === 'symbols' ||
+					panel === 'workspaceSymbols' ||
+					panel === 'jumps' ||
+					panel === 'stashes') &&
 					message &&
 					filtered.length > 0 && (
 						<p className={styles.noResults} role="status">

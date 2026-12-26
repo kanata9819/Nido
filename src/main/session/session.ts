@@ -976,6 +976,10 @@ end`,
 		return this.navigation.jumpList();
 	}
 
+	openJump(path: string, line?: number, column?: number): Promise<void> {
+		return this.navigation.openJump(path, line, column);
+	}
+
 	findWorkspaceSymbols(
 		query: string
 	): Promise<import('../../shared/types').WorkspaceSymbolItem[]> {
