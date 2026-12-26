@@ -144,3 +144,46 @@ return { unmod = unmod, lines = vim.api.nvim_buf_get_lines(0, 0, -1, false) }`,
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('stashPaletteViewState marks busy and hides stale failure/empty state during pendingAction', async () => {
+	const { stashPaletteViewState } = await import('../src/renderer/src/palette/stashPaletteState');
+	assert.deepEqual(
+		stashPaletteViewState({
+			loading: false,
+			pendingAction: { kind: 'push' },
+			failure: 'Previous error',
+			filteredCount: 0
+		}),
+		{
+			busy: true,
+			showFailure: false,
+			showEmpty: false
+		}
+	);
+	assert.deepEqual(
+		stashPaletteViewState({
+			loading: false,
+			pendingAction: undefined,
+			failure: 'Stash failed',
+			filteredCount: 2
+		}),
+		{
+			busy: false,
+			showFailure: true,
+			showEmpty: false
+		}
+	);
+	assert.deepEqual(
+		stashPaletteViewState({
+			loading: false,
+			pendingAction: undefined,
+			failure: '',
+			filteredCount: 0
+		}),
+		{
+			busy: false,
+			showFailure: false,
+			showEmpty: true
+		}
+	);
+});
