@@ -407,6 +407,7 @@ export class SessionEvents {
 					totalLines: typeof raw.totalLines === 'number' ? raw.totalLines : 1,
 					topLine: typeof raw.topLine === 'number' ? raw.topLine : 1,
 					bottomLine: typeof raw.bottomLine === 'number' ? raw.bottomLine : 1,
+					...(typeof raw.maxTopLine === 'number' ? { maxTopLine: raw.maxTopLine } : {}),
 					cursorLine: typeof raw.cursorLine === 'number' ? raw.cursorLine : 1,
 					diagnostics: Array.isArray(raw.diagnostics) ? raw.diagnostics : [],
 					gitHunks: Array.isArray(raw.gitHunks) ? raw.gitHunks : [],

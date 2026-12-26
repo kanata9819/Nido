@@ -114,3 +114,39 @@ vim.api.nvim_exec_autocmds('User', { pattern = 'NidoSearch' })`,
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('nido_overview computes wrapped maxTopLine and drags cleanly to EOF when wrap is enabled', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-overview-wrap-'));
+	let session: Session | undefined;
+	const overviews: EditorOverviewState[] = [];
+	try {
+		const lines = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`);
+		lines[29] = 'last ' + 'wrapped_word '.repeat(25);
+		await writeFile(join(root, 'wrapped.txt'), lines.join('\n') + '\n');
+
+		session = await Session.create(root, (event) => {
+			if (event.type === 'overview') {
+				overviews.push(event.state);
+			}
+		});
+		await session.attach(40, 12);
+		await session.openFile('wrapped.txt');
+		await session.setWordWrap(true);
+		await session.client.request('nvim_eval', ['1']);
+
+		await session.scrollToLine(30, false);
+		const view = (await session.client.request('nvim_exec_lua', [
+			"return { w0 = vim.fn.line('w0'), w_end = vim.fn.line('w$') }",
+			[]
+		])) as { w0: number; w_end: number };
+		assert.equal(view.w_end, 30);
+		const latest = overviews.at(-1);
+		assert.ok(
+			latest?.maxTopLine && latest.maxTopLine > 19,
+			'wrapped EOF must exceed unwrapped maxTopLine'
+		);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});

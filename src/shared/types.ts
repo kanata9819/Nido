@@ -379,6 +379,7 @@ export interface EditorOverviewState {
 	totalLines: number;
 	topLine: number;
 	bottomLine: number;
+	maxTopLine?: number;
 	cursorLine: number;
 	diagnostics: OverviewDiagnostic[];
 	gitHunks: OverviewGitHunk[];
