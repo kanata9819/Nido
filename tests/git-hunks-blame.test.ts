@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { test } from 'node:test';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -416,12 +416,12 @@ end, 20)`,
 		]);
 		assert.equal(hasMark, true);
 
-		// Move to line 2 and let CursorMoved settle before starting show_card + FocusGained.
+		// Move to line 2 and let Neovim flush CursorMoved before starting show_card + FocusGained.
 		await session.client.request('nvim_exec_lua', [
-			`vim.api.nvim_win_set_cursor(0, { 2, 0 })
-vim.api.nvim_exec_autocmds('CursorMoved', { buffer = 0 })`,
+			`vim.api.nvim_win_set_cursor(0, { 2, 0 })`,
 			[]
 		]);
+		await session.client.request('nvim_eval', ['1']);
 
 		// Start show_card on line 2 (misses cache, runs card-slot blame + show) while FocusGained invalidates inline slot.
 		await session.client.request('nvim_exec_lua', [
@@ -437,6 +437,222 @@ vim.api.nvim_exec_autocmds('FocusGained', {})`,
 		assert.ok(card, 'Expected gitBlameCard event');
 		assert.equal(card.line, 2);
 		assert.equal(card.info.summary, 'initial commit');
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
+
+test('gitStageHunk unstages shifted/new hunks, preserves CRLF, separates nearby hunks (-U0), and resolves subfolder paths', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-stage-hunk-fixes-'));
+	try {
+		await runGit(root, ['init']);
+		await runGit(root, ['config', 'user.name', 'Alice Dev']);
+		await runGit(root, ['config', 'user.email', 'alice@example.com']);
+		await runGit(root, ['config', 'core.autocrlf', 'false']);
+		await runGit(root, ['config', 'color.diff', 'always']);
+		await runGit(root, ['config', 'diff.noprefix', 'true']);
+
+		const baseLines = Array.from({ length: 20 }, (_, i) => `line ${i + 1}`);
+		await writeFile(join(root, 'app.txt'), `${baseLines.join('\r\n')}\r\n`);
+		await mkdir(join(root, 'packages', 'web', 'src'), { recursive: true });
+		await writeFile(join(root, 'packages', 'web', 'src', 'index.ts'), 'const a = 1;\n');
+		await runGit(root, ['add', '.']);
+		await runGit(root, ['commit', '-m', 'init']);
+
+		// 1. New staged file: unstage hunk at line 5 (must match + side, not HEAD 0,0).
+		await writeFile(
+			join(root, 'new.txt'),
+			Array.from({ length: 10 }, (_, i) => `new ${i + 1}`).join('\n') + '\n'
+		);
+		await runGit(root, ['add', 'new.txt']);
+		await gitStageHunk(root, 'new.txt', 5, true);
+		const newStaged = await runGit(root, ['diff', '--cached', '--', 'new.txt']);
+		assert.equal(newStaged, '');
+
+		// 2. Nearby edits at lines 2 & 5 in CRLF file: staging line 2 leaves line 5 unstaged, and line 3 fails.
+		const editedLines = [...baseLines];
+		editedLines[1] = 'line 2 edited';
+		editedLines[4] = 'line 5 edited';
+		await writeFile(join(root, 'app.txt'), `${editedLines.join('\r\n')}\r\n`);
+		await assert.rejects(gitStageHunk(root, 'app.txt', 3, false), /No Git hunk/);
+		await gitStageHunk(root, 'app.txt', 2, false);
+		const stagedApp = await runGit(root, ['show', ':app.txt']);
+		assert.match(stagedApp, /line 2 edited\r\n/);
+		assert.doesNotMatch(stagedApp, /line 5 edited/);
+
+		// 3. Shifted staged insertion + second hunk: unstaging at new line 13 unstages Hunk 1 only.
+		const inserted = [
+			'line 1',
+			...Array.from({ length: 10 }, (_, i) => `ins ${i + 1}`),
+			...baseLines.slice(1)
+		];
+		inserted[24] = 'line 15 edited';
+		await writeFile(join(root, 'app.txt'), `${inserted.join('\r\n')}\r\n`);
+		await runGit(root, ['add', 'app.txt']);
+		await gitStageHunk(root, 'app.txt', 5, true);
+		const afterUnstage1 = await runGit(root, [
+			'diff',
+			'--no-color',
+			'--cached',
+			'--',
+			'app.txt'
+		]);
+		assert.doesNotMatch(afterUnstage1, /\+ins 1/);
+		assert.match(afterUnstage1, /\+line 15 edited/);
+
+		// 4. Subfolder workspace cwd with absolute buffer path resolves repo root cleanly.
+		const subCwd = join(root, 'packages', 'web');
+		const subFile = join(subCwd, 'src', 'index.ts');
+		const blame = await gitBlameLine(subCwd, subFile, 1);
+		assert.equal(blame.uncommitted, false);
+		assert.equal(blame.summary, 'init');
+		await writeFile(subFile, 'const a = 2;\n');
+		await gitStageHunk(subCwd, subFile, 1, false);
+	} finally {
+		await removeSessionWorkspace(root);
+	}
+});
+
+test('nido_git_signs handles pure-deletion jumps/reverts, full-file deletion revert, and unmodifiable buffers', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-git-signs-deletions-'));
+	let session: Session | undefined;
+	try {
+		await runGit(root, ['init']);
+		await runGit(root, ['config', 'user.name', 'Alice Dev']);
+		await runGit(root, ['config', 'user.email', 'alice@example.com']);
+		await writeFile(join(root, 'del.txt'), 'line 1\nline 2\nline 3\nline 4\nline 5\n');
+		await runGit(root, ['add', 'del.txt']);
+		await runGit(root, ['commit', '-m', 'init']);
+
+		session = await Session.create(root, () => {});
+		await session.attach(80, 24);
+		await session.openFile('del.txt');
+
+		// Delete lines 2 and 4 -> two deletion hunks at sign lines 2 and 3.
+		const res = (await session.client.request('nvim_exec_lua', [
+			`
+local signs = require('nido_git_signs')
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'line 1', 'line 3', 'line 5' })
+signs.refresh(0, true)
+assert(vim.wait(3000, function() return #signs.get_hunks(0) == 2 end, 20))
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+assert(signs.jump_hunk(1))
+local j1 = vim.api.nvim_win_get_cursor(0)[1]
+assert(signs.jump_hunk(1))
+local j2 = vim.api.nvim_win_get_cursor(0)[1]
+assert(signs.revert_hunk(3))
+local after_revert_2 = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+
+-- Full-file deletion revert must not leave trailing blank line.
+vim.api.nvim_buf_set_lines(0, 0, -1, false, {})
+signs.refresh(0, true)
+assert(vim.wait(3000, function() return #signs.get_hunks(0) == 1 end, 20))
+assert(signs.revert_hunk(1))
+local after_full_revert = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+
+-- Unmodifiable buffer returns false without throwing.
+vim.bo.modifiable = false
+local unmod = signs.revert_hunk(1)
+vim.bo.modifiable = true
+return { j1 = j1, j2 = j2, afterRevert2 = after_revert_2, afterFullRevert = after_full_revert, unmod = unmod }
+`,
+			[]
+		])) as {
+			j1: number;
+			j2: number;
+			afterRevert2: string[];
+			afterFullRevert: string[];
+			unmod: boolean;
+		};
+
+		assert.equal(res.j1, 2);
+		assert.equal(res.j2, 3);
+		assert.deepEqual(res.afterRevert2, ['line 1', 'line 3', 'line 4', 'line 5']);
+		assert.deepEqual(res.afterFullRevert, ['line 1', 'line 2', 'line 3', 'line 4', 'line 5']);
+		assert.equal(res.unmod, false);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
+
+test('nido_git_blame cancels pending mouse card on clear_card(true), preserves BOM, and reschedules on TextChanged / InsertLeave', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-blame-bom-race-'));
+	let session: Session | undefined;
+	const cards: (GitBlameCardState | null)[] = [];
+	try {
+		await runGit(root, ['init']);
+		await runGit(root, ['config', 'user.name', 'Alice Dev']);
+		await runGit(root, ['config', 'user.email', 'alice@example.com']);
+		await runGit(root, ['config', 'core.autocrlf', 'false']);
+		await writeFile(join(root, 'bom.ts'), '\uFEFFconst a = 1;\nconst b = 2;\n');
+		await runGit(root, ['add', 'bom.ts']);
+		await runGit(root, ['commit', '-m', 'bom commit']);
+
+		session = await Session.create(root, (event) => {
+			if (event.type === 'gitBlameCard') {
+				cards.push(event.card);
+			}
+		});
+		await session.attach(80, 24);
+		await session.openFile('bom.ts');
+		await session.setInlineGitBlame(true);
+
+		// Wait for inline blame on UTF-8 BOM file and confirm it is NOT marked uncommitted.
+		const blameText = (await session.client.request('nvim_exec_lua', [
+			`local ns = vim.api.nvim_get_namespaces().nido_git_blame
+assert(vim.wait(4000, function() return #vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, {}) == 1 end, 20))
+return vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, { details = true })[1][4].virt_text[1][1]`,
+			[]
+		])) as string;
+		assert.match(blameText, /Alice Dev/);
+
+		// Normal-mode edit without CursorMoved must reschedule inline blame.
+		await session.client.request('nvim_exec_lua', [
+			`local ns = vim.api.nvim_get_namespaces().nido_git_blame
+vim.api.nvim_buf_set_lines(0, 0, 1, false, { 'const a = 99;' })
+vim.api.nvim_exec_autocmds('TextChanged', { buffer = 0 })
+assert(vim.wait(4000, function()
+  local marks = vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, { details = true })
+  return #marks == 1 and string.find(marks[1][4].virt_text[1][1], 'Uncommitted', 1, true) ~= nil
+end, 20))`,
+			[]
+		]);
+
+		// In-flight mouse show_card on committed line 2 cancelled by clear_card(true) must not emit gitBlameCard.
+		cards.length = 0;
+		const cancelled = (await session.client.request('nvim_exec_lua', [
+			`
+local blame = require('nido_git_blame')
+vim.api.nvim_win_set_cursor(0, { 2, 0 })
+local orig_sys = vim.system
+local deferred_cb
+local killed = false
+vim.system = function(cmd, opts, cb)
+  if vim.tbl_contains(cmd, 'show') then
+    deferred_cb = cb
+    return { kill = function() killed = true end, wait = function() end }
+  end
+  return orig_sys(cmd, opts, cb)
+end
+blame.show_card('mouse')
+vim.wait(2000, function() return deferred_cb ~= nil end, 10)
+blame.clear_card(true)
+if deferred_cb then
+  deferred_cb({ code = 0, stdout = 'body' })
+end
+vim.system = orig_sys
+return killed
+`,
+			[]
+		])) as boolean;
+		assert.equal(cancelled, true);
+		await new Promise((r) => setTimeout(r, 80));
+		assert.equal(
+			cards.some((c) => c !== null),
+			false
+		);
 	} finally {
 		await session?.stop();
 		await removeSessionWorkspace(root);

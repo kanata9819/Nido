@@ -1150,6 +1150,10 @@ export const japanese: Record<string, string> = {
 		'このフォルダーは、別のWSLのディストリビューションのものです。',
 	'Save unsaved editor changes before switching branches.':
 		'ブランチを切り替える前に、エディターの未保存の変更を保存してください。',
+	'Save unsaved editor changes before stashing changes.':
+		'変更をスタッシュする前に、エディターの未保存の変更を保存してください。',
+	'Save unsaved editor changes before applying a stash.':
+		'スタッシュを適用する前に、エディターの未保存の変更を保存してください。',
 	'Close this file or folder in the other workspace session first.':
 		'先に、ほかのワークスペースでこのファイルまたはフォルダーを閉じてください。',
 	'Language pack exceeds 128 KB.': '言語パックが128 KBを超えています。',

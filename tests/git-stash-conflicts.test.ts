@@ -104,3 +104,43 @@ return { line1 = line1, line2 = line2, lines = vim.api.nvim_buf_get_lines(0, 0, 
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('nido_conflicts supports custom conflict-marker-size > 7 and guards unmodifiable buffers', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-conflicts-size-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(
+			join(root, 'doc.md'),
+			[
+				'<<<<<<<<<< HEAD',
+				'Heading',
+				'=======',
+				'|||||||||| base',
+				'base',
+				'==========',
+				'theirs',
+				'>>>>>>>>>> feature'
+			].join('\n') + '\n'
+		);
+		session = await Session.create(root, () => {});
+		await session.attach(80, 24);
+		await session.openFile('doc.md');
+
+		const res = (await session.client.request('nvim_exec_lua', [
+			`local c = require('nido_conflicts')
+vim.bo.modifiable = false
+local unmod = c.resolve('ours')
+vim.bo.modifiable = true
+assert(c.jump(1))
+assert(c.resolve('ours'))
+return { unmod = unmod, lines = vim.api.nvim_buf_get_lines(0, 0, -1, false) }`,
+			[]
+		])) as { unmod: boolean; lines: string[] };
+
+		assert.equal(res.unmod, false);
+		assert.deepEqual(res.lines, ['Heading', '=======']);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});

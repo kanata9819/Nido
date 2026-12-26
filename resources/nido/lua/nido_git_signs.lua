@@ -333,6 +333,10 @@ api.nvim_create_autocmd('VimLeavePre', { callback = function()
   for buffer in pairs(active) do forget(buffer) end
 end })
 
+local function hunk_line(hunk, line_count)
+  return hunk[4] == 0 and math.min(hunk[3] + 1, line_count) or math.max(1, hunk[3])
+end
+
 --- Jump to the next (`delta > 0`) or previous (`delta < 0`) Git hunk in the current buffer.
 function M.jump_hunk(delta)
   local buf = api.nvim_get_current_buf()
@@ -340,29 +344,29 @@ function M.jump_hunk(delta)
   if not list or #list == 0 then
     return false
   end
+  local line_count = math.max(1, api.nvim_buf_line_count(buf))
   local line = api.nvim_win_get_cursor(0)[1]
   local target
   if delta > 0 then
     for _, hunk in ipairs(list) do
-      local start = math.max(1, hunk[3])
+      local start = hunk_line(hunk, line_count)
       if start > line then
         target = start
         break
       end
     end
-    target = target or math.max(1, list[1][3])
+    target = target or hunk_line(list[1], line_count)
   else
     for i = #list, 1, -1 do
-      local start = math.max(1, list[i][3])
+      local start = hunk_line(list[i], line_count)
       if start < line then
         target = start
         break
       end
     end
-    target = target or math.max(1, list[#list][3])
+    target = target or hunk_line(list[#list], line_count)
   end
-  local max_line = math.max(1, api.nvim_buf_line_count(buf))
-  api.nvim_win_set_cursor(0, { math.min(target, max_line), 0 })
+  api.nvim_win_set_cursor(0, { math.min(target, line_count), 0 })
   require('nido_scroll').center()
   return true
 end
@@ -377,9 +381,8 @@ local function find_hunk_at(buf, line)
   for idx, hunk in ipairs(list) do
     local start_b, count_b = hunk[3], hunk[4]
     if count_b == 0 then
-      local anchor = math.max(1, start_b)
       local sign_line = math.min(start_b + 1, line_count)
-      if line == anchor or line == sign_line then
+      if line == sign_line then
         return hunk, idx, #list
       end
     else
@@ -388,6 +391,12 @@ local function find_hunk_at(buf, line)
       if line >= start_line and line <= end_line then
         return hunk, idx, #list
       end
+    end
+  end
+  for idx, hunk in ipairs(list) do
+    local start_b, count_b = hunk[3], hunk[4]
+    if count_b == 0 and line == math.max(1, start_b) then
+      return hunk, idx, #list
     end
   end
   return nil
@@ -408,9 +417,20 @@ function M.clear_hunk_preview()
   end
 end
 
+local function ensure_fresh_hunks(buf)
+  if bases[buf] == nil or active[buf] then
+    return
+  end
+  local tick = api.nvim_buf_get_changedtick(buf)
+  if not rendered[buf] or rendered[buf].tick ~= tick then
+    M.refresh(buf, true)
+  end
+end
+
 --- Publish the inline Git hunk preview for `line_override` (or cursor line).
 function M.preview_hunk(line_override)
   local buf = api.nvim_get_current_buf()
+  ensure_fresh_hunks(buf)
   local target_line = line_override or api.nvim_win_get_cursor(0)[1]
   local hunk, idx, total = find_hunk_at(buf, target_line)
   if not hunk then
@@ -448,7 +468,7 @@ function M.preview_hunk(line_override)
       index = idx,
       total = total,
       kind = kind,
-      startLine = math.max(1, start_b),
+      startLine = hunk_line(hunk, math.max(1, api.nvim_buf_line_count(buf))),
       lineCount = count_b,
       oldStartLine = start_a,
       oldLines = old_lines,
@@ -484,6 +504,10 @@ api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI', 'TextChangedP' }, {
 --- Revert the Git hunk at `line_override` (or the cursor) in the current buffer back to HEAD.
 function M.revert_hunk(line_override)
   local buf = api.nvim_get_current_buf()
+  if not vim.bo[buf].modifiable then
+    return false
+  end
+  ensure_fresh_hunks(buf)
   local cache = decoded[buf]
   if not cache or type(cache.text) ~= 'string' then
     return false
@@ -501,6 +525,13 @@ function M.revert_hunk(line_override)
   end
   local replace_start = count_b == 0 and start_b or (start_b - 1)
   local replace_end = replace_start + count_b
+  if count_b == 0 and start_b == 0 then
+    local lines = api.nvim_buf_get_lines(buf, 0, -1, false)
+    if #lines == 1 and lines[1] == ''
+        and api.nvim_buf_call(buf, function() return vim.fn.wordcount().bytes == 0 end) then
+      replace_end = 1
+    end
+  end
   api.nvim_buf_set_lines(buf, replace_start, replace_end, false, replacement)
   M.clear_hunk_preview()
   M.refresh(buf, true)
@@ -514,11 +545,12 @@ function M.get_hunks(buf)
   if not list or #list == 0 then
     return {}
   end
+  local line_count = math.max(1, api.nvim_buf_line_count(buf))
   local result = {}
   for _, hunk in ipairs(list) do
     local removed, start_b, added = hunk[2], hunk[3], hunk[4]
     if added == 0 then
-      local line = math.max(1, start_b)
+      local line = hunk_line(hunk, line_count)
       result[#result + 1] = { start = line, ['end'] = line, kind = 'deleted' }
     elseif removed == 0 then
       local line = math.max(1, start_b)

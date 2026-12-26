@@ -7,20 +7,25 @@ local function find_blocks(buf)
   local blocks = {}
   local i = 1
   while i <= #lines do
-    if lines[i]:match('^<<<<<<<') then
+    local open_markers = lines[i]:match('^<<<<<<<+')
+    if open_markers then
+      local n = #open_markers
+      local base_pat = '^' .. string.rep('|', n)
+      local sep_pat = '^' .. string.rep('=', n) .. '%s*$'
+      local end_pat = '^' .. string.rep('>', n)
       local start_line = i
       local base_line, sep_line, end_line
       local j = i + 1
       while j <= #lines do
         local line = lines[j]
-        if not sep_line and not base_line and line:match('^|||||||') then
+        if not sep_line and not base_line and line:match(base_pat) then
           base_line = j
-        elseif not sep_line and line:match('^=======%s*$') then
+        elseif not sep_line and line:match(sep_pat) then
           sep_line = j
-        elseif sep_line and line:match('^>>>>>>>') then
+        elseif sep_line and line:match(end_pat) then
           end_line = j
           break
-        elseif line:match('^<<<<<<<') then
+        elseif line:match('^<<<<<<<+') then
           break
         end
         j = j + 1
@@ -80,6 +85,9 @@ function M.resolve(choice)
     return false
   end
   local buf = vim.api.nvim_get_current_buf()
+  if not vim.bo[buf].modifiable then
+    return false
+  end
   local blocks, lines = find_blocks(buf)
   if #blocks == 0 then
     return false

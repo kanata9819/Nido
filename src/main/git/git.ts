@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { realpath, stat } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, relative } from 'node:path';
 import { promisify } from 'node:util';
 import type {
 	GitBlameInfo,
@@ -14,7 +14,7 @@ import type {
 	GitStashEntry,
 	GitSyncState
 } from '../../shared/types';
-import { parseWslPath, wslHostPath } from '../../shared/wsl';
+import { hostPath, parseWslPath, relativeToRoot, wslHostPath } from '../../shared/wsl';
 import { gitInvocation } from './gitProcess';
 
 // Git commands for the Git panel and Git browser. Every command runs the git executable, or
@@ -878,14 +878,15 @@ export async function gitStashDrop(cwd: string, ref: string): Promise<void> {
 }
 
 /**
- * Extract a single-hunk unified diff patch containing `line` (1-based) on the staged (old) or
- * unstaged (new) side, or `null` if no hunk covers `line`.
+ * Extract a single-hunk unified diff patch containing `line` (1-based) on the index/working-tree
+ * (`+`) side, or `null` if no hunk covers `line`.
  */
-export function extractHunkPatch(diff: string, line: number, staged: boolean): string | null {
+export function extractHunkPatch(diff: string, line: number, _staged?: boolean): string | null {
+	void _staged;
 	if (!diff || line < 1) {
 		return null;
 	}
-	const lines = diff.split(/\r?\n/);
+	const lines = diff.split('\n');
 	const firstHunk = lines.findIndex((entry) => entry.startsWith('@@ '));
 	if (firstHunk < 0) {
 		return null;
@@ -904,8 +905,8 @@ export function extractHunkPatch(diff: string, line: number, staged: boolean): s
 		if (!match) {
 			continue;
 		}
-		const start = Number(staged ? match[1] : match[3]);
-		const countRaw = staged ? match[2] : match[4];
+		const start = Number(match[3]);
+		const countRaw = match[4];
 		const count = countRaw === undefined ? 1 : Number(countRaw);
 		const end = count === 0 ? start : start + count - 1;
 		const covers =
@@ -920,6 +921,35 @@ export function extractHunkPatch(diff: string, line: number, staged: boolean): s
 	return null;
 }
 
+async function canonicalPath(filePath: string): Promise<string> {
+	try {
+		return await realpath(filePath);
+	} catch {
+		const dir = await realpath(dirname(filePath)).catch(() => dirname(filePath));
+		return join(dir, basename(filePath));
+	}
+}
+
+async function resolveGitFileTarget(
+	cwd: string,
+	filePath: string
+): Promise<{ root: string; relPath: string }> {
+	if (isAbsolute(filePath) || filePath.startsWith('/') || filePath.startsWith('\\\\')) {
+		const targetHost = hostPath(cwd, filePath);
+		const root = await gitWorkTreeRoot(dirname(targetHost));
+		const [realRoot, realTarget] = await Promise.all([
+			canonicalPath(root),
+			canonicalPath(targetHost)
+		]);
+		const relPath =
+			relativeToRoot(realRoot, realTarget) ??
+			relative(realRoot, realTarget).replaceAll('\\', '/');
+		return { root, relPath };
+	}
+	const root = await gitWorkTreeRoot(cwd);
+	return { root, relPath: filePath.replaceAll('\\', '/') };
+}
+
 /** Stage (`staged = false`) or unstage (`staged = true`) the single Git hunk at `line`. */
 export async function gitStageHunk(
 	cwd: string,
@@ -927,15 +957,19 @@ export async function gitStageHunk(
 	line: number,
 	staged: boolean
 ): Promise<void> {
-	const root = await gitWorkTreeRoot(cwd);
+	const { root, relPath } = await resolveGitFileTarget(cwd, path);
 	const diff = await git(root, [
 		...diffConfig,
+		'-c',
+		'diff.noprefix=false',
 		'diff',
 		'--no-ext-diff',
-		'-U3',
+		'--no-textconv',
+		'--no-color',
+		'-U0',
 		...(staged ? ['--cached'] : []),
 		'--',
-		path
+		relPath
 	]);
 	const patch = extractHunkPatch(diff, line, staged);
 	if (!patch) {
@@ -947,8 +981,8 @@ export async function gitStageHunk(
 
 /** Blame metadata for `line` (1-based) in `path`. */
 export async function gitBlameLine(cwd: string, path: string, line: number): Promise<GitBlameInfo> {
-	const root = await gitWorkTreeRoot(cwd);
-	const output = await git(root, ['blame', '--porcelain', `-L${line},${line}`, '--', path]);
+	const { root, relPath } = await resolveGitFileTarget(cwd, path);
+	const output = await git(root, ['blame', '--porcelain', `-L${line},${line}`, '--', relPath]);
 	const lines = output.split(/\r?\n/);
 	const hash = lines[0]?.split(/\s+/)[0] ?? '';
 	const uncommitted = /^0+$/.test(hash);
