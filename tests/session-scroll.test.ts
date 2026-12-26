@@ -757,6 +757,8 @@ test('upward pixel scrolling at the beginning never exposes cached rows or a fra
 		await session.openFile('rows.txt');
 		await session.setRelativeLineNumbers(true);
 		await session.input('200Gzt');
+		await session.client.request('nvim_exec_lua', ['vim.cmd.redraw()', []]);
+		await session.client.request('nvim_eval', ['1']);
 		await session.prefetchScroll();
 		await session.scroll(-1000, false, true);
 		await session.prefetchScroll();
@@ -776,6 +778,8 @@ test('upward pixel scrolling at the beginning never exposes cached rows or a fra
 			assert.equal(grid.hasUpperRows, false, `delta ${delta}: ${JSON.stringify(frames)}`);
 		}
 		await session.input('200Gzt');
+		await session.client.request('nvim_exec_lua', ['vim.cmd.redraw()', []]);
+		await session.client.request('nvim_eval', ['1']);
 		await session.prefetchScroll();
 		for (let step = 0; step < 180; step++) {
 			await session.scroll(-1.3, false, true);
@@ -842,6 +846,9 @@ test('idle scroll warmup publishes rows on both sides before either cache fills'
 		await session.attach(80, 25);
 		await session.openFile('rows.txt');
 		await session.input('400Gzt');
+		// nvim_input acknowledges queued keys before the initial buffer/viewport redraw arrives.
+		await session.client.request('nvim_exec_lua', ['vim.cmd.redraw()', []]);
+		await session.client.request('nvim_eval', ['1']);
 		const initialFuture = grid.futureRows.length;
 		await session.prefetchScroll(true, false, true);
 		assert.ok(depths.length > 2);
@@ -931,6 +938,8 @@ test('scroll prefetch caches upper rows without changing the view, cursor or buf
 			}
 		}
 		await session.input('175Gzt');
+		await session.client.request('nvim_exec_lua', ['vim.cmd.redraw()', []]);
+		await session.client.request('nvim_eval', ['1']);
 		await session.prefetchScroll();
 		await session.scroll(-70, true, true);
 		assert.equal(grid.hasUpperRows, true, 'an upward page jump retains earlier cached rows');

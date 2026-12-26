@@ -1271,6 +1271,8 @@ return ready`,
 			text([future[2].slice(0, -3)])
 		);
 		await session.input('gg');
+		await session.client.request('nvim_exec_lua', ['vim.cmd.redraw()', []]);
+		await session.client.request('nvim_eval', ['1']);
 		await session.prefetchScroll(true);
 		assert.equal(grid.futureRows.length, 256, 'BOF still permits downward prefetch');
 		await session.input('Gzt');
@@ -1479,6 +1481,7 @@ test('buffer switches discard cached rows and cancel an unfinished prefetch', as
 		await session.input('400Gzt');
 		// nvim_input acknowledges queued keys before the initial viewport has been drawn.
 		await session.client.request('nvim_exec_lua', ['vim.cmd.redraw()', []]);
+		await session.client.request('nvim_eval', ['1']);
 		await session.prefetchScroll(true);
 		assert.equal(grid.futureRows.length, 256);
 		assert.match(grid.futureRows[0].map((cell) => cell.text).join(''), /old_ROW_/);
