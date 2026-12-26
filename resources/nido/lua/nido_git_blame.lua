@@ -249,6 +249,15 @@ local function run_blame(buf, line, on_result)
   end)
 end
 
+local function utf8_lead(line, col)
+  while col > 1 do
+    local b = line:byte(col)
+    if not b or b < 0x80 or b >= 0xC0 then break end
+    col = col - 1
+  end
+  return col
+end
+
 local function render_inline(buf, line, tick, root, info)
   clear_extmark(buf)
   if not enabled or stopped or not api.nvim_buf_is_valid(buf)
@@ -271,15 +280,18 @@ local function render_inline(buf, line, tick, root, info)
     local sum = info.summary ~= '' and (' · ' .. truncate_text(info.summary, 56)) or ''
     label = '   ' .. who .. when .. sum
   end
+  local has_diag = #vim.diagnostic.get(buf, { lnum = line - 1 }) > 0
   current_blame = {
     buf = buf,
     line = line,
     tick = tick,
     root = root,
     info = info,
+    label = label,
     labelWidth = vim.fn.strdisplaywidth(label),
+    visible = not has_diag,
   }
-  if #vim.diagnostic.get(buf, { lnum = line - 1 }) > 0 then
+  if has_diag then
     return
   end
   api.nvim_buf_set_extmark(buf, ns, line - 1, 0, {
@@ -345,6 +357,7 @@ function M.show_card(source)
     pcall(function() require('nido_hover').clear() end)
     pcall(function() require('nido_diagnostics').hide() end)
     pcall(function() require('nido_code_actions').clear() end)
+    pcall(function() require('nido_git_signs').clear_hunk_preview() end)
   end
   local line = api.nvim_win_get_cursor(0)[1]
   local tick = api.nvim_buf_get_changedtick(buf)
@@ -380,7 +393,7 @@ function M.show_card(source)
 end
 
 function M.hover_at(screenrow, screencol)
-  if not enabled or stopped or not current_blame then
+  if not enabled or stopped or not current_blame or not current_blame.visible then
     return false
   end
   local win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
@@ -388,7 +401,8 @@ function M.hover_at(screenrow, screencol)
     return false
   end
   local text = api.nvim_buf_get_lines(buf, current_blame.line - 1, current_blame.line, false)[1] or ''
-  local sp = vim.fn.screenpos(win, current_blame.line, math.max(1, #text))
+  local last_col = #text == 0 and 1 or utf8_lead(text, #text)
+  local sp = vim.fn.screenpos(win, current_blame.line, last_col)
   if sp.row == 0 or sp.row ~= screenrow then
     return false
   end
@@ -415,7 +429,41 @@ function M.set_enabled(flag)
   end
 end
 
-api.nvim_create_autocmd({ 'CursorMoved', 'BufEnter', 'BufWritePost', 'FocusGained' }, {
+api.nvim_create_autocmd('CursorMoved', {
+  callback = function()
+    M.clear_card(false)
+    if enabled then
+      schedule_inline()
+    end
+  end,
+})
+api.nvim_create_autocmd('DiagnosticChanged', {
+  callback = function(event)
+    if not enabled or stopped or not current_blame or current_blame.buf ~= event.buf then
+      return
+    end
+    local buf = current_blame.buf
+    if not api.nvim_buf_is_valid(buf) or api.nvim_get_current_buf() ~= buf then
+      return
+    end
+    local has_diag = #vim.diagnostic.get(buf, { lnum = current_blame.line - 1 }) > 0
+    if has_diag and current_blame.visible then
+      clear_extmark(buf)
+      current_blame.visible = false
+      M.clear_card(true)
+    elseif not has_diag and not current_blame.visible and vim.fn.mode(1) == 'n'
+        and api.nvim_win_get_cursor(0)[1] == current_blame.line then
+      current_blame.visible = true
+      api.nvim_buf_set_extmark(buf, ns, current_blame.line - 1, 0, {
+        virt_text = { { current_blame.label, 'NidoGitBlame' } },
+        virt_text_pos = 'eol',
+        hl_mode = 'combine',
+        priority = 10,
+      })
+    end
+  end,
+})
+api.nvim_create_autocmd({ 'BufEnter', 'BufWritePost', 'FocusGained' }, {
   callback = function()
     if enabled then
       schedule_inline()

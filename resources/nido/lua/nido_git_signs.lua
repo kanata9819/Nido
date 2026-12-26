@@ -437,6 +437,7 @@ function M.preview_hunk(line_override)
   pcall(function() require('nido_hover').clear() end)
   pcall(function() require('nido_diagnostics').hide() end)
   pcall(function() require('nido_code_actions').clear() end)
+  pcall(function() require('nido_git_blame').clear_card(false) end)
   preview_generation = preview_generation + 1
   preview_visible = true
   if vim.g.nido_channel then

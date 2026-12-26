@@ -6,7 +6,7 @@ import { clickedCell } from './editorClick';
 const HOVER_DELAY_MS = 350;
 const LEAVE_DELAY_MS = 180;
 const BLOCKING_POPUP_SELECTOR =
-	'[data-completion-menu], [data-diagnostic-information], [data-code-actions], [data-g-guide], [data-neovim-ui], [data-type-information]:focus-within';
+	'[data-completion-menu], [data-diagnostic-information], [data-code-actions], [data-git-hunk-preview], [data-git-blame-card]:focus-within, [data-g-guide], [data-neovim-ui], [data-type-information]:focus-within';
 
 interface UseEditorHoverOptions {
 	id: string;
