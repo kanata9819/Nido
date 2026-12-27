@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { onNidoEvent } from '../../nidoEvents';
 import { useI18n } from '../../i18n';
@@ -58,7 +58,7 @@ function SignatureLabel({
  * Non-focus-stealing signature help popup shown near the cursor when typing function calls
  * or pressing Ctrl+Shift+Space.
  */
-export default function SignatureHelp({
+const SignatureHelp = memo(function SignatureHelp({
 	id,
 	input,
 	fontFamily,
@@ -218,4 +218,6 @@ export default function SignatureHelp({
 			</div>
 		</OverlayPresence>
 	);
-}
+});
+
+export default SignatureHelp;

@@ -1,5 +1,6 @@
 import { useI18n } from '../i18n';
 import {
+	memo,
 	useEffect,
 	useLayoutEffect,
 	useRef,
@@ -119,7 +120,7 @@ function sameStructure(
  * Sticky scroll: the header lines of the scopes that contain the top of the window, pinned
  * above the editor. Clicking a header jumps to it; holding Shift over one shows its end line.
  */
-export default function StickyScroll({
+const StickyScroll = memo(function StickyScroll({
 	id,
 	grid,
 	paintRef,
@@ -509,4 +510,6 @@ export default function StickyScroll({
 			})}
 		</div>
 	);
-}
+});
+
+export default StickyScroll;

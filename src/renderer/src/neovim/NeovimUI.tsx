@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import {
+	memo,
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+	type RefObject
+} from 'react';
 import { Search, Terminal, X } from 'lucide-react';
 import {
 	splitCommandContent,
@@ -60,7 +68,7 @@ function CommandLine({
  * Nido's own drawing of Neovim's command line, messages and command-line completion (Neovim's
  * ext_cmdline, ext_messages and ext_popupmenu UI), from the state the main process sends.
  */
-export default function NeovimUI({
+const NeovimUI = memo(function NeovimUI({
 	id,
 	grid,
 	input,
@@ -299,7 +307,9 @@ export default function NeovimUI({
 			</OverlayPresence>
 		</>
 	);
-}
+});
+
+export default NeovimUI;
 
 /** The command-line completion items to draw, positioned in the full list's height. */
 function CompletionRows({

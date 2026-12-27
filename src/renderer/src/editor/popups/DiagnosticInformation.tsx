@@ -1,5 +1,5 @@
 import { onNidoEvent } from '../../nidoEvents';
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import {
 	Check,
 	ChevronDown,
@@ -186,7 +186,7 @@ function DiagnosticItem({
  * The diagnostic card: the errors and warnings at the cursor, shown after a jump with [d/]d or
  * on request. While it has focus, [d and ]d (with a count) jump on to the next diagnostic.
  */
-export default function DiagnosticInformation({
+const DiagnosticInformation = memo(function DiagnosticInformation({
 	id,
 	input,
 	fontFamily,
@@ -393,4 +393,6 @@ export default function DiagnosticInformation({
 			</div>
 		</OverlayPresence>
 	);
-}
+});
+
+export default DiagnosticInformation;

@@ -18,7 +18,7 @@ const overscan = 8;
  * The insert-mode completion menu, drawn by Nido instead of Neovim's own popup menu. It
  * follows Neovim's popupmenu_* redraw events and appears next to the cursor.
  */
-export default function CompletionMenu({
+const CompletionMenu = memo(function CompletionMenu({
 	id,
 	grid,
 	input,
@@ -132,7 +132,9 @@ export default function CompletionMenu({
 			</div>
 		</OverlayPresence>
 	);
-}
+});
+
+export default CompletionMenu;
 
 /** One completion item: its kind's icon, the word and its detail. */
 const CompletionItem = memo(function CompletionItem({
