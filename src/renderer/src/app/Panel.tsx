@@ -312,19 +312,25 @@ export function Panel({
 			);
 	}
 
+	const closeIfUnlocked = (): void => {
+		if (!modal.current?.querySelector('[data-panel-locked]')) {
+			focusEditor();
+		}
+	};
+
 	return (
 		<OverlayPresence>
 			<div
 				key={opening.generation}
-				className={`${styles.scrim} ${['git', 'github', 'history'].includes(panel) ? styles.gitScrim : ''} ${panel === 'search' ? styles.searchScrim : ''}`}
+				className={`${styles.scrim} ${['git', 'github', 'history', 'fileHistory'].includes(panel) ? styles.gitScrim : ''} ${panel === 'search' ? styles.searchScrim : ''}`}
 				onMouseDown={(event) => {
 					if (event.target === event.currentTarget) {
-						focusEditor();
+						closeIfUnlocked();
 					}
 				}}
 			>
 				<div
-					className={`${styles.palette} ${['git', 'github', 'history'].includes(panel) ? styles.gitPalette : ''} ${panel === 'search' ? styles.searchPalette : ''}`}
+					className={`${styles.palette} ${['git', 'github', 'history', 'fileHistory'].includes(panel) ? styles.gitPalette : ''} ${panel === 'search' ? styles.searchPalette : ''}`}
 					role="dialog"
 					aria-modal="true"
 					aria-label={panel === 'settings' ? t('Settings') : t(`${panel} palette`)}
@@ -341,7 +347,7 @@ export function Panel({
 							)}
 						</span>
 						<div className={styles.headingSlot} ref={setHeadingSlot} />
-						<button aria-label={t('Close palette')} onClick={focusEditor}>
+						<button aria-label={t('Close palette')} onClick={closeIfUnlocked}>
 							<X size={17} />
 						</button>
 					</div>

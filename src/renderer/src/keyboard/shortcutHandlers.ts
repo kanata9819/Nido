@@ -71,6 +71,10 @@ export function handleEscape(context: ShortcutContext, shortcut: Shortcut): bool
 	if (!panel && !leader && idle && waking) {
 		return true;
 	}
+	if (panel && context.modal.current?.querySelector('[data-panel-locked]')) {
+		consume();
+		return true;
+	}
 	if (panel || leader || focusedInput !== 'editor') {
 		consume();
 		focusEditor();
