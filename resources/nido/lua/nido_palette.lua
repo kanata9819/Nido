@@ -137,12 +137,17 @@ local function restore()
   saved = {}
 end
 
+local function is_diagnostic_group(name)
+  return name:match('^Diagnostic') ~= nil or name == 'ErrorMsg' or name == 'WarningMsg'
+end
+
 local function remap(surface, syntax)
   for name, attributes in pairs(api.nvim_get_hl(0, {})) do
     if not attributes.link then
       local changed
       if attributes.fg then
-        local replacement = (surface and surface[attributes.fg]) or (syntax and syntax[attributes.fg])
+        local replacement = (surface and surface[attributes.fg])
+          or (syntax and not is_diagnostic_group(name) and syntax[attributes.fg])
         if replacement then
           changed = vim.deepcopy(attributes)
           changed.fg = replacement

@@ -1510,3 +1510,35 @@ test('syntax highlighting themes recolor tokens independently of UI surface pale
 		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
 });
+
+test('syntax highlighting themes preserve diagnostic and message colors', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-syntax-diag-'));
+	let session: Session | undefined;
+	const readFg = async (name: string): Promise<number | undefined> =>
+		(
+			(await session!.client.request('nvim_exec_lua', [
+				'return vim.api.nvim_get_hl(0, { name = ..., link = false })',
+				[name]
+			])) as { fg?: number }
+		).fg;
+
+	try {
+		session = await Session.create(root, () => {});
+		await session.attach(80, 24);
+
+		for (const theme of ['gruvbox', 'monokai', 'tokyo-night'] as const) {
+			await session.applySyntaxTheme(theme);
+			assert.equal(await readFg('DiagnosticError'), 0xf44747);
+			assert.equal(await readFg('DiagnosticWarn'), 0xdcdcaa);
+			assert.equal(await readFg('DiagnosticInfo'), 0x569cd6);
+			assert.equal(await readFg('DiagnosticHint'), 0x569cd6);
+			assert.equal(await readFg('ErrorMsg'), 0xf44747);
+			assert.equal(await readFg('WarningMsg'), 0xdcdcaa);
+			assert.notEqual(await readFg('@keyword'), 0x569cd6);
+			assert.notEqual(await readFg('@function.method'), 0xdcdcaa);
+		}
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});
