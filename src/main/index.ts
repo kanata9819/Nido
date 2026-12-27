@@ -79,6 +79,9 @@ const gotSingleInstanceLock = allowMultipleInstances ? true : app.requestSingleI
 if (!gotSingleInstanceLock) {
 	app.quit();
 } else {
+	let rendererReady = false;
+	const pendingCliCalls: { argv: string[]; cwd: string }[] = [];
+
 	const dispatchCliTargets = async (argv: string[], cwd: string): Promise<void> => {
 		const locations = parseCliArgs(argv, cwd, app.isPackaged);
 		if (locations.length === 0) {
@@ -97,7 +100,12 @@ if (!gotSingleInstanceLock) {
 			}
 			window.focus();
 		}
-		void dispatchCliTargets(argv, workingDirectory || process.cwd());
+		const cwd = workingDirectory || process.cwd();
+		if (!rendererReady) {
+			pendingCliCalls.push({ argv, cwd });
+			return;
+		}
+		void dispatchCliTargets(argv, cwd);
 	});
 
 	app.whenReady()
@@ -233,11 +241,16 @@ if (!gotSingleInstanceLock) {
 				initialLayout
 			});
 			window.webContents.once('did-finish-load', () => {
+				rendererReady = true;
 				if (installed) {
 					const timer = setTimeout(() => void updates.check(false), 5000);
 					window.once('closed', () => clearTimeout(timer));
 				}
 				void dispatchCliTargets(process.argv, process.cwd());
+				while (pendingCliCalls.length > 0) {
+					const call = pendingCliCalls.shift()!;
+					void dispatchCliTargets(call.argv, call.cwd).catch(() => {});
+				}
 			});
 			// Load the renderer from the Vite dev server in development, or from the built files.
 			if (process.env.ELECTRON_RENDERER_URL) {
