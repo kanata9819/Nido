@@ -152,56 +152,48 @@ export function validateLanguagePack(value: unknown, bundled = false): LanguageP
 	) as unknown as LanguagePackManifest;
 }
 
-/**
- * Load every pack: bundled ones first, then the user's. A pack is a folder with pack.json or a
- * single .json file. Invalid or duplicate packs are skipped and reported in `errors`.
- */
-export async function discoverLanguagePacks(
-	resources: string,
-	directory?: string
-): Promise<LanguagePackConfiguration> {
-	const packs: LanguagePackDefinition[] = [];
-	const errors: string[] = [];
-	const folders: [string, boolean][] = [[join(resources, 'nido/language-packs'), true]];
-	if (directory) {
-		folders.push([directory, false]);
+interface LoadedPackFolder {
+	bundled: boolean;
+	folderError?: string;
+	items: { name: string; content?: string; error?: unknown }[];
+}
+
+async function loadPackFolder(folder: string, bundled: boolean): Promise<LoadedPackFolder> {
+	let entries;
+	try {
+		entries = await readdir(folder, { withFileTypes: true });
+	} catch (error) {
+		return {
+			bundled,
+			folderError:
+				(error as NodeJS.ErrnoException).code !== 'ENOENT' ? String(error) : undefined,
+			items: []
+		};
 	}
-	const loadedFolders = await Promise.all(
-		folders.map(async ([folder, bundled]) => {
-			let entries;
+	const candidates = entries
+		.filter((entry) => entry.isDirectory() || entry.name.endsWith('.json'))
+		.sort((a, b) => a.name.localeCompare(b.name));
+	const items = await Promise.all(
+		candidates.map(async (entry) => {
+			const path = entry.isDirectory()
+				? join(folder, entry.name, 'pack.json')
+				: join(folder, entry.name);
 			try {
-				entries = await readdir(folder, { withFileTypes: true });
+				if ((await stat(path)).size > 128_000) {
+					throw new Error('Language pack exceeds 128 KB.');
+				}
+				return { name: entry.name, content: await readFile(path, 'utf8') };
 			} catch (error) {
-				return {
-					bundled,
-					folderError:
-						(error as NodeJS.ErrnoException).code !== 'ENOENT'
-							? String(error)
-							: undefined,
-					items: [] as { name: string; content?: string; error?: unknown }[]
-				};
+				return { name: entry.name, error };
 			}
-			const candidates = entries
-				.filter((entry) => entry.isDirectory() || entry.name.endsWith('.json'))
-				.sort((a, b) => a.name.localeCompare(b.name));
-			const items = await Promise.all(
-				candidates.map(async (entry) => {
-					const path = entry.isDirectory()
-						? join(folder, entry.name, 'pack.json')
-						: join(folder, entry.name);
-					try {
-						if ((await stat(path)).size > 128_000) {
-							throw new Error('Language pack exceeds 128 KB.');
-						}
-						return { name: entry.name, content: await readFile(path, 'utf8') };
-					} catch (error) {
-						return { name: entry.name, error };
-					}
-				})
-			);
-			return { bundled, folderError: undefined, items };
 		})
 	);
+	return { bundled, folderError: undefined, items };
+}
+
+function mergeLoadedFolders(loadedFolders: LoadedPackFolder[]): LanguagePackConfiguration {
+	const packs: LanguagePackDefinition[] = [];
+	const errors: string[] = [];
 	for (const { bundled, folderError, items } of loadedFolders) {
 		if (folderError) {
 			errors.push(folderError);
@@ -230,6 +222,24 @@ export async function discoverLanguagePacks(
 }
 
 /**
+ * Load every pack: bundled ones first, then the user's. A pack is a folder with pack.json or a
+ * single .json file. Invalid or duplicate packs are skipped and reported in `errors`.
+ */
+export async function discoverLanguagePacks(
+	resources: string,
+	directory?: string
+): Promise<LanguagePackConfiguration> {
+	const folders: [string, boolean][] = [[join(resources, 'nido/language-packs'), true]];
+	if (directory) {
+		folders.push([directory, false]);
+	}
+	const loadedFolders = await Promise.all(
+		folders.map(([folder, bundled]) => loadPackFolder(folder, bundled))
+	);
+	return mergeLoadedFolders(loadedFolders);
+}
+
+/**
  * The user's language packs and which packs are disabled (stored in
  * language-packs-state.json). Reads and writes run one at a time.
  */
@@ -237,6 +247,7 @@ export class LanguagePacks {
 	readonly directory: string;
 	private readonly settingsPath: string;
 	private writing: Promise<unknown> = Promise.resolve();
+	private bundledFolder?: Promise<LoadedPackFolder>;
 
 	constructor(
 		private resources: string,
@@ -250,14 +261,23 @@ export class LanguagePacks {
 		return this.enqueue(() => this.read());
 	}
 
+	private loadBundledFolder(): Promise<LoadedPackFolder> {
+		if (!this.bundledFolder) {
+			this.bundledFolder = loadPackFolder(join(this.resources, 'nido/language-packs'), true);
+		}
+		return this.bundledFolder;
+	}
+
 	private async read(): Promise<LanguagePackConfiguration> {
-		const [config, settingsResult] = await Promise.all([
-			discoverLanguagePacks(this.resources, this.directory),
+		const [bundled, user, settingsResult] = await Promise.all([
+			this.loadBundledFolder(),
+			loadPackFolder(this.directory, false),
 			readFile(this.settingsPath, 'utf8').then(
 				(content) => ({ content }),
 				(error: unknown) => ({ error })
 			)
 		]);
+		const config = mergeLoadedFolders([bundled, user]);
 		try {
 			if ('error' in settingsResult) {
 				throw settingsResult.error;
