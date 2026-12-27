@@ -18,6 +18,8 @@ export interface Decoration {
 	warnings?: number;
 }
 
+const lastDecorationsByRoot = new Map<string, Record<string, Decoration>>();
+
 /**
  * Combine Git marks with diagnostics: `problems` (counted per file) and `diagnostics` (the
  * most severe level per file). Then add each file's marks to every folder above it, up to
@@ -27,7 +29,8 @@ export function fileDecorations(
 	root: string,
 	git: Record<string, Decoration>,
 	diagnostics: Record<string, number> = {},
-	problems: NonNullable<SessionState['problems']> = []
+	problems: NonNullable<SessionState['problems']> = [],
+	previous?: Record<string, Decoration>
 ): Record<string, Decoration> {
 	const result: Record<string, Decoration> = {};
 	for (const [path, decoration] of Object.entries(git)) {
@@ -86,6 +89,31 @@ export function fileDecorations(
 			}
 			parent = parent.slice(0, parent.lastIndexOf('/'));
 		}
+	}
+	const prevMap = previous ?? (boundary ? lastDecorationsByRoot.get(boundary) : undefined);
+	if (prevMap) {
+		for (const [path, decoration] of Object.entries(result)) {
+			const prev = prevMap[path];
+			if (
+				prev &&
+				prev.code === decoration.code &&
+				prev.title === decoration.title &&
+				prev.diagnostic === decoration.diagnostic &&
+				prev.errors === decoration.errors &&
+				prev.warnings === decoration.warnings
+			) {
+				result[path] = prev;
+			}
+		}
+	}
+	if (!previous && boundary) {
+		if (lastDecorationsByRoot.size >= 16 && !lastDecorationsByRoot.has(boundary)) {
+			const oldest = lastDecorationsByRoot.keys().next().value;
+			if (oldest !== undefined) {
+				lastDecorationsByRoot.delete(oldest);
+			}
+		}
+		lastDecorationsByRoot.set(boundary, result);
 	}
 	return result;
 }
