@@ -1,5 +1,5 @@
 import { dialog, nativeTheme, shell, type BrowserWindow } from 'electron';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import { release } from 'node:os';
 import {
 	glassThemes,
@@ -65,6 +65,9 @@ export function registerAppHandlers({
 		});
 		if (canceled || filePaths.length === 0) {
 			return null;
+		}
+		if ((await stat(filePaths[0])).size > 1_048_576) {
+			throw new Error('Settings file is too large.');
 		}
 		const content = await readFile(filePaths[0], 'utf8');
 		if (Buffer.byteLength(content, 'utf8') > 1_048_576) {

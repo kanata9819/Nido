@@ -148,7 +148,7 @@ export class Session {
 			this.workspace,
 			this.client,
 			this.interaction,
-			() => !!this.terminal
+			() => !!(this.terminal || this.terminalStarting)
 		);
 		this.history = new SessionHistory(
 			this.workspace,
@@ -892,8 +892,8 @@ end`,
 			return ['unavailable'];
 		}
 		const blockers: SleepBlocker[] = [];
-		// A hidden terminal panel still runs its shell.
-		if (this.terminal) {
+		// A hidden terminal panel still runs (or is starting) its shell.
+		if (this.terminal || this.terminalStarting) {
 			blockers.push('terminal');
 		}
 		const debug = this.state.debug?.status;

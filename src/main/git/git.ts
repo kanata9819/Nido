@@ -196,9 +196,17 @@ async function repoRelativeFile(
 	filePath: string
 ): Promise<{ root: string; relative: string }> {
 	const root = await gitWorkTreeRoot(cwd);
-	const target = isAbsolute(filePath) ? resolve(filePath) : resolve(root, filePath);
-	const rel = relative(root, target).replaceAll('\\', '/');
-	if (!rel || rel === '.' || rel.startsWith('..') || isAbsolute(rel)) {
+	const isAbs = isAbsolute(filePath) || filePath.startsWith('/') || filePath.startsWith('\\\\');
+	const target = isAbs ? hostPath(cwd, filePath) : resolve(root, filePath);
+	const [realRoot, realTarget] = await Promise.all([canonicalPath(root), canonicalPath(target)]);
+	const isWsl = Boolean(parseWslPath(realRoot) || parseWslPath(realTarget));
+	const rel = (
+		isWsl
+			? relativeToRoot(realRoot, realTarget)
+			: (relativeToRoot(realRoot, realTarget) ??
+				relative(realRoot, realTarget).replaceAll('\\', '/'))
+	)?.replaceAll('\\', '/');
+	if (!rel || rel === '.' || rel === '..' || rel.startsWith('../') || isAbsolute(rel)) {
 		throw new Error('File is outside the Git repository.');
 	}
 	return { root, relative: rel };
@@ -1191,7 +1199,12 @@ export async function gitBlameLine(cwd: string, path: string, line: number): Pro
 }
 
 function normalizeWorktreePath(value: string): string {
-	const resolved = parseWslPath(value) ? value.replace(/\/+$/, '') : resolve(value);
+	const wsl = parseWslPath(value);
+	if (wsl) {
+		const normalized = wsl.path.replace(/\/+$/, '') || '/';
+		return `wsl://${wsl.distribution.toLowerCase()}${normalized}`;
+	}
+	const resolved = resolve(value);
 	return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
 }
 
