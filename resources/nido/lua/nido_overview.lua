@@ -3,10 +3,18 @@ local api = vim.api
 local M = {}
 
 local pending = false
-local last_payload
+local last_sent
+local diag_version = 0
+local git_version = 0
+local diag_cache = { buf = nil, version = -1, items = {} }
+local git_cache = { buf = nil, version = -1, items = {} }
+local max_top_cache = { key = nil, value = 1 }
 local search_cache = { key = nil, lines = {} }
 
 local function collect_diagnostics(buf)
+  if diag_cache.buf == buf and diag_cache.version == diag_version then
+    return diag_cache.items
+  end
   local by_line = {}
   for _, d in ipairs(vim.diagnostic.get(buf)) do
     local line = (d.lnum or 0) + 1
@@ -22,7 +30,18 @@ local function collect_diagnostics(buf)
     local l = lines[i]
     out[#out + 1] = { line = l, severity = by_line[l] }
   end
+  diag_cache = { buf = buf, version = diag_version, items = out }
   return out
+end
+
+local function collect_git_hunks(buf)
+  if git_cache.buf == buf and git_cache.version == git_version then
+    return git_cache.items
+  end
+  local git_signs = require('nido_git_signs')
+  local items = git_signs.get_hunks and git_signs.get_hunks(buf) or {}
+  git_cache = { buf = buf, version = git_version, items = items }
+  return items
 end
 
 local function collect_search_lines(buf)
@@ -64,22 +83,34 @@ local function collect_search_lines(buf)
   return matched
 end
 
-local function compute_max_top(win, total)
+local function compute_max_top(win, buf, total)
   local height = math.max(1, api.nvim_win_get_height(win))
   if not vim.wo[win].wrap then
     return math.max(1, total - height + 1)
   end
+  local width = api.nvim_win_get_width(win)
+  local tick = api.nvim_buf_get_changedtick(buf)
+  local key = table.concat({
+    win, buf, tick, height, width, vim.wo[win].foldlevel, tostring(vim.wo[win].foldenable),
+  }, ':')
+  if max_top_cache.key == key then
+    return max_top_cache.value
+  end
   local rows = 0
+  local result = 1
   for r = total, 1, -1 do
     rows = rows + api.nvim_win_text_height(win, { start_row = r - 1, end_row = r - 1 }).all
     if rows >= height then
       if rows == height then
-        return r
+        result = r
+      else
+        result = math.min(total, r + 1)
       end
-      return math.min(total, r + 1)
+      break
     end
   end
-  return 1
+  max_top_cache = { key = key, value = result }
+  return result
 end
 
 local function emit_now()
@@ -92,23 +123,46 @@ local function emit_now()
     return
   end
   local scroll = require('nido_scroll')
-  local git_signs = require('nido_git_signs')
   local cursor = scroll.cursor() or api.nvim_win_get_cursor(win)
   local total = math.max(1, api.nvim_buf_line_count(buf))
-  local payload = {
-    totalLines = total,
-    topLine = math.max(1, vim.fn.line('w0')),
-    bottomLine = math.max(1, vim.fn.line('w$')),
-    maxTopLine = compute_max_top(win, total),
-    cursorLine = cursor[1],
-    diagnostics = collect_diagnostics(buf),
-    gitHunks = git_signs.get_hunks and git_signs.get_hunks(buf) or {},
-    searchLines = collect_search_lines(buf),
-  }
-  if not last_payload or not vim.deep_equal(payload, last_payload) then
-    last_payload = payload
-    vim.rpcnotify(vim.g.nido_channel, 'nido:overview', payload)
+  local top_line = math.max(1, vim.fn.line('w0'))
+  local bottom_line = math.max(1, vim.fn.line('w$'))
+  local max_top = compute_max_top(win, buf, total)
+  local cursor_line = cursor[1]
+  local diagnostics = collect_diagnostics(buf)
+  local git_hunks = collect_git_hunks(buf)
+  local search_lines = collect_search_lines(buf)
+  local markers_key = table.concat({
+    buf, diag_cache.version, git_cache.version,
+    (#search_lines > 0 and search_cache.key or ''),
+  }, '|')
+  if last_sent
+      and last_sent.totalLines == total
+      and last_sent.topLine == top_line
+      and last_sent.bottomLine == bottom_line
+      and last_sent.maxTopLine == max_top
+      and last_sent.cursorLine == cursor_line
+      and last_sent.markersKey == markers_key then
+    return
   end
+  last_sent = {
+    totalLines = total,
+    topLine = top_line,
+    bottomLine = bottom_line,
+    maxTopLine = max_top,
+    cursorLine = cursor_line,
+    markersKey = markers_key,
+  }
+  vim.rpcnotify(vim.g.nido_channel, 'nido:overview', {
+    totalLines = total,
+    topLine = top_line,
+    bottomLine = bottom_line,
+    maxTopLine = max_top,
+    cursorLine = cursor_line,
+    diagnostics = diagnostics,
+    gitHunks = git_hunks,
+    searchLines = search_lines,
+  })
 end
 
 local function publish()
@@ -140,7 +194,7 @@ function M.scroll_to_line(line, center)
       scroll.center()
     else
       local height = math.max(1, api.nvim_win_get_height(win))
-      local max_top = compute_max_top(win, total)
+      local max_top = compute_max_top(win, buf, total)
       local top = math.max(1, math.min(max_top, target))
       local bottom = math.min(total, top + height - 1)
       local view = vim.fn.winsaveview()
@@ -161,15 +215,31 @@ end
 
 api.nvim_create_autocmd({
   'BufEnter', 'BufWinEnter', 'WinEnter', 'WinScrolled', 'WinResized',
-  'CursorMoved', 'CursorMovedI', 'TextChanged', 'TextChangedI', 'DiagnosticChanged', 'CmdlineLeave',
+  'CursorMoved', 'CursorMovedI', 'TextChanged', 'TextChangedI', 'CmdlineLeave',
 }, { callback = publish })
+api.nvim_create_autocmd('DiagnosticChanged', {
+  callback = function()
+    diag_version = diag_version + 1
+    publish()
+  end,
+})
 api.nvim_create_autocmd('User', {
-  pattern = { 'NidoScroll', 'NidoSearch', 'NidoGitSigns' },
+  pattern = 'NidoGitSigns',
+  callback = function()
+    git_version = git_version + 1
+    publish()
+  end,
+})
+api.nvim_create_autocmd('User', {
+  pattern = { 'NidoScroll', 'NidoSearch' },
   callback = publish,
 })
 api.nvim_create_autocmd('BufWipeout', {
   callback = function()
     search_cache = { key = nil, lines = {} }
+    diag_cache = { buf = nil, version = -1, items = {} }
+    git_cache = { buf = nil, version = -1, items = {} }
+    max_top_cache = { key = nil, value = 1 }
   end,
 })
 
