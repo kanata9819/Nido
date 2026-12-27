@@ -199,6 +199,36 @@ function GeneralSettings(s: SectionProps): React.JSX.Element | null {
 					)
 				},
 				{
+					keywords: [
+						'Syntax highlighting',
+						'Azami',
+						'Tokyo Night',
+						'Catppuccin',
+						'Monokai',
+						'Nord',
+						'Gruvbox'
+					],
+					node: (
+						<>
+							<Choice
+								label="Syntax highlighting"
+								value={s.syntaxTheme}
+								translate={false}
+								options={[
+									['azami', 'Azami'],
+									['tokyo-night', 'Tokyo Night'],
+									['catppuccin', 'Catppuccin Mocha'],
+									['monokai', 'Monokai'],
+									['nord', 'Nord'],
+									['gruvbox', 'Gruvbox']
+								]}
+								onChange={s.setSyntaxTheme}
+							/>
+							<Hint text="Code token colors in the editor. Azami is Nido's default; background surfaces still follow the UI theme. The selection is saved." />
+						</>
+					)
+				},
+				{
 					keywords: ['Show file explorer', 'sidebar'],
 					node: (
 						<Toggle

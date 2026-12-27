@@ -22,6 +22,7 @@ import type {
 	SavedWorkspace,
 	SessionState,
 	SleepBlocker,
+	SyntaxTheme,
 	UITheme,
 	Workspace
 } from '../../shared/types';
@@ -29,7 +30,7 @@ import { SessionFiles } from './sessionFiles';
 import { DirectoryWatcher } from '../workspace/directoryWatcher';
 import { SessionEvents } from './sessionEvents';
 import { SessionClient } from './sessionClient';
-import { editorPalette } from './editorPalette';
+import { editorPalette, editorSyntaxTheme } from './editorPalette';
 import { SessionInteraction } from './sessionInteraction';
 import type { HistoryContent, HistorySnapshot, HistoryToken } from '../../shared/history';
 import { editorPath, hostPath, parseWslPath } from '../../shared/wsl';
@@ -69,6 +70,7 @@ export class Session {
 	private terminalStarting?: Promise<Session>;
 	private terminalGeneration = 0;
 	private palette: UITheme = 'dark';
+	private syntaxTheme: SyntaxTheme = 'azami';
 	readonly workspace: Workspace;
 	readonly process: ChildProcessWithoutNullStreams;
 	readonly client: SessionClient;
@@ -355,8 +357,9 @@ export class Session {
 					await session.client.request('nvim_exec_lua', [setup, [api[0]]]);
 					await session.reloadLanguagePacks(packs);
 					const palette = editorPalette();
-					if (palette !== 'dark') {
-						await session.applyPalette(palette);
+					const syntax = editorSyntaxTheme();
+					if (palette !== 'dark' || syntax !== 'azami') {
+						await session.applyPalette(palette, syntax);
 					}
 				})(),
 				new Promise<never>((_, reject) => {
@@ -405,22 +408,29 @@ export class Session {
 		this.appliedLanguagePacks = encoded;
 	}
 
-	/** Recolor the editor (and any attached workspace terminal) for a UI theme with apply() in resources/nido/lua/nido_palette.lua. */
-	async applyPalette(theme: UITheme): Promise<void> {
+	/** Recolor the editor (and any attached workspace terminal) for a UI theme and syntax theme with apply() in resources/nido/lua/nido_palette.lua. */
+	async applyPalette(theme: UITheme, syntax: SyntaxTheme = this.syntaxTheme): Promise<void> {
 		this.palette = theme;
+		this.syntaxTheme = syntax;
 		const main = this.client.request('nvim_exec_lua', [
 			"require('nido_palette').apply(...)",
-			[theme]
+			[theme, syntax]
 		]);
-		const terminal = this.terminal?.applyPalette(theme).catch(() => {});
+		const terminal = this.terminal?.applyPalette(theme, syntax).catch(() => {});
 		await Promise.all([main, terminal]);
 	}
 
-	/** Re-apply the current UI theme if it changed while this session was starting. */
+	/** Recolor only the syntax tokens of the editor (and any attached workspace terminal). */
+	async applySyntaxTheme(syntax: SyntaxTheme): Promise<void> {
+		await this.applyPalette(this.palette, syntax);
+	}
+
+	/** Re-apply the current UI and syntax themes if they changed while this session was starting. */
 	async syncPalette(): Promise<void> {
 		const theme = editorPalette();
-		if (this.palette !== theme) {
-			await this.applyPalette(theme);
+		const syntax = editorSyntaxTheme();
+		if (this.palette !== theme || this.syntaxTheme !== syntax) {
+			await this.applyPalette(theme, syntax);
 		}
 	}
 

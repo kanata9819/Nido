@@ -347,6 +347,9 @@ export const japanese: Record<string, string> = {
 	Midnight: 'ミッドナイト',
 	'Dark Modern colors with frosted surfaces or Comfort’s clearer panels, Neon Noir’s glowing cyan-to-violet look (also as Neon Glass over a frosted, see-through window), Sumi Ink’s matte ink-and-vermilion look, or Midnight’s low-glare near-black for dark rooms, editor included. The selection is saved.':
 		'ダークモダンの配色に、すりガラス効果、またはパネルの階層と補助テキストを見やすくしたコンフォートを選べます。ネオンノワールは、シアンからバイオレットへ光るデザインです。ネオングラスは、その光をすりガラス越しの透ける窓で見せます。墨と朱は、墨色のマットな地に朱色が映える、光らないデザインです。ミッドナイトは、暗い部屋向けにエディターまで黒に近づけた、まぶしさを抑えたデザインです。選択は保存されます。',
+	"Code token colors in the editor. Azami is Nido's default; background surfaces still follow the UI theme. The selection is saved.":
+		'エディター内のコードの配色です。標準はAzamiで、背景や枠はUIテーマに従います。選択は保存されます。',
+	'Invalid syntax theme.': 'シンタックスハイライトのテーマが正しくありません。',
 	'Editor font size': 'エディターの文字サイズ',
 	'Editor line height': 'エディターの行の高さ',
 	'Editor letter spacing': 'エディターの文字間隔',

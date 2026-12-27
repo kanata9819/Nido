@@ -1,10 +1,16 @@
 import { dialog, nativeTheme, shell, type BrowserWindow } from 'electron';
 import { readFile, writeFile } from 'node:fs/promises';
 import { release } from 'node:os';
-import { glassThemes, uiThemes, type UITheme } from '../../shared/types';
+import {
+	glassThemes,
+	syntaxThemes,
+	uiThemes,
+	type SyntaxTheme,
+	type UITheme
+} from '../../shared/types';
 import type { Updates } from '../platform/updater';
 import type { Session } from '../session/session';
-import { setEditorPalette } from '../session/editorPalette';
+import { setEditorPalette, setEditorSyntaxTheme } from '../session/editorPalette';
 import { availableTerminalShells } from '../platform/terminalShells';
 import { clipboardWriter } from '../platform/clipboardWriter';
 import type { AppState } from './handlers';
@@ -113,6 +119,15 @@ function registerWindowHandlers(
 		setEditorPalette(value as UITheme);
 		void Promise.allSettled(
 			[...sessions.values()].map((s) => s.applyPalette(value as UITheme))
+		);
+	});
+	handle('syntaxTheme', (value) => {
+		if (!syntaxThemes.includes(value as SyntaxTheme)) {
+			throw new Error('Invalid syntax theme.');
+		}
+		setEditorSyntaxTheme(value as SyntaxTheme);
+		void Promise.allSettled(
+			[...sessions.values()].map((s) => s.applySyntaxTheme(value as SyntaxTheme))
 		);
 	});
 	handle('windowState', () => ({ maximized: window.isMaximized() }));

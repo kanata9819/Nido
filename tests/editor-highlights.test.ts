@@ -1462,3 +1462,51 @@ hover.show_at(sp_out.row - 1, sp_out.col - 1)
 		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
 });
+
+test('syntax highlighting themes recolor tokens independently of UI surface palettes', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-syntax-theme-'));
+	let session: Session | undefined;
+	const readHl = async (name: string): Promise<{ fg?: number; bg?: number }> =>
+		(await session!.client.request('nvim_exec_lua', [
+			'return vim.api.nvim_get_hl(0, { name = ..., link = false })',
+			[name]
+		])) as { fg?: number; bg?: number };
+
+	try {
+		session = await Session.create(root, () => {});
+		await session.attach(80, 24);
+
+		// Default Azami syntax colors and #121212 editor background.
+		assert.equal((await readHl('Normal')).bg, 0x121212);
+		assert.equal((await readHl('@keyword')).fg, 0x569cd6);
+		assert.equal((await readHl('@function.method')).fg, 0xdcdcaa);
+		assert.equal((await readHl('@variable.parameter')).fg, 0xffb300);
+
+		// Switching syntax theme updates token foregrounds while keeping Normal bg #121212.
+		await session.applySyntaxTheme('tokyo-night');
+		assert.equal((await readHl('Normal')).bg, 0x121212);
+		assert.equal((await readHl('@keyword')).fg, 0x9d7cd8);
+		assert.equal((await readHl('@function.method')).fg, 0x7aa2f7);
+		assert.equal((await readHl('@variable.parameter')).fg, 0xe0af68);
+
+		// Switching UI palette to midnight updates surface bg while preserving Tokyo Night syntax.
+		await session.applyPalette('midnight');
+		assert.equal((await readHl('Normal')).bg, 0x0b0b0c);
+		assert.equal((await readHl('@keyword')).fg, 0x9d7cd8);
+		assert.equal((await readHl('@function.method')).fg, 0x7aa2f7);
+
+		// Switching syntax back to azami restores Azami foregrounds while preserving midnight bg.
+		await session.applySyntaxTheme('azami');
+		assert.equal((await readHl('Normal')).bg, 0x0b0b0c);
+		assert.equal((await readHl('@keyword')).fg, 0x569cd6);
+		assert.equal((await readHl('@function.method')).fg, 0xdcdcaa);
+		assert.equal((await readHl('@variable.parameter')).fg, 0xffb300);
+
+		// Switching UI palette back to dark restores #121212 surface bg.
+		await session.applyPalette('dark');
+		assert.equal((await readHl('Normal')).bg, 0x121212);
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});
