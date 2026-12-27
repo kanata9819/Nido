@@ -39,6 +39,7 @@ import type {
 	ReferencePreview,
 	SearchResults,
 	SleepBlocker,
+	SyntaxTheme,
 	TerminalShell,
 	UITheme,
 	UpdateAction,
@@ -353,6 +354,7 @@ export interface AppAPI {
 	exportSettings(json: string): Promise<boolean>;
 	importSettings(): Promise<string | null>;
 	setTheme(theme: UITheme): Promise<void>;
+	setSyntaxTheme(theme: SyntaxTheme): Promise<void>;
 	setLanguage(language: Language): Promise<void>;
 	updateState(): Promise<UpdateState>;
 	updateAction(action: UpdateAction): Promise<UpdateState>;

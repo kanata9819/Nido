@@ -1,4 +1,11 @@
-import { terminalShells, uiThemes, type TerminalShell, type UITheme } from '../../../shared/types';
+import {
+	syntaxThemes,
+	terminalShells,
+	uiThemes,
+	type SyntaxTheme,
+	type TerminalShell,
+	type UITheme
+} from '../../../shared/types';
 import {
 	useCallback,
 	useEffect,
@@ -135,6 +142,10 @@ export function useEditorSettings(): EditorSettings {
 	const [theme, setTheme] = useStoredState<UITheme>('nido.theme', (saved) =>
 		uiThemes.includes(saved as UITheme) ? (saved as UITheme) : 'dark'
 	);
+	const [syntaxTheme, setSyntaxTheme] = useStoredState<SyntaxTheme>(
+		'nido.syntaxTheme',
+		(saved) => (syntaxThemes.includes(saved as SyntaxTheme) ? (saved as SyntaxTheme) : 'azami')
+	);
 	const [wordWrap, setWordWrap] = useStoredFlag('nido.wordWrap', true);
 	const [historyEnabled, setHistoryEnabled] = useStoredFlag('nido.historyEnabled', true);
 	const [methodSeparators, setMethodSeparators] = useStoredFlag('nido.methodSeparators', false);
@@ -256,6 +267,8 @@ export function useEditorSettings(): EditorSettings {
 		setLanguage,
 		theme,
 		setTheme,
+		syntaxTheme,
+		setSyntaxTheme,
 		wordWrap,
 		setWordWrap,
 		methodSeparators,
@@ -328,6 +341,8 @@ export interface EditorSettings {
 	setLanguage: Dispatch<SetStateAction<Language>>;
 	theme: UITheme;
 	setTheme: Dispatch<SetStateAction<UITheme>>;
+	syntaxTheme: SyntaxTheme;
+	setSyntaxTheme: Dispatch<SetStateAction<SyntaxTheme>>;
 	wordWrap: boolean;
 	setWordWrap: Dispatch<SetStateAction<boolean>>;
 	methodSeparators: boolean;

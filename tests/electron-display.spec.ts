@@ -945,6 +945,10 @@ test('settings can be navigated and changed entirely with the keyboard', async (
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('combobox', { name: 'Theme', exact: true })).toBeFocused();
 		await page.keyboard.press('Control+j');
+		await expect(
+			page.getByRole('combobox', { name: 'Syntax highlighting', exact: true })
+		).toBeFocused();
+		await page.keyboard.press('Control+j');
 		const explorer = page.getByRole('checkbox', { name: 'Show file explorer' });
 		await expect(explorer).toBeFocused();
 		await page.keyboard.press('Space');

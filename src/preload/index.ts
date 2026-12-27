@@ -218,6 +218,7 @@ const api: NidoAPI = {
 	setIndentation: (id, indentation, rewrite) =>
 		ipcRenderer.invoke('nido:setIndentation', id, indentation, rewrite),
 	setTheme: (theme) => ipcRenderer.invoke('nido:theme', theme),
+	setSyntaxTheme: (theme) => ipcRenderer.invoke('nido:syntaxTheme', theme),
 	setLanguage: (language) => ipcRenderer.invoke('nido:language', language),
 	updateState: () => ipcRenderer.invoke('nido:updateState'),
 	updateAction: (action) => ipcRenderer.invoke('nido:updateAction', action),

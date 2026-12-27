@@ -114,6 +114,10 @@ test('acrylic switches live without losing edits and persists across restarts', 
 			'blur(24px)'
 		);
 		await page.keyboard.press('Control+j');
+		await expect(
+			page.getByRole('combobox', { name: 'Syntax highlighting', exact: true })
+		).toBeFocused();
+		await page.keyboard.press('Control+j');
 		await expect(page.getByRole('checkbox', { name: 'Show file explorer' })).toBeFocused();
 		if (process.env.NIDO_THEME_SCREENSHOT) {
 			await page.getByRole('dialog', { name: 'Settings' }).evaluate(async (node) => {

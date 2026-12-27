@@ -22,6 +22,17 @@ export type UITheme = (typeof uiThemes)[number];
 /** Themes drawn over the native acrylic backdrop, with a translucent editor. */
 export const glassThemes: readonly UITheme[] = ['acrylic', 'neon-glass'];
 
+/** Built-in syntax highlighting themes for the Neovim editor. */
+export const syntaxThemes = [
+	'azami',
+	'tokyo-night',
+	'catppuccin',
+	'monokai',
+	'nord',
+	'gruvbox'
+] as const;
+export type SyntaxTheme = (typeof syntaxThemes)[number];
+
 export interface WindowState {
 	maximized: boolean;
 }
