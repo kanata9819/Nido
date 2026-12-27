@@ -306,6 +306,25 @@ local function lsp_status(buffer)
 end
 
 local last_buffers
+local last_published
+local last_buf
+local lsp_dirty = true
+local file_meta_dirty = true
+local cached_clients, cached_tasks = '', ''
+local cached_ending, cached_encoding, cached_indentation, cached_filetype = vim.NIL, '', vim.NIL, ''
+
+local function state_value_equal(a, b)
+  if a == b then return true end
+  if type(a) ~= 'table' or type(b) ~= 'table' then return false end
+  for k, v in pairs(a) do
+    if b[k] ~= v then return false end
+  end
+  for k in pairs(b) do
+    if a[k] == nil then return false end
+  end
+  return true
+end
+
 publish = function()
   if pending then
     return
@@ -336,17 +355,30 @@ publish = function()
       end
     end
     local current_buf = vim.api.nvim_get_current_buf()
+    local buf_changed = current_buf ~= last_buf
+    last_buf = current_buf
     local line_count = vim.api.nvim_buf_line_count(0)
     local w0 = vim.fn.line('w0')
     local scroll = require('nido_scroll')
     local pos = scroll.cursor() or vim.api.nvim_win_get_cursor(0)
-    local ending = vim.g.nido and require('nido_eol').detect() or nil
-    if ending == 'Mixed' and not vim.b.nido_mixed_notified then
-      vim.b.nido_mixed_notified = true
-      vim.rpcnotify(channel, 'nido:message',
-        'Mixed line endings detected. Choose LF or CRLF in the status bar to normalize, then save.')
+    if file_meta_dirty or buf_changed then
+      file_meta_dirty = false
+      local ending = vim.g.nido and require('nido_eol').detect() or nil
+      if ending == 'Mixed' and not vim.b.nido_mixed_notified then
+        vim.b.nido_mixed_notified = true
+        vim.rpcnotify(channel, 'nido:message',
+          'Mixed line endings detected. Choose LF or CRLF in the status bar to normalize, then save.')
+      end
+      cached_ending = ending or vim.NIL
+      cached_encoding = (vim.bo.fileencoding ~= '' and vim.bo.fileencoding or vim.o.encoding)
+        .. (vim.bo.bomb and '+bom' or '')
+      cached_indentation = vim.g.nido and require('nido_indentation').detect() or vim.NIL
+      cached_filetype = vim.bo.filetype
     end
-    local clients, tasks = lsp_status(current_buf)
+    if lsp_dirty or buf_changed then
+      lsp_dirty = false
+      cached_clients, cached_tasks = lsp_status(current_buf)
+    end
     local empty = #buffers == 1 and buffers[1].id == current_buf
       and buffers[1].name == '' and not buffers[1].modified and vim.bo.buftype == ''
       and line_count == 1 and vim.api.nvim_get_current_line() == ''
@@ -358,19 +390,16 @@ publish = function()
       scrollPercent = math.min(100, math.floor(100 * (w0 - 1)
         / math.max(1, line_count - (vim.fn.line('w$') - w0 + 1)) + 0.5)),
       current = current_buf,
-      lineEnding = ending or vim.NIL,
-      -- The encoding the file is read and written in, as 'fileencoding' says (empty means
-      -- 'encoding'), and whether it starts with a byte order mark.
-      fileEncoding = (vim.bo.fileencoding ~= '' and vim.bo.fileencoding or vim.o.encoding)
-        .. (vim.bo.bomb and '+bom' or ''),
-      indentation = vim.g.nido and require('nido_indentation').detect() or vim.NIL,
-      lsp = clients,
-      lspProgress = tasks,
+      lineEnding = cached_ending,
+      fileEncoding = cached_encoding,
+      indentation = cached_indentation,
+      lsp = cached_clients,
+      lspProgress = cached_tasks,
       empty = empty,
       mode = vim.api.nvim_get_mode().mode,
       line = pos[1],
       column = pos[2] + 1,
-      filetype = vim.bo.filetype,
+      filetype = cached_filetype,
     }
     -- Keep cursor updates small even in projects with thousands of diagnostics.
     if diagnostics_version ~= published_diagnostics_version then
@@ -379,7 +408,25 @@ publish = function()
       published_diagnostics_version = diagnostics_version
     end
     if changed_buffers then state.buffers = buffers end
-    vim.rpcnotify(channel, 'nido:state', state)
+    if not last_published then
+      last_published = {}
+      for key, value in pairs(state) do
+        last_published[key] = value
+      end
+      vim.rpcnotify(channel, 'nido:state', state)
+      return
+    end
+    local diff = {}
+    for key, value in pairs(state) do
+      if key == 'problems' or key == 'diagnostics' or key == 'buffers'
+          or not state_value_equal(value, last_published[key]) then
+        diff[key] = value
+        last_published[key] = value
+      end
+    end
+    if next(diff) ~= nil then
+      vim.rpcnotify(channel, 'nido:state', diff)
+    end
   end)
 end
 
@@ -416,26 +463,33 @@ vim.api.nvim_create_autocmd('LspProgress', {
       end
       progress[id][token] = entry
     end
+    lsp_dirty = true
     publish()
   end,
 })
 vim.api.nvim_create_autocmd({
   'BufEnter', 'BufAdd', 'BufDelete', 'BufWipeout', 'BufModifiedSet', 'BufFilePost', 'BufWritePost',
-}, {callback=function() buffers_dirty = true; publish() end})
+}, {callback=function() buffers_dirty = true; file_meta_dirty = true; lsp_dirty = true; publish() end})
 vim.api.nvim_create_autocmd('OptionSet', {
   pattern={'buflisted', 'modified'}, callback=function() buffers_dirty = true; publish() end,
 })
 vim.api.nvim_create_autocmd('User', {
   pattern='NidoBuffers', callback=function() buffers_dirty = true; publish() end,
 })
+vim.api.nvim_create_autocmd({ 'LspAttach', 'LspDetach' }, {
+  callback = function() lsp_dirty = true; publish() end,
+})
+vim.api.nvim_create_autocmd({ 'FileType', 'TextChanged', 'TextChangedI', 'TextChangedP', 'BufWinEnter' }, {
+  callback = function() file_meta_dirty = true; publish() end,
+})
 vim.api.nvim_create_autocmd({
-  'BufEnter', 'BufAdd', 'BufDelete', 'BufModifiedSet', 'BufFilePost', 'BufWritePost',
-  'ModeChanged', 'CursorMoved', 'CursorMovedI', 'FileType', 'TextChanged', 'TextChangedI', 'CmdlineLeave',
-  'WinEnter', 'WinClosed', 'WinScrolled', 'WinResized', 'LspAttach', 'LspDetach',
+  'ModeChanged', 'CursorMoved', 'CursorMovedI', 'CmdlineLeave',
+  'WinEnter', 'WinClosed', 'WinScrolled', 'WinResized',
 }, { callback = publish })
-vim.api.nvim_create_autocmd('User', { pattern = { 'NidoLineEndings', 'NidoIndentation', 'NidoScroll', 'NidoSearch', 'NidoSaved' }, callback = publish })
+vim.api.nvim_create_autocmd('User', { pattern = { 'NidoLineEndings', 'NidoIndentation', 'NidoSaved' }, callback = function() file_meta_dirty = true; publish() end })
+vim.api.nvim_create_autocmd('User', { pattern = { 'NidoScroll', 'NidoSearch' }, callback = publish })
 vim.api.nvim_create_autocmd('OptionSet', {
-  pattern = { 'fileformat', 'endofline', 'expandtab', 'shiftwidth', 'tabstop' },
-  callback = publish,
+  pattern = { 'fileformat', 'endofline', 'expandtab', 'shiftwidth', 'tabstop', 'fileencoding', 'bomb', 'filetype' },
+  callback = function() file_meta_dirty = true; publish() end,
 })
 publish()
