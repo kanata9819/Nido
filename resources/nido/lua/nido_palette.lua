@@ -176,6 +176,7 @@ function M.apply(theme, syntax)
   if current_theme or current_syntax then
     remap(palettes[current_theme], syntax_palettes[current_syntax])
   end
+  pcall(api.nvim_exec_autocmds, 'User', { pattern = 'NidoPaletteApplied', modeline = false })
 end
 
 function M.apply_syntax(syntax)

@@ -1396,3 +1396,65 @@ assert(ok, tostring(err))`,
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('sticky scroll header colors refresh when syntax theme changes', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-sticky-palette-'));
+	const grid = new Grid();
+	let session: Session | undefined;
+	try {
+		const lines = ['function demo() {'];
+		for (let i = 0; i < 40; i++) {
+			lines.push('  const value = 1;');
+		}
+		lines.push('}');
+		await writeFile(join(root, 'demo.ts'), lines.join('\n') + '\n');
+
+		session = await Session.create(root, (event) => {
+			if (event.type === 'redraw') {
+				grid.apply(event.events);
+			}
+		});
+		await session.attach(80, 20);
+		await session.openFile('demo.ts');
+		await session.client.request('nvim_exec_lua', [
+			`
+local api = vim.api
+vim.api.nvim_exec_autocmds('TextChanged', { buffer = api.nvim_get_current_buf() })
+assert(vim.wait(5000, function() return require('nido_brackets').ready(api.nvim_get_current_buf()) end, 5))
+vim.wait(300)
+vim.cmd('normal! 15Gzt')
+vim.cmd.redraw()
+`,
+			[]
+		]);
+		await session.client.request('nvim_eval', ['1']);
+
+		const keywordColor = (): string | undefined => grid.stickyScroll?.scopes[0]?.text[0]?.color;
+
+		const deadline1 = Date.now() + 3000;
+		while (keywordColor() !== '#569cd6' && Date.now() < deadline1) {
+			await session.client.request('nvim_command', ['redraw']);
+			await new Promise((r) => setTimeout(r, 50));
+		}
+		assert.equal(keywordColor(), '#569cd6');
+
+		await session.applySyntaxTheme('tokyo-night');
+		const deadline2 = Date.now() + 3000;
+		while (keywordColor() !== '#9d7cd8' && Date.now() < deadline2) {
+			await session.client.request('nvim_command', ['redraw']);
+			await new Promise((r) => setTimeout(r, 50));
+		}
+		assert.equal(keywordColor(), '#9d7cd8');
+
+		await session.applySyntaxTheme('azami');
+		const deadline3 = Date.now() + 3000;
+		while (keywordColor() !== '#569cd6' && Date.now() < deadline3) {
+			await session.client.request('nvim_command', ['redraw']);
+			await new Promise((r) => setTimeout(r, 50));
+		}
+		assert.equal(keywordColor(), '#569cd6');
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
