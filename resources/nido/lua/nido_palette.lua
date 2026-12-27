@@ -129,6 +129,15 @@ local current_theme
 local current_syntax
 -- Original attributes of every group the active palette changed.
 local saved = {}
+local surface_keys = { 'bg', 'sp' }
+
+local function shallow_copy(tbl)
+  local copy = {}
+  for k, v in pairs(tbl) do
+    copy[k] = v
+  end
+  return copy
+end
 
 local function restore()
   for name, attributes in pairs(saved) do
@@ -141,45 +150,83 @@ local function is_diagnostic_group(name)
   return name:match('^Diagnostic') ~= nil or name == 'ErrorMsg' or name == 'WarningMsg'
 end
 
+local function compute_remapped(name, base, surface, syntax)
+  if base.link then
+    return nil
+  end
+  local changed
+  if base.fg then
+    local replacement = (surface and surface[base.fg])
+      or (syntax and not is_diagnostic_group(name) and syntax[base.fg])
+    if replacement then
+      changed = shallow_copy(base)
+      changed.fg = replacement
+    end
+  end
+  if surface then
+    for _, key in ipairs(surface_keys) do
+      local replacement = base[key] and surface[base[key]]
+      if replacement then
+        changed = changed or shallow_copy(base)
+        changed[key] = replacement
+      end
+    end
+  end
+  return changed
+end
+
 local function remap(surface, syntax)
   for name, attributes in pairs(api.nvim_get_hl(0, {})) do
-    if not attributes.link then
-      local changed
-      if attributes.fg then
-        local replacement = (surface and surface[attributes.fg])
-          or (syntax and not is_diagnostic_group(name) and syntax[attributes.fg])
-        if replacement then
-          changed = vim.deepcopy(attributes)
-          changed.fg = replacement
-        end
-      end
-      if surface then
-        for _, key in ipairs({ 'bg', 'sp' }) do
-          local replacement = attributes[key] and surface[attributes[key]]
-          if replacement then
-            changed = changed or vim.deepcopy(attributes)
-            changed[key] = replacement
-          end
-        end
-      end
-      if changed and pcall(api.nvim_set_hl, 0, name, changed) then
-        saved[name] = attributes
-      end
+    local changed = compute_remapped(name, attributes, surface, syntax)
+    if changed and pcall(api.nvim_set_hl, 0, name, changed) then
+      saved[name] = attributes
     end
   end
 end
 
 -- Switch to a theme's surface palette and/or syntax palette; nil preserves the active choice.
 function M.apply(theme, syntax)
-  restore()
+  local next_theme = current_theme
   if theme ~= nil then
-    current_theme = palettes[theme] and theme or nil
+    next_theme = palettes[theme] and theme or nil
   end
+  local next_syntax = current_syntax
   if syntax ~= nil then
-    current_syntax = syntax_palettes[syntax] and syntax or nil
+    next_syntax = syntax_palettes[syntax] and syntax or nil
   end
-  if current_theme or current_syntax then
-    remap(palettes[current_theme], syntax_palettes[current_syntax])
+  if next_theme == current_theme and next_syntax == current_syntax then
+    return
+  end
+  current_theme = next_theme
+  current_syntax = next_syntax
+
+  if not current_theme and not current_syntax then
+    restore()
+  else
+    local surface = palettes[current_theme]
+    local syntax_map = syntax_palettes[current_syntax]
+    local next_saved = {}
+    local seen = {}
+    for name, attributes in pairs(api.nvim_get_hl(0, {})) do
+      local base = saved[name] or attributes
+      if saved[name] then
+        seen[name] = true
+      end
+      local changed = compute_remapped(name, base, surface, syntax_map)
+      if changed then
+        if pcall(api.nvim_set_hl, 0, name, changed) then
+          next_saved[name] = base
+        end
+      elseif saved[name] then
+        pcall(api.nvim_set_hl, 0, name, base)
+      end
+    end
+    for name, base in pairs(saved) do
+      if not seen[name] then
+        pcall(api.nvim_set_hl, 0, name, base)
+      end
+    end
+    saved = next_saved
   end
   pcall(api.nvim_exec_autocmds, 'User', { pattern = 'NidoPaletteApplied', modeline = false })
 end
