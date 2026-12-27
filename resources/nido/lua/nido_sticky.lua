@@ -672,13 +672,15 @@ api.nvim_create_autocmd('LspRequest', {callback=function(event)
     recolor(event.buf)
   end
 end})
-api.nvim_create_autocmd('ColorScheme', {callback=function()
+local function invalidate_highlights()
   for buffer, entry in pairs(entries) do
     entry.highlights = {}
     if edits[buffer] then edits[buffer].full = true end
     schedule(buffer)
   end
-end})
+end
+api.nvim_create_autocmd('ColorScheme', {callback=invalidate_highlights})
+api.nvim_create_autocmd('User', {pattern='NidoPaletteApplied', callback=invalidate_highlights})
 api.nvim_create_autocmd({'BufUnload', 'BufWipeout'}, {callback=function(event)
   cancel_outline(event.buf)
   cancel_pending(event.buf)
