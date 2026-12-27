@@ -112,6 +112,14 @@ function M.refresh(buffer, text_only)
         and previous.reading == reading then
       return
     end
+    local line_count = api.nvim_buf_line_count(buffer)
+    if api.nvim_buf_get_offset(buffer, line_count) > 2 * 1024 * 1024 then
+      api.nvim_buf_clear_namespace(buffer, namespace, 0, -1)
+      buffer_hunks[buffer] = {}
+      rendered[buffer] = {tick=tick, base=base, eol=eol, reading=reading}
+      api.nvim_exec_autocmds('User', { pattern = 'NidoGitSigns', modeline = false })
+      return
+    end
     local lines = api.nvim_buf_get_lines(buffer, 0, -1, false)
     local text = table.concat(lines, '\n') .. (eol and '\n' or '')
     -- One empty buffer line can be either a zero-byte file or one newline.
@@ -249,7 +257,12 @@ function M.refresh(buffer, text_only)
       bases[buffer] = nil
       -- Recheck index/ignore rules because they can change without a new commit.
       git(root, {'ls-files', '--cached', '--others', '--exclude-standard', '--error-unmatch', '--', path}, function(listed)
-        render(listed.code == 0 and '' or nil)
+        if listed.code == 0 then
+          bases[buffer] = { name = name, root = root, untracked = true }
+          render('')
+        else
+          render(nil)
+        end
       end)
     end
     if not head then
@@ -283,6 +296,9 @@ local text_events = {TextChanged=true, TextChangedI=true, TextChangedP=true}
 api.nvim_create_autocmd({'BufEnter', 'BufWritePost', 'TextChanged', 'TextChangedI', 'TextChangedP', 'FileChangedShellPost'}, {
   callback = function(event)
     local buffer = event.buf
+    if event.event == 'BufWritePost' and bases[buffer] and bases[buffer].untracked then
+      bases[buffer] = nil
+    end
     local previous = pending[buffer]
     local text_only = text_events[event.event] == true and (not previous or previous.text_only)
     cancel_pending(buffer)
@@ -296,7 +312,13 @@ api.nvim_create_autocmd({'BufEnter', 'BufWritePost', 'TextChanged', 'TextChanged
     end, 150)
   end,
 })
-api.nvim_create_autocmd('FocusGained', { callback = function() M.refresh() end })
+api.nvim_create_autocmd('FocusGained', { callback = function()
+  local buf = api.nvim_get_current_buf()
+  if bases[buf] and bases[buf].untracked then
+    bases[buf] = nil
+  end
+  M.refresh()
+end })
 --- Stop tracking a buffer that was closed.
 local function forget(buffer)
   local current = active[buffer]
@@ -316,7 +338,14 @@ api.nvim_create_autocmd({'BufDelete', 'BufUnload', 'BufWipeout'}, { callback = f
 end })
 -- Refresh the visible buffer after external commits, checkouts and Git panel actions.
 local timer = vim.uv.new_timer()
-timer:start(2000, 2000, vim.schedule_wrap(function() M.refresh() end))
+timer:start(2000, 2000, vim.schedule_wrap(function()
+  local buf = api.nvim_get_current_buf()
+  local cached = bases[buf]
+  if cached and (cached.root == false or cached.untracked) then
+    return
+  end
+  M.refresh()
+end))
 api.nvim_create_autocmd('VimLeavePre', { callback = function()
   if stopped then return end
   stopped = true
