@@ -20,12 +20,14 @@ editorconfig.properties.end_of_line = function(buffer, value)
   local format = assert(({lf='unix', crlf='dos', cr='mac'})[value], 'Invalid line ending')
   api.nvim_create_autocmd('BufWritePre', {group=eol_group, buffer=buffer,
     callback=function()
-      local eol = require('nido_eol')
-      if vim.bo[buffer].fileformat == 'unix' and eol.detect() ~= 'LF' then
-        eol.convert(value:upper(), true)
-      else
-        vim.bo[buffer].fileformat = format
-      end
+      api.nvim_buf_call(buffer, function()
+        local eol = require('nido_eol')
+        if vim.bo[buffer].fileformat == 'unix' and eol.detect() ~= 'LF' then
+          eol.convert(value:upper(), true)
+        else
+          vim.bo[buffer].fileformat = format
+        end
+      end)
     end})
 end
 

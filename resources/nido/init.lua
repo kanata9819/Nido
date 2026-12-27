@@ -47,7 +47,11 @@ for _, key in ipairs({'*', '#', 'n', 'N', 'g*', 'g#'}) do
     if (key == 'n' or key == 'N') and vim.fn.getreg('/') == '' then
       return
     end
-    vim.cmd.normal({args={(vim.v.count > 0 and tostring(vim.v.count) or '') .. key}, bang=true, mods={silent=true}})
+    local ok, err = pcall(vim.cmd.normal, {args={(vim.v.count > 0 and tostring(vim.v.count) or '') .. key}, bang=true, mods={silent=true}})
+    if not ok then
+      local message = tostring(err)
+      vim.notify(message:match('E%d+:.*') or message, vim.log.levels.WARN, {title='Search'})
+    end
     vim.api.nvim_exec_autocmds('User', {pattern='NidoSearch'})
   end, {silent=true})
 end
