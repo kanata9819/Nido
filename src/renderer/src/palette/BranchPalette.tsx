@@ -79,7 +79,7 @@ export default function BranchPalette({
 		};
 	}, [pendingSwitch, workspaceId, onClose]);
 
-	const filtered = useMemo(() => {
+	const { items, localBranches } = useMemo(() => {
 		const sorted = [...branches].sort((a, b) => {
 			if (a.current !== b.current) {
 				return a.current ? -1 : 1;
@@ -107,13 +107,19 @@ export default function BranchPalette({
 				setPendingSwitch((current) => current ?? { name: ref, create: false });
 			}
 		}));
-		const result = filterItems(list, query, 100);
+		const locals = new Set<string>();
+		for (const branch of branches) {
+			if (!branch.remote) {
+				locals.add(branch.name);
+			}
+		}
+		return { items: list, localBranches: locals };
+	}, [branches, onClose, t]);
+
+	const filtered = useMemo(() => {
+		const result = filterItems(items, query, 100);
 		const trimmed = query.trim();
-		if (
-			trimmed &&
-			!loadFailed &&
-			!branches.some((branch) => !branch.remote && branch.name === trimmed)
-		) {
+		if (trimmed && !loadFailed && !localBranches.has(trimmed)) {
 			result.push({
 				key: '+',
 				title: t('Create branch "{name}"', { name: trimmed }),
@@ -122,7 +128,7 @@ export default function BranchPalette({
 			});
 		}
 		return result;
-	}, [branches, query, loadFailed, onClose, t]);
+	}, [items, localBranches, query, loadFailed, t]);
 
 	return (
 		<PaletteItems
