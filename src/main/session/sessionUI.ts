@@ -44,9 +44,6 @@ export class SessionUI {
 						ext_cmdline: true
 					}
 				]);
-				// Preserve the viewport's bottom inset and pixel-scroll overscan. All
-				// command text and messages are external even with cmdheight=1.
-				await this.client.request('nvim_set_option_value', ['cmdheight', 1, {}]);
 				this.attached = true;
 				this.reportedFocus = undefined;
 				this.reportFocus();

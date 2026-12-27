@@ -64,6 +64,9 @@ function developmentResources(): string {
 	}
 }
 
+const checkedResources = new Set<string>();
+let cachedSetup: { path: string; content: string } | undefined;
+
 export class Session {
 	// The workspace's terminal runs in its own Neovim, so it is a separate Session.
 	terminal?: Session;
@@ -289,6 +292,7 @@ export class Session {
 			(pack) => pack.adapter === 'typescript' && !packs.disabled.includes(pack.id)
 		);
 		const setupFile = 'nido/session.lua';
+		const setupPath = resolve(resources, setupFile);
 		const requiredFiles = [
 			...(!remote ? [neovimBundle().executable] : ['nido/wsl-runtime.sh']),
 			'nido/init.lua',
@@ -300,19 +304,38 @@ export class Session {
 					]
 				: [])
 		];
-		const setupPromise = readFile(resolve(resources, setupFile), 'utf8').then(
-			(content) => ({ ok: true as const, content }),
-			() => ({ ok: false as const })
-		);
+		const setupPromise =
+			cachedSetup?.path === setupPath
+				? Promise.resolve({ ok: true as const, content: cachedSetup.content })
+				: readFile(setupPath, 'utf8').then(
+						(content) => {
+							cachedSetup = { path: setupPath, content };
+							return { ok: true as const, content };
+						},
+						() => ({ ok: false as const })
+					);
 		const checks = await Promise.all(
-			requiredFiles.map((file) =>
-				file === setupFile
-					? setupPromise.then((result) => result.ok)
-					: stat(resolve(resources, file)).then(
-							() => true,
-							() => false
-						)
-			)
+			requiredFiles.map((file) => {
+				const fullPath = resolve(resources, file);
+				if (checkedResources.has(fullPath)) {
+					return Promise.resolve(true);
+				}
+				if (file === setupFile) {
+					return setupPromise.then((result) => {
+						if (result.ok) {
+							checkedResources.add(fullPath);
+						}
+						return result.ok;
+					});
+				}
+				return stat(fullPath).then(
+					() => {
+						checkedResources.add(fullPath);
+						return true;
+					},
+					() => false
+				);
+			})
 		);
 		const missingIndex = checks.indexOf(false);
 		const setupResult = await setupPromise;
@@ -350,17 +373,18 @@ export class Session {
 					// Neovim 0.12 initializes windows during UI attachment. Install session.lua
 					// and its redraw handlers after VimEnter, before restoring any buffers.
 					await session.attach(80, 24);
-					await session.client.request('nvim_exec_lua', [
-						'assert(vim.wait(10000, function() return vim.v.vim_did_enter == 1 end), "Neovim startup timed out")',
-						[]
-					]);
-					await session.client.request('nvim_exec_lua', [setup, [api[0]]]);
-					await session.reloadLanguagePacks(packs);
 					const palette = editorPalette();
 					const syntax = editorSyntaxTheme();
-					if (palette !== 'dark' || syntax !== 'azami') {
-						await session.applyPalette(palette, syntax);
+					const hasPalette = palette !== 'dark' || syntax !== 'azami';
+					await session.client.request('nvim_exec_lua', [
+						'local ch, src, theme, syn = ...; assert(vim.wait(10000, function() return vim.v.vim_did_enter == 1 end, 5), "Neovim startup timed out"); assert(loadstring(src))(ch); if theme then require("nido_palette").apply(theme, syn) end',
+						hasPalette ? [api[0], setup, palette, syntax] : [api[0], setup]
+					]);
+					if (hasPalette) {
+						session.palette = palette;
+						session.syntaxTheme = syntax;
 					}
+					await session.reloadLanguagePacks(packs);
 				})(),
 				new Promise<never>((_, reject) => {
 					onStartupError = reject;
