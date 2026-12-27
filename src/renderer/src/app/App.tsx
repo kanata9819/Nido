@@ -882,6 +882,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 						github={settings.githubEnabled && workspace?.kind !== 'terminal'}
 						showExplorer={showExplorer}
 						showPanel={showPanel}
+						focusEditor={focusEditor}
 					/>
 					{sidebar && workspace?.kind !== 'terminal' && (
 						<Explorers

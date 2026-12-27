@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GitBranchEntry } from '../../../shared/types';
 import { useErrorMessage, useI18n } from '../i18n';
 import { filterItems } from './commands';
@@ -25,7 +25,13 @@ export default function BranchPalette({
 	const [failure, setFailure] = useState('');
 	const [pendingSwitch, setPendingSwitch] = useState<PendingBranchSwitch>();
 	const loading = loadedFor !== workspaceId;
+	const busy = loading || pendingSwitch !== undefined;
 	const requestGenRef = useRef(0);
+
+	const startSwitch = useCallback((next: PendingBranchSwitch) => {
+		setFailure('');
+		setPendingSwitch((current) => current ?? next);
+	}, []);
 
 	useEffect(() => {
 		const gen = ++requestGenRef.current;
@@ -104,7 +110,7 @@ export default function BranchPalette({
 					return;
 				}
 				const ref = `refs/${branch.remote ? 'remotes' : 'heads'}/${branch.name}`;
-				setPendingSwitch((current) => current ?? { name: ref, create: false });
+				startSwitch({ name: ref, create: false });
 			}
 		}));
 		const locals = new Set<string>();
@@ -114,7 +120,7 @@ export default function BranchPalette({
 			}
 		}
 		return { items: list, localBranches: locals };
-	}, [branches, onClose, t]);
+	}, [branches, onClose, startSwitch, t]);
 
 	const filtered = useMemo(() => {
 		const result = filterItems(items, query, 100);
@@ -124,22 +130,22 @@ export default function BranchPalette({
 				key: '+',
 				title: t('Create branch "{name}"', { name: trimmed }),
 				detail: t('Create and switch to a new branch'),
-				run: () => setPendingSwitch((current) => current ?? { name: trimmed, create: true })
+				run: () => startSwitch({ name: trimmed, create: true })
 			});
 		}
 		return result;
-	}, [items, localBranches, query, loadFailed, t]);
+	}, [items, localBranches, query, loadFailed, startSwitch, t]);
 
 	return (
 		<PaletteItems
 			panel="branches"
-			filtered={loading ? [] : filtered}
+			filtered={busy ? [] : filtered}
 			selection={selection}
 			query={query}
-			loading={loading}
+			loading={busy}
 			message={
-				(!loading && failure && errorMessage(failure)) ||
-				(!loading && !filtered.length
+				(!busy && failure && errorMessage(failure)) ||
+				(!busy && !filtered.length
 					? query
 						? t('No matching branches.')
 						: t('No branches found.')

@@ -205,7 +205,7 @@ const TitleBar = memo(function TitleBar({
 								}}
 							/>
 							<span>{w.name}</span>
-							<kbd>Alt+{i + 1}</kbd>
+							{i < 9 && <kbd>Alt+{i + 1}</kbd>}
 						</button>
 						<button
 							className={`${styles.tabClose} ${styles.favoriteToggle}`}

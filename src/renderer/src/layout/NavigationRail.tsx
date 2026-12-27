@@ -16,7 +16,8 @@ const NavigationRail = memo(function NavigationRail({
 	panel,
 	github,
 	showExplorer,
-	showPanel
+	showPanel,
+	focusEditor
 }: {
 	position: ActivityBarPosition;
 	sidebar: boolean;
@@ -26,6 +27,7 @@ const NavigationRail = memo(function NavigationRail({
 	github: boolean;
 	showExplorer: () => void;
 	showPanel: (panel: Panel) => void;
+	focusEditor: () => void;
 }): React.JSX.Element {
 	const t = useI18n();
 	return (
@@ -80,7 +82,7 @@ const NavigationRail = memo(function NavigationRail({
 				aria-pressed={panel === 'extensions'}
 				title={t('Extensions (Ctrl+Shift+X)')}
 				data-extensions-trigger
-				onClick={() => showPanel('extensions')}
+				onClick={() => (panel === 'extensions' ? focusEditor() : showPanel('extensions'))}
 			>
 				<Blocks size={22} />
 			</button>
