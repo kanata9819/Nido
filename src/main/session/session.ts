@@ -488,6 +488,7 @@ export class Session {
 	setFocus(focused: boolean): void {
 		if (!this.stopped) {
 			this.ui.setFocus(focused);
+			this.directoryWatcher.setPaused(!focused);
 		}
 	}
 

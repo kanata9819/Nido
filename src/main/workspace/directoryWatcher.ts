@@ -48,6 +48,7 @@ export class DirectoryWatcher {
 	private batch?: ReturnType<typeof setTimeout>;
 	private poll?: ReturnType<typeof setTimeout>;
 	private polling = false;
+	private paused = false;
 	private stopped = false;
 	private readonly recursive = process.platform === 'win32';
 
@@ -112,8 +113,32 @@ export class DirectoryWatcher {
 		return !this.stopped && this.directories.get(directory.path) === directory;
 	}
 
+	/** Pause or resume background polling (e.g. when the workspace or window loses focus). */
+	setPaused(paused: boolean): void {
+		if (this.stopped || this.paused === paused) {
+			return;
+		}
+		this.paused = paused;
+		if (paused) {
+			if (this.poll) {
+				clearTimeout(this.poll);
+				this.poll = undefined;
+			}
+			return;
+		}
+		if (!this.polling && [...this.directories.values()].some(({ polling }) => polling)) {
+			void this.runPoll();
+		}
+	}
+
 	/** Start watching (or polling) the folders that are not watched yet. */
 	private async prepare(): Promise<void> {
+		const rootAlreadyWatched =
+			this.recursive &&
+			!this.usePolling &&
+			!!this.directories.get('')?.initialized &&
+			!!this.directories.get('')?.watcher &&
+			!this.directories.get('')?.polling;
 		const directories = [...this.directories.values()].filter(
 			({ initialized }) => !initialized
 		);
@@ -126,8 +151,10 @@ export class DirectoryWatcher {
 				if (this.directories.get('')?.polling) {
 					directory.polling = true;
 					directory.stamp = await this.stamp(directory.path);
+					this.queue(directory.path);
+				} else if (!rootAlreadyWatched) {
+					this.queue(directory.path);
 				}
-				this.queue(directory.path);
 				return;
 			}
 			try {
@@ -308,36 +335,44 @@ export class DirectoryWatcher {
 	private schedulePoll(): void {
 		if (
 			this.stopped ||
+			this.paused ||
 			this.poll ||
 			this.polling ||
 			![...this.directories.values()].some(({ polling }) => polling)
 		) {
 			return;
 		}
-		this.poll = setTimeout(async () => {
+		this.poll = setTimeout(() => {
 			this.poll = undefined;
-			this.polling = true;
-			// Poll only directories whose native notifications are unavailable (including UNC/WSL).
-			const directories = [...this.directories.values()].filter(({ polling }) => polling);
-			await forEachConcurrently(directories, async (directory) => {
-				if (!this.current(directory)) {
-					return;
-				}
-				const stamp = await this.stamp(directory.path);
-				if (this.current(directory)) {
-					const previous = directory.stamp;
-					directory.stamp = stamp;
-					if (previous?.ignore !== stamp?.ignore) {
-						// Ignore rules also affect every expanded descendant's decorations.
-						this.queueAll();
-					} else if (previous?.listing !== stamp?.listing) {
-						this.queue(directory.path);
-					}
-				}
-			});
-			this.polling = false;
-			this.schedulePoll();
+			void this.runPoll();
 		}, 1500);
 		this.poll.unref();
+	}
+
+	private async runPoll(): Promise<void> {
+		if (this.stopped || this.paused || this.polling) {
+			return;
+		}
+		this.polling = true;
+		// Poll only directories whose native notifications are unavailable (including UNC/WSL).
+		const directories = [...this.directories.values()].filter(({ polling }) => polling);
+		await forEachConcurrently(directories, async (directory) => {
+			if (!this.current(directory)) {
+				return;
+			}
+			const stamp = await this.stamp(directory.path);
+			if (this.current(directory)) {
+				const previous = directory.stamp;
+				directory.stamp = stamp;
+				if (previous?.ignore !== stamp?.ignore) {
+					// Ignore rules also affect every expanded descendant's decorations.
+					this.queueAll();
+				} else if (previous?.listing !== stamp?.listing) {
+					this.queue(directory.path);
+				}
+			}
+		});
+		this.polling = false;
+		this.schedulePoll();
 	}
 }
