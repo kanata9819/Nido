@@ -107,7 +107,6 @@ export class EditorRenderer {
 	private readonly unsubscribe: () => void;
 	/** Fills the scroll caches once the editor has been idle for a moment after a jump. */
 	private warmTimer?: ReturnType<typeof setTimeout>;
-	private descriptionTimer?: ReturnType<typeof setTimeout>;
 
 	constructor(
 		private readonly options: EditorRendererOptions,
@@ -181,10 +180,6 @@ export class EditorRenderer {
 		window.removeEventListener('resize', this.stopMotion);
 		this.unsubscribe();
 		cancelAnimationFrame(this.frame);
-		if (this.descriptionTimer !== undefined) {
-			clearTimeout(this.descriptionTimer);
-			this.descriptionTimer = undefined;
-		}
 		this.previousFrame.width = 0;
 		this.previousFrame.height = 0;
 		this.targetFrame.width = 0;
@@ -411,10 +406,6 @@ export class EditorRenderer {
 			(pixelScroll && this.scrolling.canPrefetch)
 		) {
 			cancelAnimationFrame(this.frame);
-			if (this.descriptionTimer !== undefined) {
-				clearTimeout(this.descriptionTimer);
-				this.descriptionTimer = undefined;
-			}
 			this.frame = requestAnimationFrame(this.render);
 		}
 	};
@@ -490,28 +481,8 @@ export class EditorRenderer {
 		this.options.afterPaintRef.current(painted.overlayOffset);
 	}
 
-	/** Keep the canvas's accessible description in step with the grid, debounced during active input/scroll. */
+	/** Keep the canvas's accessible description in step with the grid. */
 	private updateDescription(): void {
-		const { grid, surface } = this.options;
-		if (this.describedVersion === grid.descriptionVersion) {
-			return;
-		}
-		if (!surface.hasAttribute('aria-description')) {
-			this.flushDescription();
-			return;
-		}
-		if (this.descriptionTimer !== undefined) {
-			clearTimeout(this.descriptionTimer);
-		}
-		this.descriptionTimer = setTimeout(() => {
-			this.descriptionTimer = undefined;
-			if (!this.disposed) {
-				this.flushDescription();
-			}
-		}, 120);
-	}
-
-	private flushDescription(): void {
 		const { grid, surface } = this.options;
 		if (this.describedVersion === grid.descriptionVersion) {
 			return;
@@ -657,10 +628,6 @@ export class EditorRenderer {
 	private startHorizontalMotion(scroll: Scroll, now: number): void {
 		const { surface, grid } = this.options;
 		cancelAnimationFrame(this.frame);
-		if (this.descriptionTimer !== undefined) {
-			clearTimeout(this.descriptionTimer);
-			this.descriptionTimer = undefined;
-		}
 		this.frame = 0;
 		if (
 			this.motion?.offsetX !== undefined &&
@@ -692,10 +659,6 @@ export class EditorRenderer {
 	private startVerticalMotion(scroll: Scroll, now: number): void {
 		const { surface, grid } = this.options;
 		cancelAnimationFrame(this.frame);
-		if (this.descriptionTimer !== undefined) {
-			clearTimeout(this.descriptionTimer);
-			this.descriptionTimer = undefined;
-		}
 		this.renderBeforeMotion();
 		const motion = this.motion;
 		// An animation in progress continues from where it is now, including any incomingRows
