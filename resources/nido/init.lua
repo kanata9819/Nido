@@ -17,6 +17,27 @@ vim.opt.shortmess:append('IWFSsc')
 -- the editor already shows, and opened the messages card each time.
 vim.o.report = 9999
 vim.o.cmdheight = 1
+if vim.env.NIDO_TERMINAL == '1' then
+  vim.o.termguicolors = true
+  vim.o.showmode = false
+  vim.o.ruler = false
+  vim.o.showcmd = false
+  vim.o.laststatus = 0
+  vim.o.winborder = 'rounded'
+  local nido_runtime = vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':h')
+  vim.opt.runtimepath:append(nido_runtime)
+  vim.cmd('colorscheme azami')
+  for _, name in ipairs({'Normal', 'NormalNC', 'LineNr', 'CursorLineNr', 'SignColumn', 'EndOfBuffer'}) do
+    local attrs = vim.api.nvim_get_hl(0, {name=name, link=false})
+    attrs.bg = '#121212'
+    if name == 'EndOfBuffer' then attrs.fg = '#121212' end
+    vim.api.nvim_set_hl(0, name, attrs)
+  end
+  vim.api.nvim_set_hl(0, 'NormalFloat', {fg='#d4d4d4', bg='#1b1e21'})
+  vim.api.nvim_set_hl(0, 'FloatBorder', {fg='#65717d', bg='#1b1e21'})
+  vim.api.nvim_set_hl(0, 'FloatTitle', {fg='#a8cf9e', bg='#1b1e21', bold=true})
+  return
+end
 vim.o.hlsearch = true
 vim.o.incsearch = true
 -- Keep gr responsive while allowing a third key for grr, gri and gra.

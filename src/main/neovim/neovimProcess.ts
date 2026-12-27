@@ -14,7 +14,8 @@ export function spawnNeovim(
 	root: string,
 	resources: string,
 	remote: WslRemote,
-	runtime?: WslRuntime
+	runtime?: WslRuntime,
+	terminal = false
 ): ChildProcessWithoutNullStreams {
 	const args = [
 		'--embed',
@@ -56,6 +57,7 @@ export function spawnNeovim(
 					`NIDO_WORKSPACE_ROOT=${remote.path}`,
 					`NIDO_NODE=${runtime.node}`,
 					`NIDO_LANGUAGES=${runtime.resources}/languages`,
+					...(terminal ? ['NIDO_TERMINAL=1'] : []),
 					runtime.nvim,
 					...args
 				])
@@ -73,7 +75,8 @@ export function spawnNeovim(
 						NIDO_LANGUAGES: resolve(resources, 'languages'),
 						VIMRUNTIME: resolve(resources, neovimBundle().folder, 'share/nvim/runtime'),
 						VIMINIT: '',
-						EXINIT: ''
+						EXINIT: '',
+						...(terminal ? { NIDO_TERMINAL: '1' } : {})
 					},
 			windowsHide: true,
 			stdio: 'pipe'
