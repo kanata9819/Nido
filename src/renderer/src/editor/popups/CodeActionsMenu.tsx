@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Lightbulb, Sparkles, X } from 'lucide-react';
 import { onNidoEvent } from '../../nidoEvents';
 import { useI18n } from '../../i18n';
@@ -33,7 +33,7 @@ function stepEnabledIndex(items: CodeActionItem[], current: number, delta: -1 | 
 /**
  * Quick Fix / Code Action card (Ctrl+. / gra) and cursor-line lightbulb button.
  */
-export default function CodeActionsMenu({
+const CodeActionsMenu = memo(function CodeActionsMenu({
 	id,
 	input,
 	onError,
@@ -325,4 +325,6 @@ export default function CodeActionsMenu({
 			</div>
 		</OverlayPresence>
 	);
-}
+});
+
+export default CodeActionsMenu;

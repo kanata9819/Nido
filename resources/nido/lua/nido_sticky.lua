@@ -340,6 +340,7 @@ local function refresh(buffer)
           end
         end
         visit(require('nido_lsp_result').without_null(result))
+        entry.lsp_tick = tick
         set_scopes(buffer, entry, outline)
         table.sort(methods)
         set_methods(buffer, entry, methods)
@@ -662,7 +663,13 @@ api.nvim_create_autocmd({'BufWinEnter', 'FileType', 'Syntax', 'TextChanged', 'Te
 })
 api.nvim_create_autocmd('User', {pattern='NidoBracketsUpdated', callback=function(event)
   -- A long parse can finish after the initial indentation fallback was cached.
-  if not pending[event.data.buffer] then schedule(event.data.buffer) end
+  local buf = event.data.buffer
+  if not pending[buf] and not outlines[buf] then
+    local entry = entries[buf]
+    if not entry or not entry.lsp_tick or entry.lsp_tick ~= api.nvim_buf_get_changedtick(buf) then
+      schedule(buf)
+    end
+  end
 end})
 api.nvim_create_autocmd('LspRequest', {callback=function(event)
   local request = event.data.request

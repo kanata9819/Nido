@@ -61,6 +61,40 @@ function modeLabel(mode: string): string {
 	}
 }
 
+function sameRenderedState(a: WorkspaceState, b: WorkspaceState): boolean {
+	return (
+		a.mode === b.mode &&
+		a.copyMode === b.copyMode &&
+		a.references === b.references &&
+		a.search === b.search &&
+		a.lspProgress === b.lspProgress &&
+		a.filetype === b.filetype &&
+		a.lsp === b.lsp &&
+		a.indentation === b.indentation &&
+		a.fileEncoding === b.fileEncoding &&
+		a.lineEnding === b.lineEnding
+	);
+}
+
+function areStatusBarPropsEqual(prev: StatusBarProps, next: StatusBarProps): boolean {
+	return (
+		prev.active === next.active &&
+		prev.workspace === next.workspace &&
+		prev.positions === next.positions &&
+		prev.sessionCount === next.sessionCount &&
+		prev.branch === next.branch &&
+		prev.onBranch === next.onBranch &&
+		prev.onToggleTerminal === next.onToggleTerminal &&
+		prev.onConnect === next.onConnect &&
+		prev.onToggleDebugger === next.onToggleDebugger &&
+		prev.onToggleReferences === next.onToggleReferences &&
+		prev.onLineEnding === next.onLineEnding &&
+		prev.onIndentation === next.onIndentation &&
+		prev.onSearch === next.onSearch &&
+		sameRenderedState(prev.state, next.state)
+	);
+}
+
 /**
  * The status bar: workspace location, mode, panel toggles, search matches, language server
  * progress, and the current file's indentation, line endings and cursor position.
@@ -242,7 +276,7 @@ const StatusBar = memo(function StatusBar({
 			<Code2 className={styles.statusIcon} size={15} />
 		</footer>
 	);
-});
+}, areStatusBarPropsEqual);
 
 export default StatusBar;
 

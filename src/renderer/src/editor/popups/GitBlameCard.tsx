@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Check, Copy, GitCommit, History, X } from 'lucide-react';
 import { onNidoEvent } from '../../nidoEvents';
 import { useI18n } from '../../i18n';
@@ -10,7 +10,7 @@ import styles from './GitBlameCard.module.css';
 /**
  * Commit detail card shown on inline Git blame hover or `gB`.
  */
-export default function GitBlameCard({
+const GitBlameCard = memo(function GitBlameCard({
 	id,
 	input,
 	onError,
@@ -277,4 +277,6 @@ export default function GitBlameCard({
 			</div>
 		</OverlayPresence>
 	);
-}
+});
+
+export default GitBlameCard;

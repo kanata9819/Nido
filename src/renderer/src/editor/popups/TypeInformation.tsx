@@ -1,6 +1,14 @@
 import { onNidoEvent } from '../../nidoEvents';
 import { useErrorMessage, useI18n } from '../../i18n';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import {
+	memo,
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+	type RefObject
+} from 'react';
 import { Braces, CircleAlert, Info, Lightbulb, TriangleAlert, X } from 'lucide-react';
 import styles from './TypeInformation.module.css';
 import proseStyles from '../../ui/Prose.module.css';
@@ -219,7 +227,7 @@ function hoverKeyDown(
  * Keyboard hover opens unfocused first; a second K focuses it so it can be scrolled with the
  * keyboard, and a third K enters text selection. Esc returns to the editor.
  */
-export default function TypeInformation({
+const TypeInformation = memo(function TypeInformation({
 	id,
 	input,
 	fontFamily,
@@ -592,4 +600,6 @@ export default function TypeInformation({
 			</div>
 		</OverlayPresence>
 	);
-}
+});
+
+export default TypeInformation;

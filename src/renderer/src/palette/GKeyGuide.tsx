@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { X } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { onNidoEvent } from '../nidoEvents';
 import styles from './KeyboardGuide.module.css';
 
 /** Neovim owns the pending g. Send only the second key and keep the input focused. */
-export default function GKeyGuide({
+const GKeyGuide = memo(function GKeyGuide({
 	id,
 	input,
 	hidden,
@@ -116,4 +116,6 @@ export default function GKeyGuide({
 			<footer>{t('Esc to dismiss')}</footer>
 		</div>
 	);
-}
+});
+
+export default GKeyGuide;

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { ChevronDown, ChevronUp, Check, Copy, RotateCcw, X } from 'lucide-react';
 import { onNidoEvent } from '../../nidoEvents';
 import { useI18n } from '../../i18n';
@@ -27,7 +27,7 @@ function lineRangeText(preview: GitHunkPreviewState): string {
 /**
  * Inline Git hunk preview card opened via gutter bar click or `gh`.
  */
-export default function GitHunkPreview({
+const GitHunkPreview = memo(function GitHunkPreview({
 	id,
 	input,
 	fontFamily,
@@ -306,4 +306,6 @@ export default function GitHunkPreview({
 			</div>
 		</OverlayPresence>
 	);
-}
+});
+
+export default GitHunkPreview;
