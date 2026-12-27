@@ -66,7 +66,8 @@ export function registerWorkspaceHandlers({
 				kind === 'terminal'
 					? { packs: [], disabled: [], errors: [] }
 					: await languagePacks.load(),
-				id
+				id,
+				kind === 'terminal'
 			),
 		loadLanguagePacks: () => languagePacks.load(),
 		captureHistory

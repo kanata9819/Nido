@@ -111,7 +111,8 @@ export class Session {
 		private emit: (event: NidoEvent) => void,
 		private resources: string,
 		runtime?: Awaited<ReturnType<typeof prepareWsl>>,
-		id: string = randomUUID()
+		id: string = randomUUID(),
+		terminal = false
 	) {
 		const remote = parseWslPath(root);
 		this.workspace = {
@@ -126,7 +127,7 @@ export class Session {
 			remote ? (path) => hostPath(root, path) : undefined,
 			() => this.interaction.cancelPrefetch()
 		);
-		this.process = spawnNeovim(root, resources, remote, runtime);
+		this.process = spawnNeovim(root, resources, remote, runtime, terminal);
 		this.client = new SessionClient(this.process, (error) => {
 			if (!this.stopped) {
 				this.reported = true;
@@ -271,7 +272,8 @@ export class Session {
 		resources = developmentResources(),
 		languagePacks?: LanguagePackConfiguration,
 		/** Reuse a workspace ID, e.g. when waking a sleeping workspace. */
-		id?: string
+		id?: string,
+		terminal = false
 	): Promise<Session> {
 		const remote = parseWslPath(root);
 		const actualPromise = (
@@ -359,7 +361,7 @@ export class Session {
 				emit(event);
 			}
 		};
-		const session = new Session(actual, gatedEmit, resources, runtime, id);
+		const session = new Session(actual, gatedEmit, resources, runtime, id, terminal);
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		let onStartupError: ((error: Error) => void) | undefined;
 		try {
@@ -384,7 +386,9 @@ export class Session {
 						session.palette = palette;
 						session.syntaxTheme = syntax;
 					}
-					await session.reloadLanguagePacks(packs);
+					if (!terminal) {
+						await session.reloadLanguagePacks(packs);
+					}
 				})(),
 				new Promise<never>((_, reject) => {
 					onStartupError = reject;
@@ -594,7 +598,9 @@ export class Session {
 						packs: [],
 						disabled: [],
 						errors: []
-					}
+					},
+					undefined,
+					true
 				);
 				try {
 					if (this.stopped) {
