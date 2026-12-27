@@ -408,15 +408,22 @@ export class Session {
 		this.appliedLanguagePacks = encoded;
 	}
 
-	/** Recolor the editor (and any attached workspace terminal) for a UI theme and syntax theme with apply() in resources/nido/lua/nido_palette.lua. */
-	async applyPalette(theme: UITheme, syntax: SyntaxTheme = this.syntaxTheme): Promise<void> {
+	/** Recolor the editor (and any attached workspace terminal) for a UI theme and optional syntax theme with apply() in resources/nido/lua/nido_palette.lua. */
+	async applyPalette(theme: UITheme, syntax?: SyntaxTheme): Promise<void> {
 		this.palette = theme;
-		this.syntaxTheme = syntax;
+		if (syntax !== undefined) {
+			this.syntaxTheme = syntax;
+		}
+		const args = syntax !== undefined ? [theme, syntax] : [theme];
 		const main = this.client.request('nvim_exec_lua', [
 			"require('nido_palette').apply(...)",
-			[theme, syntax]
+			args
 		]);
-		const terminal = this.terminal?.applyPalette(theme, syntax).catch(() => {});
+		const terminal = (
+			syntax !== undefined
+				? this.terminal?.applyPalette(theme, syntax)
+				: this.terminal?.applyPalette(theme)
+		)?.catch(() => {});
 		await Promise.all([main, terminal]);
 	}
 
