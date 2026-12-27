@@ -1,6 +1,6 @@
 // The area beside the explorer: the file tabs, each workspace's editor and terminal, the
 // Markdown preview and the Extensions page.
-import { lazy, Suspense, useLayoutEffect, useRef, type Ref } from 'react';
+import { lazy, memo, Suspense, useLayoutEffect, useRef, type Ref } from 'react';
 import WorkspaceEditor from '../editor/WorkspaceEditor';
 import TerminalPanel from '../panels/TerminalPanel';
 import KeyboardGuide from '../palette/KeyboardGuide';
@@ -69,7 +69,7 @@ interface Props {
 	report: (message: string) => void;
 }
 
-export default function EditorArea(props: Props): React.JSX.Element {
+const EditorArea = memo(function EditorArea(props: Props): React.JSX.Element {
 	const { workspace, state, active, panel, restoring, creating, startup } = props;
 	const loading =
 		restoring ||
@@ -192,7 +192,9 @@ export default function EditorArea(props: Props): React.JSX.Element {
 			)}
 		</main>
 	);
-}
+});
+
+export default EditorArea;
 
 /** One editor per awake workspace; only the selected one is shown. */
 function WorkspaceEditors({

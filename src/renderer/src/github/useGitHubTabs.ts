@@ -205,13 +205,16 @@ export function useGitHubTabs(
 		};
 	}, [buffers, tabs, selectedUrl, showTab, workspaceId]);
 
-	return {
-		editorTabs,
-		layout,
-		selectedUrl,
-		showTab,
-		showFile,
-		closeTab,
-		updateTitle
-	};
+	return useMemo(
+		() => ({
+			editorTabs,
+			layout,
+			selectedUrl,
+			showTab,
+			showFile,
+			closeTab,
+			updateTitle
+		}),
+		[editorTabs, layout, selectedUrl, showTab, showFile, closeTab, updateTitle]
+	);
 }
