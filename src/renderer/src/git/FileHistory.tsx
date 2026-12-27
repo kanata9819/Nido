@@ -300,7 +300,12 @@ export default function FileHistory({
 	};
 
 	return (
-		<section className={styles.panel} aria-label={t('File history')} onKeyDown={panelKeyDown}>
+		<section
+			className={styles.panel}
+			aria-label={t('File history')}
+			data-panel-locked={busy || undefined}
+			onKeyDown={panelKeyDown}
+		>
 			<div className={styles.toolbar}>
 				<History size={15} />
 				<div>
@@ -371,30 +376,30 @@ export default function FileHistory({
 							disabled={loadingMore || busy}
 							onClick={() => void loadMore()}
 						>
-							<span className={styles.versionNote}>
-								{loadingMore ? t('Loading…') : t('Load more commits')}
-							</span>
+							<div>
+								<small>
+									{loadingMore ? t('Loading…') : t('Load more commits')}
+								</small>
+							</div>
 						</button>
 					)}
 					{data && !data.commits.length && (
-						<p className={styles.status}>{t('No Git commits found for this file.')}</p>
+						<p className={styles.empty}>{t('No Git commits found for this file.')}</p>
 					)}
 				</div>
-				<div ref={content} className={styles.content}>
+				<div ref={content} className={styles.preview}>
 					{error ? (
-						<p className={styles.status} role="alert">
+						<p className={styles.error} role="alert">
 							{errorMessage(error)}
 						</p>
 					) : !data ? (
-						<p className={styles.status}>{t('Loading file history…')}</p>
+						<p className={styles.empty}>{t('Loading file history…')}</p>
 					) : !selectedCommit ? (
-						<p className={styles.status}>{t('Select a commit to view changes.')}</p>
+						<p className={styles.empty}>{t('Select a commit to view changes.')}</p>
 					) : loadingDiff || diff === undefined ? (
-						<p className={styles.status}>{t('Loading diff…')}</p>
+						<p className={styles.empty}>{t('Loading diff…')}</p>
 					) : diff === '' ? (
-						<p className={styles.status}>
-							{t('No differences from the current file.')}
-						</p>
+						<p className={styles.empty}>{t('No differences from the current file.')}</p>
 					) : (
 						<GitDiff
 							workspaceId={workspaceId}
@@ -436,12 +441,12 @@ const CommitRow = memo(function CommitRow({
 			aria-selected={selected}
 			onClick={() => onSelect(commit.hash)}
 		>
-			<div className={styles.versionTime}>
-				<span>{commit.hash.slice(0, 7)}</span>
-				<span className={styles.versionTag}>{commit.date.slice(0, 10)}</span>
-			</div>
-			<div className={styles.versionNote} title={commit.subject}>
-				{commit.subject}
+			<span className={styles.dot} />
+			<div>
+				<strong title={commit.subject}>{commit.subject}</strong>
+				<time>
+					{commit.hash.slice(0, 7)} · {commit.date.slice(0, 10)}
+				</time>
 			</div>
 		</button>
 	);

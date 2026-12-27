@@ -151,7 +151,10 @@ function GitHubBrowserContent({
 		openTab: onOpenTab
 	};
 	return (
-		<div className={`${gitStyles.panel} ${styles.page}`}>
+		<div
+			className={`${gitStyles.panel} ${styles.page}`}
+			data-panel-locked={action.working || undefined}
+		>
 			{heading && tabs ? createPortal(tabs, heading) : tabs}
 			{!status ? (
 				<p className={styles.gate} role="status">
