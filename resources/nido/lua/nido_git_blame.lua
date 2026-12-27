@@ -222,6 +222,8 @@ local function resolve_root(slot, buf, name, is_valid, callback)
   end)
 end
 
+local blame_cache = {}
+
 local function run_blame(slot, buf, line, is_valid, on_result)
   local name = api.nvim_buf_get_name(buf)
   if name == '' or vim.bo[buf].buftype ~= '' then
@@ -229,17 +231,31 @@ local function run_blame(slot, buf, line, is_valid, on_result)
     return
   end
   local tick = api.nvim_buf_get_changedtick(buf)
+  local cached_buf = blame_cache[buf]
+  if cached_buf and cached_buf.tick == tick and cached_buf.lines[line] then
+    local hit = cached_buf.lines[line]
+    on_result(hit.info, hit.root, tick)
+    return
+  end
   resolve_root(slot, buf, name, is_valid, function(entry)
     if stopped or not is_valid() or not entry or not api.nvim_buf_is_valid(buf)
         or api.nvim_buf_get_changedtick(buf) ~= tick then
       if not entry then on_result(nil) end
       return
     end
-    local contents = serialize_buffer(buf)
+    local modified = vim.bo[buf].modified
+    if modified and api.nvim_buf_get_offset(buf, api.nvim_buf_line_count(buf)) > 2 * 1024 * 1024 then
+      on_result(nil)
+      return
+    end
+    local args = modified
+      and { 'blame', '--porcelain', '--contents', '-', '-L' .. line .. ',' .. line, '--', entry.relpath }
+      or { 'blame', '--porcelain', '-L' .. line .. ',' .. line, '--', entry.relpath }
+    local contents = modified and serialize_buffer(buf) or nil
     spawn_git(
       slot,
       entry.root,
-      { 'blame', '--porcelain', '--contents', '-', '-L' .. line .. ',' .. line, '--', entry.relpath },
+      args,
       contents,
       2000,
       function(res)
@@ -256,6 +272,10 @@ local function run_blame(slot, buf, line, is_valid, on_result)
           on_result(nil)
           return
         end
+        if not blame_cache[buf] or blame_cache[buf].tick ~= tick then
+          blame_cache[buf] = { tick = tick, lines = {} }
+        end
+        blame_cache[buf].lines[line] = { info = info, root = entry.root }
         on_result(info, entry.root, tick)
       end
     )
@@ -316,6 +336,17 @@ local function render_inline(buf, line, tick, root, info)
 end
 
 local function schedule_inline()
+  if not stopped and enabled and vim.fn.mode(1) == 'n' then
+    local buf = api.nvim_get_current_buf()
+    if vim.bo[buf].buftype == '' and api.nvim_buf_get_name(buf) ~= '' then
+      local line = api.nvim_win_get_cursor(0)[1]
+      local tick = api.nvim_buf_get_changedtick(buf)
+      if current_blame and current_blame.buf == buf and current_blame.line == line
+          and current_blame.tick == tick then
+        return
+      end
+    end
+  end
   invalidate_blame(true)
   if stopped or not enabled or vim.fn.mode(1) ~= 'n' then
     return
@@ -523,6 +554,7 @@ api.nvim_create_autocmd('ModeChanged', {
 })
 api.nvim_create_autocmd('TextChanged', {
   callback = function(event)
+    blame_cache[event.buf] = nil
     if event.buf == api.nvim_get_current_buf() then
       M.clear_card(false)
       if enabled then
@@ -535,15 +567,22 @@ api.nvim_create_autocmd('TextChanged', {
 })
 api.nvim_create_autocmd({ 'TextChangedI', 'TextChangedP' }, {
   callback = function(event)
+    blame_cache[event.buf] = nil
     if event.buf == api.nvim_get_current_buf() then
       invalidate_blame(true)
       M.clear_card(false)
     end
   end,
 })
+api.nvim_create_autocmd('BufWritePost', {
+  callback = function(event)
+    blame_cache[event.buf] = nil
+  end,
+})
 api.nvim_create_autocmd({ 'BufDelete', 'BufUnload', 'BufWipeout' }, {
   callback = function(event)
     roots[event.buf] = nil
+    blame_cache[event.buf] = nil
     if current_blame and current_blame.buf == event.buf then
       current_blame = nil
     end

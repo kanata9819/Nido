@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { onNidoEvent } from '../nidoEvents';
 import { useI18n } from '../i18n';
 import type { EditorOverviewState } from '../../../shared/types';
@@ -41,11 +41,101 @@ function gitHunkClass(kind: 'added' | 'changed' | 'deleted'): string {
 	return styles.gitDeleted;
 }
 
+function sameNumberList(a: number[], b: number[]): boolean {
+	if (a.length !== b.length) {
+		return false;
+	}
+	for (let i = 0; i < a.length; i++) {
+		if (a[i] !== b[i]) {
+			return false;
+		}
+	}
+	return true;
+}
+
+function sameDiagnostics(
+	a: EditorOverviewState['diagnostics'],
+	b: EditorOverviewState['diagnostics']
+): boolean {
+	if (a.length !== b.length) {
+		return false;
+	}
+	for (let i = 0; i < a.length; i++) {
+		if (a[i].line !== b[i].line || a[i].severity !== b[i].severity) {
+			return false;
+		}
+	}
+	return true;
+}
+
+function sameGitHunks(
+	a: EditorOverviewState['gitHunks'],
+	b: EditorOverviewState['gitHunks']
+): boolean {
+	if (a.length !== b.length) {
+		return false;
+	}
+	for (let i = 0; i < a.length; i++) {
+		if (a[i].start !== b[i].start || a[i].end !== b[i].end || a[i].kind !== b[i].kind) {
+			return false;
+		}
+	}
+	return true;
+}
+
+const OverviewMarkers = memo(function OverviewMarkers({
+	totalLines,
+	gitHunks,
+	searchLines,
+	diagnostics
+}: {
+	totalLines: number;
+	gitHunks: EditorOverviewState['gitHunks'];
+	searchLines: number[];
+	diagnostics: EditorOverviewState['diagnostics'];
+}): React.JSX.Element {
+	return (
+		<>
+			{gitHunks.map((hunk, index) => {
+				const topPct = ((Math.max(1, hunk.start) - 1) / totalLines) * 100;
+				const heightPct = (Math.max(1, hunk.end - hunk.start + 1) / totalLines) * 100;
+				return (
+					<div
+						key={`git-${index}-${hunk.start}-${hunk.kind}`}
+						className={`${styles.marker} ${gitHunkClass(hunk.kind)}`}
+						data-overview-marker={`git-${hunk.kind}`}
+						style={{
+							top: `${topPct}%`,
+							height: `max(2px, ${heightPct}%)`
+						}}
+					/>
+				);
+			})}
+			{searchLines.map((line) => (
+				<div
+					key={`search-${line}`}
+					className={`${styles.marker} ${styles.search}`}
+					data-overview-marker="search"
+					style={{ top: `${((line - 0.5) / totalLines) * 100}%` }}
+				/>
+			))}
+			{diagnostics.map((diag) => (
+				<div
+					key={`diag-${diag.line}`}
+					className={`${styles.marker} ${diagnosticMarkerClass(diag.severity)}`}
+					data-overview-marker={diagnosticMarkerKey(diag.severity)}
+					style={{ top: `${((diag.line - 0.5) / totalLines) * 100}%` }}
+				/>
+			))}
+		</>
+	);
+});
+
 /**
  * Right-edge vertical scrollbar and overview ruler showing diagnostics, Git hunks,
  * search matches, and cursor position.
  */
-export default function EditorOverviewRuler({
+const EditorOverviewRuler = memo(function EditorOverviewRuler({
 	id,
 	input,
 	onError,
@@ -57,6 +147,8 @@ export default function EditorOverviewRuler({
 	const [dragThumbTop, setDragThumbTop] = useState<number>();
 
 	const trackRef = useRef<HTMLDivElement>(null);
+	const pendingOverviewRef = useRef<EditorOverviewState | undefined>(undefined);
+	const rafRef = useRef<number | null>(null);
 	const dragState = useRef<{
 		pointerId: number;
 		offsetY: number;
@@ -65,11 +157,46 @@ export default function EditorOverviewRuler({
 	} | null>(null);
 
 	useEffect(() => {
-		return onNidoEvent((event) => {
+		const flush = (): void => {
+			rafRef.current = null;
+			const next = pendingOverviewRef.current;
+			if (!next) {
+				return;
+			}
+			pendingOverviewRef.current = undefined;
+			setOverview((prev) => {
+				if (!prev) {
+					return next;
+				}
+				return {
+					...next,
+					gitHunks: sameGitHunks(prev.gitHunks, next.gitHunks)
+						? prev.gitHunks
+						: next.gitHunks,
+					searchLines: sameNumberList(prev.searchLines, next.searchLines)
+						? prev.searchLines
+						: next.searchLines,
+					diagnostics: sameDiagnostics(prev.diagnostics, next.diagnostics)
+						? prev.diagnostics
+						: next.diagnostics
+				};
+			});
+		};
+		const stop = onNidoEvent((event) => {
 			if (event.type === 'overview' && event.id === id) {
-				setOverview(event.state);
+				pendingOverviewRef.current = event.state;
+				if (rafRef.current === null) {
+					rafRef.current = requestAnimationFrame(flush);
+				}
 			}
 		});
+		return () => {
+			stop();
+			if (rafRef.current !== null) {
+				cancelAnimationFrame(rafRef.current);
+				rafRef.current = null;
+			}
+		};
 	}, [id]);
 
 	const totalLines = overview ? Math.max(1, overview.totalLines) : 1;
@@ -249,37 +376,12 @@ export default function EditorOverviewRuler({
 					}}
 				/>
 			)}
-			{overview.gitHunks.map((hunk, index) => {
-				const topPct = ((Math.max(1, hunk.start) - 1) / totalLines) * 100;
-				const heightPct = (Math.max(1, hunk.end - hunk.start + 1) / totalLines) * 100;
-				return (
-					<div
-						key={`git-${index}-${hunk.start}-${hunk.kind}`}
-						className={`${styles.marker} ${gitHunkClass(hunk.kind)}`}
-						data-overview-marker={`git-${hunk.kind}`}
-						style={{
-							top: `${topPct}%`,
-							height: `max(2px, ${heightPct}%)`
-						}}
-					/>
-				);
-			})}
-			{overview.searchLines.map((line) => (
-				<div
-					key={`search-${line}`}
-					className={`${styles.marker} ${styles.search}`}
-					data-overview-marker="search"
-					style={{ top: `${((line - 0.5) / totalLines) * 100}%` }}
-				/>
-			))}
-			{overview.diagnostics.map((diag) => (
-				<div
-					key={`diag-${diag.line}`}
-					className={`${styles.marker} ${diagnosticMarkerClass(diag.severity)}`}
-					data-overview-marker={diagnosticMarkerKey(diag.severity)}
-					style={{ top: `${((diag.line - 0.5) / totalLines) * 100}%` }}
-				/>
-			))}
+			<OverviewMarkers
+				totalLines={totalLines}
+				gitHunks={overview.gitHunks}
+				searchLines={overview.searchLines}
+				diagnostics={overview.diagnostics}
+			/>
 			<div
 				className={`${styles.marker} ${styles.cursor}`}
 				data-overview-marker="cursor"
@@ -287,4 +389,6 @@ export default function EditorOverviewRuler({
 			/>
 		</div>
 	);
-}
+});
+
+export default EditorOverviewRuler;

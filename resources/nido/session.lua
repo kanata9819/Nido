@@ -53,6 +53,18 @@ local function layout(win, topline, height, last)
   end
   return {topline=topline, key=table.concat({first, above, finish, below}, ':')}
 end
+-- Option changes that affect wrapping, folding or concealment invalidate cached offscreen rows immediately.
+vim.api.nvim_create_autocmd('OptionSet', {
+  pattern = {'wrap', 'linebreak', 'breakindent', 'foldenable', 'foldlevel', 'foldmethod', 'conceallevel'},
+  callback = function()
+    local win = vim.api.nvim_get_current_win()
+    if views[win] then
+      views[win].has_cache = false
+      views[win].layout = nil
+    end
+    vim.rpcnotify(channel, 'nido:layout')
+  end,
+})
 vim.api.nvim_set_decoration_provider(vim.api.nvim_create_namespace('nido_viewport'), {
   on_win = function(_, win, buffer)
     local info = vim.fn.getwininfo(win)[1]
@@ -76,7 +88,8 @@ vim.api.nvim_set_decoration_provider(vim.api.nvim_create_namespace('nido_viewpor
     local prefetching = require('nido_scroll').prefetching
     local measured = previous and previous.layout
     local has_cache = previous and previous.has_cache or false
-    if not is_editor then
+    local fold_enabled = vim.wo[win].foldenable
+    if not is_editor or not fold_enabled then
       views[win].has_cache = false
       views[win].layout = nil
     elseif prefetching then
@@ -94,7 +107,7 @@ vim.api.nvim_set_decoration_provider(vim.api.nvim_create_namespace('nido_viewpor
       if not measured or measured.topline > last then
         views[win].has_cache = true
         views[win].layout = layout(win, view.topline, info.height, last)
-      else
+      elseif measured.topline == view.topline then
         local again = layout(win, measured.topline, info.height, last)
         if again.key ~= measured.key then
           vim.rpcnotify(channel, 'nido:layout')
@@ -102,9 +115,11 @@ vim.api.nvim_set_decoration_provider(vim.api.nvim_create_namespace('nido_viewpor
           views[win].layout = nil
         else
           views[win].has_cache = true
-          views[win].layout = measured.topline == view.topline and again
-            or layout(win, view.topline, info.height, last)
+          views[win].layout = again
         end
+      else
+        views[win].has_cache = true
+        views[win].layout = layout(win, view.topline, info.height, last)
       end
     end
     if switched or previous.height ~= info.height
@@ -119,7 +134,7 @@ vim.api.nvim_set_decoration_provider(vim.api.nvim_create_namespace('nido_viewpor
       return false
     end
     local rows = require('nido_scroll').view_distance(win, previous, view)
-    if rows ~= 0 and is_editor and not prefetching and not views[win].layout then
+    if rows ~= 0 and is_editor and fold_enabled and not prefetching and not views[win].layout then
       views[win].has_cache = true
       views[win].layout = layout(win, view.topline, info.height, last)
     end

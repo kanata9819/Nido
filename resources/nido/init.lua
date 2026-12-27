@@ -16,6 +16,7 @@ vim.opt.shortmess:append('IWFSsc')
 -- "6 more lines", "3 fewer lines" and the like after a paste, undo or delete only repeat what
 -- the editor already shows, and opened the messages card each time.
 vim.o.report = 9999
+vim.o.cmdheight = 1
 vim.o.hlsearch = true
 vim.o.incsearch = true
 -- Keep gr responsive while allowing a third key for grr, gri and gra.
