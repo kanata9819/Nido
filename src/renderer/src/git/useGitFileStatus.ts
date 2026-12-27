@@ -1,5 +1,5 @@
 import { onNidoEvent } from '../nidoEvents';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { BufferInfo, GitStatus } from '../../../shared/types';
 
 import { gitFileKey, type Decoration } from '../explorer/fileDecorations';
@@ -52,10 +52,37 @@ export function useGitFileStatus(
 		decorations: Record<string, Decoration>;
 		branch: string;
 	}>();
-	const files = useMemo(
-		() => JSON.stringify(buffers.map(({ name, modified }) => [name, modified])),
-		[buffers]
-	);
+	const refreshRef = useRef<((activity?: boolean) => Promise<void>) | undefined>(undefined);
+	const prevModifiedRef = useRef<{ workspaceId: string; map: Map<string, boolean> }>({
+		workspaceId: '',
+		map: new Map()
+	});
+
+	useEffect(() => {
+		if (!workspaceId) {
+			return;
+		}
+		const prev = prevModifiedRef.current;
+		const nextMap = new Map<string, boolean>();
+		let saved = false;
+		for (const buf of buffers) {
+			if (!buf.name) {
+				continue;
+			}
+			nextMap.set(buf.name, buf.modified);
+			if (
+				prev.workspaceId === workspaceId &&
+				prev.map.get(buf.name) === true &&
+				!buf.modified
+			) {
+				saved = true;
+			}
+		}
+		prevModifiedRef.current = { workspaceId, map: nextMap };
+		if (saved) {
+			void refreshRef.current?.(true);
+		}
+	}, [workspaceId, buffers]);
 
 	useEffect(() => {
 		if (!workspaceId) {
@@ -129,6 +156,7 @@ export function useGitFileStatus(
 			}
 		};
 		const initial = window.setTimeout(() => void refresh(), 200);
+		refreshRef.current = refresh;
 		// Back off unchanged snapshots, retaining polling for external Git commands.
 		const focus = (): void => {
 			void refresh(true);
@@ -142,13 +170,16 @@ export function useGitFileStatus(
 		});
 		return () => {
 			cancelled = true;
+			if (refreshRef.current === refresh) {
+				refreshRef.current = undefined;
+			}
 			window.clearTimeout(initial);
 			window.clearTimeout(timer);
 			window.removeEventListener('focus', focus);
 			document.removeEventListener('visibilitychange', focus);
 			unsubscribe();
 		};
-	}, [workspaceId, files]);
+	}, [workspaceId]);
 
 	return result?.workspaceId === workspaceId
 		? { decorations: result.decorations, branch: result.branch || undefined }

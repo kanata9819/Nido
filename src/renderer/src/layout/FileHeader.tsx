@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n';
-import { memo, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, CircleDot, Copy, GitPullRequest, X } from 'lucide-react';
 import type { Workspace, SessionState } from '../../../shared/types';
 import { gitFileKey, type Decoration } from '../explorer/fileDecorations';
@@ -53,16 +53,19 @@ function FileHeader({
 	const selectedGitHubTab = selected && 'url' in selected ? selected : undefined;
 	const current = buffers.find((buffer) => buffer.id === currentId);
 	// Expand the folder hint only where two tabs share the same path suffix.
-	const pathsByName = new Map<string, string[]>();
-	for (const { name } of buffers) {
-		if (!name) {
-			continue;
+	const pathsByName = useMemo(() => {
+		const map = new Map<string, string[]>();
+		for (const { name } of buffers) {
+			if (!name) {
+				continue;
+			}
+			const base = filename(name);
+			const paths = map.get(base) ?? [];
+			paths.push(name.replaceAll('\\', '/'));
+			map.set(base, paths);
 		}
-		const base = filename(name);
-		const paths = pathsByName.get(base) ?? [];
-		paths.push(name.replaceAll('\\', '/'));
-		pathsByName.set(base, paths);
-	}
+		return map;
+	}, [buffers]);
 	const folderHint = (name: string): string | undefined => {
 		const paths = pathsByName.get(filename(name));
 		if (!paths || paths.length < 2) {
