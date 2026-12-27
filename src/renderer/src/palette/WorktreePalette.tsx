@@ -38,7 +38,13 @@ export default function WorktreePalette({
 	const [failure, setFailure] = useState('');
 	const [pendingAction, setPendingAction] = useState<PendingWorktreeAction>();
 	const loading = loadedFor !== workspaceId;
+	const busy = loading || pendingAction !== undefined;
 	const requestGenRef = useRef(0);
+
+	const startAction = useCallback((next: PendingWorktreeAction) => {
+		setFailure('');
+		setPendingAction((current) => current ?? next);
+	}, []);
 
 	const load = useCallback((): void => {
 		const gen = ++requestGenRef.current;
@@ -179,14 +185,11 @@ export default function WorktreePalette({
 				...(!wt.main && !isCurrent
 					? {
 							close: () =>
-								setPendingAction(
-									(current) =>
-										current ?? {
-											kind: 'remove',
-											path: wt.path,
-											openWorkspaceId: openWs?.id
-										}
-								)
+								startAction({
+									kind: 'remove',
+									path: wt.path,
+									openWorkspaceId: openWs?.id
+								})
 						}
 					: {})
 			};
@@ -205,14 +208,11 @@ export default function WorktreePalette({
 						? t('Create new branch and open as workspace')
 						: t('Checkout branch in new worktree and open as workspace'),
 					run: () =>
-						setPendingAction(
-							(current) =>
-								current ?? {
-									kind: 'add',
-									branch: trimmed,
-									createBranch
-								}
-						)
+						startAction({
+							kind: 'add',
+							branch: trimmed,
+							createBranch
+						})
 				});
 			}
 		}
@@ -227,19 +227,20 @@ export default function WorktreePalette({
 		openWorkspace,
 		activateWorkspace,
 		onClose,
+		startAction,
 		t
 	]);
 
 	return (
 		<PaletteItems
 			panel="worktrees"
-			filtered={loading ? [] : filtered}
+			filtered={busy ? [] : filtered}
 			selection={selection}
 			query={query}
-			loading={loading}
+			loading={busy}
 			message={
-				(!loading && failure && errorMessage(failure)) ||
-				(!loading && !filtered.length
+				(!busy && failure && errorMessage(failure)) ||
+				(!busy && !filtered.length
 					? query
 						? t('No matching worktrees.')
 						: t('No worktrees found.')
