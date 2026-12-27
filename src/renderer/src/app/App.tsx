@@ -828,6 +828,15 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			requestEditorFocus();
 		}
 	}, [debugStatus, blocked, requestEditorFocus]);
+	const startup = useMemo(
+		() => ({
+			initialized: initializedEditors,
+			finishLoading: finishEditorLoading,
+			wakeFailed: sleep.failed,
+			retryWake: sleep.retry
+		}),
+		[initializedEditors, finishEditorLoading, sleep.failed, sleep.retry]
+	);
 	return (
 		<div
 			ref={appRef}
@@ -898,12 +907,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 						focusTick={focusTick}
 						restoring={restoring}
 						creating={actions.creating}
-						startup={{
-							initialized: initializedEditors,
-							finishLoading: finishEditorLoading,
-							wakeFailed: sleep.failed,
-							retryWake: sleep.retry
-						}}
+						startup={startup}
 						panels={panels}
 						commands={commands}
 						decorations={decorations}
