@@ -460,6 +460,9 @@ end
 function M.preview_hunk(line_override)
   local buf = api.nvim_get_current_buf()
   ensure_fresh_hunks(buf)
+  if not rendered[buf] or rendered[buf].tick ~= api.nvim_buf_get_changedtick(buf) then
+    return false
+  end
   local target_line = line_override or api.nvim_win_get_cursor(0)[1]
   local hunk, idx, total = find_hunk_at(buf, target_line)
   if not hunk then
@@ -537,6 +540,9 @@ function M.revert_hunk(line_override)
     return false
   end
   ensure_fresh_hunks(buf)
+  if not rendered[buf] or rendered[buf].tick ~= api.nvim_buf_get_changedtick(buf) then
+    return false
+  end
   local cache = decoded[buf]
   if not cache or type(cache.text) ~= 'string' then
     return false

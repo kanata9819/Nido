@@ -383,6 +383,7 @@ function M.show_at(row, col)
     if pending ~= request or request.generation ~= generation then return end
     pending = nil
     if not vim.api.nvim_buf_is_valid(buf) or not vim.api.nvim_win_is_valid(win)
+        or vim.api.nvim_win_get_buf(win) ~= buf
         or vim.api.nvim_buf_get_changedtick(buf) ~= tick
         or vim.fn.pumvisible() ~= 0 then
       return
