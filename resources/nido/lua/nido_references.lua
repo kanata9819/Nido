@@ -771,6 +771,7 @@ function M.definition_at(row, col)
   if vim.api.nvim_get_current_win() ~= win then
     vim.api.nvim_set_current_win(win)
   end
+  require('nido_scroll').restore(true)
   vim.api.nvim_win_set_cursor(win, { line0 + 1, col0 })
   M.go_to('definition', 'definitions')
   return true
