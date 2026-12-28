@@ -107,6 +107,11 @@ export default function WorktreePalette({
 		};
 	}, [workspaceId]);
 
+	const callbacksRef = useRef({ openWorkspace, onClose, load });
+	useEffect(() => {
+		callbacksRef.current = { openWorkspace, onClose, load };
+	}, [openWorkspace, onClose, load]);
+
 	useEffect(() => {
 		if (!pendingAction) {
 			return;
@@ -122,9 +127,9 @@ export default function WorktreePalette({
 				if (cancelled) {
 					return;
 				}
-				await openWorkspace(created.path, 'editor');
+				await callbacksRef.current.openWorkspace(created.path, 'editor');
 				if (!cancelled) {
-					onClose();
+					callbacksRef.current.onClose();
 				}
 				return;
 			}
@@ -136,7 +141,7 @@ export default function WorktreePalette({
 			}
 			await window.nido.gitWorktreeRemove(workspaceId, pendingAction.path);
 			if (!cancelled) {
-				load();
+				callbacksRef.current.load();
 			}
 		};
 		void run()
@@ -154,7 +159,7 @@ export default function WorktreePalette({
 		return () => {
 			cancelled = true;
 		};
-	}, [pendingAction, workspaceId, openWorkspace, onClose, load]);
+	}, [pendingAction, workspaceId]);
 
 	const filtered = useMemo(() => {
 		const openByRoot = new Map<string, Workspace>();

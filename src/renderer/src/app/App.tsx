@@ -701,9 +701,15 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		hasCustomGlobalShortcuts: Object.keys(settings.customGlobalShortcuts).length > 0
 	});
 
-	const { create: createWorkspaceAction } = actions;
+	const { create: createWorkspaceAction, openWorkspace: openWorkspaceAction } = actions;
 	const { setQuery: setPaletteQuery } = palette;
 	const { showTab: showGitHubTab } = githubTabs;
+	const handleOpenWorkspace = useCallback(
+		async (path: string, kind: 'editor' | 'terminal'): Promise<void> => {
+			await openWorkspaceAction(path, kind);
+		},
+		[openWorkspaceAction]
+	);
 	const handleStatusConnect = useCallback(
 		() => void createWorkspaceAction(),
 		[createWorkspaceAction]
@@ -974,9 +980,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 				openFavorite={actions.openFavorite}
 				removeFavorite={favorites.toggleFavorite}
 				creating={creating}
-				openWorkspace={async (path, kind) => {
-					await actions.openWorkspace(path, kind);
-				}}
+				openWorkspace={handleOpenWorkspace}
 				workspaces={workspaces}
 				activateWorkspace={actions.activate}
 				panel={panel}
