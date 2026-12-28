@@ -221,6 +221,7 @@ function WorkspaceEditors({
 	const terminalMetrics = terminalFont(settings);
 	return awakeWorkspaces.map((w) => (
 		<WorkspaceEditor
+			split={states[w.id]?.split}
 			key={w.id}
 			theme={settings.theme}
 			id={w.id}

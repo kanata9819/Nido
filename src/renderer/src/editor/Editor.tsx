@@ -29,12 +29,13 @@ import EditorOverviewRuler from './EditorOverviewRuler';
 import GKeyGuide from '../palette/GKeyGuide';
 import StickyScroll from './StickyScroll';
 import NeovimUI from '../neovim/NeovimUI';
-import { glassThemes, type UITheme } from '../../../shared/types';
+import { glassThemes, type UITheme, type SessionState } from '../../../shared/types';
 import type { StickyScrollCoverage } from '../../../shared/nidoApi';
 import { defaultFontWeight } from '../settings/useEditorSettings';
 
 /** Settings and callbacks of one editor; `blocked` is true while a dialog covers it. */
 interface Props {
+	split?: SessionState['split'];
 	theme: UITheme;
 	scrollFollowCursor?: boolean;
 	stickyScroll?: boolean;
@@ -63,6 +64,7 @@ interface Props {
 export default memo(Editor);
 
 function Editor({
+	split,
 	theme,
 	scrollFollowCursor = true,
 	stickyScroll = true,
@@ -114,14 +116,19 @@ function Editor({
 		void promise.catch((e) => error.current(String(e)));
 	};
 	const wheelScroll = useEditorWheel({
+		split,
 		id,
 		terminal,
 		lineHeight,
 		scrollFollowCursor,
 		gridRef: grid,
 		scrollRef: scroll,
-		send,
-		reset: [active, blocked, lineHeight, fontSize, fontFamily, letterSpacing]
+		send: (request) => {
+			scrollCompletion.current = request
+				.then(() => {})
+				.catch((e) => error.current(String(e)));
+		},
+		reset: [active, blocked, lineHeight, fontSize, fontFamily, letterSpacing, split]
 	});
 	useCompositionReset(input, composing, active && !blocked);
 

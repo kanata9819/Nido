@@ -215,7 +215,8 @@ export interface EditorAPI {
 		lines: number,
 		follow?: boolean,
 		pixel?: boolean,
-		columns?: number
+		columns?: number,
+		win?: number
 	): Promise<boolean>;
 	scrollToLine(id: string, line: number, center?: boolean): Promise<void>;
 	prefetchScroll(id: string, down?: boolean, scrolling?: boolean, both?: boolean): Promise<void>;

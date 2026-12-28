@@ -794,8 +794,14 @@ export class Session {
 		return this.interaction.prefetchScroll(down, scrolling, both);
 	}
 
-	scroll(lines: number, follow = true, pixel = false, columns = 0): Promise<boolean> {
-		return this.interaction.scroll(lines, follow, pixel, columns);
+	scroll(
+		lines: number,
+		follow = true,
+		pixel = false,
+		columns = 0,
+		win?: number
+	): Promise<boolean> {
+		return this.interaction.scroll(lines, follow, pixel, columns, win);
 	}
 
 	scrollToLine(line: number, center = false): Promise<void> {

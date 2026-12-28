@@ -504,6 +504,8 @@ M.prefetching = false
 --- Draw rows beyond the view (below with `down`) so the renderer can cache them, then put the
 --- view back. `previous` continues from where the last call stopped; returns the next one.
 function M.prefetch(down, previous, scrolling)
+  -- Only full-width rows can be cached. A split's edge would clamp the whole grid.
+  if api.nvim_win_get_width(0) ~= vim.o.columns then return end
   if vim.bo.buftype ~= '' or api.nvim_win_get_config(0).relative ~= '' then
     return
   end
@@ -602,9 +604,35 @@ function M.prefetch(down, previous, scrolling)
   end
 end
 
+local function scroll_rows(lines)
+  local before = vim.fn.winsaveview()
+  local wanted = not vim.wo.wrap and wanted_leftcol(before)
+  vim.cmd.normal({args={math.abs(lines) .. string.char(lines > 0 and 5 or 25)}, bang=true})
+  if wanted then
+    keep_leftcol(wanted)
+    remember_leftcol(wanted)
+  end
+  return before
+end
+
 --- Scroll by `lines` (fractional with `pixel`) and `columns`. With `follow` the cursor moves
 --- with the view; otherwise it stays anchored. Returns whether the view changed.
-function M.scroll(lines, follow, pixel, columns)
+function M.scroll(lines, follow, pixel, columns, win)
+  if win then
+    if not api.nvim_win_is_valid(win) or api.nvim_win_get_tabpage(win) ~= api.nvim_get_current_tabpage()
+        or api.nvim_win_get_config(win).relative ~= '' or api.nvim_win_get_width(win) == vim.o.columns then
+      return false
+    end
+    -- A background window must not take focus or replace the active cursor anchor.
+    if win ~= api.nvim_get_current_win() then
+      api.nvim_win_call(win, function()
+        if lines ~= 0 then scroll_rows(lines) end
+        if columns ~= 0 and not vim.wo.wrap then scroll_horizontal(columns) end
+      end)
+      vim.cmd.redraw()
+      return true
+    end
+  end
   columns = vim.wo.wrap and 0 or (columns or 0)
   if lines == 0 and columns == 0 then
     publish_offset(pixel)
@@ -635,14 +663,8 @@ function M.scroll(lines, follow, pixel, columns)
   else
     fraction = 0
   end
-  local before = vim.fn.winsaveview()
   if lines ~= 0 then
-    local wanted = not vim.wo.wrap and wanted_leftcol(before)
-    vim.cmd.normal({args={math.abs(lines) .. string.char(lines > 0 and 5 or 25)}, bang=true})
-    if wanted then
-      keep_leftcol(wanted)
-      remember_leftcol(wanted)
-    end
+    local before = scroll_rows(lines)
     local after = vim.fn.winsaveview()
     local moved = math.abs(M.view_distance(0, before, after))
     if moved < math.abs(lines) then

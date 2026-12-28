@@ -45,13 +45,14 @@ function registerGridHandlers({ handle, session, syncFocus }: EditorHandlerDeps)
 	handle('prefetchScroll', (id, down, scrolling, both) =>
 		session(id).prefetchScroll(down === true, scrolling === true, both === true)
 	);
-	handle('scroll', (id, lines, follow, pixel, columns = 0) => {
-		scrollDistance(lines, pixel === true, columns);
+	handle('scroll', (id, lines, follow, pixel, columns = 0, win) => {
+		scrollDistance(lines, pixel === true && win === undefined, columns);
 		return session(id).scroll(
 			lines as number,
 			follow !== false,
 			pixel === true,
-			columns as number
+			columns as number,
+			win === undefined ? undefined : integer(win)
 		);
 	});
 	handle('scrollToLine', (id, line, center) =>
