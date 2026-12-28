@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import type { SessionState } from '../../../shared/types';
 import type { Grid } from '../grid/grid';
 import { accumulateScroll, editorWheelMotion } from './scroll';
 
@@ -8,6 +9,7 @@ import { accumulateScroll, editorWheelMotion } from './scroll';
  * next nearby wheel event, and is dropped when the editor or its font changes.
  */
 export function useEditorWheel({
+	split,
 	id,
 	terminal,
 	lineHeight,
@@ -17,6 +19,7 @@ export function useEditorWheel({
 	send,
 	reset
 }: {
+	split?: SessionState['split'];
 	id: string;
 	terminal: boolean;
 	lineHeight: number;
@@ -29,23 +32,56 @@ export function useEditorWheel({
 	/** Values whose change drops the carried-over movement. */
 	reset: unknown[];
 }): (event: React.WheelEvent<HTMLDivElement>) => void {
+	const splitWheel = useRef({ win: 0, lines: 0, columns: 0, time: 0 });
 	const wheel = useRef({ remainder: 0, time: 0 });
 	const horizontalWheel = useRef({ remainder: 0, time: 0 });
 	useEffect(() => {
+		splitWheel.current.win = 0;
 		wheel.current = { remainder: 0, time: 0 };
 		horizontalWheel.current = { remainder: 0, time: 0 };
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, reset);
 
 	const scrollEditor = (event: React.WheelEvent<HTMLDivElement>): void => {
+		const now = performance.now();
+		const grid = gridRef.current;
+		let win: number | undefined;
+		if (split) {
+			const x =
+				event.clientX - event.currentTarget.getBoundingClientRect().left - grid.surfaceLeft;
+			const divider = (split.width + 0.5) * grid.cellWidth;
+			win = split.groups[x < divider ? 0 : 1].win;
+		}
+		const previous = splitWheel.current;
+		if (win && previous.win !== win) {
+			horizontalWheel.current = { remainder: 0, time: 0 };
+		}
 		const { horizontalWheel: nextWheel, motion } = editorWheelMotion(
 			event,
-			{ surface: event.currentTarget, lineHeight, cellWidth: gridRef.current.cellWidth },
+			{ surface: event.currentTarget, lineHeight, cellWidth: grid.cellWidth },
 			horizontalWheel.current,
-			performance.now()
+			now
 		);
 		horizontalWheel.current = nextWheel;
-		if (motion) {
+		if (motion && win) {
+			// A fractional grid preview would move both windows. Accumulate fine input locally.
+			const carry = previous.win === win && now - previous.time <= 200;
+			const y = accumulateScroll(carry ? previous.lines : 0, motion.lines, 0, 1, 1);
+			const x = accumulateScroll(carry ? previous.columns : 0, motion.columns, 0, 1, 1);
+			splitWheel.current = { win, lines: y.remainder, columns: x.remainder, time: now };
+			if (y.lines || x.lines) {
+				send(
+					window.nido.scroll(
+						id,
+						Math.max(-1000, Math.min(1000, y.lines)),
+						scrollFollowCursor,
+						false,
+						Math.max(-1000, Math.min(1000, x.lines)),
+						win
+					)
+				);
+			}
+		} else if (motion) {
 			scrollRef.current(motion.lines, scrollFollowCursor, motion.discrete, motion.columns);
 		}
 	};

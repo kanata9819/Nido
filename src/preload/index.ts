@@ -161,8 +161,8 @@ const api: NidoAPI = {
 	showGitBlameCard: (id) => ipcRenderer.invoke('nido:showGitBlameCard', id),
 	clearGitBlameCard: (id) => ipcRenderer.invoke('nido:clearGitBlameCard', id),
 	runTest: (id, row, column, debug) => ipcRenderer.invoke('nido:runTest', id, row, column, debug),
-	scroll: (id, lines, follow, pixel, columns) =>
-		ipcRenderer.invoke('nido:scroll', id, lines, follow, pixel, columns),
+	scroll: (id, lines, follow, pixel, columns, win) =>
+		ipcRenderer.invoke('nido:scroll', id, lines, follow, pixel, columns, win),
 	scrollToLine: (id, line, center) => ipcRenderer.invoke('nido:scrollToLine', id, line, center),
 	prefetchScroll: (id, down, scrolling, both) =>
 		ipcRenderer.invoke('nido:prefetchScroll', id, down, scrolling, both),

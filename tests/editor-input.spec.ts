@@ -184,3 +184,87 @@ test('keyboard splits keep independent file tabs and focus', async () => {
 		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
 });
+
+test('fine wheel input keeps moving both ways in a split after prefetch and focus changes', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-split-wheel-'));
+	const profile = join(root, 'profile');
+	const file = join(root, 'rows.txt');
+	await mkdir(profile);
+	await writeFile(file, Array.from({ length: 160 }, (_, i) => 'ROW_' + (i + 1)).join('\n'));
+	await writeFile(
+		join(profile, 'workspaces.json'),
+		JSON.stringify({
+			version: 1,
+			active: 0,
+			workspaces: [{ root, current: file, files: [{ path: file, line: 80, column: 0 }] }]
+		})
+	);
+	const env = launchEnv();
+	delete env.ELECTRON_RUN_AS_NODE;
+	const running = await electron.launch({ args: ['.', '--user-data-dir=' + profile], env });
+	try {
+		const page = await running.firstWindow();
+		const canvas = page.locator('canvas:visible');
+		await expect(canvas).toHaveAttribute('aria-description', /ROW_80\b/);
+		await page.keyboard.press('Control+w');
+		await page.keyboard.press('v');
+		await expect(page.getByRole('separator', { name: 'Editor split width' })).toBeVisible();
+		const top = async (): Promise<number[]> =>
+			Array.from(
+				(await canvas.getAttribute('aria-description'))!
+					.split('\n')[0]
+					.matchAll(/ROW_(\d+)/g),
+				(match) => Number(match[1])
+			);
+		const wheel = async (side: number, deltaY: number): Promise<void> => {
+			await canvas.evaluate(
+				(node, { side, deltaY }) => {
+					const rect = node.getBoundingClientRect();
+					for (let i = 0; i < 32; i++) {
+						node.dispatchEvent(
+							new WheelEvent('wheel', {
+								bubbles: true,
+								clientX: rect.left + rect.width * side,
+								clientY: rect.top + 100,
+								deltaY
+							})
+						);
+					}
+				},
+				{ side, deltaY }
+			);
+		};
+		await expect.poll(top).toHaveLength(2);
+		const [left, right] = await top();
+		await page.evaluate(async () => {
+			const id = (await window.nido.restoreWorkspaces()).workspaces[0].id;
+			await window.nido.prefetchScroll(id, true, false, true);
+		});
+		await wheel(0.75, 6);
+		await expect.poll(async () => (await top())[1]).toBeGreaterThan(right);
+		await wheel(0.75, -12);
+		await expect.poll(async () => (await top())[1]).toBeLessThan(right);
+		expect((await top())[0]).toBe(left);
+		await wheel(0.25, 6);
+		await expect.poll(async () => (await top())[0]).toBeGreaterThan(left);
+		await page.keyboard.press('Control+h');
+		await wheel(0.25, -12);
+		await expect.poll(async () => (await top())[0]).toBeLessThan(left);
+		await page.keyboard.press('g');
+		await page.keyboard.press('g');
+		await expect.poll(async () => (await top())[0]).toBe(1);
+		const rightBefore = (await top())[1];
+		await wheel(0.75, -6);
+		await expect.poll(async () => (await top())[1]).toBeLessThan(rightBefore);
+		await page.keyboard.press('Control+w');
+		await page.keyboard.press('c');
+		await expect.poll(top).toHaveLength(1);
+		const [remaining] = await top();
+		await wheel(0.5, -6);
+		await expect.poll(async () => (await top())[0]).toBeLessThan(remaining);
+	} finally {
+		await running.evaluate(({ app }) => app.exit(0));
+		await running.close();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});

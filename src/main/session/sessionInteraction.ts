@@ -683,7 +683,13 @@ export class SessionInteraction {
 	 * Scroll the viewport by `lines` (fractional with `pixel`) and `columns`. `follow` lets the
 	 * cursor follow the viewport. Return false when no redraw will acknowledge the request.
 	 */
-	async scroll(lines: number, follow = true, pixel = false, columns = 0): Promise<boolean> {
+	async scroll(
+		lines: number,
+		follow = true,
+		pixel = false,
+		columns = 0,
+		win?: number
+	): Promise<boolean> {
 		if (!lines && !columns) {
 			return false;
 		}
@@ -701,7 +707,7 @@ export class SessionInteraction {
 			// published alone, ahead of the grid it belongs with.
 			this.events.beginScrollBatch();
 			try {
-				if (!(await this.readyToScroll(pixel))) {
+				if (!(await this.readyToScroll(pixel || win !== undefined))) {
 					return false;
 				}
 				this.scrollDetached = true;
@@ -710,7 +716,7 @@ export class SessionInteraction {
 				}
 				const changed = await this.client.request('nvim_exec_lua', [
 					"return require('nido_scroll').scroll(...)",
-					[lines, follow, pixel, columns]
+					[lines, follow, pixel, columns, win ?? false]
 				]);
 				// Neovim emits cursor/WinScrolled updates when the Lua request returns to its event loop.
 				// Pure fractional offsets have no editor updates to wait for.
