@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Session } from '../src/main/session/session';
 import { Grid } from '../src/renderer/src/grid/grid';
-import { stickyRows } from '../src/renderer/src/editor/stickyHeaders';
+import { stickyRows, motionOverlapsSticky } from '../src/renderer/src/editor/stickyHeaders';
 import type { StickyScrollState } from '../src/shared/types';
 
 const span = [{ text: 'scope {', color: '#d4d4d4' }];
@@ -1457,4 +1457,43 @@ vim.cmd.redraw()
 		await session?.stop();
 		await removeSessionWorkspace(root);
 	}
+});
+
+test('motionOverlapsSticky ignores scroll motion in an adjacent split', () => {
+	const leftSticky: StickyScrollState = {
+		window: 1000,
+		buffer: 1,
+		top: 0,
+		left: 0,
+		width: 60,
+		height: 30,
+		gutter: 4,
+		tabstop: 4,
+		leftcol: 0,
+		scopes: []
+	};
+	assert.equal(
+		motionOverlapsSticky({ top: 0, bottom: 30, left: 61, right: 120 }, leftSticky),
+		false
+	);
+	assert.equal(
+		motionOverlapsSticky({ top: 0, bottom: 30, left: 4, right: 60 }, leftSticky),
+		true
+	);
+	assert.equal(
+		motionOverlapsSticky({ top: 0, bottom: 30, left: 4, right: 60 }, undefined),
+		false
+	);
+});
+
+test('Grid resets horizontalGutter on buffer change and layout reset', () => {
+	const grid = new Grid();
+	grid.apply([['grid_resize', [1, 80, 24]], ['flush']]);
+	grid.horizontalGutter = 67;
+	grid.apply([['grid_resize', [1, 100, 24]], ['flush']]);
+	assert.equal(grid.horizontalGutter, 0);
+
+	grid.horizontalGutter = 42;
+	grid.apply([['nido_buffer', [2]], ['flush']]);
+	assert.equal(grid.horizontalGutter, 0);
 });
