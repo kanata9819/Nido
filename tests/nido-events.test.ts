@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { NidoEvent } from '../src/shared/types';
+import { createEventBuffer } from '../src/preload/eventBuffer';
 import { onNidoEvent } from '../src/renderer/src/nidoEvents';
 
 test('redraws cross the bridge once, preserve delivery order and release the last subscription', () => {
@@ -138,4 +139,32 @@ test('a failing subscriber reports its error without dropping the redraw for oth
 		if (original) Object.defineProperty(globalThis, 'window', original);
 		else Reflect.deleteProperty(globalThis, 'window');
 	}
+});
+
+test('createEventBuffer queues events emitted before subscription and flushes in FIFO order', async () => {
+	const buffer = createEventBuffer<string>();
+	buffer.emit('early-1');
+	buffer.emit('early-2');
+
+	const first: string[] = [];
+	const second: string[] = [];
+	const stopFirst = buffer.subscribe((value) => first.push(value));
+	const stopSecond = buffer.subscribe((value) => second.push(value));
+
+	// Events arriving before the microtask flush stay ordered behind the queued events.
+	buffer.emit('mid-3');
+	assert.deepEqual(first, []);
+	assert.deepEqual(second, []);
+
+	await Promise.resolve();
+	assert.deepEqual(first, ['early-1', 'early-2', 'mid-3']);
+	assert.deepEqual(second, ['early-1', 'early-2', 'mid-3']);
+
+	// Subsequent events are delivered synchronously.
+	buffer.emit('live-4');
+	assert.deepEqual(first, ['early-1', 'early-2', 'mid-3', 'live-4']);
+	assert.deepEqual(second, ['early-1', 'early-2', 'mid-3', 'live-4']);
+
+	stopFirst();
+	stopSecond();
 });

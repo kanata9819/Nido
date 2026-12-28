@@ -4,6 +4,12 @@
 // src/shared/nidoApi.ts.
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { NidoAPI, NidoEvent } from '../shared/types';
+import { createEventBuffer } from './eventBuffer';
+
+const eventBuffer = createEventBuffer<NidoEvent>();
+ipcRenderer.on('nido:event', (_event: Electron.IpcRendererEvent, event: NidoEvent) => {
+	eventBuffer.emit(event);
+});
 
 /** Each method forwards its arguments to the matching IPC handler and returns its result. */
 const api: NidoAPI = {
@@ -228,11 +234,6 @@ const api: NidoAPI = {
 	windowAction: (action) => ipcRenderer.invoke('nido:window', action),
 	// Receive main-process events such as redraws and notifications. Call the returned
 	// function to stop. The renderer subscribes once, in nidoEvents.ts.
-	onEvent: (callback) => {
-		const listener = (_event: Electron.IpcRendererEvent, event: NidoEvent): void =>
-			callback(event);
-		ipcRenderer.on('nido:event', listener);
-		return () => ipcRenderer.removeListener('nido:event', listener);
-	}
+	onEvent: (callback) => eventBuffer.subscribe(callback)
 };
 contextBridge.exposeInMainWorld('nido', api);

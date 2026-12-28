@@ -20,7 +20,7 @@ async function readJson(path: string, jsonc = false): Promise<unknown> {
 }
 
 function formatTaskArg(name: string): string | null {
-	if (/[\r\n\0]/.test(name)) {
+	if (/[\r\n\0"`$%\\!]/.test(name)) {
 		return null;
 	}
 	if (/^[A-Za-z0-9._:/@][A-Za-z0-9._:/@-]*$/.test(name)) {
@@ -29,7 +29,7 @@ function formatTaskArg(name: string): string | null {
 	if (/^-[A-Za-z0-9._:/@-]+$/.test(name)) {
 		return `-- ${name}`;
 	}
-	const quoted = `"${name.replace(/["$`\\]/g, '\\$&')}"`;
+	const quoted = `"${name}"`;
 	return name.startsWith('-') ? `-- ${quoted}` : quoted;
 }
 
