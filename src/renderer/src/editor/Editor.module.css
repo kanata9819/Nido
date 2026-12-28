@@ -3,8 +3,7 @@
 	min-height: 0;
 	position: relative;
 	overflow: hidden;
-	margin-left: 12px;
-	margin-right: 12px;
+	margin-inline: var(--editor-inset, 12px);
 }
 .canvas {
 	position: absolute;

@@ -1095,6 +1095,10 @@ vim.api.nvim_win_set_cursor(0, cursor)`,
 		return this.navigation.openSymbol(index, version);
 	}
 
+	resizeSplit(win: number, width: number): Promise<void> {
+		return this.navigation.resizeSplit(win, width);
+	}
+
 	navigateWindow(direction: 'h' | 'j' | 'k' | 'l'): Promise<boolean> {
 		return this.navigation.navigateWindow(direction);
 	}

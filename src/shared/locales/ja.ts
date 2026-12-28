@@ -609,6 +609,7 @@ export const japanese: Record<string, string> = {
 	'Tab / Shift+Tab Move focus · j/k Select · h/l Browse · Enter Open selected · Ctrl+Enter Open current · Ctrl+L Path · Ctrl+F Favorites · Esc Cancel':
 		'Tab / Shift+Tab：項目移動 · j/k：選択 · h/l：参照 · Enter：選択した項目を開く · Ctrl+Enter：現在のフォルダーを開く · Ctrl+L：パス · Ctrl+F：お気に入り · Esc：キャンセル',
 	'File explorer': 'ファイルエクスプローラー',
+	'Editor split width': '左右のエディタの幅',
 	'Explorer width': 'エクスプローラーの幅',
 	'Drag to resize · Shift+H / L': 'ドラッグで幅を調整 · Shift+H / L',
 	'Explorer commands (:)': 'エクスプローラーのコマンド（:）',

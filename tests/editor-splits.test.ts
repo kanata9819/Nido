@@ -144,6 +144,12 @@ test('left and right tabs switch, reorder and close independently without losing
 		assert.deepEqual(left.tabs, [a, b]);
 		assert.deepEqual(right.tabs, [b]);
 		assert.equal(split.active, 2);
+		await s.resizeSplit(left.win, 65);
+		const resized = await sync();
+		assert.equal(resized?.width, 65);
+		assert.equal(resized.active, 2);
+		await s.resizeSplit(left.win, 99);
+		assert.equal((await sync())?.width, 89);
 		await s.openFile('c.txt');
 		await sync();
 		const c = s.state.current;

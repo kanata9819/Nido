@@ -381,6 +381,11 @@ export class EditorRenderer {
 			this.paintedFocus = focused;
 			this.paintedCursorVisible = grid.cursorVisible;
 			this.paintedCursorOpacity = grid.cursorOpacity;
+			const area = host.closest<HTMLElement>('[data-editor-surface]');
+			const width = this.metrics.cellWidth + 'px';
+			if (area && area.style.getPropertyValue('--editor-cell-width') !== width) {
+				area.style.setProperty('--editor-cell-width', width);
+			}
 		}
 		this.cellWidth = this.metrics.cellWidth;
 		this.paintMotion(dpr, reuseTarget);

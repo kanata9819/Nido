@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n';
-import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, CircleDot, Copy, GitPullRequest, X } from 'lucide-react';
 import type { Workspace, SessionState } from '../../../shared/types';
 import { gitFileKey, type Decoration } from '../explorer/fileDecorations';
@@ -13,6 +13,7 @@ import { moveEditorTab, tabId, type EditorTabs } from '../github/useGitHubTabs';
 
 // The file tabs and breadcrumb above the editor.
 interface FileHeaderProps {
+	resizable?: boolean;
 	split?: SessionState['split'];
 	win?: number;
 	workspace: Workspace;
@@ -33,15 +34,23 @@ interface FileHeaderProps {
  * The open files as tabs (drag to reorder) with their Git and diagnostic marks, and below them
  * the current file's path. A terminal workspace shows its folder and a restart button instead.
  */
-function FileHeader({ split, ...props }: FileHeaderProps): React.JSX.Element {
+function FileHeader({ split, resizable, ...props }: FileHeaderProps): React.JSX.Element {
 	if (!split) {
 		return <TabStrip {...props} />;
 	}
 	return (
 		<div
 			className={styles.groups}
-			style={{ gridTemplateColumns: split.ratio * 100 + '% minmax(0,1fr)' }}
+			style={{ '--split-column': split.width + 0.5 } as CSSProperties}
 		>
+			{resizable && (
+				<SplitHandle
+					key={props.workspace.id + ':' + split.groups[0].win}
+					split={split}
+					workspace={props.workspace}
+					run={props.run}
+				/>
+			)}
 			{split.groups.map((group, index) => (
 				<div
 					key={group.win}
@@ -58,6 +67,70 @@ function FileHeader({ split, ...props }: FileHeaderProps): React.JSX.Element {
 				</div>
 			))}
 		</div>
+	);
+}
+
+function SplitHandle({
+	split,
+	workspace,
+	run
+}: Pick<FileHeaderProps, 'workspace' | 'run'> & {
+	split: NonNullable<SessionState['split']>;
+}): React.JSX.Element {
+	const t = useI18n();
+	const drag = useRef<{ x: number; width: number; cell: number; last: number } | null>(null);
+	const resize = (width: number): void => {
+		run(
+			window.nido.resizeSplit(
+				workspace.id,
+				split.groups[0].win,
+				Math.max(1, Math.min(split.columns - 1, width))
+			)
+		);
+	};
+	return (
+		<div
+			className={styles.splitHandle}
+			role="separator"
+			aria-label={t('Editor split width')}
+			aria-orientation="vertical"
+			aria-valuenow={Math.round((split.width / (split.columns - 1)) * 100)}
+			tabIndex={0}
+			onKeyDown={(event) => {
+				if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+					event.preventDefault();
+					resize(split.width + (event.key === 'ArrowLeft' ? -1 : 1));
+				}
+			}}
+			onPointerDown={(event) => {
+				if (event.button !== 0 || !event.isPrimary) {
+					return;
+				}
+				event.preventDefault();
+				const cell = parseFloat(
+					getComputedStyle(event.currentTarget).getPropertyValue('--editor-cell-width')
+				);
+				if (!(cell > 0)) {
+					return;
+				}
+				event.currentTarget.setPointerCapture(event.pointerId);
+				drag.current = { x: event.clientX, width: split.width, cell, last: split.width };
+			}}
+			onPointerMove={(event) => {
+				const start = drag.current;
+				if (!start || !event.currentTarget.hasPointerCapture(event.pointerId)) {
+					return;
+				}
+				const width = start.width + Math.round((event.clientX - start.x) / start.cell);
+				if (width !== start.last) {
+					start.last = width;
+					resize(width);
+				}
+			}}
+			onLostPointerCapture={() => {
+				drag.current = null;
+			}}
+		/>
 	);
 }
 
