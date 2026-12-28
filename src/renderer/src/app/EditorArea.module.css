@@ -35,6 +35,9 @@
 	min-height: 0;
 	min-width: 0;
 }
+.editorBody[data-editor-surface] {
+	--editor-inset: 12px;
+}
 .editorBody[hidden] {
 	display: none;
 }

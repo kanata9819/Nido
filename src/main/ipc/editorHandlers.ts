@@ -279,6 +279,9 @@ function registerNavigationHandlers({ handle, session }: EditorHandlerDeps): voi
 	handle('openSymbol', (id, index, version) =>
 		session(id).openSymbol(integer(index), integer(version))
 	);
+	handle('resizeSplit', (id, win, width) =>
+		session(id).resizeSplit(integer(win), integer(width, 1000))
+	);
 	handle('navigateWindow', (id, direction) => {
 		if (direction !== 'h' && direction !== 'j' && direction !== 'k' && direction !== 'l') {
 			throw new Error('Invalid window direction.');

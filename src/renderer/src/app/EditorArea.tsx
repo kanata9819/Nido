@@ -108,42 +108,50 @@ const EditorArea = memo(function EditorArea(props: Props): React.JSX.Element {
 					inert={panel === 'extensions'}
 					aria-hidden={panel === 'extensions' || undefined}
 				>
-					{workspace ? (
-						<FileHeader
-							split={state.split}
-							workspace={workspace}
-							buffers={state.buffers}
-							current={state.current}
-							copyMode={state.copyMode}
-							decorations={props.decorations}
-							focusEditor={props.focusEditor}
-							focusFile={props.focusFile}
-							editorTabs={githubAvailable ? props.githubTabs.editorTabs : undefined}
-							closeGitHubTab={props.githubTabs.closeTab}
-							restartShell={props.panels.restartShell}
-							run={props.run}
-						/>
-					) : !restoring ? (
-						<Welcome creating={creating} create={props.create} />
-					) : null}
-					<div className={styles.editorBody} ref={editorBody} hidden={!workspace}>
-						<div className={styles.editorBody} inert={githubVisible}>
-							<WorkspaceEditors {...props} blocked={props.blocked || githubVisible} />
-						</div>
-						{githubPreviews.map(({ workspaceId, tab, selectedGitHubUrl }) => (
-							<GitHubTabContent
-								key={`${workspaceId}:${tab.url}`}
-								workspaceId={workspaceId}
-								tab={tab}
-								selected={tab.url === selectedGitHubUrl}
-								actionsRef={
-									tab.url === selectedGitHubUrl
-										? props.githubTabActionsRef
-										: undefined
+					<div className={styles.editorBody} data-editor-surface="">
+						{workspace ? (
+							<FileHeader
+								split={state.split}
+								resizable={!props.blocked && !githubVisible && !loading}
+								workspace={workspace}
+								buffers={state.buffers}
+								current={state.current}
+								copyMode={state.copyMode}
+								decorations={props.decorations}
+								focusEditor={props.focusEditor}
+								focusFile={props.focusFile}
+								editorTabs={
+									githubAvailable ? props.githubTabs.editorTabs : undefined
 								}
-								onTitleChange={props.githubTabs.updateTitle}
+								closeGitHubTab={props.githubTabs.closeTab}
+								restartShell={props.panels.restartShell}
+								run={props.run}
 							/>
-						))}
+						) : !restoring ? (
+							<Welcome creating={creating} create={props.create} />
+						) : null}
+						<div className={styles.editorBody} ref={editorBody} hidden={!workspace}>
+							<div className={styles.editorBody} inert={githubVisible}>
+								<WorkspaceEditors
+									{...props}
+									blocked={props.blocked || githubVisible}
+								/>
+							</div>
+							{githubPreviews.map(({ workspaceId, tab, selectedGitHubUrl }) => (
+								<GitHubTabContent
+									key={`${workspaceId}:${tab.url}`}
+									workspaceId={workspaceId}
+									tab={tab}
+									selected={tab.url === selectedGitHubUrl}
+									actionsRef={
+										tab.url === selectedGitHubUrl
+											? props.githubTabActionsRef
+											: undefined
+									}
+									onTitleChange={props.githubTabs.updateTitle}
+								/>
+							))}
+						</div>
 					</div>
 					{loading && <WorkspaceLoading />}
 					{workspace && startup.wakeFailed.has(active) && (

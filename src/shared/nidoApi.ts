@@ -269,6 +269,7 @@ export interface BufferAPI {
 	openSymbol(id: string, index: number, version: number): Promise<void>;
 	/** Move focus between Neovim split windows; resolves false when already at the edge. */
 	navigateWindow(id: string, direction: 'h' | 'j' | 'k' | 'l'): Promise<boolean>;
+	resizeSplit(id: string, win: number, width: number): Promise<void>;
 	previewReference(id: string, index: number, version: number): Promise<ReferencePreview>;
 	selectBuffer(id: string, buffer: number, win?: number): Promise<void>;
 	selectAdjacentBuffer(id: string, offset: -1 | 1): Promise<void>;

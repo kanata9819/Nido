@@ -69,14 +69,29 @@ end
 
 -- Keep the workspace buffer list for persistence, with independent orders in a two-column split.
 local groups
-function M.split()
+local function split_windows()
   local layout = vim.fn.winlayout()
   local panes = layout[2]
   if layout[1] ~= 'row' or #panes ~= 2 or panes[1][1] ~= 'leaf' or panes[2][1] ~= 'leaf' then
+    return
+  end
+  return panes[1][2], panes[2][2]
+end
+
+function M.resize_split(win, width)
+  local left = split_windows()
+  if left ~= win then return end
+  local available = vim.o.columns - 1
+  local minimum = math.min(10, math.floor(available / 2))
+  api.nvim_win_set_width(left, math.max(minimum, math.min(width, available - minimum)))
+end
+
+function M.split()
+  local left, right = split_windows()
+  if not left then
     groups = nil
     return
   end
-  local left, right = panes[1][2], panes[2][2]
   local listed = M.list()
   if not groups or groups[1].win ~= left or groups[2].win ~= right then
     groups = {{win=left, tabs={}}, {win=right, tabs={api.nvim_win_get_buf(right)}}}
@@ -101,7 +116,7 @@ function M.split()
   for _, id in ipairs(listed) do
     if not seen[id] then table.insert(groups[active].tabs, id) end
   end
-  return {groups=groups, active=active, ratio=api.nvim_win_get_position(right)[2] / vim.o.columns}
+  return {groups=groups, active=active, width=api.nvim_win_get_width(left), columns=vim.o.columns}
 end
 
 local function group_for(win, buffer, split)

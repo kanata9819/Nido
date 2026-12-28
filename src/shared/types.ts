@@ -161,7 +161,8 @@ export interface SessionState {
 	split?: {
 		groups: { win: number; tabs: number[]; current: number }[];
 		active: number;
-		ratio: number;
+		width: number;
+		columns: number;
 	} | null;
 	/** Id of the current buffer. */
 	current: number;

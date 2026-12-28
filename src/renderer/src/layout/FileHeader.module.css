@@ -1,4 +1,21 @@
+.splitHandle {
+	position: absolute;
+	inset-block: 0;
+	left: var(--split-x, 50%);
+	transform: translateX(-50%);
+	width: 8px;
+	z-index: 2;
+	cursor: col-resize;
+	touch-action: none;
+}
+.splitHandle:hover,
+.splitHandle:focus-visible,
+.splitHandle:active {
+	background: var(--ui-focus, #a3cc9450);
+}
 .groups {
+	--split-x: calc(var(--editor-inset) + var(--split-column) * var(--editor-cell-width));
+	grid-template-columns: var(--split-x, 50%) minmax(0, 1fr);
 	display: grid;
 	flex-shrink: 0;
 }

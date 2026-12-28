@@ -269,6 +269,15 @@ return vim.fn.expand('<cword>')`,
 		});
 	}
 
+	async resizeSplit(win: number, width: number): Promise<void> {
+		await this.interaction.command(() =>
+			this.client.request('nvim_exec_lua', [
+				"require('nido_buffers').resize_split(...)",
+				[win, width]
+			])
+		);
+	}
+
 	/** Move focus to an adjacent Neovim split window; returns true when the window changed. */
 	async navigateWindow(direction: 'h' | 'j' | 'k' | 'l'): Promise<boolean> {
 		this.interaction.cancelPrefetch();
