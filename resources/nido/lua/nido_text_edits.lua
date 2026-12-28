@@ -28,10 +28,11 @@ util.apply_text_edits = function(edits, buffer, encoding, change_annotations)
 
   local after = vim.split(edit.newText:gsub('\r\n?', '\n'), '\n', {plain=true})
   -- Match Neovim's handling of a range that includes the final newline.
+  local end_char = end_col ~= nil and vim.str_utfindex(before[#before], encoding or 'utf-16') or nil
   if #after > 1 and after[#after] == '' and (
     (range['end'].line >= #before
       and (vim.bo[buffer].eol or (vim.bo[buffer].fixeol and not vim.bo[buffer].binary)))
-    or (end_col ~= nil and end_col >= #before[#before] and range['end'].character > end_col)
+    or (end_col ~= nil and end_col >= #before[#before] and range['end'].character > end_char)
   ) then
     table.remove(after)
   end

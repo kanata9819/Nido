@@ -867,3 +867,36 @@ test('customGlobalShortcuts override panel toggles, respect leader mode, and deb
 		else Reflect.deleteProperty(globalThis, 'document');
 	}
 });
+
+test('vimKey omits redundant Shift modifier for shifted Ctrl control symbols', () => {
+	for (const [key, expected] of [
+		['_', '<C-_>'],
+		['@', '<C-@>'],
+		['^', '<C-^>']
+	] as const) {
+		assert.equal(
+			vimKey({
+				key,
+				ctrlKey: true,
+				shiftKey: true,
+				altKey: false,
+				metaKey: false,
+				isComposing: false,
+				getModifierState: () => false
+			}),
+			expected
+		);
+	}
+	assert.equal(
+		vimKey({
+			key: 'Z',
+			ctrlKey: true,
+			shiftKey: true,
+			altKey: false,
+			metaKey: false,
+			isComposing: false,
+			getModifierState: () => false
+		}),
+		'<C-S-Z>'
+	);
+});

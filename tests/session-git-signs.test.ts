@@ -395,3 +395,105 @@ assert(ok, 'Expected NidoGitChanged sign for alternate-cased Windows workspace')
 		}
 	}
 );
+
+test('inline Git blame refreshes after committing without further buffer edits', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-git-blame-refresh-'));
+	let session: Session | undefined;
+	try {
+		const git = (...args: string[]): void => {
+			execFileSync('git', args, { cwd: root });
+		};
+		git('init', '-q', '-b', 'main');
+		git('config', 'core.autocrlf', 'false');
+		await writeFile(join(root, 'notes.txt'), 'first\n');
+		git('add', '.');
+		git(
+			'-c',
+			'user.name=Nido Test',
+			'-c',
+			'user.email=nido@example.test',
+			'-c',
+			'commit.gpgsign=false',
+			'commit',
+			'-qm',
+			'initial'
+		);
+
+		session = await Session.create(root, () => {});
+		await session.attach(80, 20);
+		await session.openFile('notes.txt');
+		await session.client.request('nvim_exec_lua', [
+			`require('nido_git_blame').set_enabled(true)`,
+			[]
+		]);
+
+		// Edit and save so blame caches "Uncommitted changes" for the saved changedtick.
+		await session.client.request('nvim_buf_set_lines', [0, 0, -1, false, ['updated']]);
+		await session.save();
+		const waitLabel = async (pattern: string): Promise<string> =>
+			(await session!.client.request('nvim_exec_lua', [
+				`local ns = vim.api.nvim_get_namespaces().nido_git_blame
+local buf = vim.api.nvim_get_current_buf()
+local label = ''
+local ok = vim.wait(5000, function()
+  local marks = vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })
+  local vt = marks[1] and marks[1][4] and marks[1][4].virt_text
+  label = vt and vt[1] and vt[1][1] or ''
+  return label:find(${JSON.stringify(pattern)}, 1, true) ~= nil
+end, 25)
+assert(ok, 'Expected blame label matching ' .. ${JSON.stringify(pattern)} .. ', got: ' .. label)
+return label`,
+				[]
+			])) as string;
+
+		await waitLabel('Uncommitted');
+
+		// Commit externally without editing the buffer (changedtick stays identical).
+		git('add', 'notes.txt');
+		git(
+			'-c',
+			'user.name=Nido Test',
+			'-c',
+			'user.email=nido@example.test',
+			'-c',
+			'commit.gpgsign=false',
+			'commit',
+			'-qm',
+			'second commit'
+		);
+		await session.refreshGitSigns();
+		await waitLabel('second commit');
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
+
+test('nido_text_edits trims trailing newline on full-document edit with multibyte last line', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-text-edits-utf16-'));
+	let session: Session | undefined;
+	try {
+		await writeFile(join(root, 'sample.txt'), 'あいう\n', 'utf8');
+		session = await Session.create(root, () => {});
+		await session.attach(80, 20);
+		await session.openFile('sample.txt');
+		const lines = (await session.client.request('nvim_exec_lua', [
+			`local buf = vim.api.nvim_get_current_buf()
+vim.lsp.util.apply_text_edits({
+  {
+    range = {
+      start = { line = 0, character = 0 },
+      ['end'] = { line = 0, character = 4 },
+    },
+    newText = 'あいうえ\\n',
+  },
+}, buf, 'utf-16')
+return vim.api.nvim_buf_get_lines(buf, 0, -1, false)`,
+			[]
+		])) as string[];
+		assert.deepEqual(lines, ['あいうえ']);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
