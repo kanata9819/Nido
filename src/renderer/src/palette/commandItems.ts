@@ -745,11 +745,12 @@ function workspaceCommands({
 }: CommandContext): Item[] {
 	const { run, focusEditor, moveWorkspace, closeGitHubTab } = callbacks;
 	const currentBuffer = state.buffers.find((buffer) => buffer.id === state.current);
+	const win = state.split?.groups[state.split.active - 1].win;
 	const closeMany = (ids: number[]): void => {
 		run(
 			(async () => {
 				for (const id of ids) {
-					const closed = await window.nido.closeBuffer(active, id);
+					const closed = await window.nido.closeBuffer(active, id, win);
 					if (!closed) {
 						break;
 					}
@@ -834,7 +835,7 @@ function workspaceCommands({
 				if (closeGitHubTab) {
 					closeGitHubTab();
 				} else {
-					run(window.nido.closeBuffer(active, state.current));
+					run(window.nido.closeBuffer(active, state.current, win));
 				}
 				focusEditor();
 			}

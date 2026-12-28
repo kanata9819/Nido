@@ -65,7 +65,7 @@ export function useAppCommands({
 		() => (panel === 'problems' ? filterItems(problemItems, query) : emptyItems),
 		[panel, problemItems, query]
 	);
-	const { buffers, current, filetype, indentation, lsp } = state;
+	const { buffers, split, current, filetype, indentation, lsp } = state;
 	// Build the command list independently of `query` and skip it for palettes that never show it.
 	const needsCommands =
 		leader ||
@@ -83,7 +83,7 @@ export function useAppCommands({
 		const rawCommands = buildCommands(
 			active,
 			workspaces,
-			{ buffers, current, filetype, indentation, lsp } as WorkspaceState,
+			{ buffers, split, current, filetype, indentation, lsp } as WorkspaceState,
 			callbacks,
 			t
 		);
@@ -97,6 +97,7 @@ export function useAppCommands({
 		active,
 		workspaces,
 		buffers,
+		split,
 		current,
 		filetype,
 		indentation,
@@ -115,7 +116,7 @@ export function useAppCommands({
 			panel,
 			workspaces,
 			fileList,
-			{ buffers, current, filetype, indentation, lsp } as WorkspaceState,
+			{ buffers, split, current, filetype, indentation, lsp } as WorkspaceState,
 			query,
 			callbacks,
 			t,
@@ -130,6 +131,7 @@ export function useAppCommands({
 		workspaces,
 		fileList,
 		buffers,
+		split,
 		current,
 		filetype,
 		indentation,

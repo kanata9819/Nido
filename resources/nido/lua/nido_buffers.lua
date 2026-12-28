@@ -67,9 +67,66 @@ function M.list()
   return result
 end
 
+-- Keep the workspace buffer list for persistence, with independent orders in a two-column split.
+local groups
+function M.split()
+  local layout = vim.fn.winlayout()
+  local panes = layout[2]
+  if layout[1] ~= 'row' or #panes ~= 2 or panes[1][1] ~= 'leaf' or panes[2][1] ~= 'leaf' then
+    groups = nil
+    return
+  end
+  local left, right = panes[1][2], panes[2][2]
+  local listed = M.list()
+  if not groups or groups[1].win ~= left or groups[2].win ~= right then
+    groups = {{win=left, tabs={}}, {win=right, tabs={api.nvim_win_get_buf(right)}}}
+    for _, id in ipairs(listed) do
+      if id ~= groups[2].tabs[1] or id == api.nvim_win_get_buf(left) then
+        table.insert(groups[1].tabs, id)
+      end
+    end
+  end
+  local available, seen = {}, {}
+  for _, id in ipairs(listed) do available[id] = true end
+  local active = 1
+  for i, group in ipairs(groups) do
+    if group.win == api.nvim_get_current_win() then active = i end
+    group.current = api.nvim_win_get_buf(group.win)
+    if not vim.tbl_contains(group.tabs, group.current) then table.insert(group.tabs, group.current) end
+    group.tabs = vim.tbl_filter(function(id)
+      seen[id] = true
+      return available[id]
+    end, group.tabs)
+  end
+  for _, id in ipairs(listed) do
+    if not seen[id] then table.insert(groups[active].tabs, id) end
+  end
+  return {groups=groups, active=active, ratio=api.nvim_win_get_position(right)[2] / vim.o.columns}
+end
+
+local function group_for(win, buffer, split)
+  if split then
+    for i, group in ipairs(split.groups) do
+      if group.win == win and vim.tbl_contains(group.tabs, buffer) then
+        return group, split.groups[3-i]
+      end
+    end
+  end
+  error('Editor tab is no longer open in this split.')
+end
+
+function M.select(buffer, win)
+  if win then
+    group_for(win, buffer, M.split())
+    api.nvim_set_current_win(win)
+  end
+  api.nvim_set_current_buf(buffer)
+end
+
 --- Move relative to the live file tab in Nido's displayed order, wrapping around.
 function M.select_adjacent(offset)
-  local buffers = M.list()
+  local split = M.split()
+  local buffers = split and split.groups[split.active].tabs or M.list()
   if #buffers == 0 then return end
   local index = vim.fn.index(buffers, api.nvim_get_current_buf())
   if index < 0 and offset < 0 then index = 0 end
@@ -127,17 +184,45 @@ function M.place(buffer, index)
 end
 
 --- Move a tab to where tab `target` is.
-function M.move(buffer, target)
-  local buffers = M.list()
+function M.move(buffer, target, win)
+  local split = M.split()
+  local buffers
+  if win or split then
+    buffers = group_for(win or api.nvim_get_current_win(), buffer, split).tabs
+  else
+    buffers = M.list()
+  end
   local index = vim.fn.index(buffers, target) + 1
   assert(index > 0, 'Invalid target buffer')
-  M.place(buffer, index)
+  if split then
+    table.remove(buffers, vim.fn.index(buffers, buffer) + 1)
+    table.insert(buffers, index, buffer)
+    api.nvim_exec_autocmds('User', {pattern='NidoBuffers'})
+  else
+    M.place(buffer, index)
+  end
 end
 
 --- Close a tab, remembering the file and cursor so it can be reopened. `force` discards changes.
-function M.close(buffer, force)
+function M.close(buffer, force, win)
   if type(buffer) ~= 'number' or not api.nvim_buf_is_valid(buffer) then return end
-  if not force and vim.bo[buffer].modified then error('Buffer has unsaved changes.') end
+  local group, other
+  if win then group, other = group_for(win, buffer, M.split()) end
+  local shared = other and vim.tbl_contains(other.tabs, buffer)
+  if not shared and not force and vim.bo[buffer].modified then error('Buffer has unsaved changes.') end
+  if group then
+    local index = vim.fn.index(group.tabs, buffer) + 1
+    if #group.tabs == 1 then
+      api.nvim_win_close(win, false)
+    elseif group.current == buffer then
+      api.nvim_win_set_buf(win, group.tabs[index+1] or group.tabs[index-1])
+    end
+    if shared then
+      table.remove(group.tabs, index)
+      api.nvim_exec_autocmds('User', {pattern='NidoBuffers'})
+      return
+    end
+  end
   local name = api.nvim_buf_get_name(buffer)
   local info = name ~= '' and vim.bo[buffer].buftype == '' and vim.uv.fs_stat(name)
   local entry

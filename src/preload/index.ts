@@ -204,12 +204,13 @@ const api: NidoAPI = {
 	openProblem: (id, index, version) => ipcRenderer.invoke('nido:openProblem', id, index, version),
 	previewReference: (id, index, version) =>
 		ipcRenderer.invoke('nido:previewReference', id, index, version),
-	selectBuffer: (id, buffer) => ipcRenderer.invoke('nido:selectBuffer', id, buffer),
+	selectBuffer: (id, buffer, win) => ipcRenderer.invoke('nido:selectBuffer', id, buffer, win),
 	selectAdjacentBuffer: (id, offset) =>
 		ipcRenderer.invoke('nido:selectAdjacentBuffer', id, offset),
 	selectPreviousBuffer: (id) => ipcRenderer.invoke('nido:selectPreviousBuffer', id),
-	closeBuffer: (id, buffer) => ipcRenderer.invoke('nido:closeBuffer', id, buffer),
-	moveBuffer: (id, buffer, target) => ipcRenderer.invoke('nido:moveBuffer', id, buffer, target),
+	closeBuffer: (id, buffer, win) => ipcRenderer.invoke('nido:closeBuffer', id, buffer, win),
+	moveBuffer: (id, buffer, target, win) =>
+		ipcRenderer.invoke('nido:moveBuffer', id, buffer, target, win),
 	reopenBuffer: (id) => ipcRenderer.invoke('nido:reopenBuffer', id),
 	save: (id, format) => ipcRenderer.invoke('nido:save', id, format),
 	saveAll: (id) => ipcRenderer.invoke('nido:saveAll', id),

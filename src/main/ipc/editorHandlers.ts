@@ -198,7 +198,9 @@ function registerSettingHandlers({ handle, session }: EditorHandlerDeps): void {
 
 /** File tabs: switching, reordering, reopening, closing and saving. */
 function registerBufferHandlers({ window, state, handle, session }: EditorHandlerDeps): void {
-	handle('selectBuffer', (id, buffer) => session(id).selectBuffer(integer(buffer)));
+	handle('selectBuffer', (id, buffer, win) =>
+		session(id).selectBuffer(integer(buffer), win === undefined ? undefined : integer(win))
+	);
 	handle('selectAdjacentBuffer', (id, offset) => {
 		if (offset !== -1 && offset !== 1) {
 			throw new Error('Invalid tab direction.');
@@ -206,20 +208,26 @@ function registerBufferHandlers({ window, state, handle, session }: EditorHandle
 		return session(id).selectAdjacentBuffer(offset);
 	});
 	handle('selectPreviousBuffer', (id) => session(id).selectPreviousBuffer());
-	handle('moveBuffer', (id, buffer, target) =>
-		session(id).moveBuffer(integer(buffer), integer(target))
+	handle('moveBuffer', (id, buffer, target, win) =>
+		session(id).moveBuffer(
+			integer(buffer),
+			integer(target),
+			win === undefined ? undefined : integer(win)
+		)
 	);
 	handle('reopenBuffer', (id) => session(id).reopenBuffer());
 	// Close a tab, asking first whether to discard its unsaved changes. Resolves false when the
 	// user keeps the tab.
-	handle('closeBuffer', async (id, value) => {
+	handle('closeBuffer', async (id, value, windowId) => {
 		const s = session(id);
 		const buffer = integer(value);
-		const reason = await s.bufferCloseReason(buffer);
+		const win = windowId === undefined ? undefined : integer(windowId);
+		const shared = win && s.state.split?.groups.every((group) => group.tabs.includes(buffer));
+		const reason = !shared && (await s.bufferCloseReason(buffer));
 		if (reason && !(await confirmDiscard(window, state, reason))) {
 			return false;
 		}
-		await s.closeBuffer(buffer, !!reason);
+		await s.closeBuffer(buffer, !!reason, win);
 		return true;
 	});
 	handle('save', (id, format) => session(id).save(format === true));

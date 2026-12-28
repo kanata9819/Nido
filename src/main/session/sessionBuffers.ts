@@ -62,9 +62,14 @@ return false`,
 		)) as boolean;
 	}
 
-	async selectBuffer(buffer: number): Promise<void> {
+	async selectBuffer(buffer: number, win?: number): Promise<void> {
 		this.interaction.cancelPrefetch();
-		await this.interaction.command(() => this.client.request('nvim_set_current_buf', [buffer]));
+		await this.interaction.command(() =>
+			this.client.request('nvim_exec_lua', [
+				"require('nido_buffers').select(...)",
+				[buffer, win ?? false]
+			])
+		);
 	}
 
 	async selectAdjacentBuffer(offset: -1 | 1): Promise<void> {
@@ -92,22 +97,22 @@ end`,
 	}
 
 	/** Close a tab; `force` discards unsaved changes. */
-	async closeBuffer(buffer: number, force = false): Promise<void> {
+	async closeBuffer(buffer: number, force = false, win?: number): Promise<void> {
 		this.interaction.cancelPrefetch();
 		await this.interaction.command(() =>
 			this.client.request('nvim_exec_lua', [
 				"require('nido_buffers').close(...)",
-				[buffer, force]
+				[buffer, force, win ?? false]
 			])
 		);
 	}
 
 	/** Move a tab to the position of tab `target`. */
-	async moveBuffer(buffer: number, target: number): Promise<void> {
+	async moveBuffer(buffer: number, target: number, win?: number): Promise<void> {
 		await this.interaction.command(() =>
 			this.client.request('nvim_exec_lua', [
 				"require('nido_buffers').move(...)",
-				[buffer, target]
+				[buffer, target, win ?? false]
 			])
 		);
 	}

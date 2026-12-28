@@ -1212,6 +1212,8 @@ export const japanese: Record<string, string> = {
 		'この変更はもうありません。変更の一覧を更新してください。',
 	'File is not part of this commit.': 'このファイルは、このコミットに含まれていません。',
 	// Messages from the editor's Lua code, shown in notices, cards and panels.
+	'Editor tab is no longer open in this split.':
+		'この分割ウィンドウではタブがすでに閉じられています。',
 	'Buffer has unsaved changes.': 'このバッファーには未保存の変更があります。',
 	'File is unavailable: {path}': 'ファイルを開けません：{path}',
 	'Could not open file.': 'ファイルを開けませんでした。',
@@ -1507,6 +1509,7 @@ export const japanese: Record<string, string> = {
 	'No valid Nido settings found in this file.': 'このファイルに有効なNido設定が見つかりません。',
 	'Settings file is too large.': '設定ファイルが大きすぎます。',
 	'Invalid window direction.': 'ウィンドウの移動方向が正しくありません。',
+	'Move between editor splits': '左右のエディタ間を移動',
 	'Split editor right': 'エディタを左右に分割',
 	'Open a vertical split · :vsplit': '縦方向の分割ウィンドウを開く · :vsplit',
 	'Split editor down': 'エディタを上下に分割',
