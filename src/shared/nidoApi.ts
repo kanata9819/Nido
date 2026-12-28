@@ -270,11 +270,11 @@ export interface BufferAPI {
 	/** Move focus between Neovim split windows; resolves false when already at the edge. */
 	navigateWindow(id: string, direction: 'h' | 'j' | 'k' | 'l'): Promise<boolean>;
 	previewReference(id: string, index: number, version: number): Promise<ReferencePreview>;
-	selectBuffer(id: string, buffer: number): Promise<void>;
+	selectBuffer(id: string, buffer: number, win?: number): Promise<void>;
 	selectAdjacentBuffer(id: string, offset: -1 | 1): Promise<void>;
 	selectPreviousBuffer(id: string): Promise<void>;
-	closeBuffer(id: string, buffer: number): Promise<boolean>;
-	moveBuffer(id: string, buffer: number, target: number): Promise<void>;
+	closeBuffer(id: string, buffer: number, win?: number): Promise<boolean>;
+	moveBuffer(id: string, buffer: number, target: number, win?: number): Promise<void>;
 	reopenBuffer(id: string): Promise<void>;
 	save(id: string, format?: boolean): Promise<void>;
 	saveAll(id: string): Promise<void>;

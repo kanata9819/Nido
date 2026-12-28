@@ -4,7 +4,7 @@ import { ChevronRight, CircleDot, Copy, GitPullRequest, X } from 'lucide-react';
 import type { Workspace, SessionState } from '../../../shared/types';
 import { gitFileKey, type Decoration } from '../explorer/fileDecorations';
 import { filename } from '../palette/commands';
-import { relativeFilePath } from './tabActions';
+import { groupBuffers, relativeFilePath } from './tabActions';
 import FileIcon from '../ui/FileIcon';
 import DiagnosticBadges from '../ui/DiagnosticBadges';
 import styles from './FileHeader.module.css';
@@ -13,6 +13,8 @@ import { moveEditorTab, tabId, type EditorTabs } from '../github/useGitHubTabs';
 
 // The file tabs and breadcrumb above the editor.
 interface FileHeaderProps {
+	split?: SessionState['split'];
+	win?: number;
 	workspace: Workspace;
 	buffers: SessionState['buffers'];
 	current: SessionState['current'];
@@ -31,7 +33,36 @@ interface FileHeaderProps {
  * The open files as tabs (drag to reorder) with their Git and diagnostic marks, and below them
  * the current file's path. A terminal workspace shows its folder and a restart button instead.
  */
-function FileHeader({
+function FileHeader({ split, ...props }: FileHeaderProps): React.JSX.Element {
+	if (!split) {
+		return <TabStrip {...props} />;
+	}
+	return (
+		<div
+			className={styles.groups}
+			style={{ gridTemplateColumns: split.ratio * 100 + '% minmax(0,1fr)' }}
+		>
+			{split.groups.map((group, index) => (
+				<div
+					key={group.win}
+					className={styles.group}
+					data-active={index + 1 === split.active}
+				>
+					<TabStrip
+						{...props}
+						win={group.win}
+						buffers={groupBuffers(props.buffers, group.tabs)}
+						current={group.current}
+						editorTabs={index + 1 === split.active ? props.editorTabs : undefined}
+					/>
+				</div>
+			))}
+		</div>
+	);
+}
+
+function TabStrip({
+	win,
 	workspace,
 	buffers,
 	current: currentId,
@@ -113,7 +144,7 @@ function FileHeader({
 						if (github) {
 							closeGitHubTab(tab.url);
 						} else {
-							run(window.nido.closeBuffer(active, tab.id));
+							run(window.nido.closeBuffer(active, tab.id, win));
 						}
 						focusEditor();
 					};
@@ -161,7 +192,7 @@ function FileHeader({
 								}
 								event.preventDefault();
 								if (dragged.id !== id) {
-									run(moveEditorTab(active, editorTabs, dragged.id, id));
+									run(moveEditorTab(active, editorTabs, dragged.id, id, win));
 								}
 								focusEditor();
 							}}
@@ -189,7 +220,7 @@ function FileHeader({
 										editorTabs?.showTab(tab);
 										focusEditor();
 									} else {
-										run(window.nido.selectBuffer(active, tab.id));
+										run(window.nido.selectBuffer(active, tab.id, win));
 										focusFile();
 									}
 								}}

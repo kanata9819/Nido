@@ -158,6 +158,11 @@ export interface SessionState {
 	/** Whether no file is open, so the welcome screen is shown. */
 	empty?: boolean;
 	buffers: BufferInfo[];
+	split?: {
+		groups: { win: number; tabs: number[]; current: number }[];
+		active: number;
+		ratio: number;
+	} | null;
 	/** Id of the current buffer. */
 	current: number;
 	mode: string;

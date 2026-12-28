@@ -134,6 +134,9 @@ export const shortcutCatalog: readonly ShortcutEntry[] = [
 	{ category: 'Editing', title: 'Next diagnostic', keys: ']d' },
 
 	// Tabs & workspaces
+	{ category: 'Tabs & workspaces', title: 'Split editor right', keys: 'Space |' },
+	{ category: 'Tabs & workspaces', title: 'Move between editor splits', keys: 'Ctrl+H / Ctrl+L' },
+	{ category: 'Tabs & workspaces', title: 'Close editor split', keys: 'Ctrl+W c' },
 	{ category: 'Tabs & workspaces', title: 'Previous / next file tab', keys: 'Shift+H / Shift+L' },
 	{
 		category: 'Tabs & workspaces',

@@ -17,6 +17,7 @@ import {
 	type Workspace
 } from '../../../shared/types';
 import type { WorkspacePosition, WorkspaceState } from '../types';
+import { groupBuffers } from '../layout/tabActions';
 import { useGitHubTabs } from '../github/useGitHubTabs';
 
 /** The open workspaces, the selected one, and each workspace's session state. */
@@ -31,6 +32,7 @@ interface WorkspaceSessions {
 	mode: RefObject<Record<string, string>>;
 	restoring: boolean;
 	forgetSession: (id: string) => void;
+	activeBuffers: SessionState['buffers'];
 	githubTabs: ReturnType<typeof useGitHubTabs>;
 }
 
@@ -103,11 +105,16 @@ export function useWorkspaceSessions(report: (message: string) => void): Workspa
 		: workspaces[0]?.id || '';
 	const sleeping = workspaces.some((w) => w.id === active && w.sleeping);
 	const activeState = states[active] ?? initialSessionState;
+	const { buffers, split } = activeState;
+	const activeBuffers = useMemo(
+		() => groupBuffers(buffers, split?.groups[split.active - 1].tabs),
+		[buffers, split]
+	);
 	const githubTabs = useGitHubTabs(
 		workspaces,
 		active,
 		restoring || sleeping ? undefined : activeState.current || undefined,
-		activeState.buffers
+		activeBuffers
 	);
 	const githubLayout = githubTabs.layout;
 	const githubLayoutKey = useMemo(() => JSON.stringify(githubLayout), [githubLayout]);
@@ -308,6 +315,7 @@ export function useWorkspaceSessions(report: (message: string) => void): Workspa
 		states,
 		positions,
 		mode,
+		activeBuffers,
 		githubTabs,
 		restoring,
 		forgetSession

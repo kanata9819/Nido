@@ -110,6 +110,7 @@ const EditorArea = memo(function EditorArea(props: Props): React.JSX.Element {
 				>
 					{workspace ? (
 						<FileHeader
+							split={state.split}
 							workspace={workspace}
 							buffers={state.buffers}
 							current={state.current}

@@ -119,3 +119,67 @@ test('split commands open new windows to the right and below', async () => {
 		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
 });
+
+test('left and right tabs switch, reorder and close independently without losing shared edits', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-group-tabs-'));
+	let session: Session | undefined;
+	try {
+		for (const name of ['a.txt', 'b.txt', 'c.txt']) await writeFile(join(root, name), name);
+		const s = (session = await Session.create(root, () => {}));
+		await s.attach(100, 24);
+		const sync = async (): Promise<SessionState['split']> => {
+			await s.client.request('nvim_eval', ['1']);
+			return s.state.split;
+		};
+		await s.openFile('a.txt');
+		await sync();
+		const a = s.state.current;
+		await s.openFile('b.txt');
+		await sync();
+		const b = s.state.current;
+		await s.input('<Esc><C-w>v');
+		const split = await sync();
+		assert.ok(split);
+		const [left, right] = split.groups;
+		assert.deepEqual(left.tabs, [a, b]);
+		assert.deepEqual(right.tabs, [b]);
+		assert.equal(split.active, 2);
+		await s.openFile('c.txt');
+		await sync();
+		const c = s.state.current;
+		await s.selectAdjacentBuffer(1);
+		assert.equal((await sync())?.groups[1].current, b);
+		await s.moveBuffer(c, b);
+		assert.deepEqual(
+			(await sync())?.groups.map((g) => g.tabs),
+			[
+				[a, b],
+				[c, b]
+			]
+		);
+		assert.ok(await s.navigateWindow('h'));
+		await s.selectAdjacentBuffer(1);
+		assert.deepEqual(
+			(await sync())?.groups.map((g) => g.current),
+			[a, b]
+		);
+		await s.selectBuffer(b, right.win);
+		await s.input('iEDIT<Esc>');
+		await sync();
+		await s.closeBuffer(b, false, right.win);
+		assert.deepEqual(
+			(await sync())?.groups.map((g) => g.tabs),
+			[[a, b], [c]]
+		);
+		assert.equal(await s.bufferModified(b), true);
+		await assert.rejects(s.closeBuffer(b, false, left.win), /unsaved/);
+		await s.closeBuffer(c, false, right.win);
+		assert.ok(!(await sync()));
+		assert.equal(s.state.current, a);
+		await s.selectBuffer(b);
+		assert.equal(await s.client.request('nvim_get_current_line', []), 'EDITb.txt');
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});

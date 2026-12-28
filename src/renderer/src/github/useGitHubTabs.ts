@@ -21,13 +21,14 @@ export function moveEditorTab(
 	active: string,
 	tabs: EditorTabs | undefined,
 	source: string | number,
-	target: string | number
+	target: string | number,
+	win?: number
 ): Promise<void> {
 	if (tabs) {
 		return tabs.move(source, target);
 	}
 	if (typeof source === 'number' && typeof target === 'number') {
-		return window.nido.moveBuffer(active, source, target);
+		return window.nido.moveBuffer(active, source, target, win);
 	}
 	return Promise.resolve();
 }

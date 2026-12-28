@@ -305,7 +305,8 @@ local function lsp_status(buffer)
   return table.concat(clients, ', '), table.concat(tasks, ' / ')
 end
 
-local last_buffers
+local last_buffers, last_split
+local layout_dirty = true
 publish = function()
   if pending then
     return
@@ -378,6 +379,14 @@ publish = function()
       state.diagnostics = diagnostics
       published_diagnostics_version = diagnostics_version
     end
+    if layout_dirty or changed_buffers then
+      layout_dirty = false
+      local split = require('nido_buffers').split()
+      if not vim.deep_equal(split, last_split) then
+        state.split = split or vim.NIL
+        last_split = vim.deepcopy(split)
+      end
+    end
     if changed_buffers then state.buffers = buffers end
     vim.rpcnotify(channel, 'nido:state', state)
   end)
@@ -426,12 +435,15 @@ vim.api.nvim_create_autocmd('OptionSet', {
   pattern={'buflisted', 'modified'}, callback=function() buffers_dirty = true; publish() end,
 })
 vim.api.nvim_create_autocmd('User', {
-  pattern='NidoBuffers', callback=function() buffers_dirty = true; publish() end,
+  pattern='NidoBuffers', callback=function() buffers_dirty = true; layout_dirty = true; publish() end,
+})
+vim.api.nvim_create_autocmd({'BufEnter', 'WinEnter', 'WinClosed', 'WinResized', 'VimResized'}, {
+  callback=function() layout_dirty = true; publish() end,
 })
 vim.api.nvim_create_autocmd({
   'BufEnter', 'BufAdd', 'BufDelete', 'BufModifiedSet', 'BufFilePost', 'BufWritePost',
   'ModeChanged', 'CursorMoved', 'CursorMovedI', 'FileType', 'TextChanged', 'TextChangedI', 'CmdlineLeave',
-  'WinEnter', 'WinClosed', 'WinScrolled', 'WinResized', 'LspAttach', 'LspDetach',
+  'WinScrolled', 'LspAttach', 'LspDetach',
 }, { callback = publish })
 vim.api.nvim_create_autocmd('User', { pattern = { 'NidoLineEndings', 'NidoIndentation', 'NidoScroll', 'NidoSearch', 'NidoSaved' }, callback = publish })
 vim.api.nvim_create_autocmd('OptionSet', {

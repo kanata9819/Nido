@@ -1,3 +1,18 @@
+.groups {
+	display: grid;
+	flex-shrink: 0;
+}
+.group {
+	min-width: 0;
+	overflow: hidden;
+}
+.group + .group {
+	border-left: 1px solid var(--ui-border, #282c30);
+}
+.group[data-active='false'] .activeFile {
+	border-top-color: transparent;
+	opacity: 0.75;
+}
 :global(.nido-app)[data-compact='true'] .fileTabs {
 	height: 28px;
 }

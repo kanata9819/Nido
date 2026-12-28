@@ -941,8 +941,8 @@ end`,
 	}
 
 	// Tabs (see SessionBuffers).
-	selectBuffer(buffer: number): Promise<void> {
-		return this.buffers.selectBuffer(buffer);
+	selectBuffer(buffer: number, win?: number): Promise<void> {
+		return this.buffers.selectBuffer(buffer, win);
 	}
 
 	selectAdjacentBuffer(offset: -1 | 1): Promise<void> {
@@ -953,12 +953,12 @@ end`,
 		return this.buffers.selectPreviousBuffer();
 	}
 
-	closeBuffer(buffer: number, force = false): Promise<void> {
-		return this.buffers.closeBuffer(buffer, force);
+	closeBuffer(buffer: number, force = false, win?: number): Promise<void> {
+		return this.buffers.closeBuffer(buffer, force, win);
 	}
 
-	moveBuffer(buffer: number, target: number): Promise<void> {
-		return this.buffers.moveBuffer(buffer, target);
+	moveBuffer(buffer: number, target: number, win?: number): Promise<void> {
+		return this.buffers.moveBuffer(buffer, target, win);
 	}
 
 	reopenBuffer(): Promise<void> {

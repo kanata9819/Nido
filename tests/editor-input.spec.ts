@@ -105,3 +105,55 @@ test('rapid terminal toggles preserve editing and saving and reuse the started s
 		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
 });
+
+test('keyboard splits keep independent file tabs and focus', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-split-input-'));
+	const profile = join(root, 'profile');
+	await mkdir(profile);
+	const file = join(root, 'left.txt');
+	await writeFile(file, 'left content');
+	await writeFile(join(root, 'right.txt'), 'right content');
+	await writeFile(
+		join(profile, 'workspaces.json'),
+		JSON.stringify({
+			version: 1,
+			active: 0,
+			workspaces: [{ root, current: file, files: [{ path: file, line: 1, column: 0 }] }]
+		})
+	);
+	const env = launchEnv();
+	delete env.ELECTRON_RUN_AS_NODE;
+	const running = await electron.launch({ args: ['.', '--user-data-dir=' + profile], env });
+	try {
+		const page = await running.firstWindow();
+		const input = page.getByRole('textbox', { name: 'Neovim input' });
+		await expect(input).toBeFocused();
+		const tabs = page
+			.getByRole('tablist')
+			.filter({ has: page.getByRole('tab', { name: /left.txt/ }) });
+		await expect(tabs).toHaveCount(1);
+		await page.keyboard.press('Space');
+		await page.keyboard.press('|');
+		await expect(tabs).toHaveCount(2);
+		await page.keyboard.press('Control+p');
+		await page.keyboard.type('right.txt');
+		await page.keyboard.press('Enter');
+		const right = tabs.nth(1).getByRole('tab', { name: /right.txt/ });
+		await expect(right).toHaveAttribute('aria-selected', 'true');
+		await expect(tabs.first().getByRole('tab')).toHaveCount(1);
+		await page.keyboard.press('Control+h');
+		await page.keyboard.press('Shift+L');
+		await expect(right).toHaveAttribute('aria-selected', 'true');
+		await page.keyboard.press('Control+l');
+		await page.keyboard.press('Shift+H');
+		await expect(right).toHaveAttribute('aria-selected', 'false');
+		await page.keyboard.press('Control+w');
+		await page.keyboard.press('c');
+		await expect(tabs).toHaveCount(1);
+		await expect(tabs.getByRole('tab')).toHaveCount(2);
+	} finally {
+		await running.evaluate(({ app }) => app.exit(0));
+		await running.close();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});

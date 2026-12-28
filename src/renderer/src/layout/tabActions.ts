@@ -1,6 +1,14 @@
 import type { BufferInfo } from '../../../shared/types';
 import { relativeToRoot } from '../../../shared/wsl';
 
+export function groupBuffers(buffers: BufferInfo[], tabs?: number[]): BufferInfo[] {
+	if (!tabs) {
+		return buffers;
+	}
+	const byId = new Map(buffers.map((b) => [b.id, b]));
+	return tabs.map((id) => byId.get(id)).filter((b) => b !== undefined);
+}
+
 /** Buffer IDs of every open tab except `current`. */
 export function otherBufferIds(buffers: readonly BufferInfo[], current: number): number[] {
 	return buffers.filter((buffer) => buffer.id !== current).map((buffer) => buffer.id);
