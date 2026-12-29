@@ -709,6 +709,8 @@ test('gitFileShow decodes text like the editor and refuses binary revisions', as
 		await runGit(root, ['config', 'user.name', 'Test']);
 		await runGit(root, ['config', 'user.email', 'test@example.com']);
 		await writeFile(join(root, 'utf8.txt'), '\uFEFF日本語');
+		await writeFile(join(root, 'utf16.txt'), Buffer.from('\uFEFFHello', 'utf16le'));
+		await writeFile(join(root, 'big.txt'), Buffer.from('\uFEFFHello', 'utf16le').swap16());
 		await writeFile(join(root, 'sjis.txt'), Buffer.from('93fa967b8cea', 'hex'));
 		await writeFile(join(root, 'latin.txt'), Buffer.from('café', 'latin1'));
 		await writeFile(join(root, 'binary.dat'), 'abc\0def');
@@ -718,6 +720,8 @@ test('gitFileShow decodes text like the editor and refuses binary revisions', as
 		assert.equal(await gitFileShow(root, hash, 'sjis.txt'), '日本語');
 		assert.equal(await gitFileShow(root, hash, 'latin.txt'), 'café');
 		assert.equal(await gitFileShow(root, hash, 'utf8.txt'), '日本語');
+		assert.equal(await gitFileShow(root, hash, 'utf16.txt'), 'Hello');
+		assert.equal(await gitFileShow(root, hash, 'big.txt'), 'Hello');
 		await assert.rejects(gitFileShow(root, hash, 'binary.dat', 'binary.dat'), /binary/);
 	} finally {
 		await removeSessionWorkspace(root);

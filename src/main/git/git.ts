@@ -375,18 +375,25 @@ export async function gitFileShow(
 		}
 		data = await gitBytes(root, ['cat-file', 'blob', `${commit}:${renamed}`]);
 	}
-	if (data.includes(0)) {
-		throw new Error('Cannot restore a binary Git revision as text.');
-	}
 	// Match Nido's fileencodings order. Neovim handles the BOM separately on save.
-	for (const encoding of ['utf-8', 'shift_jis']) {
+	const bom = data.subarray(0, 2).toString('hex');
+	const utf16 = bom === 'fffe' ? 'utf-16le' : bom === 'feff' ? 'utf-16be' : undefined;
+	for (const encoding of utf16 ? [utf16] : ['utf-8', 'shift_jis', 'latin1']) {
+		let text: string;
 		try {
-			return new TextDecoder(encoding, { fatal: true }).decode(data);
+			text =
+				encoding === 'latin1'
+					? data.toString('latin1')
+					: new TextDecoder(encoding, { fatal: true }).decode(data);
 		} catch {
-			// Try the next encoding without introducing replacement characters.
+			continue;
 		}
+		if (text.includes('\0')) {
+			break;
+		}
+		return text;
 	}
-	return data.toString('latin1');
+	throw new Error('Cannot restore a binary Git revision as text.');
 }
 
 /** Local and remote branches. Symbolic refs such as origin/HEAD are left out. */
