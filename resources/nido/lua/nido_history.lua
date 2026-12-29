@@ -171,6 +171,12 @@ function M.restore(path, token, value)
   if not vim.bo[buffer].modifiable or vim.bo[buffer].readonly then
     return { error = 'This file is read-only. History was preserved.' }
   end
+  M.replace(buffer, value)
+  return M.current()
+end
+
+--- Both Git history and Time Machine need newline options to follow undo and redo.
+function M.replace(buffer, value)
   require('nido_scroll').restore()
   local lines = vim.split(value.text, '\n', { plain = true })
   if value.endOfLine and lines[#lines] == '' and #lines > 1 then table.remove(lines) end
@@ -205,7 +211,6 @@ function M.restore(path, token, value)
   cursor[1] = math.min(cursor[1], math.max(1, #lines))
   cursor[2] = math.min(cursor[2], #(lines[cursor[1]] or ''))
   vim.api.nvim_win_set_cursor(0, cursor)
-  return M.current()
 end
 
 return M

@@ -1052,24 +1052,10 @@ end
 if vim.api.nvim_get_current_buf() ~= buffer then
   vim.api.nvim_set_current_buf(buffer)
 end
-require('nido_scroll').restore()
 text = text:gsub('\\r\\n', '\\n')
-local has_eol = text:sub(-1) == '\\n'
-local lines = vim.split(text, '\\n', { plain = true })
-if has_eol and #lines > 1 and lines[#lines] == '' then
-  table.remove(lines)
-end
-if text == '' then lines = {} end
-local cursor = vim.api.nvim_win_get_cursor(0)
-vim.api.nvim_buf_set_lines(buffer, 0, -1, false, lines)
-vim.bo[buffer].endofline = has_eol
-if not has_eol and text ~= '' then
-  vim.bo[buffer].fixendofline = false
-end
-vim.bo[buffer].modified = true
-cursor[1] = math.min(cursor[1], math.max(1, #lines))
-cursor[2] = math.min(cursor[2], #(lines[cursor[1]] or ''))
-vim.api.nvim_win_set_cursor(0, cursor)`,
+require('nido_history').replace(buffer, {
+  text = text, endOfLine = text:sub(-1) == '\\n', fileformat = vim.bo[buffer].fileformat,
+})`,
 				[editorPath(this.workspace.root, fullPath), content]
 			]);
 		});
