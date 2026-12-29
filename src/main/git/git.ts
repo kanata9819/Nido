@@ -1068,8 +1068,7 @@ export async function gitStashDrop(cwd: string, ref: string): Promise<void> {
  * Extract a single-hunk unified diff patch containing `line` (1-based) on the index/working-tree
  * (`+`) side, or `null` if no hunk covers `line`.
  */
-export function extractHunkPatch(diff: string, line: number, _staged?: boolean): string | null {
-	void _staged;
+export function extractHunkPatch(diff: string, line: number, staged = false): string | null {
 	if (!diff || line < 1) {
 		return null;
 	}
@@ -1099,6 +1098,12 @@ export function extractHunkPatch(diff: string, line: number, _staged?: boolean):
 		const covers =
 			count === 0 ? line === start || line === start + 1 : line >= start && line <= end;
 		if (covers) {
+			// Omitted hunks no longer shift the output. Empty ranges point before the edit.
+			const oldStart = Number(match[1]);
+			const delta = Number(match[2] === '0') - Number(count === 0);
+			hunk[0] = staged
+				? hunk[0].replace(/^@@ -\d+/, '@@ -' + (start - delta))
+				: hunk[0].replace(/\+\d+/, '+' + (oldStart + delta));
 			while (hunk.length > 1 && hunk[hunk.length - 1] === '') {
 				hunk.pop();
 			}

@@ -102,6 +102,37 @@ test('gitStageHunk stages and unstages individual hunks, and gitBlameLine return
 	}
 });
 
+test('gitStageHunk places isolated insertions and reversed deletions at index coordinates', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-hunk-offset-'));
+	try {
+		await runGit(root, ['init']);
+		await runGit(root, ['config', 'core.autocrlf', 'false']);
+		const file = join(root, 'notes.txt');
+		await writeFile(file, 'a\nb\nc\nd\ne\n');
+		await runGit(root, ['add', 'notes.txt']);
+		await runGit(root, [
+			'-c',
+			'user.name=Test',
+			'-c',
+			'user.email=test@example.com',
+			'commit',
+			'-m',
+			'base'
+		]);
+
+		await writeFile(file, 'first\na\nb\nsecond\nc\nd\ne\n');
+		await gitStageHunk(root, 'notes.txt', 4, false);
+		assert.equal(await runGit(root, ['show', ':notes.txt']), 'a\nb\nsecond\nc\nd\ne\n');
+
+		await writeFile(file, 'b\nc\ne\n');
+		await runGit(root, ['add', 'notes.txt']);
+		await gitStageHunk(root, 'notes.txt', 2, true);
+		assert.equal(await runGit(root, ['show', ':notes.txt']), 'b\nc\nd\ne\n');
+	} finally {
+		await removeSessionWorkspace(root);
+	}
+});
+
 test('nido_git_signs jump_hunk and revert_hunk navigate and revert hunks in Neovim', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-git-signs-hunk-'));
 	let session: Session | undefined;
