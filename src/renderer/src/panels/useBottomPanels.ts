@@ -440,7 +440,7 @@ export function useBottomPanels({
 				sendCommand(active);
 				return;
 			}
-			dismissLeader();
+			closeOverlay();
 			if (workspace?.terminalId) {
 				revealTerminal();
 				sendCommand(workspace.terminalId);
@@ -503,7 +503,7 @@ export function useBottomPanels({
 			active,
 			workspace,
 			focusEditor,
-			dismissLeader,
+			closeOverlay,
 			revealTerminal,
 			captureFocus,
 			run,

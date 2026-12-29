@@ -109,7 +109,11 @@ export default memo(function PaletteItem({
 			className={selected ? styles.selectedItem : ''}
 			data-palette-selected={selected || undefined}
 			data-workspace-status={item.status}
-			title={item.status === 'current' ? t('Current workspace · Cannot sleep') : undefined}
+			title={
+				panel === 'workspaces' && item.status === 'current'
+					? t('Current workspace · Cannot sleep')
+					: undefined
+			}
 			onClick={item.run}
 		>
 			<span className={styles.itemIcon}>
