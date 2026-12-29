@@ -79,7 +79,7 @@ test('gitStageHunk stages and unstages individual hunks, and gitBlameLine return
 		await gitStageHunk(root, 'app.txt', 2, false);
 		const stagedDiff = await gitDiff(root, 'app.txt', true);
 		const unstagedDiff = await gitDiff(root, 'app.txt', false);
-		assert.match(stagedDiff, /\+line 2 edited  \n/);
+		assert.match(stagedDiff, /\+line 2 edited {2}\n/);
 		assert.doesNotMatch(stagedDiff, /\+line 12 edited/);
 		assert.match(unstagedDiff, /\+line 12 edited/);
 		assert.doesNotMatch(unstagedDiff, /\+line 2 edited/);
