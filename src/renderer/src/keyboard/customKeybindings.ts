@@ -196,7 +196,7 @@ export function matchesChord(
 			!expectShift &&
 			event.shiftKey &&
 			[...expectedKey].length === 1 &&
-			!/^[A-Z]$/.test(expectedKey) &&
+			!/^\p{L}$/u.test(expectedKey) &&
 			event.key === expectedKey;
 		if (!isShiftedSymbol) {
 			return false;

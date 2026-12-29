@@ -700,6 +700,10 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 		leaderKey: settings.leaderKey,
 		hasCustomGlobalShortcuts: Object.keys(settings.customGlobalShortcuts).length > 0
 	});
+	const commandTitles = useMemo(
+		() => new Set(commands.map((command) => command.id ?? command.title)),
+		[commands]
+	);
 
 	const { create: createWorkspaceAction, openWorkspace: openWorkspaceAction } = actions;
 	const { setQuery: setPaletteQuery } = palette;
@@ -985,6 +989,7 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 				activateWorkspace={actions.activate}
 				panel={panel}
 				fileHistoryCommit={palette.fileHistoryCommit}
+				commandTitles={commandTitles}
 				filtered={filtered}
 				selection={palette.selection}
 				query={query}

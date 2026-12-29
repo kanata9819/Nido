@@ -90,7 +90,10 @@ export function useKeyboardShortcuts(
 		if (isOwnedByFocusedElement(event, modePending)) {
 			return;
 		}
-		if (isAltGraph(event) && !modePending) {
+		const altGraph = isAltGraph(event);
+		const altGraphLeader =
+			altGraph && !panel && (leader || (leaderKey === '\\' && event.key === '\\'));
+		if (altGraph && !modePending && !altGraphLeader) {
 			return;
 		}
 		const focusedElement = document.activeElement;
@@ -123,7 +126,7 @@ export function useKeyboardShortcuts(
 		if (defer(event, focusedInput)) {
 			return;
 		}
-		if (isAltGraph(event)) {
+		if (altGraph && !altGraphLeader) {
 			return;
 		}
 		const shortcut: Shortcut = {
@@ -142,6 +145,10 @@ export function useKeyboardShortcuts(
 			editorWorkspace: workspace?.kind !== 'terminal'
 		};
 
+		if (altGraphLeader) {
+			handleEditorShortcuts(context, shortcut);
+			return;
+		}
 		// Ctrl+* and Ctrl+# reach Neovim as plain * and # in Normal mode.
 		if (focusedInput === 'editor' && shortcut.isNormalMode && isCtrl(event, '*', '#')) {
 			shortcut.consume();

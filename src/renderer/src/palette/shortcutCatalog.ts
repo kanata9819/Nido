@@ -22,13 +22,15 @@ function formatLeaderSubkey(key: string): string {
 export function resolveShortcutCatalog(
 	leaderKey: LeaderKey = defaultLeaderKey,
 	customLeaderBindings: CustomLeaderBindings = {},
-	customGlobalShortcuts: CustomGlobalShortcuts = {}
+	customGlobalShortcuts: CustomGlobalShortcuts = {},
+	commandTitles?: ReadonlySet<string>
 ): ShortcutEntry[] {
 	const leaderLabel = leaderKey === ' ' ? 'Space' : leaderKey;
 	const knownTitles = new Set(shortcutCatalog.map((entry) => entry.title));
+	const validTitles = commandTitles ? new Set([...knownTitles, ...commandTitles]) : knownTitles;
 	const claimedBy = new Map<string, string>();
 	for (const [title, key] of Object.entries(customLeaderBindings)) {
-		if (key && key !== leaderKey && knownTitles.has(title)) {
+		if (key && key !== leaderKey && validTitles.has(title)) {
 			claimedBy.set(key, title);
 		}
 	}
@@ -90,10 +92,25 @@ export function resolveShortcutCatalog(
 		}
 		return { ...entry, keys: updated.join(' · ') };
 	});
+	const extraByTitle = new Map<string, string[]>();
+	for (const [title, key] of Object.entries(customLeaderBindings)) {
+		if (key && key !== leaderKey && !knownTitles.has(title) && claimedBy.get(key) === title) {
+			const keys = extraByTitle.get(title) ?? [];
+			keys.push(`${leaderLabel} ${formatLeaderSubkey(key)}`);
+			extraByTitle.set(title, keys);
+		}
+	}
 	for (const [title, chord] of Object.entries(customGlobalShortcuts)) {
 		if (chord && !knownTitles.has(title)) {
-			result.push({ category: 'General', title, keys: chord });
+			const keys = extraByTitle.get(title) ?? [];
+			if (!keys.includes(chord)) {
+				keys.push(chord);
+			}
+			extraByTitle.set(title, keys);
 		}
+	}
+	for (const [title, keys] of extraByTitle) {
+		result.push({ category: 'General', title, keys: keys.join(' · ') });
 	}
 	return result;
 }
