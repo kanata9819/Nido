@@ -297,7 +297,7 @@ export default function FileHistory({
 		) {
 			return;
 		}
-		if (event.key === 'Enter') {
+		if (event.key === 'Enter' && event.target === event.currentTarget) {
 			event.preventDefault();
 			focusDiff();
 			return;
