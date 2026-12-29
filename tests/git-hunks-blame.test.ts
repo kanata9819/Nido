@@ -74,6 +74,7 @@ test('gitStageHunk stages and unstages individual hunks, and gitBlameLine return
 		await writeFile(join(root, 'app.txt'), edited);
 
 		// Stage only hunk 1 (line 2).
+		await runGit(root, ['config', 'diff.interHunkContext', '12']);
 		await gitStageHunk(root, 'app.txt', 2, false);
 		const stagedDiff = await gitDiff(root, 'app.txt', true);
 		const unstagedDiff = await gitDiff(root, 'app.txt', false);

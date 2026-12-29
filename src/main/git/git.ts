@@ -1163,6 +1163,7 @@ export async function gitStageHunk(
 		'--no-textconv',
 		'--no-color',
 		'-U0',
+		'--inter-hunk-context=0',
 		...(staged ? ['--cached'] : []),
 		'--',
 		relPath
