@@ -339,8 +339,9 @@ export async function gitFileShow(
 	const { root, relative: rel } = await repoRelativeFile(cwd, filePath);
 	const targetRel = commitPath ? (await repoRelativeFile(root, commitPath)).relative : rel;
 	const commit = commitHash(hash);
+	let data: Buffer;
 	try {
-		return await git(root, ['show', `${commit}:${targetRel}`]);
+		data = await gitBytes(root, ['cat-file', 'blob', `${commit}:${targetRel}`]);
 	} catch {
 		if (commitPath) {
 			throw new Error('File does not exist in this commit.');
@@ -372,8 +373,27 @@ export async function gitFileShow(
 		if (!renamed) {
 			throw new Error('File does not exist in this commit.');
 		}
-		return git(root, ['show', `${commit}:${renamed}`]);
+		data = await gitBytes(root, ['cat-file', 'blob', `${commit}:${renamed}`]);
 	}
+	// Match Nido's fileencodings order. Neovim handles the BOM separately on save.
+	const bom = data.subarray(0, 2).toString('hex');
+	const utf16 = bom === 'fffe' ? 'utf-16le' : bom === 'feff' ? 'utf-16be' : undefined;
+	for (const encoding of utf16 ? [utf16] : ['utf-8', 'shift_jis', 'latin1']) {
+		let text: string;
+		try {
+			text =
+				encoding === 'latin1'
+					? data.toString('latin1')
+					: new TextDecoder(encoding, { fatal: true }).decode(data);
+		} catch {
+			continue;
+		}
+		if (text.includes('\0')) {
+			break;
+		}
+		return text;
+	}
+	throw new Error('Cannot restore a binary Git revision as text.');
 }
 
 /** Local and remote branches. Symbolic refs such as origin/HEAD are left out. */
@@ -700,13 +720,22 @@ async function git(
 	allowExitOne = false,
 	input?: string
 ): Promise<string> {
+	return (await gitBytes(cwd, args, allowExitOne, input)).toString('utf8');
+}
+
+async function gitBytes(
+	cwd: string,
+	args: string[],
+	allowExitOne = false,
+	input?: string
+): Promise<Buffer> {
 	try {
 		// Background reads must not compete with staging for an optional index refresh.
 		// Git mutations still acquire their required locks.
 		const command = gitInvocation(cwd, args);
 		const task = exec(command.file, command.args, {
 			...command.options,
-			encoding: 'utf8',
+			encoding: 'buffer',
 			maxBuffer: 4 * 1024 * 1024,
 			timeout: 60_000
 		});
@@ -721,16 +750,16 @@ async function git(
 	} catch (error) {
 		const failure = error as Error & {
 			code?: number | string;
-			stdout?: string;
-			stderr?: string;
+			stdout?: Buffer;
+			stderr?: Buffer;
 		};
 		if (allowExitOne && failure.code === 1) {
-			return failure.stdout || '';
+			return failure.stdout ?? Buffer.alloc(0);
 		}
 		throw new Error(
 			failure.code === 'ENOENT'
 				? 'Git is not installed or is not on PATH.'
-				: failure.stderr?.trim() || failure.message
+				: failure.stderr?.toString('utf8').trim() || failure.message
 		);
 	}
 }
