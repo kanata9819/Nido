@@ -253,7 +253,7 @@ end
 return vim.fn.expand('<cword>')`,
 			[]
 		])) as string;
-		return typeof word === 'string' ? word.trim() : '';
+		return typeof word === 'string' ? word : '';
 	}
 
 	async openSymbol(index: number, version: number): Promise<void> {

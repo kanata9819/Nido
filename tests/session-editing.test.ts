@@ -733,6 +733,12 @@ test('cursorWord preserves multibyte characters in visual selections', async () 
 		await session.input('<Esc>0lllv');
 		assert.equal(await session.cursorWord(), '😀');
 
+		// Spaces in a selection constrain the workspace search.
+		await session.input('<Esc>0llllv');
+		assert.equal(await session.cursorWord(), ' ');
+		await session.input('$');
+		assert.equal(await session.cursorWord(), ' target');
+
 		// Linewise visual selection returns the full line
 		await session.input('<Esc>0V');
 		assert.equal(await session.cursorWord(), '日本語😀 target');
