@@ -39,7 +39,7 @@ export function seedWorkspaceSearch(workspaceId: string, query: string): void {
 	const previous = lastSearches.get(workspaceId);
 	lastSearches.set(workspaceId, {
 		query,
-		options: previous?.options ?? defaultSearchOptions,
+		options: { ...(previous?.options ?? defaultSearchOptions), regex: false },
 		replacement: previous?.replacement ?? '',
 		replace: previous?.replace ?? false,
 		selection: { index: 0, match: undefined },

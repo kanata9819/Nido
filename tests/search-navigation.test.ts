@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { matchesGlobFilter, parseGlobFilter } from '../src/shared/glob';
+import { lastSearches, seedWorkspaceSearch } from '../src/renderer/src/search/lastSearchState';
+
+test('searching a selection treats regex metacharacters as literal text', () => {
+	seedWorkspaceSearch('alpha', 'old');
+	const previous = lastSearches.get('alpha')!;
+	previous.options = { ...previous.options, regex: true, folder: 'src' };
+	seedWorkspaceSearch('alpha', 'fn(');
+	const search = lastSearches.get('alpha')!;
+	assert.equal(search.query, 'fn(');
+	assert.equal(search.options.regex, false);
+	assert.equal(search.options.folder, 'src');
+	lastSearches.delete('alpha');
+});
 
 test('parseGlobFilter and matchesGlobFilter handle include, exclude, and nested globs', () => {
 	const empty = parseGlobFilter('');
