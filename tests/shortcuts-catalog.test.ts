@@ -59,3 +59,18 @@ test('resolveShortcutCatalog ignores unknown leader claims, avoids duplicate lea
 	// Unknown custom global shortcut is appended.
 	assert.equal(resolved.find((e) => e.title === 'Custom command')?.keys, 'Ctrl+Alt+Z');
 });
+
+test('resolveShortcutCatalog includes custom leader bindings for live commands outside the static catalog', () => {
+	const resolved = resolveShortcutCatalog(
+		' ',
+		{ 'Git stashes': 'f' },
+		{ 'Git stashes': 'Ctrl+Alt+S' },
+		new Set(['Git stashes'])
+	);
+	// Built-in 'Find file' loses 'Space f' because 'Git stashes' claimed 'f'.
+	assert.equal(resolved.find((e) => e.title === 'Find file')?.keys, 'Ctrl+P');
+	// 'Git stashes' appears once with both leader and global shortcuts merged.
+	const stashes = resolved.filter((e) => e.title === 'Git stashes');
+	assert.equal(stashes.length, 1);
+	assert.equal(stashes[0].keys, 'Space f · Ctrl+Alt+S');
+});

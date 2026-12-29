@@ -2,6 +2,7 @@
 // state and actions from a ShortcutContext and returns whether it handled the key.
 import { moveEditorTab, tabId } from '../github/useGitHubTabs';
 import type { Panel } from '../types';
+import { isAltGraph } from './keyboard';
 import { debugActionFor, debugKeys, isCtrl, isCtrlShift, isUnmodified } from './shortcutKeys';
 import type { UseKeyboardShortcutsParams } from './useKeyboardShortcuts';
 
@@ -382,7 +383,7 @@ export function handleEditorShortcuts(context: ShortcutContext, shortcut: Shortc
 	// After the leader key, the next key runs the command bound to it.
 	if (leader) {
 		consume();
-		if (isUnmodified(event)) {
+		if (isUnmodified(event) || isAltGraph(event)) {
 			if (event.key === leaderKey) {
 				showPanel('commands');
 			} else {
@@ -406,9 +407,7 @@ export function handleEditorShortcuts(context: ShortcutContext, shortcut: Shortc
 	}
 	if (
 		event.key === leaderKey &&
-		!event.ctrlKey &&
-		!event.altKey &&
-		!event.metaKey &&
+		(isUnmodified(event) || (leaderKey === '\\' && isAltGraph(event))) &&
 		(normalEditor ||
 			(githubFocused && (!document.activeElement?.matches('button') || leaderKey !== ' ')))
 	) {

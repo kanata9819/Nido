@@ -50,6 +50,7 @@ interface PanelProps {
 	activateWorkspace: (id: string) => void;
 	panel: Panel;
 	fileHistoryCommit?: string;
+	commandTitles?: ReadonlySet<string>;
 	filtered: Item[];
 	selection: number;
 	query: string;
@@ -126,6 +127,7 @@ export function Panel({
 	activateWorkspace,
 	panel,
 	fileHistoryCommit,
+	commandTitles,
 	filtered,
 	selection,
 	query,
@@ -291,6 +293,7 @@ export function Panel({
 					leaderKey={settings.leaderKey}
 					customLeaderBindings={settings.customLeaderBindings}
 					customGlobalShortcuts={settings.customGlobalShortcuts}
+					commandTitles={commandTitles}
 					onClose={focusEditor}
 				/>
 			);

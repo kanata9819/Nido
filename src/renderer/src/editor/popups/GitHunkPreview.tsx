@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { ChevronDown, ChevronUp, Check, Copy, RotateCcw, X } from 'lucide-react';
+import { isAltGraph } from '../../keyboard/keyboard';
 import { onNidoEvent } from '../../nidoEvents';
 import { useI18n } from '../../i18n';
 import type { GitHunkPreviewState } from '../../../../shared/types';
@@ -187,7 +188,10 @@ const GitHunkPreview = memo(function GitHunkPreview({
 						close();
 						return;
 					}
-					if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+					if (
+						isAltGraph(event.nativeEvent) ||
+						(!event.ctrlKey && !event.metaKey && !event.altKey)
+					) {
 						if (event.key === ']') {
 							event.preventDefault();
 							event.stopPropagation();

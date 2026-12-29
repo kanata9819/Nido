@@ -4,6 +4,7 @@ import { filterGuideCommands } from '../src/renderer/src/palette/guideCommands';
 import {
 	applyCustomLeaderBindings,
 	leaderKeyLabel,
+	matchesChord,
 	parseCustomLeaderBindings,
 	parseLeaderKey,
 	validateCustomLeaderBindings
@@ -104,5 +105,36 @@ test('filterGuideCommands keeps core commands when rebound outside default guide
 			['Switch file', 'b'],
 			['Settings', ',']
 		]
+	);
+});
+
+test('matchesChord does not match Ctrl+Shift+<non-ASCII letter> against Ctrl+<non-ASCII letter>', () => {
+	assert.equal(
+		matchesChord(
+			{
+				key: 'Ä',
+				code: 'Quote',
+				ctrlKey: true,
+				altKey: false,
+				shiftKey: true,
+				metaKey: false
+			} as KeyboardEvent,
+			'Ctrl+Ä'
+		),
+		false
+	);
+	assert.equal(
+		matchesChord(
+			{
+				key: 'ä',
+				code: 'Quote',
+				ctrlKey: true,
+				altKey: false,
+				shiftKey: false,
+				metaKey: false
+			} as KeyboardEvent,
+			'Ctrl+Ä'
+		),
+		true
 	);
 });
