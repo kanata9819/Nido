@@ -66,8 +66,10 @@ export default function FileHistory({
 	const [error, setError] = useState('');
 	const [reloadTick, setReloadTick] = useState(0);
 	const initialAppliedRef = useRef<string | undefined>(undefined);
+	const generationRef = useRef(0);
 
 	useEffect(() => {
+		const gen = ++generationRef.current;
 		let cancelled = false;
 		const loadInitial = async (): Promise<void> => {
 			let accumulated = await window.nido.gitFileHistory(workspaceId);
@@ -110,6 +112,7 @@ export default function FileHistory({
 			if (cancelled) {
 				return;
 			}
+			setLoadingMore(false);
 			setError('');
 			setData(accumulated);
 			setSelected((current) => {
@@ -135,6 +138,9 @@ export default function FileHistory({
 		});
 		return () => {
 			cancelled = true;
+			if (generationRef.current === gen) {
+				generationRef.current += 1;
+			}
 		};
 	}, [workspaceId, initialCommit, reloadTick]);
 
@@ -142,6 +148,7 @@ export default function FileHistory({
 		if (!data || loadingMore || data.commits.length >= data.total) {
 			return;
 		}
+		const gen = generationRef.current;
 		setLoadingMore(true);
 		setError('');
 		try {
@@ -150,6 +157,9 @@ export default function FileHistory({
 				data.path,
 				data.commits.length
 			);
+			if (gen !== generationRef.current) {
+				return;
+			}
 			setData((current) => {
 				if (!current) {
 					return more;
@@ -163,9 +173,13 @@ export default function FileHistory({
 				};
 			});
 		} catch (err) {
-			setError(String(err));
+			if (gen === generationRef.current) {
+				setError(String(err));
+			}
 		} finally {
-			setLoadingMore(false);
+			if (gen === generationRef.current) {
+				setLoadingMore(false);
+			}
 		}
 	};
 
@@ -335,6 +349,7 @@ export default function FileHistory({
 					disabled={busy}
 					onClick={() => {
 						setError('');
+						setLoadingMore(false);
 						setReloadTick((n) => n + 1);
 					}}
 				>

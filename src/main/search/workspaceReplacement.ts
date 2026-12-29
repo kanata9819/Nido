@@ -43,7 +43,7 @@ function context(text: string, selected: number[]): string {
 				rows.push(`${line}  ${text.slice(start, end === -1 ? text.length : end)}`);
 				previous = line;
 			}
-			if (end === -1) {
+			if (end === -1 || end + ending.length === text.length) {
 				return rows.join('\n');
 			}
 			start = end + ending.length;

@@ -658,3 +658,13 @@ test('previewReplacement and applyReplacement reject instead of deadlocking whil
 		assert.equal(applied.count, 1);
 		assert.equal(await session.client.request('nvim_get_current_line', []), 'changed');
 	}));
+
+test('replacement preview omits phantom trailing blank line at EOF with final newline', () =>
+	fixture(async (session, root) => {
+		await writeFile(join(root, 'eof.txt'), 'a\nb\nfoo\n');
+		const result = await session.searchText('foo', defaultSearchOptions);
+		assert.equal(result.matches.length, 1);
+		const preview = await session.previewReplacement(result.token!, 'bar', [0]);
+		assert.equal(preview.files[0].before, '1  a\n2  b\n3  foo');
+		assert.equal(preview.files[0].after, '1  a\n2  b\n3  bar');
+	}));
