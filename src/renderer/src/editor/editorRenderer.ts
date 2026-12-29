@@ -9,6 +9,7 @@ import { positionEditorInput } from './editorInputPosition';
 import { createEditorResizer } from './editorResizer';
 import { EditorCursor } from './editorCursor';
 import { paintEditorMotion, type FrameMotion } from './editorMotion';
+import { motionOverlapsSticky } from './stickyHeaders';
 import {
 	editorGridSize,
 	horizontalMotion,
@@ -164,6 +165,7 @@ export class EditorRenderer {
 		this.disposed = true;
 		grid.scrollPreview = 0;
 		grid.horizontalOffset = 0;
+		grid.horizontalGutter = 0;
 		grid.scrolling = false;
 		clearTimeout(this.warmTimer);
 		this.cursor.dispose();
@@ -462,6 +464,7 @@ export class EditorRenderer {
 	/** Composite the scroll animation over the painted frame and update overlay offsets. */
 	private paintMotion(dpr: number, reuseTarget: boolean): void {
 		const { grid, surface, backgroundOpacity } = this.options;
+		const activeMotion = this.motion;
 		const painted = paintEditorMotion({
 			motion: this.motion,
 			grid,
@@ -478,12 +481,17 @@ export class EditorRenderer {
 			this.scrolling.discardHorizontalFrame();
 		}
 		this.motion = painted.motion;
-		grid.horizontalOffset = painted.horizontalOffset;
+		const affectsSticky = activeMotion
+			? motionOverlapsSticky(activeMotion, grid.stickyScroll)
+			: true;
+		grid.horizontalOffset = affectsSticky ? painted.horizontalOffset : 0;
 		grid.horizontalColumn = this.scrolling.horizontalColumn;
 		if (this.motion?.offsetX !== undefined) {
 			grid.horizontalGutter = this.motion.left;
+		} else if (!this.scrolling.horizontalActive) {
+			grid.horizontalGutter = 0;
 		}
-		this.options.afterPaintRef.current(painted.overlayOffset);
+		this.options.afterPaintRef.current(affectsSticky ? painted.overlayOffset : 0);
 	}
 
 	/** Keep the canvas's accessible description in step with the grid. */

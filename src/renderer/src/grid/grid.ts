@@ -305,6 +305,9 @@ export class Grid {
 			this.scrollOrigin = 0;
 			this.clearScrollCaches();
 		}
+		if (bufferChanged || layoutReset) {
+			this.horizontalGutter = 0;
+		}
 		if (bufferChanged) {
 			this.scrollFraction = 0;
 			this.scrollPreview = 0;

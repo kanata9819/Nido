@@ -226,6 +226,13 @@ const EditorOverviewRuler = memo(function EditorOverviewRuler({
 		return () => observer.disconnect();
 	}, [rulerVisible]);
 
+	useEffect(() => {
+		if (!rulerVisible || !scrollable) {
+			dragState.current = null;
+			setDragThumbTop(undefined);
+		}
+	}, [rulerVisible, scrollable]);
+
 	if (!rulerVisible || !overview) {
 		return null;
 	}
@@ -372,6 +379,16 @@ const EditorOverviewRuler = memo(function EditorOverviewRuler({
 						if (dragState.current?.pointerId === event.pointerId) {
 							dragState.current = null;
 							setDragThumbTop(undefined);
+						}
+					}}
+					onLostPointerCapture={(event) => {
+						if (dragState.current?.pointerId === event.pointerId) {
+							const pending = dragState.current.queuedLine;
+							dragState.current = null;
+							setDragThumbTop(undefined);
+							if (pending !== undefined) {
+								sendScroll(pending, false);
+							}
 						}
 					}}
 				/>

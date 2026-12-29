@@ -41,3 +41,19 @@ export function stickyRows(
 	}
 	return rows;
 }
+
+/** Whether a scroll motion region overlaps the window that owns the sticky headers. */
+export function motionOverlapsSticky(
+	motion: { top: number; bottom: number; left: number; right: number } | undefined,
+	sticky: StickyScrollState | undefined
+): boolean {
+	if (!motion || !sticky) {
+		return false;
+	}
+	return (
+		motion.left < sticky.left + sticky.width &&
+		motion.right > sticky.left &&
+		motion.top < sticky.top + sticky.height &&
+		motion.bottom > sticky.top
+	);
+}
