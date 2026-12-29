@@ -817,6 +817,14 @@ test('replaceBufferContent preserves endofline/fixendofline and exits insert mod
 		assert.equal(noEol.fixeol, false);
 		assert.equal(noEol.mode, 'n');
 
+		// Undo must also restore the original newline on disk.
+		await session.client.request('nvim_command', ['undo']);
+		await session.client.request('nvim_command', ['write']);
+		assert.equal(await readFile(filePath, 'utf8'), 'initial\n');
+		await session.client.request('nvim_command', ['redo']);
+		await session.client.request('nvim_command', ['write']);
+		assert.equal(await readFile(filePath, 'utf8'), 'alpha\nbeta');
+
 		// Restoring a version with a trailing newline sets endofline back to true.
 		await session.replaceBufferContent(filePath, 'gamma\n');
 		const withEol = (await session.client.request('nvim_exec_lua', [
