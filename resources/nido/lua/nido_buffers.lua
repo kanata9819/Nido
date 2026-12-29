@@ -93,7 +93,9 @@ function M.split()
     return
   end
   local listed = M.list()
-  if not groups or groups[1].win ~= left or groups[2].win ~= right then
+  if groups and groups[1].win == right and groups[2].win == left then
+    groups = {groups[2], groups[1]}
+  elseif not groups or groups[1].win ~= left or groups[2].win ~= right then
     groups = {{win=left, tabs={}}, {win=right, tabs={api.nvim_win_get_buf(right)}}}
     for _, id in ipairs(listed) do
       if id ~= groups[2].tabs[1] or id == api.nvim_win_get_buf(left) then

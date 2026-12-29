@@ -189,3 +189,63 @@ test('left and right tabs switch, reorder and close independently without losing
 		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	}
 });
+
+test('swapping side-by-side splits preserves independent tabs and bufferCloseReason checks live split state', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-split-swap-'));
+	let session: Session | undefined;
+	try {
+		for (const name of ['a.txt', 'b.txt', 'c.txt', 'd.txt']) {
+			await writeFile(join(root, name), `${name}\n`);
+		}
+		session = await Session.create(root, () => {});
+		const s = session;
+		await s.attach(90, 24);
+		const sync = async (): Promise<SessionState['split']> => {
+			await s.client.request('nvim_eval', ['1']);
+			return s.state.split;
+		};
+		await s.openFile('a.txt');
+		await sync();
+		const a = s.state.current;
+		await s.openFile('b.txt');
+		await sync();
+		const b = s.state.current;
+		await s.input('<Esc><C-w>v');
+		await sync();
+		await s.openFile('c.txt');
+		await sync();
+		const c = s.state.current;
+		await s.openFile('d.txt');
+		const before = await sync();
+		const d = s.state.current;
+		assert.deepEqual(
+			before?.groups.map((g) => g.tabs),
+			[
+				[a, b],
+				[b, c, d]
+			]
+		);
+
+		// Exchange windows with <C-w>x: both splits keep their independent tab lists.
+		await s.input('<Esc><C-w>x');
+		const after = await sync();
+		assert.deepEqual(
+			after?.groups.map((g) => g.tabs),
+			[
+				[b, c, d],
+				[a, b]
+			]
+		);
+
+		// Modify shared buffer `b` and verify live bufferCloseReason checks.
+		await s.selectBuffer(b, after!.groups[0].win);
+		await s.input('iMOD<Esc>');
+		assert.equal(await s.bufferCloseReason(b, after!.groups[0].win), false);
+		await s.closeBuffer(b, false, after!.groups[0].win);
+		// Immediately without syncing s.state.split, live Neovim state knows `b` is no longer shared.
+		assert.equal(await s.bufferCloseReason(b, after!.groups[1].win), 'modified');
+	} finally {
+		await session?.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+	}
+});

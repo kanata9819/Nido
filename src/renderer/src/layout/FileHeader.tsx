@@ -79,14 +79,12 @@ function SplitHandle({
 }): React.JSX.Element {
 	const t = useI18n();
 	const drag = useRef<{ x: number; width: number; cell: number; last: number } | null>(null);
+	const available = Math.max(1, split.columns - 1);
+	const minWidth = Math.min(10, Math.floor(available / 2));
+	const clampWidth = (width: number): number =>
+		Math.max(minWidth, Math.min(available - minWidth, width));
 	const resize = (width: number): void => {
-		run(
-			window.nido.resizeSplit(
-				workspace.id,
-				split.groups[0].win,
-				Math.max(1, Math.min(split.columns - 1, width))
-			)
-		);
+		run(window.nido.resizeSplit(workspace.id, split.groups[0].win, clampWidth(width)));
 	};
 	return (
 		<div
@@ -121,7 +119,9 @@ function SplitHandle({
 				if (!start || !event.currentTarget.hasPointerCapture(event.pointerId)) {
 					return;
 				}
-				const width = start.width + Math.round((event.clientX - start.x) / start.cell);
+				const width = clampWidth(
+					start.width + Math.round((event.clientX - start.x) / start.cell)
+				);
 				if (width !== start.last) {
 					start.last = width;
 					resize(width);

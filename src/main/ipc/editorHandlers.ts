@@ -223,8 +223,7 @@ function registerBufferHandlers({ window, state, handle, session }: EditorHandle
 		const s = session(id);
 		const buffer = integer(value);
 		const win = windowId === undefined ? undefined : integer(windowId);
-		const shared = win && s.state.split?.groups.every((group) => group.tabs.includes(buffer));
-		const reason = !shared && (await s.bufferCloseReason(buffer));
+		const reason = await s.bufferCloseReason(buffer, win);
 		if (reason && !(await confirmDiscard(window, state, reason))) {
 			return false;
 		}
