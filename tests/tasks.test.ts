@@ -170,3 +170,31 @@ test('discoverWorkspaceTasks prefixes -- before quoted task names starting with 
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('discoverWorkspaceTasks rejects task names with cross-shell expansion or quote-escape characters', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-tasks-shell-injection-'));
+	try {
+		await writeFile(
+			join(root, 'package.json'),
+			JSON.stringify({
+				scripts: {
+					safe: 'echo ok',
+					'build $(whoami)': 'echo subexpr',
+					'a"; calc; "': 'echo quote',
+					'tick `id`': 'echo backtick',
+					'env %COMSPEC%': 'echo percent',
+					'slash\\test': 'echo backslash',
+					'bang !VAR!': 'echo bang'
+				}
+			})
+		);
+
+		const tasks = await discoverWorkspaceTasks(root);
+		assert.deepEqual(
+			tasks.map((t) => ({ label: t.label, command: t.command })),
+			[{ label: 'npm: safe', command: 'npm run safe' }]
+		);
+	} finally {
+		await removeSessionWorkspace(root);
+	}
+});

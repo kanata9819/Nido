@@ -1109,11 +1109,20 @@ export function extractHunkPatch(diff: string, line: number, _staged?: boolean):
 }
 
 async function canonicalPath(filePath: string): Promise<string> {
-	try {
-		return await realpath(filePath);
-	} catch {
-		const dir = await realpath(dirname(filePath)).catch(() => dirname(filePath));
-		return join(dir, basename(filePath));
+	const missing: string[] = [];
+	let current = filePath;
+	for (;;) {
+		try {
+			const resolved = await realpath(current);
+			return missing.length ? join(resolved, ...missing.reverse()) : resolved;
+		} catch {
+			const parent = dirname(current);
+			if (parent === current) {
+				return filePath;
+			}
+			missing.push(basename(current));
+			current = parent;
+		}
 	}
 }
 

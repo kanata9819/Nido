@@ -19,6 +19,8 @@ import {
 	gitHistory,
 	gitCommitFiles,
 	gitCommitDiff,
+	gitFileCommitDiff,
+	gitFileShow,
 	gitBranches,
 	gitSwitch,
 	gitPushBranch,
@@ -1501,4 +1503,60 @@ test('gitPushBranch reports detached HEAD before expectedBranch mismatch', async
 		gitPushBranch(root, 'main', 'abc1234 (detached)'),
 		/Check out a branch first\./
 	);
+});
+
+test('gitFileCommitDiff and gitFileShow resolve renamed files from deleted nested dirs under a linked repo root', async (context) => {
+	const parent = await mkdtemp(join(tmpdir(), 'nido-git-canonical-'));
+	context.after(() => rm(parent, { recursive: true, force: true }));
+	const realRoot = join(parent, 'real-repo');
+	const linkedRoot = join(parent, 'linked-repo');
+	await mkdir(join(realRoot, 'old-dir', 'sub'), { recursive: true });
+	await symlink(realRoot, linkedRoot, process.platform === 'win32' ? 'junction' : 'dir');
+
+	const git = (...args: string[]): string =>
+		execFileSync('git', args, { cwd: realRoot, windowsHide: true, encoding: 'utf8' }).trim();
+	git('init', '-q', '-b', 'main');
+	await writeFile(join(realRoot, 'old-dir', 'sub', 'file.ts'), 'export const v = 1;\n');
+	git('add', '.');
+	git(
+		'-c',
+		'user.name=Test',
+		'-c',
+		'user.email=test@example.com',
+		'-c',
+		'commit.gpgsign=false',
+		'commit',
+		'-qm',
+		'initial'
+	);
+	const firstHash = git('rev-parse', 'HEAD');
+
+	await mkdir(join(realRoot, 'src'), { recursive: true });
+	await rename(join(realRoot, 'old-dir', 'sub', 'file.ts'), join(realRoot, 'src', 'file.ts'));
+	await rm(join(realRoot, 'old-dir'), { recursive: true, force: true });
+	await writeFile(join(realRoot, 'src', 'file.ts'), 'export const v = 2;\n');
+	git('add', '-A');
+	git(
+		'-c',
+		'user.name=Test',
+		'-c',
+		'user.email=test@example.com',
+		'-c',
+		'commit.gpgsign=false',
+		'commit',
+		'-qm',
+		'rename and remove old dir'
+	);
+
+	const diff = await gitFileCommitDiff(
+		linkedRoot,
+		firstHash,
+		'src/file.ts',
+		false,
+		'old-dir/sub/file.ts'
+	);
+	assert.match(diff, /export const v = 1;/);
+
+	const restored = await gitFileShow(linkedRoot, firstHash, 'src/file.ts', 'old-dir/sub/file.ts');
+	assert.equal(restored, 'export const v = 1;\n');
 });
