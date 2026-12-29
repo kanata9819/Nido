@@ -258,7 +258,7 @@ function M.refresh(buffer, text_only)
       -- Recheck index/ignore rules because they can change without a new commit.
       git(root, {'ls-files', '--cached', '--others', '--exclude-standard', '--error-unmatch', '--', path}, function(listed)
         if listed.code == 0 then
-          bases[buffer] = { name = name, root = root, untracked = true }
+          bases[buffer] = { name = name, root = root, untracked = true, text = '' }
           render('')
         else
           render(nil)
@@ -341,7 +341,7 @@ local timer = vim.uv.new_timer()
 timer:start(2000, 2000, vim.schedule_wrap(function()
   local buf = api.nvim_get_current_buf()
   local cached = bases[buf]
-  if cached and (cached.root == false or cached.untracked) then
+  if cached and cached.root == false then
     return
   end
   M.refresh()

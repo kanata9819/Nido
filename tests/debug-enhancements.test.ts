@@ -186,3 +186,63 @@ test('watch ignores nil or empty expressions without throwing and adds valid str
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('debugger registers attach error listener, refreshes shifted breakpoint lines, and relists closed files on gotoBreakpoint', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-debug-bp-goto-'));
+	let session: Session | undefined;
+	const debugStates: DebugState[] = [];
+	try {
+		await writeFile(join(root, 'a.ts'), 'const one = 1;\nconst two = 2;\nconst three = 3;\n');
+		await writeFile(join(root, 'b.ts'), 'export const b = 1;\n');
+		session = await Session.create(root, (event) => {
+			if (event.type === 'statePatch' && event.state.debug) {
+				debugStates.push(event.state.debug);
+			} else if (event.type === 'state' && event.state.debug) {
+				debugStates.push(event.state.debug);
+			}
+		});
+		await session.attach(80, 20);
+		await session.openFile('a.ts');
+		await session.client.request('nvim_win_set_cursor', [0, [2, 0]]);
+		await session.debug('breakpoint');
+		await session.client.request('nvim_eval', ['1']);
+		assert.equal(debugStates.at(-1)?.breakpoints?.[0]?.line, 2);
+
+		// Insert two lines above line 2 so the breakpoint sign shifts to line 4.
+		await session.client.request('nvim_buf_set_lines', [0, 0, 0, false, ['// 1', '// 2']]);
+		// Trigger a publish (e.g. via watch) and verify breakpoint line updated from 2 to 4.
+		await session.debug('watch', 'one');
+		await session.client.request('nvim_eval', ['1']);
+		assert.equal(debugStates.at(-1)?.breakpoints?.[0]?.line, 4);
+
+		// Save and close a.ts, then jump back via gotoBreakpoint and verify it opens listed at line 4.
+		await session.save();
+		const bufA = (await session.client.request('nvim_get_current_buf', [])) as number;
+		await session.openFile('b.ts');
+		await session.closeBuffer(bufA, false);
+
+		await session.debug('gotoBreakpoint', 1);
+		const jumpedBuf = (await session.client.request('nvim_get_current_buf', [])) as number;
+		const jumpedName = (await session.client.request('nvim_buf_get_name', [
+			jumpedBuf
+		])) as string;
+		assert.ok(jumpedName.endsWith('a.ts'));
+		assert.equal(
+			await session.client.request('nvim_buf_get_option', [jumpedBuf, 'buflisted']),
+			true
+		);
+		const cursor = (await session.client.request('nvim_win_get_cursor', [0])) as [
+			number,
+			number
+		];
+		assert.equal(cursor[0], 4);
+		const attachListenerRegistered = await session.client.request('nvim_exec_lua', [
+			"return type(require('dap').listeners.after.attach.nido) == 'function'",
+			[]
+		]);
+		assert.equal(attachListenerRegistered, true);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
