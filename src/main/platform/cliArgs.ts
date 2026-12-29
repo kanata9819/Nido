@@ -20,8 +20,9 @@ function isDevEntryArg(arg: string): boolean {
 
 const rawTargetPaths = new WeakMap<FileLocation, string>();
 
-function parseLeadingDashLocation(raw: string): FileLocation | null {
-	const match = raw.match(/^(-.+?):(\d+)(?::(\d+))?$/);
+// Explicit CLI targets can be bare names that would be ambiguous in terminal output.
+function parseCliLocation(raw: string): FileLocation | null {
+	const match = raw.match(/^(.+?):(\d+)(?::(\d+))?$/);
 	if (!match) {
 		return null;
 	}
@@ -66,8 +67,7 @@ export function parseCliArgs(argv: string[], cwd: string, isPackaged: boolean): 
 	const targets: FileLocation[] = [];
 	for (const raw of positional) {
 		const rawPath = resolve(cwd, raw);
-		const parsed =
-			parseFileLocation(raw) ?? (raw.startsWith('-') ? parseLeadingDashLocation(raw) : null);
+		const parsed = parseFileLocation(raw) ?? parseCliLocation(raw);
 		if (parsed) {
 			const entry: FileLocation = {
 				...parsed,
