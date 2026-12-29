@@ -120,9 +120,9 @@ export default function WorktreePalette({
 		let cancelled = false;
 		const run = async (): Promise<void> => {
 			if (pendingAction.kind === 'open') {
-				await openWorkspace(pendingAction.path, 'editor');
+				await callbacksRef.current.openWorkspace(pendingAction.path, 'editor');
 				if (!cancelled) {
-					onClose();
+					callbacksRef.current.onClose();
 				}
 				return;
 			}
