@@ -215,34 +215,54 @@ function ReviewForm({
 	const t = useI18n();
 	const [event, setEvent] = useState<ReviewEvent>('approve');
 	const [head] = useState(pr.headRefOid);
+	const stale = head !== pr.headRefOid;
 	return (
-		<Composer
-			label={t('Review summary')}
-			submitLabel={t('Submit review')}
-			busy={busy}
-			allowEmpty={event === 'approve'}
-			controls={
-				<label className={styles.filter}>
-					{t('Review')}
-					<select
-						value={event}
-						onChange={(change) => setEvent(change.currentTarget.value as ReviewEvent)}
-					>
-						<option value="approve">{t('Approve')}</option>
-						<option value="request-changes">{t('Request changes')}</option>
-						<option value="comment">{t('Comment')}</option>
-					</select>
-				</label>
-			}
-			onSubmit={(body) =>
-				act(
-					() =>
-						window.nido.githubReview(workspaceId, pr.number, event, body, head, pr.url),
-					'Review submitted.'
-				)
-			}
-			onCancel={cancel}
-		/>
+		<>
+			{stale && (
+				<p role="alert">
+					{t(
+						'The pull request head changed. Copy your draft and reopen the form to review the new diff.'
+					)}
+				</p>
+			)}
+			<Composer
+				label={t('Review summary')}
+				submitLabel={t('Submit review')}
+				busy={busy}
+				ready={!stale}
+				allowEmpty={event === 'approve'}
+				controls={
+					<label className={styles.filter}>
+						{t('Review')}
+						<select
+							value={event}
+							onChange={(change) =>
+								setEvent(change.currentTarget.value as ReviewEvent)
+							}
+						>
+							<option value="approve">{t('Approve')}</option>
+							<option value="request-changes">{t('Request changes')}</option>
+							<option value="comment">{t('Comment')}</option>
+						</select>
+					</label>
+				}
+				onSubmit={(body) =>
+					act(
+						() =>
+							window.nido.githubReview(
+								workspaceId,
+								pr.number,
+								event,
+								body,
+								head,
+								pr.url
+							),
+						'Review submitted.'
+					)
+				}
+				onCancel={cancel}
+			/>
+		</>
 	);
 }
 

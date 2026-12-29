@@ -1461,6 +1461,8 @@ export const japanese: Record<string, string> = {
 	'Invalid pull request URL.': 'プルリクエストのURLが正しくありません。',
 	'Refresh the pull request to get its current diff.':
 		'プルリクエストを更新して最新の差分を取得してください。',
+	'The pull request head changed. Copy your draft and reopen the form to review the new diff.':
+		'プルリクエストの先頭コミットが変わりました。下書きをコピーしてフォームを開き直し、新しい差分をレビューしてください。',
 	'The pull request head changed. Refresh it to get the current diff.':
 		'プルリクエストの先頭コミットが変わりました。更新して最新の差分を取得してください。',
 	'The pull request base changed. Refresh it to get the current diff.':
