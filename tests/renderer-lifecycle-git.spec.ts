@@ -16,6 +16,41 @@ test.afterAll(async () => {
 	await server?.close();
 });
 
+test('Enter activates the focused file history button', async ({ page }) => {
+	await page.goto(`${origin}?view=app&defer=gitFileHistory,gitFileCommitDiff`);
+	await expect(page.getByLabel('Neovim editor display')).toBeVisible();
+	await page.keyboard.press('Control+Shift+p');
+	await page.getByRole('textbox', { name: 'Filter items' }).fill('Git file history');
+	await page.keyboard.press('Enter');
+	await expect(page.getByText('Loading file history…')).toBeVisible();
+	await page.evaluate(() =>
+		window.rendererTest.settle('gitFileHistory', 0, {
+			path: 'notes.txt',
+			total: 3,
+			commits: ['First', 'Second'].map((subject, i) => ({
+				hash: String(i + 1).repeat(40),
+				subject,
+				author: 'Ada',
+				date: '2026-01-01'
+			}))
+		})
+	);
+	const list = page.getByRole('listbox', { name: 'Commits' });
+	await expect(list).toBeFocused();
+	await page.evaluate(() =>
+		window.rendererTest.settle('gitFileCommitDiff', 0, '@@ -1 +1 @@\n-old\n+new')
+	);
+	const diff = page.locator('[data-git-scroll="after"]');
+	await expect(diff).toBeVisible();
+	await list.press('Enter');
+	await expect(diff).toBeFocused();
+	const second = list.getByRole('option').nth(1);
+	await second.press('Enter');
+	await expect(second).toHaveAttribute('aria-selected', 'true');
+	await list.getByRole('button', { name: 'Load more commits' }).press('Enter');
+	await expect(list.getByRole('button', { name: 'Loading…' })).toBeDisabled();
+});
+
 test('Git shows remote actions and refreshes the upstream after publishing', async ({ page }) => {
 	await page.goto(`${origin}?view=git&defer=gitStatus,gitRemoteAction`);
 	const panel = page.getByRole('region', { name: 'Git changes' });
