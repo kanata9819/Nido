@@ -1690,6 +1690,8 @@ export const japanese: Record<string, string> = {
 		'ファイルのGit履歴を見るには、保存済みのファイルを開いてください。',
 	'File is outside the Git repository.': 'ファイルがGitリポジトリの外にあります。',
 	'File does not exist in this commit.': 'このコミットにはファイルが存在しません。',
+	'Cannot restore a binary Git revision as text.':
+		'Gitのバイナリファイルはテキストとして復元できません。',
 	'Open the file in the editor before restoring a version.':
 		'バージョンを復元する前にエディターでファイルを開いてください。',
 	// Git worktrees
