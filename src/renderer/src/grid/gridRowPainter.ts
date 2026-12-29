@@ -371,7 +371,7 @@ export class RowPainter {
 
 	/** Draw a glyph or the shape used for an indent guide, Git sign or vertical rule. */
 	private paintCell(col: number, cell: Cell, style: CellStyle, baseline: number): void {
-		const { ctx, cellWidth, dpr, rowHeight, imageHeight } = this.row;
+		const { ctx, cellWidth, dpr, imageHeight } = this.row;
 		const h = style.highlight;
 		this.setFill(style.foreground);
 		const x = col * cellWidth;
@@ -383,8 +383,9 @@ export class RowPainter {
 			const left = Math.round(x * dpr);
 			ctx.fillRect(left / dpr, 0, Math.max(1, Math.round(2 * dpr)) / dpr, imageHeight / dpr);
 		} else if (cell.text === '│') {
-			// Box-drawing lines must span the cell, including the line spacing.
-			ctx.fillRect(Math.round(x + cellWidth / 2), 0, 1, rowHeight);
+			// Box-drawing lines must span the full physical row height without fractional DPI gaps.
+			const left = Math.round((x + cellWidth / 2) * dpr);
+			ctx.fillRect(left / dpr, 0, Math.max(1, Math.round(dpr)) / dpr, imageHeight / dpr);
 		} else {
 			this.setFont(style.font);
 			// Keep glyph origins on physical pixels, including fractional Windows scaling.

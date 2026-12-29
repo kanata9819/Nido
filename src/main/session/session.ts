@@ -971,8 +971,8 @@ end`,
 		return this.buffers.reopenBuffer();
 	}
 
-	bufferCloseReason(buffer: number): Promise<'terminal' | 'modified' | false> {
-		return this.buffers.bufferCloseReason(buffer);
+	bufferCloseReason(buffer: number, win?: number): Promise<'terminal' | 'modified' | false> {
+		return this.buffers.bufferCloseReason(buffer, win);
 	}
 
 	async bufferModified(buffer: number): Promise<boolean> {

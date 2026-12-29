@@ -125,17 +125,28 @@ end`,
 		);
 	}
 
-	async bufferCloseReason(buffer: number): Promise<'terminal' | 'modified' | false> {
+	async bufferCloseReason(
+		buffer: number,
+		win?: number
+	): Promise<'terminal' | 'modified' | false> {
 		return (await this.interaction.command(() =>
 			this.client.request('nvim_exec_lua', [
-				`local buf = ...
+				`local buf, win = ...
 if not vim.api.nvim_buf_is_valid(buf) then return false end
+if win then
+  local split = require('nido_buffers').split()
+  if split and #split.groups == 2
+      and vim.tbl_contains(split.groups[1].tabs, buf)
+      and vim.tbl_contains(split.groups[2].tabs, buf) then
+    return false
+  end
+end
 if vim.bo[buf].buftype == 'terminal' then
   local job = vim.b[buf].terminal_job_id
   if job and vim.fn.jobwait({job}, 0)[1] == -1 then return 'terminal' end
 end
 return vim.bo[buf].modified and 'modified' or false`,
-				[buffer]
+				[buffer, win ?? false]
 			])
 		)) as 'terminal' | 'modified' | false;
 	}
