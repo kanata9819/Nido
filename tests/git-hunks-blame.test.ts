@@ -69,16 +69,17 @@ test('gitStageHunk stages and unstages individual hunks, and gitBlameLine return
 
 		// Modify line 2 and line 12 (two separate hunks).
 		const edited = initial
-			.replace('line 2\n', 'line 2 edited\n')
+			.replace('line 2\n', 'line 2 edited  \n')
 			.replace('line 12\n', 'line 12 edited\n');
 		await writeFile(join(root, 'app.txt'), edited);
 
 		// Stage only hunk 1 (line 2).
+		await runGit(root, ['config', 'apply.whitespace', 'fix']);
 		await runGit(root, ['config', 'diff.interHunkContext', '12']);
 		await gitStageHunk(root, 'app.txt', 2, false);
 		const stagedDiff = await gitDiff(root, 'app.txt', true);
 		const unstagedDiff = await gitDiff(root, 'app.txt', false);
-		assert.match(stagedDiff, /\+line 2 edited/);
+		assert.match(stagedDiff, /\+line 2 edited {2}\n/);
 		assert.doesNotMatch(stagedDiff, /\+line 12 edited/);
 		assert.match(unstagedDiff, /\+line 12 edited/);
 		assert.doesNotMatch(unstagedDiff, /\+line 2 edited/);

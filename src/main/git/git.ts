@@ -1177,7 +1177,14 @@ export async function gitStageHunk(
 	if (!patch) {
 		throw new Error('No Git hunk found at the current line.');
 	}
-	const args = ['apply', '--cached', ...(staged ? ['--reverse'] : []), '--unidiff-zero', '-'];
+	const args = [
+		'apply',
+		'--cached',
+		...(staged ? ['--reverse'] : []),
+		'--whitespace=nowarn',
+		'--unidiff-zero',
+		'-'
+	];
 	await git(root, args, false, patch);
 }
 
