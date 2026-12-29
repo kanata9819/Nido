@@ -146,9 +146,10 @@ export function extractFileLocation(line: string, column: number): FileLocation 
 	}
 	const spans: { text: string; start: number; end: number }[] = [];
 	const spanPattern =
-		/"([^"]+)"|'([^']+)'|\(([^()]+)\)|([A-Za-z]:[\\/][^:\r\n]+?(?::\d+(?::\d+)?|\(\d+(?:,\d+)?\)))/g;
+		/(?:"([^"]+)"|'([^']+)')(:\d+(?::\d+)?|\(\d+(?:,\d+)?\))?|\(([^()]+)\)|([A-Za-z]:[\\/][^:\r\n]+?(?::\d+(?::\d+)?|\(\d+(?:,\d+)?\)))/g;
 	for (const match of line.matchAll(spanPattern)) {
-		const text = match[1] ?? match[2] ?? match[3] ?? match[4] ?? '';
+		const [, doubleQuoted, singleQuoted, position = '', parenthesized, drivePath] = match;
+		const text = parenthesized ?? drivePath ?? (doubleQuoted ?? singleQuoted) + position;
 		const start = match.index ?? 0;
 		if (text) {
 			spans.push({ text, start, end: start + match[0].length });

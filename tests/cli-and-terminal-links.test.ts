@@ -41,6 +41,19 @@ test('parseFileLocation parses line/column formats on Windows and POSIX paths', 
 	assert.equal(parseFileLocation('error'), null);
 });
 
+test('quoted terminal links retain positions after the closing quote', () => {
+	for (const link of ['"src/my file.ts":42:7', "'src/my file.ts'(42,7)"]) {
+		const line = 'error ' + link + ': failed';
+		for (const column of [0, line.indexOf('my'), line.indexOf('42')]) {
+			assert.deepEqual(extractFileLocation(line, column), {
+				path: 'src/my file.ts',
+				line: 42,
+				column: 7
+			});
+		}
+	}
+});
+
 test('extractFileLocation finds compiler and stack trace locations with cursor priority', () => {
 	assert.deepEqual(extractFileLocation('  --> src/main.rs:42:9', 2), {
 		path: 'src/main.rs',
