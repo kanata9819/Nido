@@ -335,8 +335,8 @@ local function render_inline(buf, line, tick, root, info)
   })
 end
 
-local function schedule_inline()
-  if not stopped and enabled and vim.fn.mode(1) == 'n' then
+local function schedule_inline(force)
+  if not force and not stopped and enabled and vim.fn.mode(1) == 'n' then
     local buf = api.nvim_get_current_buf()
     if vim.bo[buf].buftype == '' and api.nvim_buf_get_name(buf) ~= '' then
       local line = api.nvim_win_get_cursor(0)[1]
@@ -517,10 +517,27 @@ api.nvim_create_autocmd('DiagnosticChanged', {
     end
   end,
 })
-api.nvim_create_autocmd({ 'BufEnter', 'BufWritePost', 'FocusGained' }, {
+function M.refresh_all()
+  blame_cache = {}
+  if enabled then
+    schedule_inline(true)
+  else
+    invalidate_blame(true)
+  end
+end
+
+api.nvim_create_autocmd('BufEnter', {
   callback = function()
     if enabled then
       schedule_inline()
+    end
+  end,
+})
+api.nvim_create_autocmd('FocusGained', {
+  callback = function()
+    blame_cache = {}
+    if enabled then
+      schedule_inline(true)
     end
   end,
 })
@@ -577,6 +594,9 @@ api.nvim_create_autocmd({ 'TextChangedI', 'TextChangedP' }, {
 api.nvim_create_autocmd('BufWritePost', {
   callback = function(event)
     blame_cache[event.buf] = nil
+    if enabled and event.buf == api.nvim_get_current_buf() then
+      schedule_inline(true)
+    end
   end,
 })
 api.nvim_create_autocmd({ 'BufDelete', 'BufUnload', 'BufWipeout' }, {

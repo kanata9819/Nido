@@ -68,12 +68,16 @@ export function vimKey(
 		} else if (key === '<') {
 			key = 'LT';
 		}
+		const shiftedCtrlSymbol =
+			ctrlKey && !altKey && !event.metaKey && (key === '_' || key === '^' || key === '@');
 		const modifiers =
 			(ctrlKey ? 'C-' : '') +
 			(altKey ? 'M-' : '') +
 			(event.metaKey ? 'D-' : '') +
 			// Shift is part of the notation only where it is not already in the character.
-			(event.shiftKey && (special || functionKey || ctrlKey || altKey) ? 'S-' : '');
+			(event.shiftKey && !shiftedCtrlSymbol && (special || functionKey || ctrlKey || altKey)
+				? 'S-'
+				: '');
 		return `<${modifiers}${key}>`;
 	}
 	return key === '<' ? '<LT>' : key;

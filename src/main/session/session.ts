@@ -878,6 +878,10 @@ end`,
 			`local signs = require('nido_git_signs')
 if signs.refresh_all then
   signs.refresh_all()
+end
+local blame = package.loaded['nido_git_blame']
+if blame and blame.refresh_all then
+  blame.refresh_all()
 end`,
 			[]
 		]);
