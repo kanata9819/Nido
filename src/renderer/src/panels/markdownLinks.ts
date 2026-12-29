@@ -42,7 +42,8 @@ export function resolveMarkdownLink(
 	if (/^[a-z][a-z0-9+.-]*:/i.test(href) || /^[\\/]/.test(href) || !documentPath) {
 		return { kind: 'none' };
 	}
-	const [pathPart, fragment = ''] = href.split('#', 2);
+	const [resource, fragment = ''] = href.split('#', 2);
+	const [pathPart] = resource.split('?', 1);
 	if (!pathPart) {
 		return { kind: 'none' };
 	}
