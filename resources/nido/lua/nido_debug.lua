@@ -57,7 +57,7 @@ local function publish()
   output_pending = nil
   flush_output()
   state.watches = watches
-  state.breakpoints = state.breakpoints or collect_breakpoints()
+  state.breakpoints = collect_breakpoints()
   if state.status ~= 'paused' then
     state.frames = {}
     for _, watch in ipairs(watches) do watch.value, watch.error = nil, nil end
@@ -237,11 +237,13 @@ dap.listeners.after.event_initialized.nido = function() state.status='running'; 
 dap.listeners.after.event_output.nido = function(_, event) output(event.output or '') end
 dap.listeners.after.event_exited.nido = function(_, event) output('Process exited: ' .. tostring(event.exitCode) .. '\n') end
 dap.listeners.after.event_terminated.nido = function() read_output(); state.status='finished'; state.variables={}; state.location=nil; publish() end
-dap.listeners.after.launch.nido = function(_, err)
+local function on_start_error(_, err)
   if err then
     fail(err.message)
   end
 end
+dap.listeners.after.launch.nido = on_start_error
+dap.listeners.after.attach.nido = on_start_error
 dap.listeners.before.disconnect.nido = function() state.status='finished'; publish() end
 dap.listeners.on_session.nido = function(_, session)
   local run = generation
@@ -580,12 +582,16 @@ local function action_impl(action, rpc, index)
   elseif action == 'gotoBreakpoint' then
     local point = (state.breakpoints or {})[index]
     if not point then return end
-    local buf = vim.fn.bufexists(point.path) == 1 and vim.fn.bufadd(point.path) or -1
-    if buf < 0 or not vim.api.nvim_buf_is_valid(buf) then return end
-    vim.api.nvim_set_current_buf(buf)
-    local last = math.max(1, vim.api.nvim_buf_line_count(buf))
-    local line = math.max(1, math.min(point.line, last))
-    vim.api.nvim_win_set_cursor(0, {line, 0})
+    if vim.fn.bufexists(point.path) == 1 or vim.uv.fs_stat(point.path) then
+      require('nido_eol').open(point.path)
+      local buf = vim.api.nvim_get_current_buf()
+      vim.bo[buf].buflisted = true
+      local last = math.max(1, vim.api.nvim_buf_line_count(buf))
+      local line = math.max(1, math.min(point.line, last))
+      vim.api.nvim_win_set_cursor(0, {line, 0})
+      pcall(vim.cmd, 'normal! zv')
+      require('nido_scroll').center()
+    end
   elseif action == 'frame' then
     local session = dap.session()
     local frame = frames(session)[index]
