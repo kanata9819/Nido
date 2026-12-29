@@ -22,6 +22,16 @@ test('Markdown preview links resolve to web pages, headings or workspace files',
 		path: 'docs/../src/main.ts',
 		line: 12
 	});
+	assert.deepEqual(resolveMarkdownLink('setup.md?plain=1#L7', doc, root), {
+		kind: 'file',
+		path: 'docs/setup.md',
+		line: 7
+	});
+	assert.deepEqual(resolveMarkdownLink('a%3Fb.md?raw=1', doc, root), {
+		kind: 'file',
+		path: 'docs/a?b.md'
+	});
+	assert.deepEqual(resolveMarkdownLink('?plain=1', doc, root), { kind: 'none' });
 	assert.deepEqual(resolveMarkdownLink('my%20notes.md#usage', doc, root), {
 		kind: 'file',
 		path: 'docs/my notes.md'
