@@ -80,6 +80,13 @@ test('parseCliArgs and resolveCliTargets handle dev entry skipping and existing 
 		const file = join(sub, 'main.ts');
 		await mkdir(sub);
 		await writeFile(file, 'export const x = 1;\n');
+		await writeFile(join(root, 'Makefile'), 'all:\n');
+		await writeFile(join(root, '.env'), 'MODE=test\n');
+		const bare = parseCliArgs(['Nido.exe', 'Makefile:12', '.env:3:2'], root, true);
+		assert.deepEqual(await resolveCliTargets(bare), [
+			{ path: join(root, 'Makefile'), directory: false, line: 12 },
+			{ path: join(root, '.env'), directory: false, line: 3, column: 2 }
+		]);
 
 		const devParsed = parseCliArgs(
 			['electron.exe', '.', '--no-sandbox', 'pkg/main.ts:3:7'],
