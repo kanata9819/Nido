@@ -1,7 +1,7 @@
 import { removeSessionWorkspace } from './helpers/files';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Session } from '../src/main/session/session';
@@ -796,7 +796,7 @@ test('gR runs the target even after a pause to press Shift and leaves Normal mod
 });
 
 test('replaceBufferContent preserves endofline/fixendofline and exits insert mode', async () => {
-	const root = await mkdtemp(join(tmpdir(), 'nido-file-history-restore-'));
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'nido-file-history-restore-')));
 	let session: Session | undefined;
 	try {
 		const filePath = join(root, 'sample.txt');
