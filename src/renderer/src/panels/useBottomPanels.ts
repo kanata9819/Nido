@@ -287,28 +287,34 @@ export function useBottomPanels({
 	const restoreTerminalSize = useCallback((): void => setTerminalMaximized(false), []);
 	/** Run a shell action of a terminal, then give the terminal focus again. */
 	const shellAction = useCallback(
-		(action: Promise<void>): void => {
+		(id: string, action: Promise<void>): void => {
 			const canFocus = captureFocus();
 			run(
 				action.then(() => {
-					if (canFocus()) {
+					if (!canFocus()) {
+						return;
+					}
+					if (id === active) {
+						focusEditor();
+					} else {
 						setTerminalFocusTick((value) => value + 1);
 					}
 				})
 			);
 		},
-		[run, captureFocus]
+		[active, focusEditor, run, captureFocus]
 	);
 	const addShell = useCallback(
-		(id: string): void => shellAction(window.nido.addTerminalShell(id, terminalShell)),
+		(id: string): void => shellAction(id, window.nido.addTerminalShell(id, terminalShell)),
 		[shellAction, terminalShell]
 	);
 	const selectShell = useCallback(
-		(id: string, job: number): void => shellAction(window.nido.selectTerminalShell(id, job)),
+		(id: string, job: number): void =>
+			shellAction(id, window.nido.selectTerminalShell(id, job)),
 		[shellAction]
 	);
 	const closeShell = useCallback(
-		(id: string, job: number): void => shellAction(window.nido.closeTerminalShell(id, job)),
+		(id: string, job: number): void => shellAction(id, window.nido.closeTerminalShell(id, job)),
 		[shellAction]
 	);
 	/** Show the terminal panel and focus it. */
@@ -369,13 +375,13 @@ export function useBottomPanels({
 							) {
 								return;
 							}
+							let chain = Promise.resolve();
 							for (const cmd of queued) {
-								run(
-									window.nido
-										.paste(terminal.id, cmd)
-										.then(() => window.nido.input(terminal.id, '<CR>'))
-								);
+								chain = chain
+									.then(() => window.nido.paste(terminal.id, cmd))
+									.then(() => window.nido.input(terminal.id, '<CR>'));
 							}
+							run(chain);
 						}, 150);
 					}
 					if (request.show && request.canFocus()) {
@@ -485,13 +491,13 @@ export function useBottomPanels({
 							) {
 								return;
 							}
+							let chain = Promise.resolve();
 							for (const cmd of queued) {
-								run(
-									window.nido
-										.paste(terminal.id, cmd)
-										.then(() => window.nido.input(terminal.id, '<CR>'))
-								);
+								chain = chain
+									.then(() => window.nido.paste(terminal.id, cmd))
+									.then(() => window.nido.input(terminal.id, '<CR>'));
 							}
+							run(chain);
 						}, 150);
 					})
 					.finally(() => {

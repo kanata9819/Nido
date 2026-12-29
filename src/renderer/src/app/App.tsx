@@ -887,8 +887,9 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 				>
 					<NavigationRail
 						position={settings.activityBarPosition}
-						sidebar={sidebar}
+						sidebar={explorerVisible}
 						active={active}
+						editor={workspace?.kind !== 'terminal'}
 						panel={panel}
 						github={settings.githubEnabled && workspace?.kind !== 'terminal'}
 						showExplorer={showExplorer}

@@ -6,6 +6,7 @@ import PaletteItems from './PaletteItems';
 import type { Item } from '../types';
 
 type PendingWorktreeAction =
+	| { kind: 'open'; path: string }
 	| { kind: 'add'; branch: string; createBranch: boolean }
 	| { kind: 'remove'; path: string; openWorkspaceId?: string };
 
@@ -118,6 +119,13 @@ export default function WorktreePalette({
 		}
 		let cancelled = false;
 		const run = async (): Promise<void> => {
+			if (pendingAction.kind === 'open') {
+				await openWorkspace(pendingAction.path, 'editor');
+				if (!cancelled) {
+					onClose();
+				}
+				return;
+			}
 			if (pendingAction.kind === 'add') {
 				const created = await window.nido.gitWorktreeAdd(
 					workspaceId,
@@ -182,10 +190,7 @@ export default function WorktreePalette({
 						onClose();
 						return;
 					}
-					void openWorkspace(wt.path, 'editor').then(
-						() => onClose(),
-						(error) => setFailure(String(error))
-					);
+					startAction({ kind: 'open', path: wt.path });
 				},
 				...(!wt.main && !isCurrent
 					? {
@@ -229,7 +234,6 @@ export default function WorktreePalette({
 		workspaceId,
 		query,
 		loadFailed,
-		openWorkspace,
 		activateWorkspace,
 		onClose,
 		startAction,

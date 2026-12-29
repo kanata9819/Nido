@@ -13,6 +13,7 @@ const NavigationRail = memo(function NavigationRail({
 	position,
 	sidebar,
 	active,
+	editor = true,
 	panel,
 	github,
 	showExplorer,
@@ -22,6 +23,7 @@ const NavigationRail = memo(function NavigationRail({
 	position: ActivityBarPosition;
 	sidebar: boolean;
 	active: string;
+	editor?: boolean;
 	panel: Panel;
 	/** Whether to show the GitHub button: the extension is on and an editor is selected. */
 	github: boolean;
@@ -36,6 +38,7 @@ const NavigationRail = memo(function NavigationRail({
 				className={sidebar && panel !== 'extensions' ? styles.railActive : ''}
 				aria-label={t('Explorer')}
 				title={t('Explorer (Space e)')}
+				disabled={!active || !editor}
 				onClick={showExplorer}
 			>
 				<Files size={22} />
@@ -71,8 +74,8 @@ const NavigationRail = memo(function NavigationRail({
 				aria-label={t('Time Machine')}
 				aria-pressed={panel === 'history'}
 				title={t('Time Machine (Ctrl+Shift+H / Space h)')}
-				disabled={!active}
-				onClick={() => showPanel('history')}
+				disabled={!active || !editor}
+				onClick={() => (panel === 'history' ? focusEditor() : showPanel('history'))}
 			>
 				<History size={21} />
 			</button>
