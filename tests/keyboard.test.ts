@@ -900,3 +900,75 @@ test('vimKey omits redundant Shift modifier for shifted Ctrl control symbols', (
 		'<C-S-Z>'
 	);
 });
+
+test('Ctrl+P opens file search when focus is outside the editor even if Neovim is in insert mode', () => {
+	const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+	const fixture = leaderCommands('editor', true);
+	const opened: unknown[] = [];
+	try {
+		Object.defineProperty(globalThis, 'document', {
+			configurable: true,
+			value: {
+				activeElement: {
+					closest: (): null => null,
+					hasAttribute: (): boolean => false,
+					getAttribute: (): null => null
+				}
+			}
+		});
+		let handler!: ReturnType<typeof createKeyboardHandler>;
+		function Probe(): null {
+			handler = createKeyboardHandler({
+				terminalCopyMode: () => {},
+				terminalShell: () => {},
+				toggleTerminalMaximized: () => {},
+				save: () => {},
+				panel: null,
+				leader: false,
+				error: '',
+				dismissError: () => {},
+				focusEditor: () => {},
+				modal: { current: null },
+				mode: { current: { workspace: 'insert' } },
+				active: 'workspace',
+				workspaces: fixture.workspaces,
+				nextWorkspace: () => {},
+				moveWorkspace: () => {},
+				showExplorer: () => {},
+				showDebugger: () => {},
+				closeReferences: () => {},
+				toggleTerminal: () => {},
+				restartShell: () => {},
+				create: async () => {},
+				showPanel: (value) => opened.push(value),
+				commands: fixture.commands,
+				state: fixture.state,
+				run: () => {},
+				setLeader: () => {},
+				activate: () => {}
+			});
+			return null;
+		}
+		renderToStaticMarkup(createElement(Probe));
+		let prevented = false;
+		handler({
+			key: 'p',
+			ctrlKey: true,
+			shiftKey: false,
+			altKey: false,
+			metaKey: false,
+			isComposing: false,
+			keyCode: 80,
+			getModifierState: () => false,
+			preventDefault: () => {
+				prevented = true;
+			},
+			stopPropagation: () => {}
+		} as unknown as KeyboardEvent);
+		assert.equal(prevented, true);
+		assert.deepEqual(opened, ['files']);
+	} finally {
+		if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+		else Reflect.deleteProperty(globalThis, 'document');
+	}
+});
