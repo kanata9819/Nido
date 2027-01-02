@@ -1139,3 +1139,52 @@ test('sleeping and waking clears stale references and problems from the previous
 	await expect(page.getByRole('region', { name: 'References', exact: true })).toHaveCount(0);
 	await expect(page.getByText('Old problem')).toHaveCount(0);
 });
+
+test('WorkspaceWakeError translates main-process error messages in Japanese UI', async ({
+	page
+}) => {
+	await pauseRendererClock(page);
+	await page.addInitScript(() => {
+		localStorage.setItem('nido.language', 'ja');
+		localStorage.setItem('nido.animations', 'false');
+	});
+	await page.goto(`${origin}?view=app&defer=restoreWorkspaces,wakeWorkspace`);
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest?.pending.some((call) => call.method === 'restoreWorkspaces')
+			)
+		)
+		.toBe(true);
+	await page.evaluate(() =>
+		window.rendererTest.settle('restoreWorkspaces', 0, {
+			workspaces: [
+				{ id: 'alpha', root: '/alpha', name: 'Alpha' },
+				{ id: 'beta', root: '/beta', name: 'Beta', sleeping: true }
+			],
+			active: 'alpha',
+			errors: []
+		})
+	);
+	await page.clock.runFor(50);
+	await page.keyboard.press('Alt+2');
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest?.pending.some((call) => call.method === 'wakeWorkspace')
+			)
+		)
+		.toBe(true);
+	await page.evaluate(() =>
+		window.rendererTest.settle(
+			'wakeWorkspace',
+			0,
+			new Error("Error invoking remote method 'nido:wake': Error: Choose a project folder."),
+			true
+		)
+	);
+	await page.clock.runFor(50);
+	const failure = page.getByRole('alert', { name: 'Beta を再開できませんでした' });
+	await expect(failure).toContainText('プロジェクトのフォルダーを選んでください。');
+	await expect(failure).not.toContainText('Choose a project folder.');
+});
