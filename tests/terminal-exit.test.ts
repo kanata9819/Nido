@@ -107,6 +107,8 @@ test(
 				}
 			}
 			await session.stop();
+			assert.equal(session.process.exitCode, 0);
+			assert.equal(session.process.signalCode, null);
 			assert.deepEqual(pids.filter(running), []);
 		} finally {
 			await terminal?.stop();
