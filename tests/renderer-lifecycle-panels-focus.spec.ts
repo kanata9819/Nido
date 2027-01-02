@@ -75,6 +75,18 @@ test('Debugger focuses arriving variables, restores focus after stepping and res
 	await outside.focus();
 	await renderVariables(3);
 	await expect(outside).toBeFocused();
+	// Stepping removes a focused variable row (blurring with relatedTarget === null);
+	// moving focus outside afterwards must prevent DebugPanel from stealing focus back.
+	await variable.focus();
+	await page.evaluate(() =>
+		window.rendererTest.render({
+			debugState: { status: 'running', output: '', targets: [], variables: [] }
+		})
+	);
+	await expect(variable).toHaveCount(0);
+	await outside.focus();
+	await renderVariables(5);
+	await expect(outside).toBeFocused();
 	await page.reload();
 	await expect(page.getByRole('button', { name: /Start F5/ })).toBeFocused();
 	await outside.focus();
