@@ -8,7 +8,7 @@ local diag_version = 0
 local git_version = 0
 local diag_cache = { buf = nil, version = -1, items = {} }
 local git_cache = { buf = nil, version = -1, items = {} }
-local max_top_cache = { key = nil, value = 1 }
+local max_top_cache = { key = nil, value = 1, tail = -1 }
 local search_cache = { key = nil, lines = {} }
 
 local function collect_diagnostics(buf)
@@ -65,13 +65,22 @@ local function collect_search_lines(buf)
   if not ok or type(lines) ~= 'table' then
     return {}
   end
+  local effective = pattern
+  -- vim.fn.match() honors 'ignorecase' but ignores 'smartcase'. Force case-sensitive matching
+  -- with \C when smartcase is enabled and the pattern has an unescaped uppercase character.
+  if vim.o.ignorecase and vim.o.smartcase and not pattern:find('\\[cC]') then
+    local stripped = pattern:gsub('\\.', '')
+    if vim.fn.match(stripped, '\\u') >= 0 then
+      effective = '\\C' .. pattern
+    end
+  end
   local matched = {}
   local started = vim.uv.hrtime()
   for idx, text in ipairs(lines) do
     if idx % 200 == 0 and (vim.uv.hrtime() - started) > 5e6 then
       break
     end
-    local ok_match, pos = pcall(vim.fn.match, text, pattern)
+    local ok_match, pos = pcall(vim.fn.match, text, effective)
     if ok_match and pos >= 0 then
       matched[#matched + 1] = idx
       if #matched >= 400 then
@@ -94,22 +103,44 @@ local function compute_max_top(win, buf, total)
     win, buf, tick, height, width, vim.wo[win].foldlevel, tostring(vim.wo[win].foldenable),
   }, ':')
   if max_top_cache.key == key then
-    return max_top_cache.value
+    local tail = api.nvim_win_text_height(win, {
+      start_row = math.min(total - 1, math.max(0, max_top_cache.value - 1)),
+      end_row = total - 1,
+    }).all
+    if tail == max_top_cache.tail then
+      return max_top_cache.value
+    end
   end
   local rows = 0
   local result = 1
-  for r = total, 1, -1 do
-    rows = rows + api.nvim_win_text_height(win, { start_row = r - 1, end_row = r - 1 }).all
-    if rows >= height then
-      if rows == height then
-        result = r
+  local foldenable = vim.wo[win].foldenable
+  api.nvim_win_call(win, function()
+    local r = total
+    while r >= 1 do
+      local fold_start = foldenable and vim.fn.foldclosed(r) or -1
+      if fold_start > 0 and fold_start < r then
+        -- A closed fold occupies a single screen row regardless of how many lines it hides.
+        rows = rows + 1
+        r = fold_start
       else
-        result = math.min(total, r + 1)
+        rows = rows + api.nvim_win_text_height(win, { start_row = r - 1, end_row = r - 1 }).all
       end
-      break
+      if rows >= height then
+        if rows == height then
+          result = r
+        else
+          result = math.min(total, r + 1)
+        end
+        break
+      end
+      r = r - 1
     end
-  end
-  max_top_cache = { key = key, value = result }
+  end)
+  local tail = api.nvim_win_text_height(win, {
+    start_row = math.min(total - 1, math.max(0, result - 1)),
+    end_row = total - 1,
+  }).all
+  max_top_cache = { key = key, value = result, tail = tail }
   return result
 end
 

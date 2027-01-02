@@ -150,3 +150,59 @@ test('nido_overview computes wrapped maxTopLine and drags cleanly to EOF when wr
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('nido_overview respects smartcase in searchLines and counts closed folds as one row', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-overview-smartcase-'));
+	let session: Session | undefined;
+	const overviews: EditorOverviewState[] = [];
+	try {
+		const lines = [
+			'alpha',
+			'Needle',
+			'needle',
+			'NEEDLE',
+			...Array.from({ length: 20 }, (_, i) => `fold_${i + 1}`)
+		];
+		await writeFile(join(root, 'smartcase.txt'), lines.join('\n') + '\n');
+
+		session = await Session.create(root, (event) => {
+			if (event.type === 'overview') {
+				overviews.push(event.state);
+			}
+		});
+		await session.attach(80, 12);
+		await session.openFile('smartcase.txt');
+		await session.setWordWrap(true);
+
+		// Enable ignorecase + smartcase and search with an uppercase letter.
+		await session.client.request('nvim_exec_lua', [
+			`vim.o.ignorecase = true
+vim.o.smartcase = true
+vim.fn.setreg('/', 'Needle')
+vim.v.hlsearch = 1
+vim.wo.foldenable = true
+vim.wo.foldmethod = 'manual'
+vim.cmd('5,24fold')
+vim.api.nvim_exec_autocmds('User', { pattern = 'NidoSearch' })`,
+			[]
+		]);
+
+		const deadline = Date.now() + 3000;
+		let latest: EditorOverviewState | undefined;
+		while (Date.now() < deadline) {
+			latest = overviews.at(-1);
+			if (latest && latest.searchLines.length > 0 && latest.maxTopLine === 1) {
+				break;
+			}
+			await new Promise((r) => setTimeout(r, 20));
+		}
+		assert.ok(latest, 'Expected overview event');
+		// Only line 2 ("Needle") matches under smartcase; lines 3 ("needle") and 4 ("NEEDLE") must not.
+		assert.deepEqual(latest.searchLines, [2]);
+		// 4 visible lines + 1 closed fold = 5 rows < 11 viewport height, so maxTopLine must be 1.
+		assert.equal(latest.maxTopLine, 1);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
