@@ -1992,3 +1992,58 @@ test('returning to SignIn after an open PR clears stale keyboard and Escape hand
 	await page.keyboard.press('Escape');
 	await expect.poll(() => calls(page, 'onClose')).toHaveLength(1);
 });
+
+test('MergeForm alerts and blocks merging when the PR head changes while the form is open', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=github&defer=githubPullRequest`);
+	await expect(page.getByRole('listbox', { name: 'Pull requests' })).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect.poll(() => calls(page, 'githubPullRequest')).toHaveLength(1);
+	const basePr = {
+		number: 7,
+		title: 'Fix login',
+		state: 'OPEN' as const,
+		isDraft: false,
+		author: 'octo',
+		createdAt: '2026-01-01T00:00:00Z',
+		updatedAt: '2026-01-01T00:00:00Z',
+		headRefName: 'fix/login',
+		headRefOid: 'a'.repeat(40),
+		baseRefName: 'main',
+		baseRefOid: '0'.repeat(40),
+		reviewDecision: '',
+		labels: [],
+		url: 'https://github.com/octo/alpha/pull/7',
+		additions: 1,
+		deletions: 1,
+		body: 'body',
+		checks: 'success' as const,
+		checkRuns: [],
+		files: [],
+		timeline: [],
+		threads: [],
+		mergeable: 'MERGEABLE',
+		isCrossRepository: false
+	};
+	await page.evaluate((pr) => window.rendererTest.settle('githubPullRequest', 0, pr), basePr);
+	await page.getByRole('listbox', { name: 'Pull request files' }).press('m');
+	const form = page.getByRole('form', { name: 'Merge pull request' });
+	await expect(form).toBeVisible();
+	const submit = form.getByRole('button', { name: 'Merge', exact: true });
+	await expect(submit).toBeEnabled();
+
+	// Refresh in the background and return a newer head SHA.
+	await page.getByRole('button', { name: /^Refresh/ }).click();
+	await expect.poll(() => calls(page, 'githubPullRequest')).toHaveLength(2);
+	await page.evaluate((pr) => window.rendererTest.settle('githubPullRequest', 0, pr), {
+		...basePr,
+		headRefOid: 'b'.repeat(40)
+	});
+
+	await expect(form.getByRole('alert')).toContainText(
+		'The pull request changed. Reopen the form to merge the updated pull request.'
+	);
+	await expect(submit).toBeDisabled();
+	expect(await calls(page, 'githubMerge')).toEqual([]);
+});

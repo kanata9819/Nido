@@ -284,12 +284,18 @@ function MergeForm({
 	const errorMessage = useErrorMessage();
 	const [method, setMethod] = useState<MergeMethod>('squash');
 	const [deleteBranch, setDeleteBranch] = useState(!pr.isCrossRepository);
+	const [head] = useState(pr.headRefOid);
+	const [base] = useState(pr.baseRefName);
+	const stale = head !== pr.headRefOid || base !== pr.baseRefName;
 	return (
 		<form
 			className={styles.composer}
 			aria-label={t('Merge pull request')}
 			onSubmit={(event) => {
 				event.preventDefault();
+				if (stale) {
+					return;
+				}
 				void act(async () => {
 					const { merged, confirmationError, branchError } =
 						await window.nido.githubMerge(
@@ -297,8 +303,8 @@ function MergeForm({
 							pr.number,
 							method,
 							deleteBranch,
-							pr.headRefOid,
-							pr.baseRefName,
+							head,
+							base,
 							pr.url
 						);
 					if (confirmationError) {
@@ -318,8 +324,15 @@ function MergeForm({
 				}, 'Pull request merged.');
 			}}
 		>
+			{stale && (
+				<p role="alert">
+					{t(
+						'The pull request changed. Reopen the form to merge the updated pull request.'
+					)}
+				</p>
+			)}
 			<p>
-				{t('Merge #{number} into {base}?', { number: pr.number, base: pr.baseRefName })}
+				{t('Merge #{number} into {base}?', { number: pr.number, base })}
 				{pr.checks === 'failure' && (
 					<strong className={styles.removed}> {t('Some checks failed.')}</strong>
 				)}
@@ -351,7 +364,7 @@ function MergeForm({
 				<button type="button" disabled={busy} onClick={cancel}>
 					{t('Cancel (Esc)')}
 				</button>
-				<button type="submit" className={styles.primary} disabled={busy}>
+				<button type="submit" className={styles.primary} disabled={busy || stale}>
 					{t('Merge')}
 				</button>
 			</div>
