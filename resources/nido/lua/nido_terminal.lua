@@ -126,7 +126,8 @@ local function spawn(shell, command, unset)
   -- jobstart() copies Nvim's environment and cannot leave a variable out, so those variables
   -- are removed from it while the shell starts, then restored.
   local saved = {}
-  for _, name in ipairs(unset or {}) do
+  local strip = vim.list_extend({'NIDO_TERMINAL'}, unset or {})
+  for _, name in ipairs(strip) do
     saved[name] = vim.env[name]
     vim.env[name] = nil
   end

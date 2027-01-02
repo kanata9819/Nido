@@ -125,3 +125,34 @@ test('Nido adds the setting on Windows unless the environment already has it', a
 	assert.deepEqual(skipCurrentFolderSearch(linux, 'linux'), []);
 	assert.deepEqual(linux, {});
 });
+
+test('non-WSL editor sessions strip inherited NIDO_TERMINAL and Neovim env vars', async () => {
+	const { Session } = await load();
+	const root = await mkdtemp(join(tmpdir(), 'nido-env-isolation-'));
+	const previous = {
+		NIDO_TERMINAL: process.env.NIDO_TERMINAL,
+		NVIM: process.env.NVIM,
+		NVIM_LISTEN_ADDRESS: process.env.NVIM_LISTEN_ADDRESS
+	};
+	process.env.NIDO_TERMINAL = '1';
+	process.env.NVIM = 'outer-nvim';
+	process.env.NVIM_LISTEN_ADDRESS = 'outer-addr';
+	let session: Session | undefined;
+	try {
+		session = await Session.create(root, () => {}, undefined, noLanguagePacks);
+		const [nidoTerminal, outerNvim, numberEnabled] = (await session.client.request(
+			'nvim_exec_lua',
+			['return {vim.env.NIDO_TERMINAL, vim.env.NVIM, vim.o.number}', []]
+		)) as [string | null, string | null, boolean];
+		assert.equal(nidoTerminal, null);
+		assert.equal(outerNvim, null);
+		assert.equal(numberEnabled, true);
+	} finally {
+		for (const [key, value] of Object.entries(previous)) {
+			if (value === undefined) delete process.env[key];
+			else process.env[key] = value;
+		}
+		await session?.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+	}
+});

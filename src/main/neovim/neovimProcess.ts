@@ -7,6 +7,33 @@ import { neovimBundle } from './neovimBundle';
 type WslRemote = ReturnType<typeof parseWslPath>;
 type WslRuntime = Awaited<ReturnType<typeof prepareWsl>>;
 
+function localNeovimEnv(root: string, resources: string, terminal: boolean): NodeJS.ProcessEnv {
+	// Match the WSL branch: clear inherited Neovim/Nido/Node variables so launching Nido from
+	// another Neovim or an integrated terminal cannot force terminal-only mode or external config.
+	const env: NodeJS.ProcessEnv = { ...process.env };
+	for (const name of [
+		'NVIM',
+		'NVIM_LISTEN_ADDRESS',
+		'NODE_OPTIONS',
+		'NIDO_LSP_CONFIG',
+		'NIDO_WSL',
+		'NIDO_TERMINAL'
+	]) {
+		delete env[name];
+	}
+	env.NVIM_APPNAME = 'nido';
+	env.NIDO_WORKSPACE_ROOT = root;
+	env.NIDO_NODE = process.execPath;
+	env.NIDO_LANGUAGES = resolve(resources, 'languages');
+	env.VIMRUNTIME = resolve(resources, neovimBundle().folder, 'share/nvim/runtime');
+	env.VIMINIT = '';
+	env.EXINIT = '';
+	if (terminal) {
+		env.NIDO_TERMINAL = '1';
+	}
+	return env;
+}
+
 // Starts the embedded Neovim for a workspace, either the bundled Windows build or
 // the one prepared inside a WSL distribution. --embed runs Neovim without its own UI;
 // Nido drives it with RPC over stdin and stdout.
@@ -52,6 +79,8 @@ export function spawnNeovim(
 					'NODE_OPTIONS',
 					'-u',
 					'NIDO_LSP_CONFIG',
+					'-u',
+					'NIDO_TERMINAL',
 					'NVIM_APPNAME=nido',
 					'NIDO_WSL=1',
 					`NIDO_WORKSPACE_ROOT=${remote.path}`,
@@ -65,19 +94,7 @@ export function spawnNeovim(
 		{
 			cwd: runtime ? resources : root,
 			// The NIDO_* variables are read by the Lua in resources/nido.
-			env: runtime
-				? process.env
-				: {
-						...process.env,
-						NVIM_APPNAME: 'nido',
-						NIDO_WORKSPACE_ROOT: root,
-						NIDO_NODE: process.execPath,
-						NIDO_LANGUAGES: resolve(resources, 'languages'),
-						VIMRUNTIME: resolve(resources, neovimBundle().folder, 'share/nvim/runtime'),
-						VIMINIT: '',
-						EXINIT: '',
-						...(terminal ? { NIDO_TERMINAL: '1' } : {})
-					},
+			env: runtime ? process.env : localNeovimEnv(root, resources, terminal),
 			windowsHide: true,
 			stdio: 'pipe'
 		}
