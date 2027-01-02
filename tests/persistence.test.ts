@@ -606,3 +606,43 @@ return require('nido_buffers').restoreFiles({{first, 0, 99}, {second, 0, 99}}, f
 		await session.stop();
 	}
 });
+
+test('restoring untitled drafts without saved files reuses the initial empty buffer', async (context) => {
+	const root = await temporaryRoot(context);
+	const session = await Session.create(root, () => {});
+	try {
+		const errors = await session.restore({
+			root,
+			files: [],
+			current: '',
+			currentUntitled: 0,
+			untitled: [
+				{
+					id: 'draft-only:1',
+					index: 1,
+					lines: ['first draft line', 'second line'],
+					endOfLine: true,
+					fileformat: 'unix',
+					line: 2,
+					column: 6
+				}
+			]
+		});
+		assert.deepEqual(errors, []);
+		const listed = (await session.client.request('nvim_exec_lua', [
+			"return require('nido_buffers').list()",
+			[]
+		])) as number[];
+		assert.equal(listed.length, 1);
+		const lines = (await session.client.request('nvim_buf_get_lines', [
+			listed[0],
+			0,
+			-1,
+			false
+		])) as string[];
+		assert.deepEqual(lines, ['first draft line', 'second line']);
+		assert.deepEqual(await session.client.request('nvim_win_get_cursor', [0]), [2, 6]);
+	} finally {
+		await session.stop();
+	}
+});
