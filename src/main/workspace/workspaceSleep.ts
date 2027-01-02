@@ -1,5 +1,10 @@
 import type { Session } from '../session/session';
-import { resolvableSleepBlockers, type SleepBlocker, type Workspace } from '../../shared/types';
+import {
+	resolvableSleepBlockers,
+	type NidoEvent,
+	type SleepBlocker,
+	type Workspace
+} from '../../shared/types';
 import { assertWindowOpen, type WorkspaceContext } from './workspaceContext';
 import { bufferedEmitter } from './workspaceStartup';
 
@@ -87,8 +92,15 @@ export async function wakeWorkspace(
 	}
 	assertWindowOpen(context);
 	// Hold startup events until the workspace is registered; a failed start stays quiet.
+	let exited = false;
 	const events = bufferedEmitter(registry.sessionSend);
-	const s = await context.startSession(asleep.workspace.root, events.emit, id);
+	const emit = (event: NidoEvent): void => {
+		if (event.type === 'exit' && event.id === id) {
+			exited = true;
+		}
+		events.emit(event);
+	};
+	const s = await context.startSession(asleep.workspace.root, emit, id);
 	let errors: string[];
 	try {
 		errors = await s.restore(asleep.saved, asleep.shell);
@@ -99,6 +111,9 @@ export async function wakeWorkspace(
 		await s.syncPalette?.();
 		await s.reloadLanguagePacks(await context.loadLanguagePacks(), false);
 		assertWindowOpen(context);
+		if (exited || registry.sessions.get(id) !== s) {
+			throw new Error('Workspace exited before it finished starting.');
+		}
 	} catch (error) {
 		if (registry.sessions.get(id) === s) {
 			registry.sessions.delete(id);
