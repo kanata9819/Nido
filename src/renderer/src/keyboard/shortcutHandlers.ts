@@ -351,7 +351,7 @@ export function handleEditorShortcuts(context: ShortcutContext, shortcut: Shortc
 		!event.metaKey &&
 		key === 'p' &&
 		active &&
-		(isNormalMode || githubFocused)
+		(!focusedInput || isNormalMode || githubFocused)
 	) {
 		consume();
 		showPanel('files');
