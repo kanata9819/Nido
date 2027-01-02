@@ -660,3 +660,27 @@ for (const [key, path] of [
 		await page.evaluate(() => window.rendererTest.settle('openFile', 0, undefined));
 	});
 }
+
+test('ReplacementPreviewPanel ignores modified Enter and l keys so Ctrl+l does not move focus to diff', async ({
+	page
+}) => {
+	await open(page);
+	await page.getByRole('textbox', { name: 'Search in files', exact: true }).fill('joke');
+	await matches(page, 'joke');
+	await page.getByRole('button', { name: 'Replace', exact: true }).click();
+	await page.getByRole('button', { name: 'Preview replacement' }).click();
+	await page.evaluate(() =>
+		window.rendererTest.settle('previewReplacement', 0, {
+			token: 'preview',
+			count: 1,
+			files: [{ path: 'src/first.txt', count: 1, before: 'joke', after: 'done' }]
+		})
+	);
+	const files = page.getByRole('listbox', { name: 'Replacement files' });
+	const diff = page.getByRole('region', { name: 'Replacement diff' });
+	await expect(files).toBeFocused();
+	await files.press('Control+l');
+	await expect(files).toBeFocused();
+	await files.press('l');
+	await expect(diff).toBeFocused();
+});

@@ -43,7 +43,12 @@ export default function ReplacementPreviewPanel({
 					) {
 						return;
 					}
-					if (event.key === 'Enter' || event.key === 'l') {
+					if (
+						!event.ctrlKey &&
+						!event.altKey &&
+						!event.metaKey &&
+						(event.key === 'Enter' || event.key === 'l')
+					) {
 						event.preventDefault();
 						diff.current?.focus();
 					}
