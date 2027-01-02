@@ -5,7 +5,13 @@ import { promisify } from 'node:util';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { editorPath, hostPath, parseWslPath, wslHostPath } from '../src/shared/wsl';
+import {
+	editorPath,
+	hostPath,
+	parseWslPath,
+	worktreePathKey,
+	wslHostPath
+} from '../src/shared/wsl';
 import {
 	decodeWslOutput,
 	resolveWslFolder,
@@ -39,6 +45,16 @@ test('WSL shares preserve Linux case and convert both Windows share aliases', ()
 	assert.equal(hostPath(root, 'deno:asset/lib.deno.d.ts'), 'deno:asset/lib.deno.d.ts');
 	assert.notEqual(workspaceRelative(root, wslHostPath('Fedora', '/home/me/project')), '');
 	assert.notEqual(gitFileKey(`${root}\\A.txt`), gitFileKey(`${root}\\a.txt`));
+	assert.equal(
+		worktreePathKey('\\\\wsl.localhost\\Fedora\\home\\me\\Repo\\'),
+		worktreePathKey('//wsl$/fedora/home/me/Repo')
+	);
+	assert.notEqual(
+		worktreePathKey('\\\\wsl.localhost\\Fedora\\home\\me\\Repo'),
+		worktreePathKey('\\\\wsl.localhost\\Fedora\\home\\me\\repo')
+	);
+	assert.equal(worktreePathKey('C:\\Dev\\Repo\\'), worktreePathKey('c:/dev/repo'));
+	assert.notEqual(worktreePathKey('/home/me/Repo'), worktreePathKey('/home/me/repo'));
 	assert.throws(() => editorPath(root, wslHostPath('Ubuntu', '/tmp/file')), /another WSL/);
 	assert.throws(() => wslHostPath('Fedora', '../outside'), /absolute Linux/);
 	assert.throws(() => wslHostPath('Fedora\\other', '/tmp'), /distribution/);

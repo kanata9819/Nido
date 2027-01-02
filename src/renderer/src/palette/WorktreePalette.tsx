@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GitBranchEntry, GitWorktreeEntry, Workspace } from '../../../shared/types';
+import { worktreePathKey } from '../../../shared/wsl';
 import { useErrorMessage, useI18n } from '../i18n';
 import { filterItems } from './commands';
 import PaletteItems from './PaletteItems';
@@ -9,10 +10,6 @@ type PendingWorktreeAction =
 	| { kind: 'open'; path: string }
 	| { kind: 'add'; branch: string; createBranch: boolean }
 	| { kind: 'remove'; path: string; openWorkspaceId?: string };
-
-function normalizePath(path: string): string {
-	return path.replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase();
-}
 
 /** Palette for listing, opening as workspaces, creating, and removing Git worktrees. */
 export default function WorktreePalette({
@@ -173,11 +170,11 @@ export default function WorktreePalette({
 		const openByRoot = new Map<string, Workspace>();
 		for (const ws of workspaces) {
 			if (ws.kind !== 'terminal') {
-				openByRoot.set(normalizePath(ws.root), ws);
+				openByRoot.set(worktreePathKey(ws.root), ws);
 			}
 		}
 		const list: Item[] = worktrees.map((wt) => {
-			const openWs = openByRoot.get(normalizePath(wt.path));
+			const openWs = openByRoot.get(worktreePathKey(wt.path));
 			const isCurrent = openWs?.id === workspaceId;
 			return {
 				key: isCurrent ? '*' : wt.main ? t('main') : openWs ? t('open') : '',
