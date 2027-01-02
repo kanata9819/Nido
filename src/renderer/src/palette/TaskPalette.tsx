@@ -56,12 +56,11 @@ export default function TaskPalette({
 			detail: task.detail || task.command,
 			run: () => {
 				setLastTask(workspaceRoot, task);
-				onClose();
 				onRunTask(task);
 			}
 		}));
 		return filterItems(items, query, 100);
-	}, [tasks, query, workspaceRoot, onClose, onRunTask]);
+	}, [tasks, query, workspaceRoot, onRunTask]);
 
 	return (
 		<PaletteItems

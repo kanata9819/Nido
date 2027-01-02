@@ -1555,3 +1555,54 @@ test('openTarget queues during restore, runInTerminal delivers paste+CR, and Lan
 		)
 		.toBe(true);
 });
+
+test('running a task from TaskPalette opens and reveals the terminal panel when no terminal exists yet', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
+	await page.goto(`${origin}?view=app&defer=workspaceTasks,openTerminal`);
+	await expect(page.getByRole('textbox', { name: 'Neovim input', exact: true })).toBeFocused();
+	await page.keyboard.press('Control+Shift+b');
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.pending.some((c) => c.method === 'workspaceTasks')
+			)
+		)
+		.toBe(true);
+	await page.evaluate(() =>
+		window.rendererTest.settle('workspaceTasks', 0, [
+			{ id: 'npm:build', label: 'npm: build', command: 'npm run build', source: 'npm' }
+		])
+	);
+	await expect(page.getByRole('button', { name: /npm: build/ })).toBeVisible();
+	await page.keyboard.press('Enter');
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.pending.some((c) => c.method === 'openTerminal')
+			)
+		)
+		.toBe(true);
+	await page.evaluate(() =>
+		window.rendererTest.settle('openTerminal', 0, {
+			id: 'term-1',
+			root: '/alpha',
+			name: 'Terminal',
+			kind: 'terminal'
+		})
+	);
+	await expect(page.getByRole('region', { name: 'Terminal', exact: true })).toBeVisible();
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.calls.some(
+					(c) =>
+						c.method === 'paste' &&
+						c.args[0] === 'term-1' &&
+						c.args[1] === 'npm run build'
+				)
+			)
+		)
+		.toBe(true);
+});

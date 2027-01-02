@@ -107,6 +107,10 @@ export function useBottomPanels({
 			}),
 		[]
 	);
+	const activeRef = useRef(active);
+	useLayoutEffect(() => {
+		activeRef.current = active;
+	}, [active]);
 	const terminalId = workspace?.terminalId;
 	const previousTerminal = useRef({ active, terminalId });
 	// When a workspace's terminal goes away (its shell exited), hide the panel.
@@ -453,16 +457,21 @@ export function useBottomPanels({
 				return;
 			}
 			const owner = active;
+			// Closing the invoking overlay (e.g. TaskPalette or CommandPalette) shifts focus away
+			// from the overlay before openTerminal resolves; reveal as long as the user stayed in
+			// this workspace and did not open another modal dialog.
+			const canReveal = (): boolean =>
+				activeRef.current === owner && !document.querySelector('[role="dialog"]');
 			const pending = startingTerminals.current.get(owner);
 			if (pending) {
 				pending.show = true;
-				pending.canFocus = captureFocus();
+				pending.canFocus = canReveal;
 				pending.commands.push(command);
 				return;
 			}
 			const request = {
 				show: true,
-				canFocus: captureFocus(),
+				canFocus: canReveal,
 				exited: new Set<string>(),
 				commands: [command]
 			};
@@ -511,7 +520,6 @@ export function useBottomPanels({
 			focusEditor,
 			closeOverlay,
 			revealTerminal,
-			captureFocus,
 			run,
 			terminalShell,
 			setWorkspaces
