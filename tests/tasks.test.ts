@@ -184,7 +184,10 @@ test('discoverWorkspaceTasks rejects task names with cross-shell expansion or qu
 					'tick `id`': 'echo backtick',
 					'env %COMSPEC%': 'echo percent',
 					'slash\\test': 'echo backslash',
-					'bang !VAR!': 'echo bang'
+					'bang !VAR!': 'echo bang',
+					'smart\u201d; calc; \u201c': 'echo smart-quote',
+					'esc\x1bcmd': 'echo control',
+					'@build': 'echo at-prefix'
 				}
 			})
 		);
@@ -192,7 +195,10 @@ test('discoverWorkspaceTasks rejects task names with cross-shell expansion or qu
 		const tasks = await discoverWorkspaceTasks(root);
 		assert.deepEqual(
 			tasks.map((t) => ({ label: t.label, command: t.command })),
-			[{ label: 'npm: safe', command: 'npm run safe' }]
+			[
+				{ label: 'npm: safe', command: 'npm run safe' },
+				{ label: 'npm: @build', command: 'npm run "@build"' }
+			]
 		);
 	} finally {
 		await removeSessionWorkspace(root);
