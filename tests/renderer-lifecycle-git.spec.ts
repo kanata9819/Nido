@@ -1401,3 +1401,104 @@ test('push banner falls back to remote/upstream when next.sync is undefined', as
 	});
 	await expect(page.getByRole('status')).toHaveText('Push complete. origin/main is up to date.');
 });
+
+test('Git palette can close while read-only status or lists load, but stays locked during actions', async ({
+	page
+}) => {
+	await page.goto(`${origin}?view=app&defer=gitStatus,gitStage,gitHistory`);
+	await expect(page.getByLabel('Neovim editor display')).toBeVisible();
+	const sourceControl = page.getByRole('button', { name: 'Source control', exact: true });
+	const git = page.getByRole('dialog', { name: 'git palette', exact: true });
+
+	// Initial read-only gitStatus load must not block Close palette.
+	await sourceControl.click();
+	await expect(git).toBeVisible();
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.filter((call) => call.method === 'gitStatus').length
+			)
+		)
+		.toBe(1);
+	await git.getByRole('button', { name: 'Close palette' }).click();
+	await expect(git).not.toBeVisible();
+
+	// Escape must also close while initial read-only gitStatus is still pending.
+	await sourceControl.click();
+	await expect(git).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(git).not.toBeVisible();
+
+	// Once loaded, a mutating action (staging) must keep the dialog locked until it finishes.
+	await sourceControl.click();
+	await expect(git).toBeVisible();
+	const status = {
+		root: '/alpha',
+		branch: 'main',
+		changes: [{ path: 'notes.txt', status: 'modified', staged: false }]
+	};
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.filter((call) => call.method === 'gitStatus').length
+			)
+		)
+		.toBeGreaterThan(0);
+	await page.evaluate((next) => {
+		while (window.rendererTest.pending.some((call) => call.method === 'gitStatus')) {
+			window.rendererTest.settle('gitStatus', 0, next);
+		}
+	}, status);
+	await git.getByRole('button', { name: 'Stage (s)', exact: true }).click();
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.filter((call) => call.method === 'gitStage').length
+			)
+		)
+		.toBe(1);
+	await git.getByRole('button', { name: 'Close palette' }).click();
+	await page.keyboard.press('Escape');
+	await expect(git).toBeVisible();
+
+	// Finish staging and its follow-up status refresh, then verify closing works again.
+	await page.evaluate(() => window.rendererTest.settle('gitStage', 0, undefined));
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.filter((call) => call.method === 'gitStatus').length
+			)
+		)
+		.toBe(1);
+	await page.evaluate((next) => window.rendererTest.settle('gitStatus', 0, next), {
+		...status,
+		changes: [{ path: 'notes.txt', status: 'modified', staged: true }]
+	});
+
+	// Switching to read-only History must still allow closing while gitHistory is pending.
+	await git.getByRole('button', { name: 'History', exact: true }).click();
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.filter((call) => call.method === 'gitStatus').length
+			)
+		)
+		.toBe(1);
+	await page.evaluate((next) => window.rendererTest.settle('gitStatus', 0, next), status);
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.rendererTest.pending.filter((call) => call.method === 'gitHistory')
+						.length
+			)
+		)
+		.toBe(1);
+	await git.getByRole('button', { name: 'Close palette' }).click();
+	await expect(git).not.toBeVisible();
+});
