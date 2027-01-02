@@ -547,3 +547,35 @@ test(
 		}
 	}
 );
+
+test(
+	'hide-console preload preserves util.promisify.custom and optional args on Windows',
+	{ skip: process.platform !== 'win32' && 'hide-console.cjs only patches win32' },
+	async () => {
+		const { execFile } = await import('node:child_process');
+		const { promisify } = await import('node:util');
+		const preload = resolve('resources/nido/hide-console.cjs');
+		const script = `
+			const assert = require('node:assert/strict');
+			const cp = require('node:child_process');
+			const { promisify } = require('node:util');
+			(async () => {
+				const ef = await promisify(cp.execFile)(process.execPath, ['-e', 'process.stdout.write("hi"); process.stderr.write("err");']);
+				assert.equal(ef.stdout, 'hi');
+				assert.equal(ef.stderr, 'err');
+				const ex = await promisify(cp.exec)('echo hello');
+				assert.match(ex.stdout, /hello/);
+				assert.equal(typeof ex.stderr, 'string');
+				const syncRes = cp.spawnSync(process.execPath, undefined, { input: 'process.stdout.write("ok")', encoding: 'utf8' });
+				assert.equal(syncRes.status, 0);
+				assert.equal(syncRes.stdout, 'ok');
+			})().catch((e) => { console.error(e); process.exit(1); });
+		`;
+		const { stderr } = await promisify(execFile)(
+			process.execPath,
+			['--require', preload, '-e', script],
+			{ windowsHide: true }
+		);
+		assert.equal(stderr, '');
+	}
+);
