@@ -865,3 +865,25 @@ test('CodeLens hover clears pointer cursor and tooltip on pointer leave and over
 	await expect(canvas).not.toHaveCSS('cursor', 'pointer');
 	await expect(canvas).toHaveAttribute('title', '');
 });
+
+test('Escape dismisses a notification toast while the editor textarea has focus', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('nido.animations', 'false'));
+	await page.goto(`${origin}?view=app`);
+	const input = page.getByRole('textbox', { name: 'Neovim input', exact: true });
+	await expect(input).toBeFocused();
+	await page.evaluate(() =>
+		window.rendererTest.emit({
+			type: 'notification',
+			id: 'alpha',
+			title: 'Git',
+			message: 'Working tree synced.',
+			severity: 'warning'
+		})
+	);
+	const toast = page.getByRole('alert', { name: 'Git' });
+	await expect(toast).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(toast).toHaveCount(0);
+});
