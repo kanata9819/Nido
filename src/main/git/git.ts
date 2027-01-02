@@ -727,7 +727,7 @@ async function gitBytes(
 	cwd: string,
 	args: string[],
 	allowExitOne = false,
-	input?: string
+	input?: string | Buffer
 ): Promise<Buffer> {
 	try {
 		// Background reads must not compete with staging for an optional index refresh.
@@ -1115,6 +1115,10 @@ export function extractHunkPatch(diff: string, line: number, staged = false): st
 			hunks[hunks.length - 1].push(lines[i]);
 		}
 	}
+	let fallback: { hunk: string[]; match: RegExpMatchArray; start: number; count: number } | null =
+		null;
+	let selected: { hunk: string[]; match: RegExpMatchArray; start: number; count: number } | null =
+		null;
 	for (const hunk of hunks) {
 		const match = hunk[0].match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
 		if (!match) {
@@ -1124,22 +1128,38 @@ export function extractHunkPatch(diff: string, line: number, staged = false): st
 		const countRaw = match[4];
 		const count = countRaw === undefined ? 1 : Number(countRaw);
 		const end = count === 0 ? start : start + count - 1;
-		const covers =
-			count === 0 ? line === start || line === start + 1 : line >= start && line <= end;
-		if (covers) {
-			// Omitted hunks no longer shift the output. Empty ranges point before the edit.
-			const oldStart = Number(match[1]);
-			const delta = Number(match[2] === '0') - Number(count === 0);
-			hunk[0] = staged
-				? hunk[0].replace(/^@@ -\d+/, '@@ -' + (start - delta))
-				: hunk[0].replace(/\+\d+/, '+' + (oldStart + delta));
-			while (hunk.length > 1 && hunk[hunk.length - 1] === '') {
-				hunk.pop();
-			}
-			return `${header}\n${hunk.join('\n')}\n`;
+		if (count === 0 ? line === start : line >= start && line <= end) {
+			selected = { hunk, match, start, count };
+			break;
+		}
+		if (count === 0 && line === start + 1 && !fallback) {
+			fallback = { hunk, match, start, count };
 		}
 	}
-	return null;
+	const chosen = selected ?? fallback;
+	if (!chosen) {
+		return null;
+	}
+	const { hunk, match, start, count } = chosen;
+	// Omitted hunks no longer shift the output. Empty ranges point before the edit.
+	const oldStart = Number(match[1]);
+	const delta = Number(match[2] === '0') - Number(count === 0);
+	hunk[0] = staged
+		? hunk[0].replace(/^@@ -\d+/, '@@ -' + (start - delta))
+		: hunk[0].replace(/\+\d+/, '+' + (oldStart + delta));
+	while (hunk.length > 1 && hunk[hunk.length - 1] === '') {
+		hunk.pop();
+	}
+	return `${header}\n${hunk.join('\n')}\n`;
+}
+
+/** Binary-safe single-hunk extractor that preserves non-UTF-8 file bytes losslessly. */
+function extractHunkPatchBytes(diff: Buffer, line: number, staged = false): Buffer | null {
+	if (!diff.length || line < 1) {
+		return null;
+	}
+	const patch = extractHunkPatch(diff.toString('latin1'), line, staged);
+	return patch === null ? null : Buffer.from(patch, 'latin1');
 }
 
 async function canonicalPath(filePath: string): Promise<string> {
@@ -1188,7 +1208,7 @@ export async function gitStageHunk(
 	staged: boolean
 ): Promise<void> {
 	const { root, relPath } = await resolveGitFileTarget(cwd, path);
-	const diff = await git(root, [
+	const diff = await gitBytes(root, [
 		...diffConfig,
 		'-c',
 		'diff.noprefix=false',
@@ -1202,7 +1222,7 @@ export async function gitStageHunk(
 		'--',
 		relPath
 	]);
-	const patch = extractHunkPatch(diff, line, staged);
+	const patch = extractHunkPatchBytes(diff, line, staged);
 	if (!patch) {
 		throw new Error('No Git hunk found at the current line.');
 	}
@@ -1214,7 +1234,7 @@ export async function gitStageHunk(
 		'--unidiff-zero',
 		'-'
 	];
-	await git(root, args, false, patch);
+	await gitBytes(root, args, false, patch);
 }
 
 /** Blame metadata for `line` (1-based) in `path`. */

@@ -135,6 +135,44 @@ test('gitStageHunk places isolated insertions and reversed deletions at index co
 	}
 });
 
+test('gitStageHunk preserves Shift_JIS bytes and isolates adjacent pure-deletion hunks', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-hunk-bytes-'));
+	try {
+		await runGit(root, ['init']);
+		await runGit(root, ['config', 'core.autocrlf', 'false']);
+		await runGit(root, ['config', 'user.name', 'Test']);
+		await runGit(root, ['config', 'user.email', 'test@example.com']);
+
+		// Shift_JIS bytes for "あ\nい\n" (82 A0 0A 82 A2 0A) -> add "う\n" (82 A4 0A)
+		const sjisBase = Buffer.from([0x82, 0xa0, 0x0a, 0x82, 0xa2, 0x0a]);
+		const sjisEdited = Buffer.from([0x82, 0xa0, 0x0a, 0x82, 0xa4, 0x0a, 0x82, 0xa2, 0x0a]);
+		await writeFile(join(root, 'sjis.txt'), sjisBase);
+		await runGit(root, ['add', 'sjis.txt']);
+		await runGit(root, ['commit', '-m', 'sjis base']);
+
+		await writeFile(join(root, 'sjis.txt'), sjisEdited);
+		await gitStageHunk(root, 'sjis.txt', 2, false);
+		const { stdout: stagedBytes } = await exec('git', ['show', ':sjis.txt'], {
+			cwd: root,
+			encoding: 'buffer',
+			windowsHide: true
+		});
+		assert.deepEqual(stagedBytes, sjisEdited);
+
+		// Two pure deletions separated by one line, with the second at EOF: L1, L2, L3, L4 -> L1, L3.
+		await writeFile(join(root, 'del.txt'), 'L1\nL2\nL3\nL4\n');
+		await runGit(root, ['add', 'del.txt']);
+		await runGit(root, ['commit', '-m', 'del base']);
+		await writeFile(join(root, 'del.txt'), 'L1\nL3\n');
+
+		// Line 2 (L3) must target the EOF deletion (L4) rather than being swallowed by the L2 deletion.
+		await gitStageHunk(root, 'del.txt', 2, false);
+		assert.equal(await runGit(root, ['show', ':del.txt']), 'L1\nL2\nL3\n');
+	} finally {
+		await removeSessionWorkspace(root);
+	}
+});
+
 test('nido_git_signs jump_hunk and revert_hunk navigate and revert hunks in Neovim', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'nido-git-signs-hunk-'));
 	let session: Session | undefined;
