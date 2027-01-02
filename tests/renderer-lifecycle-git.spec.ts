@@ -1409,24 +1409,37 @@ test('Git palette can close while read-only status or lists load, but stays lock
 	await expect(page.getByLabel('Neovim editor display')).toBeVisible();
 	const sourceControl = page.getByRole('button', { name: 'Source control', exact: true });
 	const git = page.getByRole('dialog', { name: 'git palette', exact: true });
+	// Background badge polling also calls gitStatus(workspaceId) without includeRemote;
+	// filter on args[1] === true for GitPanel / History's own status requests.
+	const pendingPanelStatus = (): Promise<number> =>
+		page.evaluate(
+			() =>
+				window.rendererTest.pending.filter(
+					(call) => call.method === 'gitStatus' && call.args[1] === true
+				).length
+		);
+	const settleAllStatus = (next: {
+		root: string;
+		branch: string;
+		changes: { path: string; status: string; staged: boolean }[];
+	}): Promise<void> =>
+		page.evaluate((value) => {
+			while (window.rendererTest.pending.some((call) => call.method === 'gitStatus')) {
+				window.rendererTest.settle('gitStatus', 0, value);
+			}
+		}, next);
 
 	// Initial read-only gitStatus load must not block Close palette.
 	await sourceControl.click();
 	await expect(git).toBeVisible();
-	await expect
-		.poll(() =>
-			page.evaluate(
-				() =>
-					window.rendererTest.pending.filter((call) => call.method === 'gitStatus').length
-			)
-		)
-		.toBe(1);
+	await expect.poll(pendingPanelStatus).toBeGreaterThan(0);
 	await git.getByRole('button', { name: 'Close palette' }).click();
 	await expect(git).not.toBeVisible();
 
 	// Escape must also close while initial read-only gitStatus is still pending.
 	await sourceControl.click();
 	await expect(git).toBeVisible();
+	await expect.poll(pendingPanelStatus).toBeGreaterThan(0);
 	await page.keyboard.press('Escape');
 	await expect(git).not.toBeVisible();
 
@@ -1438,19 +1451,8 @@ test('Git palette can close while read-only status or lists load, but stays lock
 		branch: 'main',
 		changes: [{ path: 'notes.txt', status: 'modified', staged: false }]
 	};
-	await expect
-		.poll(() =>
-			page.evaluate(
-				() =>
-					window.rendererTest.pending.filter((call) => call.method === 'gitStatus').length
-			)
-		)
-		.toBeGreaterThan(0);
-	await page.evaluate((next) => {
-		while (window.rendererTest.pending.some((call) => call.method === 'gitStatus')) {
-			window.rendererTest.settle('gitStatus', 0, next);
-		}
-	}, status);
+	await expect.poll(pendingPanelStatus).toBeGreaterThan(0);
+	await settleAllStatus(status);
 	await git.getByRole('button', { name: 'Stage (s)', exact: true }).click();
 	await expect
 		.poll(() =>
@@ -1466,30 +1468,16 @@ test('Git palette can close while read-only status or lists load, but stays lock
 
 	// Finish staging and its follow-up status refresh, then verify closing works again.
 	await page.evaluate(() => window.rendererTest.settle('gitStage', 0, undefined));
-	await expect
-		.poll(() =>
-			page.evaluate(
-				() =>
-					window.rendererTest.pending.filter((call) => call.method === 'gitStatus').length
-			)
-		)
-		.toBe(1);
-	await page.evaluate((next) => window.rendererTest.settle('gitStatus', 0, next), {
+	await expect.poll(pendingPanelStatus).toBeGreaterThan(0);
+	await settleAllStatus({
 		...status,
 		changes: [{ path: 'notes.txt', status: 'modified', staged: true }]
 	});
 
 	// Switching to read-only History must still allow closing while gitHistory is pending.
 	await git.getByRole('button', { name: 'History', exact: true }).click();
-	await expect
-		.poll(() =>
-			page.evaluate(
-				() =>
-					window.rendererTest.pending.filter((call) => call.method === 'gitStatus').length
-			)
-		)
-		.toBe(1);
-	await page.evaluate((next) => window.rendererTest.settle('gitStatus', 0, next), status);
+	await expect.poll(pendingPanelStatus).toBeGreaterThan(0);
+	await settleAllStatus(status);
 	await expect
 		.poll(() =>
 			page.evaluate(
