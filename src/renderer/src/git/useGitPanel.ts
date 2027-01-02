@@ -25,11 +25,13 @@ const key = gitChangeKey;
 export function useGitPanel({
 	workspaceId,
 	onBusyChange,
+	onLockedChange,
 	message,
 	setMessage
 }: {
 	workspaceId: string;
 	onBusyChange?: (busy: boolean) => void;
+	onLockedChange?: (locked: boolean) => void;
 	message: string;
 	setMessage: (message: string) => void;
 }): {
@@ -149,7 +151,15 @@ export function useGitPanel({
 
 	useLayoutEffect(() => {
 		onBusyChange?.(effectiveBusy);
-	}, [effectiveBusy, onBusyChange]);
+		onLockedChange?.(busy);
+	}, [busy, effectiveBusy, onBusyChange, onLockedChange]);
+
+	useLayoutEffect(() => {
+		return () => {
+			onBusyChange?.(false);
+			onLockedChange?.(false);
+		};
+	}, [onBusyChange, onLockedChange]);
 
 	// Load the status when the panel opens or the workspace changes.
 	useEffect(() => {

@@ -39,11 +39,13 @@ const changeHeight = (change: GitChange): number => (change.path.includes('/') ?
 export default function GitPanel({
 	workspaceId,
 	onBusyChange,
+	onLockedChange,
 	message,
 	setMessage
 }: {
 	workspaceId: string;
 	onBusyChange?: (busy: boolean) => void;
+	onLockedChange?: (locked: boolean) => void;
 	message: string;
 	setMessage: (message: string) => void;
 }): React.JSX.Element {
@@ -69,7 +71,7 @@ export default function GitPanel({
 		stageAll,
 		commit,
 		remoteAction
-	} = useGitPanel({ workspaceId, onBusyChange, message, setMessage });
+	} = useGitPanel({ workspaceId, onBusyChange, onLockedChange, message, setMessage });
 	const remote = status?.remote;
 	const sync = status?.sync;
 	const ahead = sync?.ahead ?? 0;

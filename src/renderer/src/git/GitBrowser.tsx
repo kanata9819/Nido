@@ -45,6 +45,8 @@ function GitBrowserContent({
 	const [index, setIndex] = useState(0);
 	const [newBranchName, setNewBranchName] = useState('');
 	const [creating, setCreating] = useState(false);
+	const [panelBusy, setPanelBusy] = useState(false);
+	const [panelLocked, setPanelLocked] = useState(false);
 	const list = useRef<HTMLDivElement>(null);
 	const branchInput = useRef<HTMLInputElement>(null);
 	const action = useGitAction();
@@ -63,8 +65,9 @@ function GitBrowserContent({
 		focusList: () => list.current?.focus()
 	});
 	const { history, branches } = lists;
-	// The browser is busy while an action runs, or until the view's data has loaded.
-	const busy = action.working || (view !== 'changes' && !lists.loaded);
+	// Only an active Git action locks closing; initial read-only loads still disable view tabs.
+	const locked = action.working || (view === 'changes' && panelLocked);
+	const busy = locked || (view === 'changes' ? panelBusy : !lists.loaded);
 	const path = files[index];
 	const diff = useCommitDiff(workspaceId, commit, path);
 
@@ -160,19 +163,20 @@ function GitBrowserContent({
 	const listLabel =
 		view === 'branches' ? t('Branches') : commit ? t('Commit files') : t('Commit history');
 
-	useGitBrowserKeyboard({ busy, back: returnToPreviousView, changeView });
+	useGitBrowserKeyboard({ busy, locked, back: returnToPreviousView, changeView });
 
 	// The views sit in the panel's heading, beside its title, to leave more room for the diff.
 	const heading = useContext(PanelHeadingSlot);
 	const views = <ViewTabs view={view} busy={busy} changeView={changeView} />;
 
 	return (
-		<div className={styles.panel} data-panel-locked={busy || undefined}>
+		<div className={styles.panel} data-panel-locked={locked || undefined}>
 			{heading ? createPortal(views, heading) : views}
 			{view === 'changes' ? (
 				<GitPanel
 					workspaceId={workspaceId}
-					onBusyChange={action.setWorking}
+					onBusyChange={setPanelBusy}
+					onLockedChange={setPanelLocked}
 					message={message}
 					setMessage={setMessage}
 				/>

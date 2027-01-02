@@ -28,12 +28,15 @@ function focusPane(event: KeyboardEvent, dialog: Element | null): boolean {
  */
 export function useGitBrowserKeyboard<View extends string = GitView>({
 	busy,
+	locked = busy,
 	back,
 	changeView,
 	panel = 'git',
 	views = gitViews as unknown as readonly View[]
 }: {
 	busy: boolean;
+	/** Whether Escape is blocked (defaults to `busy`). */
+	locked?: boolean;
 	back: () => void;
 	changeView: (next: View) => void;
 	/** The panel's `data-panel` name. */
@@ -57,7 +60,7 @@ export function useGitBrowserKeyboard<View extends string = GitView>({
 					return;
 				}
 				event.preventDefault();
-				if (!busy) {
+				if (!locked) {
 					back();
 				}
 				return;
