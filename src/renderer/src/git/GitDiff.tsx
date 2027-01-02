@@ -86,8 +86,8 @@ export default memo(function GitDiff({
 	/** Scroll both panes to show a diff row at the top. */
 	function scrollToRow(row: number): void {
 		const position = displayIndex(row);
-		setViewport({ diff, row: position });
-		panes.scrollTo(position);
+		const applied = panes.scrollTo(position);
+		setViewport({ diff, row: applied });
 	}
 
 	// After switching layouts, keep the same diff row at the top and focus stays in the diff.
