@@ -19,11 +19,27 @@ async function readJson(path: string, jsonc = false): Promise<unknown> {
 	}
 }
 
+function hasControlChar(value: string): boolean {
+	for (let i = 0; i < value.length; i++) {
+		const code = value.charCodeAt(i);
+		if (code < 0x20 || code === 0x7f) {
+			return true;
+		}
+	}
+	return false;
+}
+
 function formatTaskArg(name: string): string | null {
-	if (/[\r\n\0"`$%\\!]/.test(name)) {
+	// Reject control characters, line separators, ASCII shell metacharacters, and Unicode
+	// quotation marks (PowerShell treats typographic quotes such as U+201C/U+201D as string delimiters).
+	if (
+		hasControlChar(name) ||
+		/["`$%\\!\u0085\u2018-\u201f\u2028\u2029\u2032-\u2037]/.test(name)
+	) {
 		return null;
 	}
-	if (/^[A-Za-z0-9._:/@][A-Za-z0-9._:/@-]*$/.test(name)) {
+	// Leading '@' triggers PowerShell splatting when unquoted, so require quoting for it.
+	if (/^[A-Za-z0-9._:/][A-Za-z0-9._:/@-]*$/.test(name)) {
 		return name;
 	}
 	if (/^-[A-Za-z0-9._:/@-]+$/.test(name)) {
