@@ -185,3 +185,27 @@ test('terminalLinks and cliArgs handle timestamps, rg -n, spaces, route segments
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('extractFileLocation decodes file:/// Windows URIs, avoids trailing timestamps, and preserves parenthesized dirs', () => {
+	assert.deepEqual(extractFileLocation('    at file:///C:/My%20Project/app.ts:42:10', 10), {
+		path: 'C:/My Project/app.ts',
+		line: 42,
+		column: 10
+	});
+	assert.deepEqual(extractFileLocation('Building C:\\dev\\app.ts finished at 14:22', 12), {
+		path: 'C:\\dev\\app.ts'
+	});
+	assert.deepEqual(extractFileLocation('C:\\dev\\project (1)\\main.ts:10:5', 5), {
+		path: 'C:\\dev\\project (1)\\main.ts',
+		line: 10,
+		column: 5
+	});
+	assert.deepEqual(
+		extractFileLocation('    at run (C:\\Program Files (x86)\\proj\\cli.ts:10:2)', 18),
+		{
+			path: 'C:\\Program Files (x86)\\proj\\cli.ts',
+			line: 10,
+			column: 2
+		}
+	);
+});

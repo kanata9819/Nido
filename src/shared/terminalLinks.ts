@@ -146,10 +146,16 @@ export function extractFileLocation(line: string, column: number): FileLocation 
 	}
 	const spans: { text: string; start: number; end: number }[] = [];
 	const spanPattern =
-		/(?:"([^"]+)"|'([^']+)')(:\d+(?::\d+)?|\(\d+(?:,\d+)?\))?|\(([^()]+)\)|([A-Za-z]:[\\/][^:\r\n]+?(?::\d+(?::\d+)?|\(\d+(?:,\d+)?\)))/g;
+		/(?:"([^"]+)"|'([^']+)')(:\d+(?::\d+)?|\(\d+(?:,\d+)?\))?|(file:\/\/\/[^\s"'<>()]+)|\(([^()]+)\)|([A-Za-z]:[\\/][^:\r\n]+?(?::\d+(?::\d+)?|\(\d+(?:,\d+)?\)))(?=$|[\s:,;'")\]>])/g;
 	for (const match of line.matchAll(spanPattern)) {
-		const [, doubleQuoted, singleQuoted, position = '', parenthesized, drivePath] = match;
-		const text = parenthesized ?? drivePath ?? (doubleQuoted ?? singleQuoted) + position;
+		const [, doubleQuoted, singleQuoted, position = '', fileUri, parenthesized, drivePath] =
+			match;
+		// Do not let an unquoted drive path swallow intervening log text up to a trailing HH:MM timestamp.
+		if (drivePath && /\s\d{1,2}:\d{2}(?::\d{2})?$/.test(drivePath)) {
+			continue;
+		}
+		const text =
+			fileUri ?? parenthesized ?? drivePath ?? (doubleQuoted ?? singleQuoted) + position;
 		const start = match.index ?? 0;
 		if (text) {
 			spans.push({ text, start, end: start + match[0].length });
