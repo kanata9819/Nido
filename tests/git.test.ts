@@ -1560,3 +1560,46 @@ test('gitFileCommitDiff and gitFileShow resolve renamed files from deleted neste
 	const restored = await gitFileShow(linkedRoot, firstHash, 'src/file.ts', 'old-dir/sub/file.ts');
 	assert.equal(restored, 'export const v = 1;\n');
 });
+
+test('gitFileCommitDiff and gitFileShow preserve historical path casing after case-only renames', async (context) => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-git-case-rename-'));
+	context.after(() => rm(root, { recursive: true, force: true }));
+	const git = (...args: string[]): string =>
+		execFileSync('git', args, { cwd: root, windowsHide: true, encoding: 'utf8' }).trim();
+	git('init', '-q', '-b', 'main');
+	await writeFile(join(root, 'Foo.txt'), 'original\n');
+	git('add', 'Foo.txt');
+	git(
+		'-c',
+		'user.name=Test',
+		'-c',
+		'user.email=test@example.com',
+		'commit',
+		'-qm',
+		'create Foo.txt'
+	);
+	const firstHash = git('rev-parse', 'HEAD');
+
+	git('mv', 'Foo.txt', 'foo.txt');
+	await writeFile(join(root, 'foo.txt'), 'renamed\n');
+	git('add', 'foo.txt');
+	git(
+		'-c',
+		'user.name=Test',
+		'-c',
+		'user.email=test@example.com',
+		'commit',
+		'-qm',
+		'rename to lowercase'
+	);
+
+	const commitDiff = await gitFileCommitDiff(root, firstHash, 'foo.txt', false, 'Foo.txt');
+	assert.match(commitDiff, /\+original/);
+
+	const wtDiff = await gitFileCommitDiff(root, firstHash, 'foo.txt', true, 'Foo.txt');
+	assert.match(wtDiff, /-original/);
+	assert.match(wtDiff, /\+renamed/);
+
+	const restored = await gitFileShow(root, firstHash, 'foo.txt', 'Foo.txt');
+	assert.equal(restored, 'original\n');
+});
