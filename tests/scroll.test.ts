@@ -874,3 +874,24 @@ test('editor wheel motion reads the surface size only for page deltas', () => {
 	);
 	assert.equal(reads, 3);
 });
+
+test('Grid clears scroll caches instead of caching partial-height horizontal split scrolls', () => {
+	const grid = new Grid();
+	grid.apply([
+		['grid_resize', [1, 20, 12]],
+		['nido_scroll', [1, 0, 11, 0, 20, 2, 0, false]],
+		['grid_scroll', [1, 0, 11, 0, 20, 2, 0]],
+		['flush']
+	]);
+	assert.equal(grid.historyRows.length, 2);
+
+	// Scrolling only the top pane of a horizontal split (bottom = 5 < rows - 1 = 11) must clear
+	// scroll caches rather than treating the split as a full-viewport vertical scroll.
+	grid.apply([
+		['nido_scroll', [1, 0, 5, 0, 20, 1, 0, false]],
+		['grid_scroll', [1, 0, 5, 0, 20, 1, 0]],
+		['flush']
+	]);
+	assert.equal(grid.historyRows.length, 0);
+	assert.equal(grid.futureRows.length, 0);
+});

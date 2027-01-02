@@ -330,11 +330,12 @@ export class Grid {
 		this.lowerRowsAtEnd = false;
 	}
 
-	/** A `nido_scroll` of the whole main grid width that moves rows only. */
+	/** A `nido_scroll` of the whole main grid viewport (excluding cmdline) that moves rows only. */
 	private isFullWidthVerticalScroll(args: unknown[]): boolean {
 		return (
 			args[0] === 1 &&
 			args[1] === 0 &&
+			args[2] === this.rows - 1 &&
 			args[3] === 0 &&
 			args[4] === this.columns &&
 			args[6] === 0
