@@ -63,15 +63,25 @@ const readOpenBuffersLua = `local include_untitled, recovery_scope, known = ...
 /** Recreates untitled drafts as modified buffers at their tab positions and cursors. */
 const restoreDraftsLua = `local drafts, active = ...
         local buffers = {}
-        for _, draft in ipairs(drafts) do
-          local buffer = vim.api.nvim_create_buf(true, false)
+        local listed = require('nido_buffers').list()
+        local initial
+        if #listed == 1 then
+          local candidate = listed[1]
+          local lines = vim.api.nvim_buf_get_lines(candidate, 0, -1, false)
+          if vim.api.nvim_buf_get_name(candidate) == '' and vim.bo[candidate].buftype == ''
+              and not vim.bo[candidate].modified and #lines == 1 and lines[1] == '' then
+            initial = candidate
+          end
+        end
+        for idx, draft in ipairs(drafts) do
+          local buffer = (idx == 1 and initial) or vim.api.nvim_create_buf(true, false)
           if draft.id then vim.b[buffer].nido_recovery_id = draft.id end
           vim.api.nvim_buf_set_lines(buffer, 0, -1, false, draft.lines)
           vim.bo[buffer].endofline = draft.endOfLine
           vim.bo[buffer].fileformat = draft.fileformat
           vim.bo[buffer].modified = true
-          local line = math.min(draft.line, #draft.lines)
-          local column = math.min(draft.column, #draft.lines[line])
+          local line = math.max(1, math.min(draft.line, #draft.lines))
+          local column = math.max(0, math.min(draft.column, #draft.lines[line]))
           vim.api.nvim_buf_set_mark(buffer, '"', line, column, {})
           table.insert(buffers, buffer)
           if draft.index then require('nido_buffers').place(buffer, draft.index) end
@@ -80,8 +90,8 @@ const restoreDraftsLua = `local drafts, active = ...
           local buffer = buffers[active + 1]
           vim.api.nvim_set_current_buf(buffer)
           local draft = drafts[active + 1]
-          local line = math.min(draft.line, #draft.lines)
-          vim.api.nvim_win_set_cursor(0, {line, math.min(draft.column, #draft.lines[line])})
+          local line = math.max(1, math.min(draft.line, #draft.lines))
+          vim.api.nvim_win_set_cursor(0, {line, math.max(0, math.min(draft.column, #draft.lines[line]))})
         end`;
 
 /** Makes the buffer of a restored file current, when it is open. */
