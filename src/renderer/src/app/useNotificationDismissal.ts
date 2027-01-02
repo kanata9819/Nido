@@ -21,10 +21,16 @@ export function useNotificationDismissal(
 			return;
 		}
 		const onKey = (event: KeyboardEvent): void => {
-			if (event.key !== 'Escape' || event.defaultPrevented) {
+			if (event.key !== 'Escape' || event.isComposing) {
 				return;
 			}
 			const target = event.target as Element | null;
+			// Editor input calls preventDefault() to forward <Esc> to Neovim; still dismiss the
+			// toast when Escape reaches the editor rather than a modal or terminal.
+			const isEditorInput = target?.getAttribute('data-editor-input') === 'editor';
+			if (event.defaultPrevented && !isEditorInput) {
+				return;
+			}
 			if (
 				target?.closest(
 					'[data-panel="git"], [data-panel="github"], [data-editor-input="terminal"]'
