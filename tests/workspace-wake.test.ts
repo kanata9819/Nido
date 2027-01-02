@@ -1186,3 +1186,73 @@ test('WorkspaceStartup does not prestart an orphaned editor session for saved te
 	assert.equal(restored.workspaces.length, 1);
 	assert.equal(sessions.size, 1);
 });
+
+test('wakeWorkspace preserves sleeping snapshot and drafts when Neovim exits mid-wake', async () => {
+	const { WorkspaceRegistry } = await import('../src/main/workspace/workspaceRegistry');
+	const { wakeWorkspace } = await import('../src/main/workspace/workspaceSleep');
+	const sessions = new Map<string, Session>();
+	const sent: NidoEvent[] = [];
+	const state: AppState = {
+		active: 'alpha',
+		order: ['alpha'],
+		closing: false,
+		prompting: false,
+		restoration: undefined
+	};
+	const registry = new WorkspaceRegistry(
+		sessions,
+		state,
+		(event) => sent.push(event),
+		(id) => sessions.get(String(id))!
+	);
+	const saved = {
+		root: '/project',
+		files: [],
+		current: '',
+		untitled: [
+			{
+				id: 'draft-1',
+				lines: ['important unsaved draft'],
+				endOfLine: true,
+				fileformat: 'unix' as const,
+				line: 1,
+				column: 0
+			}
+		]
+	};
+	const previous = {
+		workspace: { id: 'alpha', root: '/project', name: 'Project' }
+	} as unknown as Session;
+	sessions.set('alpha', previous);
+	registry.putToSleep('alpha', previous, saved);
+
+	let stopped = 0;
+	const context = {
+		window: Object.assign(new EventEmitter(), { isDestroyed: () => false }),
+		state,
+		registry,
+		loadLanguagePacks: async () => ({ packs: [], disabled: [], errors: [] }),
+		startSession: async (_root: string, send: ((event: NidoEvent) => void) | undefined, id) =>
+			({
+				workspace: { id: id ?? 'alpha', root: '/project', name: 'Project' },
+				restore: async () => [],
+				syncPalette: async () => {},
+				reloadLanguagePacks: async () => {
+					// Simulate Neovim exiting unexpectedly while startup events are still buffered.
+					send?.({ type: 'exit', id: id ?? 'alpha' });
+				},
+				stop: async () => {
+					stopped++;
+				}
+			}) as unknown as Session
+	} as unknown as WorkspaceContext;
+
+	await assert.rejects(
+		wakeWorkspace(context, 'alpha', () => assert.fail('Should not resolve running session')),
+		/Workspace exited before it finished starting\./
+	);
+	assert.equal(stopped, 1);
+	assert.equal(sessions.has('alpha'), false);
+	assert.deepEqual(registry.sleeping.get('alpha')?.saved, saved);
+	assert.deepEqual(sent, []);
+});
