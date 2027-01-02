@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { realpath, stat } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, posix, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type {
 	GitBlameInfo,
@@ -273,6 +273,30 @@ export async function gitFileHistory(
 	return { path: rel, commits, total };
 }
 
+/**
+ * Validate a historical commit path without running `realpath` on relative Git tree paths.
+ * On case-insensitive filesystems (Windows), `realpath` rewrites historical paths to the
+ * working tree's current casing, breaking Git's case-sensitive tree/blob lookups after a
+ * case-only rename.
+ */
+async function repoCommitPath(root: string, filePath: string): Promise<string> {
+	if (isAbsolute(filePath) || filePath.startsWith('/') || filePath.startsWith('\\\\')) {
+		return (await repoRelativeFile(root, filePath)).relative;
+	}
+	const normalized = posix.normalize(filePath.replaceAll('\\', '/')).replace(/\/+$/, '');
+	if (
+		!normalized ||
+		normalized === '.' ||
+		normalized === '..' ||
+		normalized.startsWith('../') ||
+		normalized.startsWith('/') ||
+		/^[A-Za-z]:/.test(normalized)
+	) {
+		throw new Error('File is outside the Git repository.');
+	}
+	return normalized;
+}
+
 /** Diff of a single file at `hash` (or between `hash` and the working tree). */
 export async function gitFileCommitDiff(
 	cwd: string,
@@ -282,7 +306,7 @@ export async function gitFileCommitDiff(
 	commitPath?: string
 ): Promise<string> {
 	const { root, relative: rel } = await repoRelativeFile(cwd, filePath);
-	const targetRel = commitPath ? (await repoRelativeFile(root, commitPath)).relative : rel;
+	const targetRel = commitPath ? await repoCommitPath(root, commitPath) : rel;
 	const commit = commitHash(hash);
 	if (againstWorkingTree) {
 		if (targetRel !== rel) {
@@ -337,7 +361,7 @@ export async function gitFileShow(
 	commitPath?: string
 ): Promise<string> {
 	const { root, relative: rel } = await repoRelativeFile(cwd, filePath);
-	const targetRel = commitPath ? (await repoRelativeFile(root, commitPath)).relative : rel;
+	const targetRel = commitPath ? await repoCommitPath(root, commitPath) : rel;
 	const commit = commitHash(hash);
 	let data: Buffer;
 	try {
