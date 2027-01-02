@@ -222,6 +222,11 @@ export class DirectoryWatcher {
 			this.queueAll();
 			return;
 		}
+		if (filename.replaceAll('\\', '/') === '.nido/settings.json') {
+			// External edits to workspace settings fire 'change' even when .nido is collapsed.
+			this.queue(this.directories.has('.nido') ? '.nido' : '');
+			return;
+		}
 		const name = basename(filename);
 		const gitMeta = name === '.gitignore' || name === '.git';
 		if (gitMeta) {
@@ -252,7 +257,10 @@ export class DirectoryWatcher {
 		}
 		if (filename === '.gitignore' || filename === '.git' || filename === null) {
 			this.queueAll();
-		} else if (event !== 'rename') {
+		} else if (
+			event !== 'rename' &&
+			!(directory.path.replaceAll('\\', '/') === '.nido' && filename === 'settings.json')
+		) {
 			// Editing file contents does not change the Explorer's directory listing.
 			return;
 		}

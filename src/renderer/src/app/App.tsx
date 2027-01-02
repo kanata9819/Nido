@@ -164,7 +164,14 @@ function AppContent({ settings }: { settings: EditorSettings }): React.JSX.Eleme
 			}
 			if (
 				event.type === 'directoryChanged' &&
-				!event.paths.some((p) => p === '' || p === '.nido' || p.startsWith('.nido/'))
+				!event.paths.some((p) => {
+					const normalized = p.replaceAll('\\', '/');
+					return (
+						normalized === '' ||
+						normalized === '.nido' ||
+						normalized.startsWith('.nido/')
+					);
+				})
 			) {
 				return;
 			}
