@@ -267,28 +267,36 @@ function M.input_ready()
 end
 
 -- On Windows, Neovim stops a terminal job by closing the pipes of its console, and the console
--- host then closes the shell; Neovim's own kill follows 2 seconds later. When Neovim exits, it
--- neither kills its jobs nor waits for that kill. A shell that is still starting misses the
--- close, so a shell restarted, closed or left running just before Neovim exited outlived it,
--- together with its console host, and kept the workspace folder in use. Before Neovim exits,
--- stop the remaining shells and kill those that do not end within half a second.
+-- host then closes the shell; Neovim's own kill follows 2 seconds later. When Neovim exits,
+-- unloading an open terminal buffer during :qa! blocks on that 2-second wait before VimLeavePre
+-- runs, racing with Session.stop()'s 2-second forced kill timer, while shells that were already
+-- restarted or still starting can outlive Neovim together with their console host and keep the
+-- workspace folder in use. Stop the remaining shells on ExitPre (before buffers unload, with
+-- VimLeavePre as a fallback) and kill those that do not end within half a second.
 if vim.fn.has('win32') == 1 then
-  vim.api.nvim_create_autocmd('VimLeavePre', {
-    callback = function()
-      leaving = true
-      for job in pairs(running) do
-        vim.fn.jobstop(job)
-      end
-      local function ended()
-        return next(running) == nil
-      end
-      if not vim.wait(500, ended, 10) then
-        for _, pid in pairs(running) do
-          vim.uv.kill(pid, 'sigkill')
+  local function stop_all()
+    leaving = true
+    if next(running) == nil then
+      return
+    end
+    for job in pairs(running) do
+      pcall(vim.fn.jobstop, job)
+    end
+    local function ended()
+      return next(running) == nil
+    end
+    if not vim.wait(500, ended, 10) then
+      for _, pid in pairs(running) do
+        if type(pid) == 'number' and pid > 0 then
+          pcall(vim.uv.kill, pid, 'sigkill')
         end
-        vim.wait(1000, ended, 10)
       end
-    end,
+      vim.wait(1000, ended, 10)
+    end
+  end
+
+  vim.api.nvim_create_autocmd({ 'ExitPre', 'VimLeavePre' }, {
+    callback = stop_all,
   })
 end
 
