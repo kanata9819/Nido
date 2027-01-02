@@ -1362,6 +1362,8 @@ export const japanese: Record<string, string> = {
 	Approve: '承認',
 	'Request changes': '変更を依頼',
 	'Merge pull request': 'プルリクエストをマージ',
+	'The pull request changed. Reopen the form to merge the updated pull request.':
+		'プルリクエストが更新されました。フォームを開き直して最新の状態を確認してからマージしてください。',
 	'Merge #{number} into {base}?': '#{number}を{base}にマージしますか？',
 	'Some checks failed.': '失敗したチェックがあります。',
 	'Merge method': 'マージ方法',
