@@ -442,18 +442,28 @@ function useFocusRestoration(
 ): void {
 	const lastFocusTick = useRef(0);
 	useEffect(() => {
+		const onFocusIn = (event: FocusEvent): void => {
+			if (!panelRef.current?.contains(event.target as Node | null)) {
+				focusedRef.current = false;
+				awaitingVariablesRef.current = false;
+			}
+		};
+		document.addEventListener('focusin', onFocusIn);
+		return () => document.removeEventListener('focusin', onFocusIn);
+	}, [panelRef, focusedRef, awaitingVariablesRef]);
+	useEffect(() => {
 		const requested = focusTick > 0 && focusTick !== lastFocusTick.current;
 		lastFocusTick.current = focusTick;
 		if (requested) {
 			awaitingVariablesRef.current = !variables?.length;
 			onFocusHandled?.();
 		}
+		const active = document.activeElement;
+		const focusLost =
+			active === null || active === document.body || active === document.documentElement;
 		if (
 			requested ||
-			(focusedRef.current &&
-				(awaitingVariablesRef.current ||
-					!panelRef.current?.contains(document.activeElement)) &&
-				variables?.length)
+			(focusedRef.current && (awaitingVariablesRef.current || focusLost) && variables?.length)
 		) {
 			(
 				panelRef.current?.querySelector<HTMLButtonElement>('[data-debug-target]') ||
