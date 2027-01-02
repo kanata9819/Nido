@@ -189,3 +189,21 @@ test('polling refreshes subscribed descendants after an existing .gitignore is e
 	await delay(1800);
 	assert.deepEqual(batches, [], 'Ordinary content edits refreshed the tree.');
 });
+
+test(
+	'native recursive watcher reports external edits to .nido/settings.json even while .nido is collapsed',
+	{ skip: process.platform !== 'win32' && 'Recursive root watch is Windows only' },
+	async (context) => {
+		const { root, watcher, batches } = await fixture(context);
+		await mkdir(join(root, '.nido'));
+		await writeFile(join(root, '.nido', 'settings.json'), '{"wordWrap":false}\n');
+		await watcher.set(['']);
+		await until(() => batches.length > 0, 'Initial listing reconciliation was not delivered.');
+		batches.length = 0;
+		await writeFile(join(root, '.nido', 'settings.json'), '{"wordWrap":true}\n');
+		await until(
+			() => batches.some((paths) => paths.includes('')),
+			'External edit to .nido/settings.json was not reported.'
+		);
+	}
+);
