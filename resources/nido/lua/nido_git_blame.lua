@@ -454,6 +454,10 @@ function M.hover_at(screenrow, screencol)
   if current_blame.buf ~= buf or not api.nvim_buf_is_valid(buf) then
     return false
   end
+  local info = vim.fn.getwininfo(win)[1]
+  if info and (screencol < info.wincol or screencol > info.wincol + info.width - 1) then
+    return false
+  end
   local text = api.nvim_buf_get_lines(buf, current_blame.line - 1, current_blame.line, false)[1] or ''
   local last_col = #text == 0 and 1 or utf8_lead(text, #text)
   local sp = vim.fn.screenpos(win, current_blame.line, last_col)

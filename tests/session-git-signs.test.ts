@@ -497,3 +497,64 @@ return vim.api.nvim_buf_get_lines(buf, 0, -1, false)`,
 		await removeSessionWorkspace(root);
 	}
 });
+
+test('nido_git_blame hover_at ignores screen columns belonging to an adjacent vertical split', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'nido-git-blame-split-'));
+	let session: Session | undefined;
+	try {
+		const git = (...args: string[]): void => {
+			execFileSync('git', args, { cwd: root });
+		};
+		git('init', '-q', '-b', 'main');
+		git('config', 'core.autocrlf', 'false');
+		await writeFile(join(root, 'notes.txt'), 'short line near right edge\n');
+		git('add', '.');
+		git(
+			'-c',
+			'user.name=Nido Test Author',
+			'-c',
+			'user.email=nido@example.test',
+			'-c',
+			'commit.gpgsign=false',
+			'commit',
+			'-qm',
+			'a long commit summary message that exceeds split pane width'
+		);
+
+		session = await Session.create(root, () => {});
+		await session.attach(80, 20);
+		await session.openFile('notes.txt');
+		// Open a right-hand vertical split and keep focus in the left split (width ~39).
+		await session.client.request('nvim_exec_lua', [
+			`vim.cmd('vsplit')
+vim.cmd('wincmd h')
+require('nido_git_blame').set_enabled(true)`,
+			[]
+		]);
+
+		const result = (await session.client.request('nvim_exec_lua', [
+			`local blame = require('nido_git_blame')
+local ns = vim.api.nvim_get_namespaces().nido_git_blame
+local buf = vim.api.nvim_get_current_buf()
+assert(vim.wait(5000, function()
+  return #vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, {}) > 0
+end, 25))
+local win = vim.api.nvim_get_current_win()
+local info = vim.fn.getwininfo(win)[1]
+local right_pane_col = info.wincol + info.width + 2
+local sp = vim.fn.screenpos(win, 1, #vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1])
+local in_pane_col = math.min(info.wincol + info.width - 1, sp.endcol + 2)
+return {
+  outside = blame.hover_at(sp.row, right_pane_col),
+  inside = blame.hover_at(sp.row, in_pane_col),
+}`,
+			[]
+		])) as { outside: boolean; inside: boolean };
+
+		assert.equal(result.outside, false);
+		assert.equal(result.inside, true);
+	} finally {
+		await session?.stop();
+		await removeSessionWorkspace(root);
+	}
+});
