@@ -113,3 +113,20 @@ export function relativeToRoot(root: string, filePath: string): string | undefin
 		: normFile.startsWith(`${normRoot}/`);
 	return matches ? normFile.slice(normRoot.length + 1) : undefined;
 }
+
+/**
+ * Normalize a workspace/worktree path into a comparison key: canonicalizes `\\wsl$\` and
+ * `\\wsl.localhost\` aliases with case-insensitive distribution names while preserving Linux
+ * path case; lowercases Windows drive and non-WSL UNC paths.
+ */
+export function worktreePathKey(path: string): string {
+	const wsl = parseWslPath(path);
+	if (wsl) {
+		const normalized = wsl.path.replace(/\/+$/, '') || '/';
+		return `wsl://${wsl.distribution.toLowerCase()}${normalized}`;
+	}
+	const normalized = path.replaceAll('\\', '/').replace(/\/+$/, '') || '/';
+	return /^[A-Za-z]:/.test(normalized) || normalized.startsWith('//')
+		? normalized.toLowerCase()
+		: normalized;
+}
