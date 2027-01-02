@@ -1502,3 +1502,55 @@ test('Git palette can close while read-only status or lists load, but stays lock
 	await git.getByRole('button', { name: 'Close palette' }).click();
 	await expect(git).not.toBeVisible();
 });
+
+test('jumping near the end of a long diff keeps top visible rows rendered after scroll clamping', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1280, height: 1100 });
+	await page.goto(`${origin}?view=git&defer=gitStatus,gitDiff`);
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.pending.some((call) => call.method === 'gitStatus')
+			)
+		)
+		.toBe(true);
+	await page.evaluate(() =>
+		window.rendererTest.settle('gitStatus', 0, {
+			root: '/alpha',
+			branch: 'main',
+			changes: [{ path: 'long.txt', status: 'M', staged: false }]
+		})
+	);
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				window.rendererTest.pending.some((call) => call.method === 'gitDiff')
+			)
+		)
+		.toBe(true);
+	const body = [
+		'diff --git a/long.txt b/long.txt',
+		'--- a/long.txt',
+		'+++ b/long.txt',
+		'@@ -1,200 +1,200 @@',
+		...Array.from({ length: 196 }, (_, i) => ` line ${i + 1}`),
+		'-old bottom',
+		'+new bottom',
+		' line 198',
+		' line 199',
+		' line 200'
+	].join('\n');
+	await page.evaluate((diff) => window.rendererTest.settle('gitDiff', 0, diff), body);
+	const pane = page.locator('[data-git-scroll="after"]');
+	await expect(pane).toContainText('line 1');
+	await pane.focus();
+	await pane.press('n');
+	await expect(pane).toContainText('new bottom');
+	const gap = await pane.evaluate((el) => {
+		const inner = el.firstElementChild as HTMLElement;
+		const paddingTop = parseFloat(inner.style.paddingTop || '0');
+		return paddingTop - el.scrollTop;
+	});
+	expect(gap).toBeLessThanOrEqual(0);
+});

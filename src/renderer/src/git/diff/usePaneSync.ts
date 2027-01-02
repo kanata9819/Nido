@@ -19,8 +19,8 @@ export function usePaneSync(
 	after: RefObject<HTMLPreElement | null>;
 	/** The visible height of the panes, in pixels. */
 	height: number;
-	/** Scroll both panes so drawn row `position` is at the top. */
-	scrollTo: (position: number) => void;
+	/** Scroll both panes so drawn row `position` is at the top; returns the clamped top row. */
+	scrollTo: (position: number) => number;
 	/** Give the before pane the after pane's horizontal offset, after a layout switch. */
 	alignHorizontally: () => void;
 	/** Mirror a pane's scroll in the other one; resolves the first visible row after a gesture. */
@@ -33,13 +33,16 @@ export function usePaneSync(
 	const synchronized = useRef(new WeakMap<HTMLPreElement, number>());
 	const horizontalPositions = useRef(new WeakMap<HTMLPreElement, number>());
 
-	function scrollTo(position: number): void {
+	function scrollTo(position: number): number {
+		let applied = position;
 		for (const pane of [before.current, after.current]) {
-			pane?.scrollTo({ top: position * rowHeight, behavior: 'instant' });
 			if (pane) {
+				pane.scrollTo({ top: position * rowHeight, behavior: 'instant' });
 				synchronized.current.set(pane, pane.scrollTop);
+				applied = Math.floor(pane.scrollTop / rowHeight);
 			}
 		}
+		return applied;
 	}
 
 	// Track the pane height to know how many rows are visible. The pane appears once a
